@@ -1,0 +1,225 @@
+# AGENTS.md: Alias prototype (`wiring.alias`)
+
+Instructions for every AI coding agent working in this repository (Claude Code, Antigravity,
+Cursor, Codex, Copilot, Gemini CLI and others). Humans: this is also the fastest onboarding read.
+
+This file is the **single source of truth** for agent instructions. Once issue #1 is merged,
+tool-specific files (`CLAUDE.md`, `.claude/`) are generated from it and from `.agents/` by
+`pnpm agents:sync`; never edit the generated files by hand.
+
+> **Bootstrap state.** Right now the repository holds only `README.md`, `AGENTS.md` and
+> `.gitignore`. Sections marked _(planned)_ describe what issue #1 and the issues after it create.
+> When an issue makes a planned item real, update this file in the same PR and remove the marker.
+
+## What this repository is
+
+A **frontend-only Next.js prototype** of Alias, a B2B marketing agency and its AI multi-agent
+platform. It runs entirely on **typed mock data**: no backend, no database, no real AI, no network
+calls. Read `README.md` for the product, the journey and the MVP scope.
+
+It has three goals, and every decision should serve them:
+
+1. Show the team the finished product as a clickable app.
+2. Teach the team a professional workflow, where everyone **understands and owns** their code.
+3. Produce UI that can move into the main Alias app later with little rework.
+
+This repository is independent of the main Alias repository (`shahriarkhansakib/alias`). It
+borrowed that repo's structure, stack and workflow at the start. Do not add code that depends on
+the main repo, and do not try to keep the two in sync.
+
+## Scope rules (read before building anything)
+
+- **Build only the MVP:** Bangladesh, English, **Meta only**, **images and posts only**, website
+  chat only, BDT. See the MVP table in `README.md`.
+- Anything outside the MVP (Google, TikTok, video and reels, Messenger and WhatsApp, Bangla, other
+  countries, GDPR screens, billing) is **not built**. At most it appears as a disabled control with
+  a "Coming later" label. Do not design screens for it.
+- If an issue seems to need something outside the MVP, stop and ask in the issue.
+- **Never guess a product decision.** If the issue, the README and this file don't answer it, ask.
+
+## Product rules the UI must reflect
+
+- **Two kinds of user, one app:** clients (chat, approvals, results, settings) and Alias staff (the
+  admin panel).
+- **Access model:** platform (Alias staff) → client organisation → brand or ad account. Admins see
+  every client; other staff see only the clients assigned to them. One person can belong to
+  several client organisations, so the client area has a workspace switcher.
+- **Chats:** a client can start chatting without an account; Alias asks for an email when the
+  brief is ready. A conversation is handled by a human or the AI. The assigned staff member can
+  hand it to the AI, supervise it live, take over at any moment and hand it back.
+- **Approvals:** every output (brief, budget plan, creatives) is approved by **staff first, then
+  the client**. The client can approve or request changes with a comment. Every revision is a new
+  version; old versions stay visible.
+- **Meta connection:** the client connects their Meta ad account from settings ("Connect Meta",
+  simulated). Staff see the connection status. Alias runs ads on the **client's own** ad account.
+- **Pricing** is shown on the landing page with clearly marked placeholder tiers, and never
+  enforced.
+
+## Repository map _(planned)_
+
+| Path | What it is |
+| --- | --- |
+| `apps/web` | Next.js 16 (App Router) app: landing page, client area, admin panel. |
+| `apps/web/src/app` | Routes, in route groups for the marketing site, the client area and the admin panel. |
+| `apps/web/src/components` | Design-system components (shadcn/ui) and shared UI. |
+| `apps/web/src/lib/data` | The data-access layer: the **only** code that touches mock data. |
+| `apps/web/src/mocks` | Typed fixtures. Fictional businesses only. |
+| `apps/web/messages/en.json` | Every user-facing string. |
+| `packages/contracts` | Zod v4 schemas and inferred types (brief, budget plan, creative, campaign, message, client, …). |
+| `packages/config` | Shared TypeScript presets and Turborepo config. |
+| `docs/adr` | Architecture Decision Records. |
+| `docs/screen-map.md` | Every screen, what is on it, and how users move between them. |
+| `.agents/` | Canonical agent rules and skills (source of truth). |
+
+Package names use the `@alias/*` scope (`@alias/web`, `@alias/contracts`, `@alias/config`) so that
+code moved into the main repo keeps its imports.
+
+## Commands _(planned, from #1)_
+
+Use **pnpm** only (never npm or yarn). Node ≥ 22.14.
+
+```sh
+pnpm install
+pnpm dev                 # web app on http://localhost:3000
+pnpm build
+pnpm check               # Biome format + lint
+pnpm format              # Biome format, writes files
+pnpm typecheck
+pnpm test:unit           # Vitest
+pnpm test:e2e            # Playwright smoke tests
+pnpm agents:sync         # regenerate tool-specific agent files after editing .agents/ or AGENTS.md
+pnpm agents:check        # fail if generated agent files are out of date (CI runs this)
+```
+
+Before saying a task is done, run the checks for what you changed and report the results honestly,
+including failures.
+
+## How to work here
+
+1. **Work only from an issue.** Every change starts from a GitHub issue with an **Acceptance
+   criteria** section and ends as a draft PR into `main`. No acceptance criteria: ask, don't start.
+2. **Plan first, then stop.** Read the issue and **all of its comments**, read the code it touches
+   and the nearest `AGENTS.md`, then post a plan as a comment on the issue: what you found, files
+   to change, approach, tests (happy / edge / error), how you will verify, open questions with your
+   default answers. **Wait for approval** before editing. The `task` skill (from #1) runs this
+   loop.
+3. **Read the nearest `AGENTS.md`.** Before editing files in a folder, read the `AGENTS.md` closest
+   to it. It overrides this file for that area.
+4. **Keep docs true.** If a change alters what a folder does or how, update its `AGENTS.md` in the
+   same PR (What it does / How it works / Why). Record significant decisions as an ADR in
+   `docs/adr/`.
+5. **Never invent.** Don't invent library APIs, config options or package features. Check the
+   installed version and its official docs. If unsure, say so.
+6. **Small PRs.** One issue, one PR, aimed at under about 400 changed lines of hand-written code.
+   Files copied or generated (lockfile, vendored scripts, shadcn components) are listed separately
+   in the PR description so reviewers know what to read closely.
+
+## Architecture rules
+
+### Data
+
+- **No backend and no network calls.** Never call a real API, LLM or Meta endpoint. No `fetch` to
+  external hosts.
+- **Schemas first.** Every entity has a Zod schema in `packages/contracts`; types are inferred
+  from it (`z.infer`). `packages/contracts` imports only `zod`.
+- **All data goes through the data-access layer** (`apps/web/src/lib/data/<entity>.ts`), for
+  example `getBriefs()`, `getBrief(id)`, `approveBrief(id, by)`. Functions are `async` and return
+  contract types, so swapping one for a real API call later is a small, local change.
+- **Components and pages never import `src/mocks/` directly.** Only `src/lib/data/` does.
+- Fixtures are validated against their schemas in tests.
+- Demo state lives in memory and is saved to `localStorage` by the data layer. Wrap storage access
+  in `try/catch` and fall back to the fixtures. A **Reset demo** action restores the fixtures.
+- **Money** is stored as an integer in the smallest unit (poisha, 1 BDT = 100 poisha) and
+  formatted only for display.
+- Mock data is **fictional**: invented Bangladeshi businesses, people and numbers. This repo is
+  public, so never use real clients, real people's photos, real brands' ads or logos.
+
+### Simulated AI
+
+- Simulations are **deterministic and scripted**: the intake chat uses quick replies plus canned
+  answers to free text; "generating…", publishing and metrics are faked with one shared delay
+  helper, so tests can turn the delays off.
+- Show realistic states anyway: loading, empty, error and retry. The UI should be ready for the
+  real thing.
+
+### UI
+
+- **Design system first:** tokens (colour, type, spacing, radius, elevation), then components,
+  then screens. Use the tokens; never hard-code colours, sizes or shadows in a screen.
+- **Styling:** Tailwind CSS v4 + shadcn/ui (recorded in an ADR by the design-system issue).
+- **Look and feel:** subtle and minimal: calm neutral surfaces, one warm accent colour, thin 1px
+  borders, rounded cards, generous whitespace, small confident type. Reference:
+  https://syncit-media-player.vercel.app/. The palette and theme are fixed in the design-system
+  issue.
+- **Layout:** the client area is mobile-first; the admin panel is desktop-first.
+- **Text:** every user-facing string comes from `messages/en.json` through next-intl. No
+  hard-coded strings in components. English only for now; leave room for longer text later.
+- **Accessibility:** every interactive element is keyboard-reachable, has an accessible name and a
+  visible focus state. Text contrast meets WCAG 2.2 AA.
+- Server Components by default; add `'use client'` only where interaction needs it.
+
+## Testing _(planned, from #1)_
+
+Every **new or changed** test suite has three clearly separated sections, in this order:
+**happy paths**, then **edge cases**, then **error cases**:
+
+- Vitest: `describe('happy paths')`, `describe('edge cases')`, `describe('error cases')`.
+- Playwright: `test.describe('happy paths')`, and so on.
+
+What to test:
+
+- **Data-access functions and schemas** (Vitest): the intended use; edge cases such as empty
+  lists, limits, long and Unicode text, duplicates and repeated actions; error cases such as
+  missing records, invalid transitions (approving something already approved) and invalid input.
+- **The journey** (Playwright): smoke tests that the main path through the app still works. Keep
+  them few and stable.
+- Assert on behaviour, not implementation details. Tests run with simulated delays turned off.
+
+## Git
+
+Trunk-based: `main` is the only long-lived branch. Every change flows
+**issue → branch → plan on the issue → approval → draft PR into `main` → CI `verify` → review →
+squash merge**.
+
+- Branch from an up-to-date `main` (`git switch main && git pull --ff-only`) as
+  `<type>/<issue>-<slug>`, for example `feat/12-intake-quick-replies` or `fix/31-brief-version`.
+- Conventional commits: `<type>(<scope>): <what>` (`feat(intake): add quick replies`). Types:
+  `feat`, `fix`, `chore`, `docs`, `refactor`, `test`. Commit freely on the branch; the PR is
+  squash-merged into one commit, titled with the PR title.
+- Push the branch and open a **draft** PR into `main` with `Closes #<n>`, filling in the PR
+  template. The description says **what changed and why**, and how to test it.
+- To bring in new `main` commits, merge `main` into your branch.
+- When a git hook fails, stop, fix the cause or ask; never skip it.
+- **No AI attribution.** Never add `Co-Authored-By` trailers for an AI, "Generated with …" lines,
+  or similar stamps to commits, PR titles or PR descriptions.
+
+### Who merges
+
+Sakib normally reviews and merges. When he is unavailable, the PR's author may squash-merge once CI
+`verify` is green and the PR is reviewed. **Agents never merge.**
+
+### Hard rules (agents)
+
+Never merge a PR (including through `gh api`), never approve one, never mark a PR ready for review,
+never push to `main`, never force-push (including `+refspec`), never rebase, never
+`git reset --hard`, never discard someone's local work (`git restore .`, `git checkout -- .`,
+`git clean -fd`, `git stash drop` or `clear`), never delete remote branches, never skip hooks
+(`--no-verify`, `-n`), and never read `.env*` files other than `.env.example`.
+
+Claude Code backs these with deny rules and a guard hook _(planned, from #1)_. They are a
+best-effort speed bump. The real enforcement is GitHub's ruleset on `main`: PR required, CI
+`verify` must pass, squash only, linear history, no force push, no deletion.
+
+## Security
+
+- This repository is **public**. Never commit secrets, tokens, real personal data or real client
+  data. The prototype needs no secrets; if a task seems to need one, stop and ask.
+- Never read, print or commit any env file other than `.env.example`.
+- Never run destructive commands (`rm -rf`, deleting branches, resetting history) without explicit
+  approval.
+
+## The rule that matters most
+
+**You can't merge what you can't explain.** Agents: write code a junior developer can follow, with
+names that say what things are, and explain the approach in the plan and the PR. Humans: if you
+can't explain a line in your PR, don't merge it.
