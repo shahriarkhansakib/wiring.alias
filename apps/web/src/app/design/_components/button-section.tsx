@@ -2,6 +2,7 @@ import { Plus } from 'lucide-react';
 import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/button';
 import { DesignSection } from './design-section';
+import { LoadingButtonDemo } from './loading-button-demo';
 
 const VARIANTS = ['primary', 'secondary', 'outline', 'ghost', 'destructive', 'link'] as const;
 const SIZES = ['sm', 'md', 'lg'] as const;
@@ -39,6 +40,7 @@ export async function ButtonSection() {
           <Plus aria-hidden="true" />
         </Button>
       </div>
+      <LoadingButtonDemo />
     </DesignSection>
   );
 }
