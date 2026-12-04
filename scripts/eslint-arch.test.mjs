@@ -27,6 +27,13 @@ describe('eslint-arch', () => {
       expect(await violations(DATA_FILE, code)).toEqual([]);
     });
 
+    it.each([
+      "export const load = () => import('@/mocks/briefs');",
+      "const { briefs } = require('../../mocks/briefs');",
+    ])('lets the data-access layer load mock data dynamically: %s', async (code) => {
+      expect(await violations(DATA_FILE, code)).toEqual([]);
+    });
+
     it('lets a component import from the data-access layer', async () => {
       expect(await violations(COMPONENT, "import { getBriefs } from '@/lib/data/briefs';")).toEqual(
         [],
@@ -59,6 +66,16 @@ describe('eslint-arch', () => {
       expect(await violations(COMPONENT, code)).toHaveLength(1);
     });
 
+    it('allows a dynamic import whose name only contains "mocks"', async () => {
+      const code = "export const load = () => import('@/lib/mockspace');";
+      expect(await violations(COMPONENT, code)).toEqual([]);
+    });
+
+    it('cannot check a dynamic import built from a template string (documented gap)', async () => {
+      const code = 'export const load = (name: string) => import(`@/mocks/${name}`);';
+      expect(await violations(COMPONENT, code)).toEqual([]);
+    });
+
     it('lets config files outside src use Node built-ins', async () => {
       const code = "import path from 'node:path';\nimport fs from 'node:fs';";
       expect(await violations('apps/web/playwright.config.ts', code)).toEqual([]);
@@ -76,6 +93,18 @@ describe('eslint-arch', () => {
       expect(messages).toHaveLength(1);
       expect(messages[0]).toContain(
         'Only the data-access layer (src/lib/data) may import mock data',
+      );
+    });
+
+    it.each([
+      "export const load = () => import('@/mocks/x');",
+      "const { x } = require('../mocks/x');",
+      "export const load = () => import('../../mocks/briefs');",
+    ])('blocks a component that loads mock data dynamically: %s', async (code) => {
+      const messages = await violations(COMPONENT, code);
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toBe(
+        'no-restricted-syntax: Only the data-access layer (src/lib/data) may import mock data. Call a function from @/lib/data instead.',
       );
     });
 

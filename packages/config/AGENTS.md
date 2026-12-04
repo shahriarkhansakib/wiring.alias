@@ -14,15 +14,19 @@ Shared configuration for the workspace (`@alias/config`). Read the root `AGENTS.
 
 ## How it works
 
-`eslint-arch.mjs` holds only `no-restricted-imports` rules (Biome does all other linting). Rules
-match the import text, not the resolved file:
+`eslint-arch.mjs` holds only `no-restricted-imports` rules, plus `no-restricted-syntax` for
+`import('…')` and `require('…')` of mock data (Biome does all other linting). Rules match the import
+text, not the resolved file:
 
 1. `packages/contracts/src` imports only `zod` and its own files (tests may import `vitest`).
 2. `apps/web` never imports server libraries (`pg`, `drizzle-orm`, `hono`, `better-auth`,
    `nodemailer`, `pino`, …); `apps/web/src` also never imports Node's `fs`, `child_process`, `net`,
    `http` and similar built-ins.
 3. In `apps/web/src`, only `src/lib/data` (and `src/mocks` itself) may import a path with a `mocks`
-   segment: `@/mocks/briefs`, `../mocks/x` and `../../mocks/briefs` all fail elsewhere.
+   segment: `@/mocks/briefs`, `../mocks/x` and `../../mocks/briefs` all fail elsewhere, in static
+   imports, `export … from`, `import('…')` and `require('…')`. A path built from a variable or a
+   template string (`` import(`@/mocks/${name}`) ``) cannot be checked statically; reviewers catch
+   those.
 
 Tests: `scripts/eslint-arch.test.mjs` (`pnpm test:scripts`) lints small source texts as if they sat
 at given paths and checks what passes and what fails.
