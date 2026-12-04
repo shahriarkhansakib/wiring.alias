@@ -13,7 +13,7 @@ export function DesignSection({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={`${id}-title`} className="flex flex-col gap-4">
+    <section id={id} aria-labelledby={`${id}-title`} className="flex scroll-mt-4 flex-col gap-4">
       <div className="flex flex-col gap-1">
         <h2 id={`${id}-title`} className="text-xl font-semibold tracking-tight">
           {title}
