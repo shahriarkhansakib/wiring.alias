@@ -50,9 +50,32 @@ describe('no hard-coded design values in pages and components', () => {
       const source = `<a href="#colours">Colours</a> <section id="design-input-default" />`;
       expect(findHardCodedValues(source, 'x.tsx')).toEqual([]);
     });
+
+    it('allows an in-page link whose id looks like hex, in every quoting style', () => {
+      const source = [
+        `<a href="#add">Add</a>`,
+        `<a href='#faded'>Faded</a>`,
+        'const link = <a href={`#bad`}>Bad</a>;',
+        `<Link href="#cafe" />`,
+      ].join('\n');
+      expect(findHardCodedValues(source, 'x.tsx')).toEqual([]);
+    });
   });
 
   describe('error cases', () => {
+    it('still catches a hex colour that only looks like an anchor', () => {
+      const source = [
+        `style={{ color: '#add' }}`,
+        `const fill = "#faded0";`,
+        `<a data-href="x" style={{ color: '#bad' }}>`,
+      ].join('\n');
+      expect(findHardCodedValues(source, 'x.tsx').map(({ literal }) => literal)).toEqual([
+        '#add',
+        '#faded0',
+        '#bad',
+      ]);
+    });
+
     it('catches every kind of colour literal and arbitrary colour, size or shadow utility', () => {
       const source = [
         `style={{ color: '#e8af48' }}`,

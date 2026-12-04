@@ -15,8 +15,13 @@
 
 export type HardCodedValue = { file: string; line: number; literal: string };
 
+/**
+ * `#` starts a hex colour unless it follows a word character or `&` (an id or an entity), or opens
+ * an in-page link: `href="#add"`, `href='#add'` or ``href={`#add`}``, where `add` is a heading id
+ * that happens to look like hex.
+ */
 const COLOUR_LITERAL =
-  /(?<![\w&])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix)\(/g;
+  /(?<![\w&])(?<!href=\{?["'`])#(?:[0-9a-fA-F]{8}|[0-9a-fA-F]{6}|[0-9a-fA-F]{3,4})(?![\w-])|\b(?:rgba?|hsla?|oklch|oklab|lab|lch|hwb|color|color-mix)\(/g;
 
 /**
  * A utility at the start of a class (after whitespace, a quote, a variant's `:` or the `!`
