@@ -1,0 +1,43 @@
+# AGENTS.md: packages/contracts
+
+Pure Zod v4 schemas and the TypeScript types inferred from them (`@alias/contracts`). Read the
+root `AGENTS.md` first.
+
+## What it does
+
+Defines the shape of every entity the prototype shows. Today there is one file:
+
+- `src/money.ts`: `BdtAmountSchema` (an amount in poisha: a whole, non-negative, safe integer;
+  1 BDT = 100 poisha), its type `BdtAmount`, and `formatBdt(amount)` for display.
+
+Planned: brief, budget plan, creative, campaign, message, client and the other entities, added by
+the issues that first need them. Everything is re-exported from `src/index.ts`.
+
+## How it works
+
+- `pnpm --filter @alias/contracts build` compiles `src/` to `dist/` with `tsc`
+  (`tsconfig.build.json`, which leaves out tests). Consumers import `@alias/contracts`, which
+  resolves to `dist/index.js`. Turborepo builds it before anything that depends on it.
+- `typecheck` (`tsconfig.json`) checks the source and the tests.
+- Tests sit next to the code (`src/money.test.ts`) and run with Vitest: `pnpm test:unit`.
+- Local imports use the `.js` suffix (`./money.js`), as Node's ES modules require.
+
+## Rules
+
+- No dependency other than `zod`; no I/O, framework imports or app logic. `pnpm lint:arch`
+  rejects any other import in `src/` (tests may import `vitest`).
+- Name the schema `<Name>Schema` and export its inferred type as `<Name>` right after it.
+- `.describe()` on every field whose meaning is not obvious.
+- Money is an integer in poisha, never a float.
+- A contract change updates every fixture, data function, screen and test that uses it, in the
+  same pull request.
+
+## Why
+
+Schemas first means the fixtures, the data layer and the screens all agree on one shape, checked
+at run time and at compile time, and the types can move into the main Alias app unchanged.
+
+`formatBdt` is hand-written rather than `Intl.NumberFormat` because `Intl`'s output depends on each
+runtime's locale data: Node 22 prints `BDT 1,250.00` for `en-BD`, and browsers can differ from
+Node, which would break server rendering and tests. The integer version always prints
+`৳1,250.00`, with Bangladeshi lakh and crore grouping for large amounts (`৳1,23,45,678.90`).

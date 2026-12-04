@@ -1,0 +1,9 @@
+packages:
+  - "apps/*"
+  - "packages/*"
+allowBuilds:
+  esbuild: true
+# Install only package versions published at least 1 day (1440 minutes) ago, so a broken or
+# malicious release is not pulled in on its first day. pnpm's own default today, written down here
+# so it is visible in review and does not change with a pnpm upgrade.
+minimumReleaseAge: 1440
