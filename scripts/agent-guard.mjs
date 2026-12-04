@@ -704,16 +704,21 @@ function analyzeGit(args, ctx) {
 // ---------------------------------------------------------------------------------------------
 
 const RESTORE_TREE =
-  '`git restore` of the whole tree (`.`, `:/`, `*`) is forbidden: it discards local work in every file; restore only single files you changed yourself';
+  '`git restore` of the whole tree (`.`, `..`, `:/`, `*`) is forbidden: it discards local work in every file; restore only single files you changed yourself';
 const CHECKOUT_FORCE = '`git checkout -f` / `--force` is forbidden: it discards local work';
 const CHECKOUT_TREE =
-  '`git checkout -- .` (the whole tree) is forbidden: it discards local work in every file';
+  '`git checkout -- .` / `..` (the whole tree) is forbidden: it discards local work in every file';
 const CLEAN =
   '`git clean -f` is forbidden: it deletes untracked files, which may be local work; ask the user';
 const STASH = '`git stash drop` / `clear` is forbidden: it deletes stashed local work';
 
-/** Pathspecs that cover the whole working tree: `.`, `./`, `./*`, `*`, `:/`, `:/*`, `:(top)`. */
-const WHOLE_TREE = /^(?:\.\/?\*?|\*|:\/[.*]?|:\(top\)[.*]?)$/;
+/**
+ * Pathspecs that can cover the whole working tree: only `.` and `..` segments, optionally ending in
+ * `/` or `/*` (`.`, `./`, `./*`, `..`, `../..`, `../../*`, `./..`; from a subfolder or with
+ * `git -C`, `..` reaches the top), plus `*`, `:/`, `:/*` and `:(top)`. A named file or folder
+ * (`../README.md`, `apps/`) does not match: restoring a named folder stays allowed on purpose.
+ */
+const WHOLE_TREE = /^(?:\.{1,2}(?:\/\.{1,2})*\/?\*?|\*|:\/[.*]?|:\(top\)[.*]?)$/;
 
 /**
  * Splits `rest` into option words and pathspecs (every non-option word, and every word after

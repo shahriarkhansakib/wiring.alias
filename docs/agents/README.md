@@ -98,10 +98,14 @@ isolation for shell commands) with the unsandboxed retry turned off.
   `/ready_for_review` with any method, approving reviews through the REST API or GraphQL,
   `HUSKY=0`, `git config` / `git -c` for `core.hooksPath`, `alias.*`, `pull.rebase`, push
   settings and `clean.requireForce`, and every spelling of the discard-local-work commands: whole-
-  tree pathspecs (`.`, `./`, `./*`, `*`, `:/`, `:(top)`, `--pathspec-from-file`), clustered or
-  abbreviated flags (`git clean -xdf`, `--forc`). Restoring or checking out a single named file
-  stays allowed, and so do `git restore --staged .` (it only unstages), `git clean -n` and
-  `git stash pop`.
+  tree pathspecs (`.`, `./`, `./*`, `*`, `:/`, `:(top)`, `--pathspec-from-file`, and `..` in any
+  combination such as `../..` or `../../*`, which reaches the top from a subfolder or with
+  `git -C`), clustered or abbreviated flags (`git clean -xdf`, `--forc`). Restoring or checking
+  out a single named file stays allowed (also through `..`, as in `git restore ../README.md`), and
+  so do `git restore --staged .` (it only unstages), `git clean -n` and `git stash pop`.
+  Restoring a named **folder** (`git restore apps/`) is also still allowed, on purpose: the rule
+  protects against whole-tree discards, not every folder restore. Tightening that is the repo
+  owner's call.
 - **Fail closed:** it blocks a git or gh command that cannot be parsed, or whose options or
   refspecs are only known at run time (`git push origin "$BRANCH"`, `$(...)`, brace expansion,
   `$'…'`, PowerShell `@splat` or `(expression)`). The one exception is the refspec

@@ -106,6 +106,11 @@ describe('happy paths', () => {
     it.each([
       'git restore --staged .',
       'git restore apps/web/src/app/page.tsx',
+      // a named file or folder, even one reached through `..`, is not the whole tree
+      'git restore ../README.md',
+      'git -C apps/web restore ../../README.md',
+      'git restore apps/',
+      'git checkout -- ../package.json',
       'git restore -- apps/web/src/app/page.tsx',
       'git checkout main',
       'git checkout -b feat/3-x',
@@ -314,6 +319,14 @@ describe('edge cases', () => {
     // whole-tree pathspecs in other spellings, and other flag orders
     'git restore ./',
     'git restore :/',
+    'git restore ..',
+    'git restore ../',
+    'git restore ../..',
+    'git restore ../../*',
+    'git restore ./..',
+    'git checkout -- ../..',
+    'git -C apps/web restore ..',
+    'git -C apps/web checkout ..',
     'git restore "*"',
     'git restore --worktree --staged .',
     'git restore -SW .',
@@ -465,6 +478,15 @@ describe('error cases', () => {
     expect(result.allowed).toBe(false);
     expect(result.reason).toContain('only known at run time');
   });
+
+  it.each(['git restore ..', 'git checkout -- ../..', 'git -C apps/web restore ..'])(
+    'blocks a `..` pathspec that can reach the whole tree: %s',
+    (command) => {
+      const result = bash(command);
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain('whole tree');
+    },
+  );
 
   it('runHook exits 2 and explains why for a discard-local-work command', () => {
     const result = runHook(payload('git clean -fd'), { currentBranch: () => 'feat/1-x' });
