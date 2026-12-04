@@ -5,13 +5,15 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 
 ## What it does
 
-Today: one placeholder page at `/` ("Alias prototype") and Next's default 404 page. No styling
-system yet, just a few lines of plain CSS in `src/app/globals.css`.
+Today: a placeholder page at `/` ("Alias prototype"), the internal style guide at `/design`
+(`noindex`, not linked from the product) and Next's default 404 page, all under a minimal header
+with the "Alias" wordmark and the Light / Dark / System theme toggle. The design system
+foundation is in place: tokens, light and dark themes, self-hosted fonts, next-intl and the first
+five components (see `docs/design-system.md`).
 
 Planned (later issues): the landing page, the client area (mobile-first) and the admin panel
-(desktop-first), in route groups under `src/app`; design-system components in `src/components`;
-the data-access layer in `src/lib/data`; typed fixtures in `src/mocks`; every string in
-`messages/en.json`; light and dark themes from the same tokens.
+(desktop-first), in route groups under `src/app`; more components (#4); the data-access layer in
+`src/lib/data`; typed fixtures in `src/mocks`.
 
 ## How it works
 
@@ -23,6 +25,19 @@ the data-access layer in `src/lib/data`; typed fixtures in `src/mocks`; every st
   imports plain JavaScript and needs no `transpilePackages`. While `pnpm dev` runs, a change in
   `packages/contracts` needs `pnpm --filter @alias/contracts build` (or a restart of `pnpm dev`).
 - `pnpm --filter @alias/web typecheck` runs `next typegen` (route types) and then `tsc`.
+- **Styling** ([ADR 0001](../../docs/adr/0001-styling-system.md)): Tailwind CSS v4 through
+  PostCSS (`postcss.config.mjs`, no `tailwind.config.*`). Token values live only in
+  `src/styles/tokens.css` (`:root` light, `.dark` dark); `src/app/globals.css` maps them into
+  Tailwind with `@theme inline` and holds the base styles, the one `:focus-visible` outline and the
+  reduced-motion rule. shadcn/ui components are in `src/components/ui` (`components.json`).
+- **Themes:** next-themes (`src/components/theme-provider.tsx`) puts `.dark` on `<html>`, follows
+  the system setting by default and sets the class before paint, so there is no flash.
+- **Fonts** (`src/app/fonts.ts`): Geist Sans and Mono from the `geist` package, and Noto Sans
+  Bengali (Bengali subset, from `@fontsource-variable/noto-sans-bengali`) for `৳`, all through
+  next/font, so nothing is downloaded from another host.
+- **Text:** next-intl without i18n routing: `src/i18n/request.ts` fixes the locale to `en` and
+  loads `messages/en.json`; `src/global.d.ts` types the keys, so a mistyped key fails
+  `pnpm typecheck`. Server components use `getTranslations`, client components `useTranslations`.
 
 ## Rules
 
@@ -34,12 +49,21 @@ the data-access layer in `src/lib/data`; typed fixtures in `src/mocks`; every st
 - Server Components by default; `'use client'` only where interaction needs it.
 - Every interactive element is keyboard-reachable, has an accessible name and a visible focus
   state. Layouts leave room for longer text (Bangla later).
-- Until next-intl and the design tokens exist, do not add a translation library, a CSS framework or
-  hard-coded design values of your own.
+- Every user-facing string comes from `messages/en.json`. No hard-coded colours, font sizes,
+  shadows or strings in pages and components; use the tokens (`docs/design-system.md`).
+  `test/hard-coded-values.test.ts` enforces the design-value part.
 
 ## Tests
 
-Playwright smoke tests live in `e2e/` (`smoke.spec.ts`), in happy / edge / error sections.
+Vitest unit tests live in `test/` (outside `src/`, because they read files and `src/` may not use
+`fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of every
+token pair in both themes; `hard-coded-values.test.ts` rejects design values written into
+`src/app` and `src/components`.
+
+Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
+and 404), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard) and
+`design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
+console errors, external requests and axe WCAG 2.2 AA scans in both themes).
 `pnpm test:e2e` builds the app (through Turborepo) and runs them against `next start` on port 3100,
 so they do not clash with `pnpm dev` on 3000. Install the browser once with
 `pnpm --filter @alias/web exec playwright install chromium`.

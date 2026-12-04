@@ -80,7 +80,7 @@ the browser, and a **Reset demo** button restores it.
 | --------------- | ----------------------------------------------------------------------------------------------- |
 | Monorepo        | pnpm workspaces + Turborepo                                                                     |
 | App             | Next.js 16 (App Router), React 19, TypeScript (strict)                                          |
-| Styling         | Tailwind CSS v4 + shadcn/ui (decision recorded as an ADR in the design-system issue)            |
+| Styling         | Tailwind CSS v4 + shadcn/ui ([ADR 0001](docs/adr/0001-styling-system.md))                       |
 | Data shapes     | Zod v4 schemas in `packages/contracts`                                                          |
 | Text            | next-intl with English messages only (ready for Bangla later)                                   |
 | Format and lint | Biome                                                                                           |
@@ -94,17 +94,18 @@ Node.js ≥ 22.14 and pnpm (the version in `package.json` `packageManager`) are 
 ## Repository map
 
 ```
-apps/web/                 Next.js app (today a placeholder page; later landing, client area, admin)
+apps/web/                 Next.js app (today a placeholder page and /design; later landing, client, admin)
   src/app/                routes (planned: route groups for marketing, client and admin)
-  src/components/         (planned) design-system components (shadcn/ui) and shared UI
+  src/components/         design-system components (shadcn/ui) and shared UI
+  src/styles/tokens.css   design tokens for the light and dark themes
   src/lib/data/           (planned) data-access layer: the only code that touches mock data
   src/mocks/              (planned) typed fixtures (fictional businesses only)
-  messages/en.json        (planned) every user-facing string
+  messages/en.json        every user-facing string
   e2e/                    Playwright smoke tests
 packages/contracts/       Zod schemas and types (today: money in BDT; later brief, budget plan, …)
 packages/config/          shared TypeScript presets and architecture lint rules
 scripts/                  agent config sync, agent guard hook, dev:doctor (with tests)
-docs/                     ADRs, agent docs (planned: screen map)
+docs/                     ADRs, design system guide, agent docs (planned: screen map)
 .agents/                  AI agent rules and skills (source of truth)
 ```
 

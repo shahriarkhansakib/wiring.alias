@@ -18,9 +18,13 @@ paths:
 - Simulated AI (chat replies, "generating…", publishing, metrics) is scripted and deterministic,
   with one shared delay helper that tests can turn off. Show loading, empty, error and retry
   states anyway.
-- Planned, not there yet: next-intl with `messages/en.json` and the design-system tokens. Until
-  they exist, do not add a translation library or hard-coded colours, sizes or shadows of your
-  own. Leave room for longer text (Bangla later): no fixed widths sized to English labels.
+- **Text:** every user-facing string comes from `messages/en.json` through next-intl
+  (`getTranslations` in server components, `useTranslations` in client ones); keys are typed.
+  Leave room for longer text (Bangla later): no fixed widths sized to English labels.
+- **Design:** build from tokens and components only (`docs/design-system.md`). Token values live
+  only in `src/styles/tokens.css`; no colour literals or arbitrary `bg-[` / `text-[` / `shadow-[`
+  utilities in pages and components (`test/hard-coded-values.test.ts` enforces it). Both themes
+  must work; amber marks only the one main action, the selected item and the focus ring.
 - Accessibility: every interactive element is keyboard-reachable, has an accessible name and a
   visible focus state; text contrast meets WCAG 2.2 AA. The client area is mobile-first, the
   admin panel desktop-first.
