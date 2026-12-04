@@ -1,13 +1,81 @@
-/* Plain default CSS until the design-system issue adds tokens and components. */
-*,
-*::before,
-*::after {
-  box-sizing: border-box;
+@import "tailwindcss";
+@import "tw-animate-css";
+/* shadcn/ui's shared variants (data-open, data-disabled, …) used by the generated components. */
+@import "shadcn/tailwind.css";
+/* Every design value lives in the token file; this file only wires the tokens into Tailwind. */
+@import "../styles/tokens.css";
+
+/* `dark:` utilities apply inside <html class="dark">, which next-themes sets. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/* Map the theme variables to Tailwind utilities (`bg-card`, `text-muted-foreground`, …). `inline`
+   keeps the `var()` reference, so the utilities follow the theme class at runtime. */
+@theme inline {
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-popover: var(--popover);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-success: var(--success);
+  --color-success-foreground: var(--success-foreground);
+  --color-warning: var(--warning);
+  --color-warning-foreground: var(--warning-foreground);
+  --color-info: var(--info);
+  --color-info-foreground: var(--info-foreground);
+  --color-link: var(--link);
+  --color-ring: var(--ring);
+  --color-border: var(--border);
+  --color-input: var(--input);
+
+  --shadow-sm: var(--elevation-sm);
+  --shadow-md: var(--elevation-md);
+  --shadow-lg: var(--elevation-lg);
 }
 
-body {
-  margin: 0;
-  padding: 2rem 1rem;
-  font-family: system-ui, sans-serif;
-  line-height: 1.5;
+@layer base {
+  * {
+    @apply border-border;
+  }
+
+  html {
+    @apply bg-background font-sans text-foreground antialiased;
+    /* Stops iOS from enlarging text on rotation. */
+    text-size-adjust: 100%;
+  }
+
+  /* One focus style for everything: a solid ring-coloured outline (3:1 or more in both themes,
+     see test/contrast.test.ts). Outlines also survive Windows high-contrast mode. */
+  :focus-visible {
+    outline: 2px solid var(--color-ring);
+    outline-offset: 2px;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not(:disabled) {
+    cursor: pointer;
+  }
+}
+
+/* Calm motion: respect the operating system's "reduce motion" setting everywhere. Unlayered, so it
+   wins over Tailwind's layered utilities without !important. */
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms;
+    animation-iteration-count: 1;
+    transition-duration: 0.01ms;
+    scroll-behavior: auto;
+  }
 }

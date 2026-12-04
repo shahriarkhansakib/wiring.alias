@@ -59,17 +59,19 @@ the main repo, and do not try to keep the two in sync.
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 (App Router) app. Today: a placeholder page at `/`. Later: landing page, client area, admin panel. |
+| `apps/web` | Next.js 16 (App Router) app. Today: a placeholder page at `/` and the internal style guide at `/design`. Later: landing page, client area, admin panel. |
 | `apps/web/src/app` | Routes. _(planned)_ Route groups for the marketing site, the client area and the admin panel. |
-| `apps/web/src/components` | _(planned)_ Design-system components (shadcn/ui) and shared UI. |
+| `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`) and shared UI (theme toggle, header). |
+| `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
 | `apps/web/src/lib/data` | _(planned)_ The data-access layer: the **only** code that touches mock data. |
 | `apps/web/src/mocks` | _(planned)_ Typed fixtures. Fictional businesses only. |
-| `apps/web/messages/en.json` | _(planned)_ Every user-facing string. |
+| `apps/web/messages/en.json` | Every user-facing string (next-intl, typed keys). |
 | `apps/web/e2e` | Playwright smoke tests. |
 | `packages/contracts` | Zod v4 schemas and inferred types. Today: `money.ts` (BDT in poisha). Later: brief, budget plan, creative, campaign, message, client, … |
 | `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
 | `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
-| `docs/adr` | Architecture Decision Records (none yet). |
+| `docs/adr` | Architecture Decision Records (0001: styling system). |
+| `docs/design-system.md` | Design principles, tokens, accent rules, and how to add a token or a shadcn component. |
 | `docs/agents` | How each AI tool finds its instructions; the guardrails in detail. |
 | `docs/screen-map.md` | _(planned)_ Every screen, what is on it, and how users move between them. |
 | `.agents/` | Canonical agent rules and skills (source of truth). |
@@ -153,10 +155,11 @@ including failures.
 
 - **Design system first:** tokens (colour, type, spacing, radius, elevation), then components,
   then screens. Use the tokens; never hard-code colours, sizes or shadows in a screen.
-- **Styling:** Tailwind CSS v4 + shadcn/ui (recorded in an ADR by the design-system issue).
+- **Styling:** Tailwind CSS v4 + shadcn/ui ([ADR 0001](docs/adr/0001-styling-system.md)). Read
+  `docs/design-system.md` before building UI.
 - **Look and feel:** subtle and minimal: calm neutral surfaces, one warm accent colour, thin 1px
   borders, rounded cards, generous whitespace, small confident type. Reference:
-  https://syncit-media-player.vercel.app/. The palette is fixed in the design-system issue.
+  https://syncit-media-player.vercel.app/. The palette is in `apps/web/src/styles/tokens.css`.
 - **Themes:** the app has **both light and dark themes**, built from the same design tokens. A
   theme toggle switches them; the default follows the system setting.
 - **Layout:** the client area is mobile-first; the admin panel is desktop-first.

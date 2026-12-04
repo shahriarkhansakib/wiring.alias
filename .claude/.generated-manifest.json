@@ -12,6 +12,7 @@
     ".claude/skills/write-adr/SKILL.md",
     "CLAUDE.md",
     "apps/web/CLAUDE.md",
+    "apps/web/src/components/CLAUDE.md",
     "packages/config/CLAUDE.md",
     "packages/contracts/CLAUDE.md"
   ]

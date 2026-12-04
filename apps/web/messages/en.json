@@ -1,0 +1,93 @@
+{
+  "metadata": {
+    "title": "Alias prototype",
+    "description": "Clickable, frontend-only prototype of Alias, running on mock data"
+  },
+  "siteHeader": {
+    "wordmark": "Alias"
+  },
+  "themeToggle": {
+    "legend": "Theme",
+    "light": "Light",
+    "dark": "Dark",
+    "system": "System"
+  },
+  "home": {
+    "title": "Alias prototype",
+    "description": "A clickable prototype of the Alias marketing platform. Screens arrive issue by issue."
+  },
+  "design": {
+    "metaTitle": "Design system · Alias prototype",
+    "title": "Design system",
+    "intro": "The tokens and components every screen is built from, shown in the current theme. Switch the theme in the header to see both. This page is for developers and reviewers.",
+    "colours": {
+      "title": "Colour tokens",
+      "howToUse": "Use the semantic utility (bg-card, text-muted-foreground, border-input), never a colour value. Amber (primary) marks the one main action, the selected item and the focus ring. Values are defined only in src/styles/tokens.css."
+    },
+    "type": {
+      "title": "Type",
+      "howToUse": "Geist for text, Geist Mono for codes and links, Noto Sans Bengali for the taka sign. Use the text-* scale; body is 16px in the client area and 14px in the admin panel. Numbers in tables and money use tabular-nums.",
+      "sample": "Approve the budget plan",
+      "clientBody": "Client area body (text-base)",
+      "adminBody": "Admin panel body (text-sm)",
+      "money": "Money (formatBdt, tabular-nums)"
+    },
+    "shape": {
+      "title": "Radius and shadows",
+      "howToUse": "Controls use rounded-lg, cards rounded-xl, pills rounded-full. Shadows are for the light theme; the dark theme separates surfaces by lightness instead."
+    },
+    "buttons": {
+      "title": "Button",
+      "howToUse": "One primary button per view. Use secondary or outline for other actions, ghost in toolbars, destructive for actions that delete. Set loading while an action runs. Hover with the mouse and press Tab to see the hover and focus states.",
+      "variants": {
+        "primary": "Primary",
+        "secondary": "Secondary",
+        "outline": "Outline",
+        "ghost": "Ghost",
+        "destructive": "Delete",
+        "link": "Link"
+      },
+      "disabled": "Disabled",
+      "loading": "Saving",
+      "sizes": {
+        "sm": "Small",
+        "md": "Medium",
+        "lg": "Large"
+      },
+      "iconLabel": "Add item"
+    },
+    "inputs": {
+      "title": "Input and Label",
+      "howToUse": "Every input has a visible Label linked by htmlFor. Mark invalid input with aria-invalid and link the message with aria-describedby. Inputs are 16px on small screens so iOS does not zoom.",
+      "defaultLabel": "Email",
+      "placeholder": "name@example.com",
+      "filledLabel": "Business name",
+      "filledValue": "Padma Tea House",
+      "disabledLabel": "Business name (disabled)",
+      "invalidLabel": "Work email",
+      "invalidValue": "rahim@",
+      "invalidMessage": "Enter a full email address, like name@example.com."
+    },
+    "cards": {
+      "title": "Card",
+      "howToUse": "Group related content on a card surface. Header for the title and description, content for the body, footer for actions.",
+      "cardTitle": "Budget plan, version 2",
+      "cardDescription": "Waiting for your approval",
+      "cardContent": "Seven days of Meta ads for the Eid campaign, split across two ad sets.",
+      "secondaryAction": "Request changes",
+      "primaryAction": "Approve"
+    },
+    "badges": {
+      "title": "Badge",
+      "howToUse": "Short status labels. Warning is orange-red so it never looks like the amber accent.",
+      "variants": {
+        "neutral": "Draft",
+        "primary": "New",
+        "success": "Approved",
+        "warning": "Needs review",
+        "destructive": "Rejected",
+        "info": "In progress"
+      }
+    }
+  }
+}

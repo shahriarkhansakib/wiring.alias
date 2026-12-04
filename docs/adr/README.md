@@ -10,5 +10,4 @@ rewritten; a new ADR supersedes it.
 
 ## Decisions
 
-None yet. The first is expected with the design-system issue (styling: Tailwind CSS v4 and
-shadcn/ui).
+- [0001. Styling system: Tailwind CSS v4 + shadcn/ui](0001-styling-system.md)
