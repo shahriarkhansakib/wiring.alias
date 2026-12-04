@@ -1,23 +1,7 @@
-import fs from 'node:fs';
-import path from 'node:path';
 import { defineConfig, devices } from '@playwright/test';
-import dotenv from 'dotenv';
 
-const shellPort = process.env.PORT;
-const shellApiInternalUrl = process.env.API_INTERNAL_URL;
-
-const rootEnvPath = path.resolve(import.meta.dirname, '../../.env');
-if (fs.existsSync(rootEnvPath)) {
-  dotenv.config({ path: rootEnvPath, override: false });
-}
-
-const webPort = Number(shellPort ?? process.env.E2E_WEB_PORT ?? '3100');
-const apiInternalUrl = (
-  shellApiInternalUrl ??
-  process.env.E2E_API_INTERNAL_URL ??
-  'http://127.0.0.1:4100'
-).replace(/\/+$/, '');
-const apiPort = Number(new URL(apiInternalUrl).port || '4100');
+// Port 3100, not 3000, so the smoke tests can run while `pnpm dev` is open.
+const webPort = 3100;
 const webOrigin = `http://localhost:${webPort}`;
 
 export default defineConfig({
@@ -39,37 +23,14 @@ export default defineConfig({
       use: { ...devices['Desktop Chrome'] },
     },
   ],
-  webServer: [
-    {
-      command: 'node ../api/dist/server.js',
-      url: `${apiInternalUrl}/health`,
-      reuseExistingServer: false,
-      timeout: 30_000,
-      env: {
-        ...process.env,
-        NODE_ENV: 'development',
-        API_PORT: String(apiPort),
-        API_HOST: '127.0.0.1',
-        BETTER_AUTH_URL: webOrigin,
-        WEB_ORIGIN: webOrigin,
-        TRUSTED_ORIGINS: webOrigin,
-        AUTH_RATE_LIMIT_ENABLED: 'false',
-      },
-    },
-    {
-      // Run Next directly, not through `pnpm exec`: on Linux `pnpm exec` exits at once and leaves
-      // next-server orphaned in another process group, so Playwright cannot stop it at teardown
-      // and waits forever for its output pipes (the CI E2E hang).
-      command: `node node_modules/next/dist/bin/next start -p ${webPort}`,
-      url: webOrigin,
-      reuseExistingServer: false,
-      timeout: 60_000,
-      env: {
-        ...process.env,
-        NODE_ENV: 'production',
-        PORT: String(webPort),
-        API_INTERNAL_URL: apiInternalUrl,
-      },
-    },
-  ],
+  webServer: {
+    // Run Next directly, not through `pnpm exec`: on Linux `pnpm exec` exits at once and leaves
+    // next-server orphaned in another process group, so Playwright cannot stop it at teardown
+    // and waits forever for its output pipes (the CI E2E hang). Needs `pnpm build` first;
+    // `pnpm test:e2e` runs the build through Turborepo.
+    command: `node node_modules/next/dist/bin/next start -p ${webPort}`,
+    url: webOrigin,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  },
 });

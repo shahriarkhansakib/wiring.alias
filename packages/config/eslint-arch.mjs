@@ -1,89 +1,41 @@
 import tseslint from 'typescript-eslint';
 
 /**
- * Every module under apps/api/src/modules/. Add a new module here so the boundary rules below
- * cover it. `authn` is the foundation: it may import no other module.
+ * Architecture boundary rules, run by `pnpm lint:arch` (ESLint). This config holds ONLY
+ * `no-restricted-imports` rules; all general linting and formatting is Biome's job.
+ *
+ * 1. packages/contracts/src imports only `zod` and its own files (its tests may import vitest).
+ * 2. apps/web never imports server-only libraries; apps/web/src also never imports Node built-ins
+ *    that read files, start processes or open network connections (the prototype has no backend).
+ * 3. Only apps/web/src/lib/data (the data-access layer) may import the mock data in
+ *    apps/web/src/mocks. Fixture files in src/mocks may import each other.
+ *
+ * Rules match the import string, not the resolved file, so rule 3 catches the `@/mocks/…` alias
+ * and relative paths (`../mocks/…`, `../../mocks/…`) alike.
  */
-export const MODULES = ['authn', 'authz', 'platform-admin'];
 
-const escapeRegex = (value) => value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-/** Regex alternation group matching any of the given module names, e.g. `(?:authn|authz)`. */
-const anyOf = (names) => `(?:${names.map(escapeRegex).join('|')})`;
+/** Server-only packages: database drivers, ORMs, HTTP servers, auth servers, mail, logging. */
+const serverLibraryPattern = {
+  regex:
+    '^(?:@alias/api|pg|drizzle-orm|hono|@hono/[^/]+|better-auth|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
+  message:
+    'apps/web is a frontend-only prototype: it cannot import backend packages or server libraries.',
+};
 
-const MODULE_NAMES = anyOf(MODULES);
-const NON_AUTHN_MODULES = MODULES.filter((name) => name !== 'authn');
+/** Node built-ins that touch the file system, other processes or the network. */
+const nodeServerBuiltinPattern = {
+  regex: '^(?:node:)?(?:fs|fs/promises|child_process|net|http|https|http2|dgram|dns|tls)$',
+  message:
+    'apps/web/src runs in the browser too: no file system, processes or network. Read data through src/lib/data.',
+};
 
-const crossModuleInternalPatterns = [
-  {
-    regex: `^(?:\\.\\./){2,}${MODULE_NAMES}/(?:domain|application|infrastructure|http)(?:/|$)`,
-    message: 'Cross-module imports must go through the target module index.ts barrel.',
-  },
-];
+/** Any import path with a `mocks` segment: `@/mocks/briefs`, `../mocks/x`, `./mocks`. */
+const mocksPattern = {
+  regex: '(?:^|/)mocks(?:/|$)',
+  message:
+    'Only the data-access layer (src/lib/data) may import mock data. Call a function from @/lib/data instead.',
+};
 
-const authnForbiddenCrossModulePatterns = [
-  {
-    regex: `(?:^|/)${anyOf(NON_AUTHN_MODULES)}(?:/|$)`,
-    message: `modules/authn must never import ${NON_AUTHN_MODULES.map((name) => `modules/${name}`).join(' or ')}.`,
-  },
-];
-
-const domainForbiddenPatterns = [
-  {
-    regex: '^(?:hono|@hono|@scalar|drizzle-orm|pg|better-auth|@better-auth|nodemailer|pino)(?:/|$)',
-    message:
-      'Domain layer must remain pure and cannot import HTTP, ORM, DB drivers, auth SDKs, or transport.',
-  },
-  {
-    regex: '^(?:\\.\\./)+(?:application|infrastructure|http)(?:/|$)',
-    message: 'Domain layer cannot import application, infrastructure, or http layers.',
-  },
-  {
-    regex: '(?:^|/)shared/(?:http|email)(?:/|$)',
-    message: 'Domain layer cannot import shared HTTP or email adapters.',
-  },
-  {
-    regex: '(?:^|/)db(?:/|$)',
-    message: 'Domain layer cannot import database infrastructure.',
-  },
-  ...crossModuleInternalPatterns,
-];
-
-const applicationForbiddenPatterns = [
-  {
-    regex: '^(?:hono|@hono|@scalar|drizzle-orm|pg|better-auth|@better-auth|nodemailer|pino)(?:/|$)',
-    message: 'Application layer cannot import HTTP, ORM, DB drivers, auth SDKs, or transport.',
-  },
-  {
-    regex: '^(?:\\.\\./)+(?:infrastructure|http)(?:/|$)',
-    message: 'Application layer cannot import infrastructure or http layers.',
-  },
-  {
-    regex: '(?:^|/)shared/(?:http|email)(?:/|$)',
-    message: 'Application layer cannot import shared HTTP or email adapters.',
-  },
-  {
-    regex: '(?:^|/)db(?:/|$)',
-    message: 'Application layer cannot import database infrastructure.',
-  },
-  ...crossModuleInternalPatterns,
-];
-
-const schemaForbiddenPatterns = [
-  {
-    regex: `^(?:\\.\\./){2,}${MODULE_NAMES}/(?:domain|application|http)(?:/|$)`,
-    message:
-      'Drizzle schema files may only import another module infrastructure/schema.ts for SQL FK DDL.',
-  },
-  {
-    regex: `^(?:\\.\\./){2,}${MODULE_NAMES}/infrastructure/(?!schema(?:\\.js|\\.ts)?$)`,
-    message: 'Drizzle schema files may only import schema.ts from another module infrastructure.',
-  },
-];
-
-/**
- * Lean ESLint architectural boundary configuration.
- * Contains ONLY no-restricted-imports rules; all general linting/formatting is handled by Biome.
- */
 export default [
   {
     ignores: [
@@ -94,7 +46,6 @@ export default [
       '**/coverage/**',
       '**/playwright-report/**',
       '**/test-results/**',
-      'apps/api/drizzle/**',
     ],
   },
   {
@@ -104,67 +55,14 @@ export default [
       parserOptions: {
         ecmaVersion: 'latest',
         sourceType: 'module',
+        ecmaFeatures: { jsx: true },
       },
     },
   },
   {
-    files: ['apps/web/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        {
-          paths: [
-            {
-              name: '@alias/api',
-              message: 'apps/web cannot import backend packages.',
-            },
-            {
-              name: 'drizzle-orm',
-              message: 'apps/web cannot import drizzle-orm.',
-            },
-            {
-              name: 'pg',
-              message: 'apps/web cannot import pg.',
-            },
-            {
-              name: 'better-auth',
-              message:
-                'apps/web cannot import server better-auth; use better-auth/react or better-auth/client/plugins.',
-            },
-            {
-              name: 'hono',
-              message: 'apps/web cannot import hono.',
-            },
-            {
-              name: 'nodemailer',
-              message: 'apps/web cannot import nodemailer.',
-            },
-            {
-              name: 'pino',
-              message: 'apps/web cannot import pino.',
-            },
-          ],
-          patterns: [
-            {
-              regex:
-                '^(?:@alias/api/|drizzle-orm/|pg/|hono/|@hono/|@better-auth/|@scalar/|nodemailer/|pino/)',
-              message: 'apps/web cannot import backend packages or server libraries.',
-            },
-            {
-              regex: '^better-auth/(?!react$|client/plugins$)',
-              message: 'apps/web may only import better-auth/react or better-auth/client/plugins.',
-            },
-            {
-              regex: 'apps/api',
-              message: 'apps/web cannot import files from apps/api.',
-            },
-          ],
-        },
-      ],
-    },
-  },
-  {
-    files: ['packages/contracts/**/*.{ts,tsx,js,mjs,cjs}'],
+    // Source files only: tests may import vitest, and the package's config files run in Node.
+    files: ['packages/contracts/src/**/*.{ts,tsx,js,mjs,cjs}'],
+    ignores: ['packages/contracts/src/**/*.test.ts'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -173,7 +71,7 @@ export default [
             {
               regex: '^(?!zod(?:/|$)|\\.{1,2}/).+',
               message:
-                'packages/contracts is pure Zod-only and cannot import frameworks, ORMs, or external libraries.',
+                'packages/contracts is pure Zod-only and cannot import frameworks or other libraries.',
             },
           ],
         },
@@ -181,74 +79,32 @@ export default [
     },
   },
   {
-    files: ['apps/api/src/modules/*/domain/**/*.ts'],
-    ignores: ['apps/api/src/modules/authn/**'],
+    files: ['apps/web/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    ignores: ['apps/web/src/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: domainForbiddenPatterns }],
+      'no-restricted-imports': ['error', { patterns: [serverLibraryPattern] }],
     },
   },
   {
-    files: ['apps/api/src/modules/*/application/**/*.ts'],
-    ignores: ['apps/api/src/modules/authn/**'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: applicationForbiddenPatterns }],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/*/{http,infrastructure}/**/*.ts'],
-    ignores: ['apps/api/src/modules/*/infrastructure/schema.ts', 'apps/api/src/modules/authn/**'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: crossModuleInternalPatterns }],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/*/infrastructure/schema.ts'],
-    ignores: ['apps/api/src/modules/authn/**'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: schemaForbiddenPatterns }],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/authn/domain/**/*.ts'],
+    files: ['apps/web/src/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    ignores: ['apps/web/src/lib/data/**', 'apps/web/src/mocks/**'],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [...domainForbiddenPatterns, ...authnForbiddenCrossModulePatterns] },
+        { patterns: [serverLibraryPattern, nodeServerBuiltinPattern, mocksPattern] },
       ],
     },
   },
   {
-    files: ['apps/api/src/modules/authn/application/**/*.ts'],
+    files: [
+      'apps/web/src/lib/data/**/*.{ts,tsx,js,jsx,mjs,cjs}',
+      'apps/web/src/mocks/**/*.{ts,tsx,js,jsx,mjs,cjs}',
+    ],
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [...applicationForbiddenPatterns, ...authnForbiddenCrossModulePatterns] },
+        { patterns: [serverLibraryPattern, nodeServerBuiltinPattern] },
       ],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/authn/{http,infrastructure}/**/*.ts'],
-    ignores: ['apps/api/src/modules/authn/infrastructure/schema.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [...crossModuleInternalPatterns, ...authnForbiddenCrossModulePatterns] },
-      ],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/authn/infrastructure/schema.ts'],
-    rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [...schemaForbiddenPatterns, ...authnForbiddenCrossModulePatterns] },
-      ],
-    },
-  },
-  {
-    files: ['apps/api/src/modules/authn/index.ts'],
-    rules: {
-      'no-restricted-imports': ['error', { patterns: authnForbiddenCrossModulePatterns }],
     },
   },
 ];

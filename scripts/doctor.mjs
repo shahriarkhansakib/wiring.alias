@@ -3,140 +3,98 @@
  * pnpm dev:doctor: checks that the local development environment is ready and prints one ✓/✗ line
  * per check, with a hint for each failure. Exits with code 1 if any check fails.
  *
- * Checks: .env exists, Postgres answers `SELECT 1`, Mailpit SMTP greets, the Mailpit web UI is
- * ready, and the web (3000) and API (API_PORT, default 4000) ports are free.
+ * Checks: Node satisfies `engines.node`, pnpm matches `packageManager`, dependencies are
+ * installed, the Husky git hooks are installed, and the web port (3000) is free.
  *
- * Values come from .env (parsed, never printed), overridden by the shell environment. Output
- * shows host:port only, never connection strings or secrets.
+ * Each check takes its inputs as arguments, so the tests (scripts/doctor.test.mjs) can run it
+ * without depending on this machine. `runChecks()` gathers the real inputs.
  */
+import { execFileSync } from 'node:child_process';
 import fs from 'node:fs';
-import { createRequire } from 'node:module';
 import net from 'node:net';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
-import { parseEnv } from 'node:util';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
-const START_SERVICES = 'Start the services with: docker compose up -d --wait';
+const WEB_PORT = 3000;
 
 const pass = (label) => ({ ok: true, label });
 const fail = (label, hint) => ({ ok: false, label, hint });
 
-/** Variables from <root>/.env (if any), overridden by `processEnv`. */
-export function loadDoctorEnv(root, processEnv = process.env) {
-  const file = path.join(root, '.env');
-  const fromFile = fs.existsSync(file) ? parseEnv(fs.readFileSync(file, 'utf8')) : {};
-  return { ...fromFile, ...processEnv };
+/** `"v22.14.0"` or `"22.14.0"` → `[22, 14, 0]`, or `null` if it is not a plain version. */
+function parseVersion(text) {
+  const match = /^v?(\d+)\.(\d+)\.(\d+)$/.exec(String(text ?? '').trim());
+  return match ? match.slice(1).map(Number) : null;
 }
 
-export function checkEnvFile(root) {
-  return fs.existsSync(path.join(root, '.env'))
-    ? pass('.env found')
-    : fail('.env is missing', 'Copy .env.example to .env in the repository root and fill it in.');
+/** Negative if a < b, 0 if equal, positive if a > b. */
+function compareVersions(a, b) {
+  for (let i = 0; i < 3; i++) {
+    if (a[i] !== b[i]) return a[i] - b[i];
+  }
+  return 0;
 }
 
-function hostPort(urlString, defaultPort) {
-  const url = new URL(urlString);
-  return { host: url.hostname, port: Number(url.port || defaultPort) };
-}
-
-export async function checkPostgres(databaseUrl, { root = ROOT, timeoutMs = 3000 } = {}) {
-  if (!databaseUrl) {
+/** Checks `nodeVersion` (e.g. `process.version`) against an `engines.node` range `>=X.Y.Z`. */
+export function checkNodeVersion(nodeVersion, enginesRange) {
+  const minimum = /^>=\s*(\d+\.\d+\.\d+)$/.exec(String(enginesRange ?? '').trim())?.[1];
+  if (!minimum) {
     return fail(
-      'Postgres: DATABASE_URL is not set',
-      'Set DATABASE_URL in .env (see .env.example).',
+      `Node: cannot read engines.node ${JSON.stringify(enginesRange ?? null)}`,
+      'engines.node in package.json must look like ">=22.14.0"; dev:doctor reads only that form.',
     );
   }
-  let target;
-  try {
-    const { host, port } = hostPort(databaseUrl, 5432);
-    target = `${host}:${port}`;
-  } catch {
-    return fail(
-      'Postgres: DATABASE_URL is not a valid URL',
-      'Use postgresql://user:password@host:port/db',
-    );
+  const actual = parseVersion(nodeVersion);
+  if (!actual) {
+    return fail(`Node: cannot read the version ${JSON.stringify(nodeVersion)}`, 'Run node -v.');
   }
-
-  let pg;
-  try {
-    pg = createRequire(path.join(root, 'apps/api/package.json'))('pg');
-  } catch {
-    return fail('Postgres: cannot load the pg driver', 'Run pnpm install first.');
-  }
-
-  const client = new pg.Client({
-    connectionString: databaseUrl,
-    connectionTimeoutMillis: timeoutMs,
-  });
-  try {
-    await client.connect();
-    await client.query('SELECT 1');
-    return pass(`Postgres reachable at ${target}`);
-  } catch (error) {
-    const code = error?.code ?? 'unknown error';
-    const hints = {
-      ECONNREFUSED: `Is Postgres running? ${START_SERVICES}`,
-      ETIMEDOUT: `Is Postgres running? ${START_SERVICES}`,
-      ENOTFOUND: 'Check the host name in DATABASE_URL.',
-      '28P01': 'Check the user name and password in DATABASE_URL against docker-compose.yml.',
-      '3D000': 'Check the database name in DATABASE_URL against POSTGRES_DB in docker-compose.yml.',
-    };
-    const reason = /timeout/i.test(error?.message ?? '') ? 'timed out' : code;
-    return fail(
-      `Postgres not reachable at ${target} (${reason})`,
-      hints[code] ?? hints[reason === 'timed out' ? 'ETIMEDOUT' : ''] ?? START_SERVICES,
-    );
-  } finally {
-    await client.end().catch(() => {});
-  }
+  return compareVersions(actual, parseVersion(minimum)) >= 0
+    ? pass(`Node ${actual.join('.')} (needs ${minimum} or newer)`)
+    : fail(
+        `Node ${actual.join('.')} is too old (needs ${minimum} or newer)`,
+        `Install Node.js ${minimum} or newer (the current LTS is fine), then open a new terminal.`,
+      );
 }
 
-/** Connects and waits for the SMTP greeting ("220 ..."). */
-export function checkSmtp(host, port, { timeoutMs = 3000 } = {}) {
-  const target = `${host}:${port}`;
-  const hint = `${START_SERVICES}. SMTP_PORT must match MAILPIT_SMTP_PORT, Mailpit's SMTP port on this machine (default 12025; check with: docker compose port mailpit 1025).`;
-  return new Promise((resolve) => {
-    const socket = net.connect({ host, port });
-    let settled = false;
-    const done = (result) => {
-      if (settled) return;
-      settled = true;
-      clearTimeout(timer);
-      socket.destroy();
-      resolve(result);
-    };
-    const timer = setTimeout(
-      () => done(fail(`Mailpit SMTP at ${target} sent no greeting`, hint)),
-      timeoutMs,
+/** Checks the running pnpm version against `packageManager` (`pnpm@12.6.0`, maybe `+sha…`). */
+export function checkPnpmVersion(pnpmVersion, packageManager) {
+  const expected = /^pnpm@(\d+\.\d+\.\d+)(?:\+.*)?$/.exec(String(packageManager ?? ''))?.[1];
+  if (!expected) {
+    return fail(
+      `pnpm: cannot read packageManager ${JSON.stringify(packageManager ?? null)}`,
+      'packageManager in package.json must look like "pnpm@12.6.0".',
     );
-    socket.once('data', (chunk) => {
-      const line = chunk.toString('utf8');
-      if (line.startsWith('220')) {
-        socket.write('QUIT\r\n');
-        done(pass(`Mailpit SMTP answering at ${target}`));
-      } else {
-        done(fail(`Something other than SMTP is listening at ${target}`, hint));
-      }
-    });
-    socket.once('error', (error) =>
-      done(fail(`Mailpit SMTP not reachable at ${target} (${error.code ?? error.message})`, hint)),
-    );
-  });
+  }
+  const hint = `Run: corepack enable   (or: npm install -g pnpm@${expected}), then open a new terminal.`;
+  if (!pnpmVersion) return fail('pnpm: not found', hint);
+  return pnpmVersion === expected
+    ? pass(`pnpm ${pnpmVersion}`)
+    : fail(`pnpm ${pnpmVersion} does not match packageManager (pnpm@${expected})`, hint);
 }
 
-export async function checkMailpitWeb(baseUrl, { timeoutMs = 3000 } = {}) {
-  const base = baseUrl.replace(/\/+$/, '');
-  const hint = `${START_SERVICES}. MAILPIT_API_URL must use MAILPIT_HTTP_PORT, the web UI port on this machine (default 18025; check with: docker compose port mailpit 8025).`;
-  try {
-    const response = await fetch(`${base}/readyz`, { signal: AbortSignal.timeout(timeoutMs) });
-    return response.ok
-      ? pass(`Mailpit web UI ready at ${base}`)
-      : fail(`Mailpit web UI at ${base} answered HTTP ${response.status}`, hint);
-  } catch (error) {
-    const code = error?.cause?.code ?? error?.name ?? 'error';
-    return fail(`Mailpit web UI not reachable at ${base} (${code})`, hint);
-  }
+/** The pnpm version from `npm_config_user_agent` ("pnpm/12.6.0 npm/? node/v22…"), if any. */
+export function pnpmVersionFromUserAgent(userAgent) {
+  return /(?:^|\s)pnpm\/(\d+\.\d+\.\d+)(?:\s|$)/.exec(String(userAgent ?? ''))?.[1] ?? null;
+}
+
+export function checkDependencies(root) {
+  // pnpm writes node_modules/.modules.yaml at the end of every successful install.
+  return fs.existsSync(path.join(root, 'node_modules', '.modules.yaml'))
+    ? pass('Dependencies installed')
+    : fail('Dependencies are not installed', 'Run: pnpm install');
+}
+
+/** `hooksPath` is the output of `git config core.hooksPath` (Husky sets it to `.husky/_`). */
+export function checkHuskyHooks(hooksPath) {
+  const value = String(hooksPath ?? '')
+    .trim()
+    .replace(/\\/g, '/');
+  return value === '.husky/_'
+    ? pass('Git hooks installed (Husky)')
+    : fail(
+        value ? `Git hooks point to ${value}, not .husky/_` : 'Git hooks are not installed',
+        'Run: pnpm install   (its prepare script installs the Husky hooks)',
+      );
 }
 
 /** True if something accepts connections on localhost:port (IPv4 or IPv6). */
@@ -172,16 +130,32 @@ export async function checkPortFree(
   );
 }
 
-export async function runChecks({ root = ROOT, processEnv = process.env, timeoutMs } = {}) {
-  const env = loadDoctorEnv(root, processEnv);
-  const options = timeoutMs ? { timeoutMs } : {};
+/** Runs a command and returns its trimmed output, or null if it fails. */
+function tryRun(command, args, cwd) {
+  try {
+    return execFileSync(command, args, {
+      cwd,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+      // On Windows, pnpm is a .cmd file, which only a shell can start.
+      shell: process.platform === 'win32',
+    }).trim();
+  } catch {
+    return null;
+  }
+}
+
+export async function runChecks({ root = ROOT, processEnv = process.env } = {}) {
+  const pkg = JSON.parse(fs.readFileSync(path.join(root, 'package.json'), 'utf8'));
+  const pnpmVersion =
+    pnpmVersionFromUserAgent(processEnv.npm_config_user_agent) ??
+    tryRun('pnpm', ['--version'], root);
   return [
-    checkEnvFile(root),
-    await checkPostgres(env.DATABASE_URL, { root, ...options }),
-    await checkSmtp(env.SMTP_HOST || '127.0.0.1', Number(env.SMTP_PORT || 12025), options),
-    await checkMailpitWeb(env.MAILPIT_API_URL || 'http://127.0.0.1:18025', options),
-    await checkPortFree(Number(env.PORT || 3000), 'web'),
-    await checkPortFree(Number(env.API_PORT || 4000), 'API'),
+    checkNodeVersion(process.version, pkg.engines?.node),
+    checkPnpmVersion(pnpmVersion, pkg.packageManager),
+    checkDependencies(root),
+    checkHuskyHooks(tryRun('git', ['config', 'core.hooksPath'], root)),
+    await checkPortFree(WEB_PORT, 'web'),
   ];
 }
 

@@ -32,17 +32,17 @@ the two.
 
 ## MVP scope: build this, not more
 
-| In the MVP (we build it) | Later (not built; at most a disabled "Coming later" label) |
-| --- | --- |
-| Market: **Bangladesh** | Other countries (Europe), GDPR consent screens |
-| Language: **English** (all text in one messages file) | Bangla and other translations |
-| Ad platform: **Meta** (Facebook and Instagram) | Google, TikTok |
-| Deliverables: **images and posts** (image + copy) | Video and reels |
-| Chat channel: **the website** | Messenger and WhatsApp |
-| Currency: **BDT** | Other currencies |
-| Knowledge base starts **at the first chat** | Knowledge base built from ad interactions before the first chat |
-| Pricing shown on the landing page, **not enforced** | Plans, billing, entitlement gates |
-| **Simulated** AI (scripted chat, fake "generating…", fake publishing, fake metrics) | Real AI, real Meta API |
+| In the MVP (we build it)                                                            | Later (not built; at most a disabled "Coming later" label)      |
+| ----------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| Market: **Bangladesh**                                                              | Other countries (Europe), GDPR consent screens                  |
+| Language: **English** (all text in one messages file)                               | Bangla and other translations                                   |
+| Ad platform: **Meta** (Facebook and Instagram)                                      | Google, TikTok                                                  |
+| Deliverables: **images and posts** (image + copy)                                   | Video and reels                                                 |
+| Chat channel: **the website**                                                       | Messenger and WhatsApp                                          |
+| Currency: **BDT**                                                                   | Other currencies                                                |
+| Knowledge base starts **at the first chat**                                         | Knowledge base built from ad interactions before the first chat |
+| Pricing shown on the landing page, **not enforced**                                 | Plans, billing, entitlement gates                               |
+| **Simulated** AI (scripted chat, fake "generating…", fake publishing, fake metrics) | Real AI, real Meta API                                          |
 
 If a feature is not in the left column, do not build it. Ask first.
 
@@ -77,17 +77,17 @@ the browser, and a **Reset demo** button restores it.
 
 ## Tech stack
 
-| Area | Choice |
-| --- | --- |
-| Monorepo | pnpm workspaces + Turborepo |
-| App | Next.js 16 (App Router), React 19, TypeScript (strict) |
-| Styling | Tailwind CSS v4 + shadcn/ui (decision recorded as an ADR in the design-system issue) |
-| Data shapes | Zod v4 schemas in `packages/contracts` |
-| Text | next-intl with English messages only (ready for Bangla later) |
-| Format and lint | Biome |
-| Tests | Vitest (unit), Playwright (smoke tests of the journey) |
-| CI | GitHub Actions, one job called `verify` |
-| Hosting | Vercel, with a preview deployment for every pull request |
+| Area            | Choice                                                                               |
+| --------------- | ------------------------------------------------------------------------------------ |
+| Monorepo        | pnpm workspaces + Turborepo                                                          |
+| App             | Next.js 16 (App Router), React 19, TypeScript (strict)                               |
+| Styling         | Tailwind CSS v4 + shadcn/ui (decision recorded as an ADR in the design-system issue) |
+| Data shapes     | Zod v4 schemas in `packages/contracts`                                               |
+| Text            | next-intl with English messages only (ready for Bangla later)                        |
+| Format and lint | Biome                                                                                |
+| Tests           | Vitest (unit), Playwright (smoke tests of the journey)                               |
+| CI              | GitHub Actions, one job called `verify`                                              |
+| Hosting         | Vercel, with a preview deployment for every pull request                             |
 
 Node.js ≥ 22.14 and pnpm (the version in `package.json` `packageManager`) are required.
 
@@ -132,14 +132,14 @@ own words. Using AI to write code is fine; not understanding it is not.
 
 ## Team and ownership
 
-| Area | Owner |
-| --- | --- |
-| Foundation, design system, shared UI, the first thin slice | Sakib |
-| System 1: intake chat, operator inbox | Afridi |
-| System 2: creative studio | Anninda |
-| System 3: publishing, campaigns, insights | Linkon |
-| AG-4: budget planner and research | Munira Khondoker |
-| Landing page and knowledge base | Kazi Mohaiminul Islam |
+| Area                                                       | Owner                 |
+| ---------------------------------------------------------- | --------------------- |
+| Foundation, design system, shared UI, the first thin slice | Sakib                 |
+| System 1: intake chat, operator inbox                      | Afridi                |
+| System 2: creative studio                                  | Anninda               |
+| System 3: publishing, campaigns, insights                  | Linkon                |
+| AG-4: budget planner and research                          | Munira Khondoker      |
+| Landing page and knowledge base                            | Kazi Mohaiminul Islam |
 
 Owners keep their folders' `AGENTS.md` files up to date.
 

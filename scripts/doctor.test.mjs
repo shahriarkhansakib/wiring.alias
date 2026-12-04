@@ -1,40 +1,28 @@
-// Tests for scripts/doctor.mjs against real local sockets (fake SMTP and HTTP servers on random
-// ports). Uses Vitest globals (see scripts/vitest.config.mjs).
+// Tests for scripts/doctor.mjs. The version, dependency and hook checks get their inputs as
+// arguments; the port check runs against real local sockets on random ports. Uses Vitest globals
+// (see scripts/vitest.config.mjs).
 import fs from 'node:fs';
-import http from 'node:http';
 import net from 'node:net';
 import os from 'node:os';
 import path from 'node:path';
 import {
-  checkEnvFile,
-  checkMailpitWeb,
+  checkDependencies,
+  checkHuskyHooks,
+  checkNodeVersion,
+  checkPnpmVersion,
   checkPortFree,
-  checkPostgres,
-  checkSmtp,
   formatResult,
-  loadDoctorEnv,
+  pnpmVersionFromUserAgent,
 } from './doctor.mjs';
 
 const servers = [];
 let tmp;
 
 /** Starts a TCP server on a random localhost port and returns the port. */
-async function tcpServer(onConnection) {
+async function tcpServer() {
   const server = net.createServer((socket) => {
-    // Drain what the client sends, so the socket ends and server.close() can finish.
     socket.resume();
     socket.on('error', () => {});
-    onConnection(socket);
-  });
-  servers.push(server);
-  await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
-  return server.address().port;
-}
-
-async function httpServer(status) {
-  const server = http.createServer((req, res) => {
-    res.statusCode = req.url === '/readyz' ? status : 404;
-    res.end();
   });
   servers.push(server);
   await new Promise((resolve) => server.listen(0, '127.0.0.1', resolve));
@@ -43,15 +31,17 @@ async function httpServer(status) {
 
 /** A port that nothing listens on (bound once, then released). */
 async function freePort() {
-  const port = await tcpServer(() => {});
+  const port = await tcpServer();
   await new Promise((resolve) => servers.pop().close(resolve));
   return port;
 }
 
-function tempRoot(files = {}) {
+/** A temporary folder, optionally with node_modules/.modules.yaml in it. */
+function tempRoot({ installed }) {
   tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'doctor-'));
-  for (const [name, content] of Object.entries(files)) {
-    fs.writeFileSync(path.join(tmp, name), content);
+  if (installed) {
+    fs.mkdirSync(path.join(tmp, 'node_modules'));
+    fs.writeFileSync(path.join(tmp, 'node_modules', '.modules.yaml'), 'layoutVersion: 5\n');
   }
   return tmp;
 }
@@ -64,27 +54,28 @@ afterEach(async () => {
 
 describe('doctor', () => {
   describe('happy paths', () => {
-    it('finds .env', () => {
-      expect(checkEnvFile(tempRoot({ '.env': 'A=1\n' }))).toEqual({
+    it('accepts a Node version newer than engines.node', () => {
+      expect(checkNodeVersion('v22.23.3', '>=22.14.0')).toEqual({
         ok: true,
-        label: '.env found',
+        label: 'Node 22.23.3 (needs 22.14.0 or newer)',
       });
     });
 
-    it('accepts an SMTP server that greets with 220', async () => {
-      const port = await tcpServer((socket) => socket.write('220 mailpit ESMTP\r\n'));
-      expect(await checkSmtp('127.0.0.1', port)).toEqual({
+    it('accepts the pnpm version in packageManager', () => {
+      expect(checkPnpmVersion('12.6.0', 'pnpm@12.6.0')).toEqual({ ok: true, label: 'pnpm 12.6.0' });
+    });
+
+    it('finds installed dependencies', () => {
+      expect(checkDependencies(tempRoot({ installed: true }))).toEqual({
         ok: true,
-        label: `Mailpit SMTP answering at 127.0.0.1:${port}`,
+        label: 'Dependencies installed',
       });
     });
 
-    it('accepts a ready Mailpit web UI', async () => {
-      const port = await httpServer(200);
-      const result = await checkMailpitWeb(`http://127.0.0.1:${port}/`);
-      expect(result).toEqual({
+    it('finds the Husky hooks', () => {
+      expect(checkHuskyHooks('.husky/_\n')).toEqual({
         ok: true,
-        label: `Mailpit web UI ready at http://127.0.0.1:${port}`,
+        label: 'Git hooks installed (Husky)',
       });
     });
 
@@ -105,91 +96,81 @@ describe('doctor', () => {
   });
 
   describe('edge cases', () => {
-    it('reads .env and lets the shell environment override it', () => {
-      const root = tempRoot({ '.env': 'SMTP_PORT=1025\nAPI_PORT=4000\n' });
-      expect(loadDoctorEnv(root, { API_PORT: '4100' })).toMatchObject({
-        SMTP_PORT: '1025',
-        API_PORT: '4100',
-      });
+    it('accepts exactly the minimum Node version, with or without a v prefix', () => {
+      expect(checkNodeVersion('v22.14.0', '>=22.14.0').ok).toBe(true);
+      expect(checkNodeVersion('22.14.0', '>= 22.14.0').ok).toBe(true);
     });
 
-    it('works without a .env file', () => {
-      expect(loadDoctorEnv(tempRoot(), { A: '1' })).toEqual({ A: '1' });
+    it('compares Node versions as numbers, not text', () => {
+      expect(checkNodeVersion('v100.0.0', '>=22.14.0').ok).toBe(true);
+      expect(checkNodeVersion('v22.9.0', '>=22.14.0').ok).toBe(false);
     });
 
-    it('fails an SMTP port that accepts connections but never greets', async () => {
-      const port = await tcpServer(() => {});
-      const result = await checkSmtp('127.0.0.1', port, { timeoutMs: 200 });
-      expect(result.ok).toBe(false);
-      expect(result.label).toBe(`Mailpit SMTP at 127.0.0.1:${port} sent no greeting`);
+    it('accepts a packageManager with a +sha suffix', () => {
+      expect(checkPnpmVersion('12.6.0', 'pnpm@12.6.0+sha512.abc').ok).toBe(true);
     });
 
-    it('fails a port that something already listens on, with a hint to find the process', async () => {
-      const port = await tcpServer(() => {});
-      const result = await checkPortFree(port, 'API', { platform: 'linux' });
-      expect(result).toEqual({
-        ok: false,
-        label: `Port ${port} (API) is in use`,
-        hint: `Is pnpm dev already running? Otherwise find the process with: lsof -nP -iTCP:${port} -sTCP:LISTEN`,
-      });
-      expect((await checkPortFree(port, 'API', { platform: 'win32' })).hint).toContain(
-        `netstat -ano | findstr :${port}`,
-      );
+    it('reads the pnpm version from the npm user agent', () => {
+      expect(pnpmVersionFromUserAgent('pnpm/12.6.0 npm/? node/v22.23.3 win32 x64')).toBe('12.6.0');
+      expect(pnpmVersionFromUserAgent('npm/10.9.0 node/v22.23.3 linux x64')).toBeNull();
+      expect(pnpmVersionFromUserAgent(undefined)).toBeNull();
+    });
+
+    it('accepts a hooks path written with Windows backslashes', () => {
+      expect(checkHuskyHooks('.husky\\_').ok).toBe(true);
     });
   });
 
   describe('error cases', () => {
-    it('reports a missing .env with a hint', () => {
-      expect(checkEnvFile(tempRoot())).toEqual({
+    it('fails a Node version older than engines.node, with an install hint', () => {
+      expect(checkNodeVersion('v20.11.1', '>=22.14.0')).toEqual({
         ok: false,
-        label: '.env is missing',
-        hint: 'Copy .env.example to .env in the repository root and fill it in.',
+        label: 'Node 20.11.1 is too old (needs 22.14.0 or newer)',
+        hint: 'Install Node.js 22.14.0 or newer (the current LTS is fine), then open a new terminal.',
       });
     });
 
-    it('reports a missing or invalid DATABASE_URL', async () => {
-      expect((await checkPostgres(undefined)).label).toBe('Postgres: DATABASE_URL is not set');
-      expect((await checkPostgres('not a url')).label).toBe(
-        'Postgres: DATABASE_URL is not a valid URL',
-      );
+    it('fails an engines.node range it cannot read instead of passing it', () => {
+      const result = checkNodeVersion('v22.23.3', '^22 || ^24');
+      expect(result.ok).toBe(false);
+      expect(result.label).toBe('Node: cannot read engines.node "^22 || ^24"');
     });
 
-    it('reports an unreachable Postgres with the start hint and without the password', async () => {
-      const port = await freePort();
-      const result = await checkPostgres(`postgresql://alias:secret-pw@127.0.0.1:${port}/alias`);
-      expect(result).toEqual({
+    it('fails the wrong pnpm version and a missing pnpm', () => {
+      const wrong = checkPnpmVersion('11.0.0', 'pnpm@12.6.0');
+      expect(wrong.ok).toBe(false);
+      expect(wrong.label).toBe('pnpm 11.0.0 does not match packageManager (pnpm@12.6.0)');
+      expect(wrong.hint).toContain('corepack enable');
+      expect(checkPnpmVersion(null, 'pnpm@12.6.0').label).toBe('pnpm: not found');
+    });
+
+    it('fails a packageManager that is not pnpm', () => {
+      expect(checkPnpmVersion('12.6.0', 'yarn@4.0.0').ok).toBe(false);
+    });
+
+    it('reports missing dependencies', () => {
+      expect(checkDependencies(tempRoot({ installed: false }))).toEqual({
         ok: false,
-        label: `Postgres not reachable at 127.0.0.1:${port} (ECONNREFUSED)`,
-        hint: 'Is Postgres running? Start the services with: docker compose up -d --wait',
+        label: 'Dependencies are not installed',
+        hint: 'Run: pnpm install',
       });
-      expect(JSON.stringify(result)).not.toContain('secret-pw');
     });
 
-    it('reports a refused SMTP connection', async () => {
-      const port = await freePort();
-      const result = await checkSmtp('127.0.0.1', port);
-      expect(result.ok).toBe(false);
-      expect(result.label).toBe(`Mailpit SMTP not reachable at 127.0.0.1:${port} (ECONNREFUSED)`);
-      expect(result.hint).toContain('docker compose up -d --wait');
+    it('reports missing or foreign git hooks', () => {
+      expect(checkHuskyHooks(null).label).toBe('Git hooks are not installed');
+      expect(checkHuskyHooks('').label).toBe('Git hooks are not installed');
+      expect(checkHuskyHooks('.githooks').label).toBe('Git hooks point to .githooks, not .husky/_');
     });
 
-    it('reports a non-SMTP service on the SMTP port', async () => {
-      const port = await tcpServer((socket) => socket.write('HTTP/1.1 400 Bad Request\r\n\r\n'));
-      expect((await checkSmtp('127.0.0.1', port)).label).toBe(
-        `Something other than SMTP is listening at 127.0.0.1:${port}`,
-      );
-    });
-
-    it('reports a Mailpit web UI that is not ready or not reachable', async () => {
-      const notReady = await httpServer(503);
-      expect((await checkMailpitWeb(`http://127.0.0.1:${notReady}`)).label).toBe(
-        `Mailpit web UI at http://127.0.0.1:${notReady} answered HTTP 503`,
-      );
-      const closed = await freePort();
-      const result = await checkMailpitWeb(`http://127.0.0.1:${closed}`);
-      expect(result.ok).toBe(false);
-      expect(result.label).toBe(
-        `Mailpit web UI not reachable at http://127.0.0.1:${closed} (ECONNREFUSED)`,
+    it('fails a port that something already listens on, with a hint to find the process', async () => {
+      const port = await tcpServer();
+      expect(await checkPortFree(port, 'web', { platform: 'linux' })).toEqual({
+        ok: false,
+        label: `Port ${port} (web) is in use`,
+        hint: `Is pnpm dev already running? Otherwise find the process with: lsof -nP -iTCP:${port} -sTCP:LISTEN`,
+      });
+      expect((await checkPortFree(port, 'web', { platform: 'win32' })).hint).toContain(
+        `netstat -ano | findstr :${port}`,
       );
     });
   });
