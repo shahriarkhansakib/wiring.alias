@@ -34,6 +34,13 @@ test.describe('happy paths', () => {
     }
   });
 
+  test('a server-rendered link can wear the Button styles', async ({ page }) => {
+    await openDesign(page);
+    const link = page.getByRole('link', { name: 'Back to Button' });
+    await expect(link).toBeVisible();
+    await expect(link).toHaveAttribute('href', '#buttons');
+  });
+
   test('Dialog opens from its trigger and closes with its close button', async ({ page }) => {
     await openDesign(page);
     await page.getByRole('button', { name: 'Approve brief' }).click();

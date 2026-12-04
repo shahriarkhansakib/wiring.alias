@@ -113,6 +113,18 @@ reuses. Every one is on `/design`.
 | `LoadingState`                           | `loading-state`         | Content is loading                                          | `role="status"` with a hidden "Loading…"                                                     |
 | `ErrorState`                             | `error-state`           | Loading or an action failed                                 | `role="alert"`; `onRetry` is a function, so the screen must be a client component            |
 
+### Button styles outside a Button
+
+To give another element the Button's look (most often a `<Link>`), use `buttonVariants`:
+
+- in a **server component**, import it from `@/components/ui/button-variants` (plain data and a pure
+  function, no `'use client'`): `<Link className={buttonVariants({ variant: 'outline' })}>`;
+- in a **client component** (and in shadcn-generated code such as `alert-dialog`), either path
+  works; `@/components/ui/button` re-exports it.
+
+`button.tsx` itself is a client component, so a server component importing `buttonVariants` from
+it would get a client reference instead of the function.
+
 ### Text in shared components
 
 Content (titles, messages, labels, names) arrives **as props, already translated** by the screen.

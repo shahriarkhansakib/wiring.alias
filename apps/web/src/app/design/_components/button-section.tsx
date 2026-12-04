@@ -1,6 +1,8 @@
 import { Plus } from 'lucide-react';
+import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { DesignSection } from './design-section';
 import { LoadingButtonDemo } from './loading-button-demo';
 
@@ -39,6 +41,13 @@ export async function ButtonSection() {
         <Button size="icon" variant="outline" aria-label={t('iconLabel')} loading>
           <Plus aria-hidden="true" />
         </Button>
+      </div>
+      {/* A server-rendered link styled as a button: buttonVariants comes from the server-safe module. */}
+      <div className="flex flex-wrap items-center gap-3">
+        <span className="text-xs text-muted-foreground">{t('linkAsButton.label')}</span>
+        <Link href="#buttons" className={buttonVariants({ variant: 'outline' })}>
+          {t('linkAsButton.link')}
+        </Link>
       </div>
       <LoadingButtonDemo />
     </DesignSection>

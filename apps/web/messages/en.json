@@ -58,6 +58,10 @@
         "label": "Loading button keeps focus",
         "button": "Save brief",
         "clicks": "Clicked {count, plural, one {# time} other {# times}}"
+      },
+      "linkAsButton": {
+        "label": "Link styled as a button (server-rendered)",
+        "link": "Back to Button"
       }
     },
     "inputs": {

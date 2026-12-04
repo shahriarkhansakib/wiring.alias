@@ -29,7 +29,9 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   props.
 - `Toaster` and `TooltipProvider` are mounted once in the root layout.
 - `Button` is a client component (its loading guard is a click handler); server components can
-  still render it without `onClick`.
+  still render it without `onClick`. Its classes (`buttonVariants`) live in the server-safe
+  `ui/button-variants.ts`; server components import them from there, client components from
+  either file.
 
 ## Rules
 
