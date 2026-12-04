@@ -4,6 +4,8 @@ import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
 import { SiteHeader } from '@/components/site-header';
 import { ThemeProvider } from '@/components/theme-provider';
+import { Toaster } from '@/components/ui/sonner';
+import { TooltipProvider } from '@/components/ui/tooltip';
 import { cn } from '@/lib/utils';
 import { geistMono, geistSans, notoSansBengali } from './fonts';
 import './globals.css';
@@ -30,8 +32,12 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
       <body className="min-h-dvh">
         <NextIntlClientProvider>
           <ThemeProvider>
-            <SiteHeader />
-            {children}
+            <TooltipProvider>
+              <SiteHeader />
+              {children}
+            </TooltipProvider>
+            {/* One toast region for the whole app; it follows the theme from ThemeProvider. */}
+            <Toaster />
           </ThemeProvider>
         </NextIntlClientProvider>
       </body>

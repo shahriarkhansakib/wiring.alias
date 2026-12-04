@@ -29,8 +29,7 @@
       "howToUse": "Geist for text, Geist Mono for codes and links, Noto Sans Bengali for the taka sign. Use the text-* scale; body is 16px in the client area and 14px in the admin panel. Numbers in tables and money use tabular-nums.",
       "sample": "Approve the budget plan",
       "clientBody": "Client area body (text-base)",
-      "adminBody": "Admin panel body (text-sm)",
-      "money": "Money (formatBdt, tabular-nums)"
+      "adminBody": "Admin panel body (text-sm)"
     },
     "shape": {
       "title": "Radius and shadows",
@@ -54,7 +53,12 @@
         "md": "Medium",
         "lg": "Large"
       },
-      "iconLabel": "Add item"
+      "iconLabel": "Add item",
+      "focusDemo": {
+        "label": "Loading button keeps focus",
+        "button": "Save brief",
+        "clicks": "Clicked {count, plural, one {# time} other {# times}}"
+      }
     },
     "inputs": {
       "title": "Input and Label",
@@ -88,6 +92,167 @@
         "destructive": "Rejected",
         "info": "In progress"
       }
+    },
+    "formControls": {
+      "title": "Form controls",
+      "howToUse": "Textarea for chat input and comments, Switch for on/off settings that apply at once, Select for picking one option from a short list. Each has a visible Label.",
+      "textareaLabel": "What should we change?",
+      "textareaPlaceholder": "Describe the change you want",
+      "textareaDisabledLabel": "Comment (disabled)",
+      "switchOff": "AI handles this chat",
+      "switchOn": "Notify me by email",
+      "switchDisabled": "Supervise live (disabled)",
+      "selectLabel": "Status",
+      "selectPlaceholder": "All statuses"
+    },
+    "navigation": {
+      "title": "Navigation",
+      "howToUse": "Tabs switch views of the same content; arrow keys move between tabs. DropdownMenu holds row actions and the account menu. Sheet is the mobile navigation in the client area.",
+      "tabs": {
+        "briefs": "Briefs",
+        "budgets": "Budget plans",
+        "creatives": "Creatives"
+      },
+      "tabContent": {
+        "briefs": "Three briefs waiting for review.",
+        "budgets": "One budget plan waiting for the client.",
+        "creatives": "No creatives yet."
+      },
+      "menuTrigger": "Row actions",
+      "menuLabel": "Brief",
+      "menuItems": {
+        "view": "View",
+        "duplicate": "Duplicate",
+        "archive": "Archive"
+      },
+      "sheetTrigger": "Open menu",
+      "sheetTitle": "Menu",
+      "sheetDescription": "Jump to a section of this page."
+    },
+    "overlays": {
+      "title": "Overlays and feedback",
+      "howToUse": "Dialog asks for confirmation before approving or requesting changes; it traps focus and Esc closes it. Tooltip is a hint for icon buttons, never the only label. Toasts confirm that something happened.",
+      "dialogTrigger": "Approve brief",
+      "dialogTitle": "Approve this brief?",
+      "dialogDescription": "Staff will be told and the budget plan can start. You can still request changes later.",
+      "dialogCancel": "Cancel",
+      "dialogConfirm": "Approve",
+      "tooltipTrigger": "Help",
+      "tooltipText": "Briefs need staff approval first",
+      "toastTrigger": "Show toast",
+      "toastMessage": "Brief approved"
+    },
+    "dataDisplay": {
+      "title": "Data display",
+      "howToUse": "Table for admin lists; it scrolls inside its own wrapper on small screens, and number columns are right-aligned with tabular-nums. Avatars show initials only. Skeleton is a loading placeholder; Separator splits content.",
+      "tableCaption": "Campaigns this month",
+      "columns": {
+        "client": "Client",
+        "campaign": "Campaign",
+        "status": "Status",
+        "budget": "Budget"
+      },
+      "rows": {
+        "padma": {
+          "client": "Padma Tea House",
+          "campaign": "Eid offer, Dhaka"
+        },
+        "jamuna": {
+          "client": "Jamuna Fabrics",
+          "campaign": "Winter collection launch"
+        },
+        "karnaphuli": {
+          "client": "Karnaphuli Bakers",
+          "campaign": "Weekend delivery promotion"
+        }
+      },
+      "people": {
+        "nusrat": "Nusrat Ahmed",
+        "afridi": "Afridi Hasan",
+        "tania": "Tania Rahman"
+      },
+      "before": "Above the separator",
+      "after": "Below the separator"
+    },
+    "chat": {
+      "title": "Chat",
+      "howToUse": "ChatBubble shows one message. My side sits at the end, the other side at the start: pass viewer=\"client\" in the client area and viewer=\"staff\" in the operator inbox. System events are a centred line. TypingIndicator shows while a reply is written.",
+      "clientView": "Client view",
+      "staffView": "Staff view",
+      "names": {
+        "client": "Nusrat Ahmed",
+        "ai": "Alias",
+        "staff": "Afridi Hasan"
+      },
+      "messages": {
+        "client": "Hi! I run a tea house in Dhanmondi and want more people to visit during Eid.",
+        "ai": "Happy to help. Roughly how much would you like to spend on ads each week?",
+        "system": "Afridi took over the conversation",
+        "staff": "Hi Nusrat, Afridi here. I have drafted a plan; have a look at this link:",
+        "longUrl": "https://example.com/campaigns/eid-sale/creatives/padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-padma-tea-house-eid-offer-final"
+      }
+    },
+    "status": {
+      "title": "Status and progress",
+      "howToUse": "ApprovalStatusBadge shows where an output is: staff approve first, then the client. Each status has text and an icon, never amber. Stepper shows the client's journey; the current step is marked for screen readers.",
+      "steps": {
+        "brief": "Brief",
+        "budget": "Budget plan",
+        "creatives": "Creatives",
+        "launch": "Launch"
+      },
+      "stepperFirst": "First step current",
+      "stepperMiddle": "Middle step current",
+      "stepperLast": "Last step current",
+      "stepperDone": "Every step complete"
+    },
+    "money": {
+      "title": "Money",
+      "howToUse": "Money takes a whole number of poisha (1 BDT = 100 poisha) and formats it with lakh and crore grouping. It inherits the text size around it.",
+      "large": "125000 poisha, text-2xl",
+      "zero": "0 poisha",
+      "crore": "1234567890 poisha, text-sm"
+    },
+    "states": {
+      "title": "Empty, loading and error states",
+      "howToUse": "Every list and detail screen has all three. The screen passes the translated title and message; the component's own words (Loading…, Try again) come from en.json.",
+      "emptyTitle": "No briefs yet",
+      "emptyDescription": "Start a chat and Alias will write your first brief.",
+      "emptyAction": "Start a chat",
+      "loadingLabel": "Loading briefs…",
+      "errorMessage": "We couldn't load your briefs.",
+      "retries": "Retried {count, plural, one {# time} other {# times}}"
     }
+  },
+  "approvalStatus": {
+    "draft": "Draft",
+    "staff_review": "Staff review",
+    "client_review": "Client review",
+    "changes_requested": "Changes requested",
+    "approved": "Approved"
+  },
+  "chatBubble": {
+    "ai": "AI"
+  },
+  "typingIndicator": {
+    "label": "Alias is typing…"
+  },
+  "stepper": {
+    "completed": "(completed)"
+  },
+  "loadingState": {
+    "label": "Loading…"
+  },
+  "errorState": {
+    "retry": "Try again"
+  },
+  "dialog": {
+    "close": "Close"
+  },
+  "sheet": {
+    "close": "Close"
+  },
+  "toaster": {
+    "label": "Notifications"
   }
 }
