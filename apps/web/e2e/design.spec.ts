@@ -26,6 +26,14 @@ test.describe('happy paths', () => {
       'Input and Label',
       'Card',
       'Badge',
+      'Form controls',
+      'Navigation',
+      'Overlays and feedback',
+      'Data display',
+      'Chat',
+      'Status and progress',
+      'Money',
+      'Empty, loading and error states',
     ]) {
       await expect(page.getByRole('heading', { level: 2, name: section })).toBeVisible();
     }
@@ -141,6 +149,32 @@ test.describe('error cases', () => {
         page,
       }) => {
         await openInTheme(page, path, theme);
+        const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+        const summary = results.violations.map(
+          ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
+        );
+        expect(summary).toEqual([]);
+      });
+    }
+  }
+
+  // Dialog and Sheet render in a portal and make the rest of the page inert, so scan them open.
+  for (const theme of THEMES) {
+    for (const overlay of [
+      { trigger: 'Approve brief', name: 'Approve this brief?' },
+      { trigger: 'Open menu', name: 'Menu' },
+    ]) {
+      test(`axe finds no WCAG 2.2 AA violations with "${overlay.name}" open in the ${theme} theme`, async ({
+        page,
+      }) => {
+        await openInTheme(page, '/design', theme);
+        await page.getByRole('button', { name: overlay.trigger }).click();
+        const dialog = page.getByRole('dialog', { name: overlay.name });
+        await expect(dialog).toBeVisible();
+        // Wait for the open animation to finish, so axe measures final colours.
+        await dialog.evaluate((element) =>
+          Promise.all(element.getAnimations().map((animation) => animation.finished)),
+        );
         const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
         const summary = results.violations.map(
           ({ id, nodes }) => `${id}: ${nodes.map((node) => node.target.join(' ')).join(', ')}`,
