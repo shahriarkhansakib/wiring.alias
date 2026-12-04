@@ -2,6 +2,9 @@ packages:
   - "apps/*"
   - "packages/*"
 allowBuilds:
+  # next-intl pulls these in with prebuilt binaries; their install scripts are not needed.
+  "@parcel/watcher": false
+  "@swc/core": false
   esbuild: true
 # Install only package versions published at least 1 day (1440 minutes) ago, so a broken or
 # malicious release is not pulled in on its first day. pnpm's own default today, written down here
