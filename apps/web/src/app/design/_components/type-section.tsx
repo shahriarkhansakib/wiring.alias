@@ -3,15 +3,16 @@ import { getTranslations } from 'next-intl/server';
 import { DesignSection } from './design-section';
 
 // Full class names (not built from strings) so Tailwind finds them when it scans the source.
+// Sizes are not repeated here (they live in tokens.css): 12px for text-xs up to 36px for text-4xl.
 const TYPE_SCALE = [
-  { name: 'text-xs', size: '12px', className: 'text-xs' },
-  { name: 'text-sm', size: '14px', className: 'text-sm' },
-  { name: 'text-base', size: '16px', className: 'text-base' },
-  { name: 'text-lg', size: '18px', className: 'text-lg' },
-  { name: 'text-xl', size: '20px', className: 'text-xl' },
-  { name: 'text-2xl', size: '24px', className: 'text-2xl' },
-  { name: 'text-3xl', size: '30px', className: 'text-3xl' },
-  { name: 'text-4xl', size: '36px', className: 'text-4xl' },
+  { name: 'text-xs', className: 'text-xs' },
+  { name: 'text-sm', className: 'text-sm' },
+  { name: 'text-base', className: 'text-base' },
+  { name: 'text-lg', className: 'text-lg' },
+  { name: 'text-xl', className: 'text-xl' },
+  { name: 'text-2xl', className: 'text-2xl' },
+  { name: 'text-3xl', className: 'text-3xl' },
+  { name: 'text-4xl', className: 'text-4xl' },
 ] as const;
 
 /** The money sample: 125000 poisha, formatted for display only. */
@@ -23,11 +24,9 @@ export async function TypeSection() {
   return (
     <DesignSection id="type" title={t('title')} howToUse={t('howToUse')}>
       <ul className="flex flex-col gap-3">
-        {TYPE_SCALE.map(({ name, size, className }) => (
+        {TYPE_SCALE.map(({ name, className }) => (
           <li key={name} className="flex flex-wrap items-baseline gap-x-4 gap-y-1">
-            <code className="w-32 shrink-0 font-mono text-xs text-muted-foreground">
-              {name} · {size}
-            </code>
+            <code className="w-32 shrink-0 font-mono text-xs text-muted-foreground">{name}</code>
             <span className={className}>{t('sample')}</span>
           </li>
         ))}

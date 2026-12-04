@@ -51,7 +51,8 @@ through tokens.
 - Harder: reviewing generated code. Every PR lists generated files separately, and edits to them
   are called out.
 - We must keep design values in `tokens.css` only. Tests enforce it: the contrast test checks
-  every text pair in both themes, and the hard-coded-values test rejects colour literals and
-  arbitrary colour, size or shadow utilities in `src/app` and `src/components`.
+  the text, focus-ring and input-outline pairs it lists, in both themes, and the
+  hard-coded-values test rejects colour literals and arbitrary colour, size or shadow utilities
+  in `src/app` and `src/components`.
 - Biome parses Tailwind's CSS directives through `css.parser.tailwindDirectives` in `biome.json`.
 - `docs/design-system.md` is the day-to-day guide; this ADR records why.

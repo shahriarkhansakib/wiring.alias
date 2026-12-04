@@ -14,6 +14,8 @@ export { GeistSans as geistSans } from 'geist/font/sans';
  * Bengali characters, so the browser downloads it only when such a character is on the page.
  * No metric-adjusted fallback: that fallback would have no unicode-range and catch Latin text.
  */
+// next/font/local needs a file path relative to this file; with pnpm, apps/web/node_modules holds
+// a link to the package. If this moves to another repo, point the path at that repo's copy.
 export const notoSansBengali = localFont({
   src: '../../node_modules/@fontsource-variable/noto-sans-bengali/files/noto-sans-bengali-bengali-wght-normal.woff2',
   variable: '--font-bengali-source',

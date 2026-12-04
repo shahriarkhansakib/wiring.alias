@@ -1,7 +1,6 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useTheme } from 'next-themes';
 import { useEffect, useState } from 'react';
 import { DesignSection } from './design-section';
 
@@ -35,21 +34,28 @@ const COLOUR_TOKENS = [
   'input',
 ] as const;
 
-/** Reads each token's value for the theme on screen, again whenever the theme changes. */
+/**
+ * Reads each token's value for the theme on screen. It reads again whenever the class on <html>
+ * changes, because next-themes applies `.dark` in its own effect, after this component's effects.
+ */
 function useTokenValues(): Record<string, string> {
-  const { resolvedTheme } = useTheme();
   const [values, setValues] = useState<Record<string, string>>({});
 
   useEffect(() => {
-    // resolvedTheme is read so the effect runs again after a theme change.
-    if (!resolvedTheme) return;
-    const styles = getComputedStyle(document.documentElement);
-    setValues(
-      Object.fromEntries(
-        COLOUR_TOKENS.map((name) => [name, styles.getPropertyValue(`--${name}`).trim()]),
-      ),
-    );
-  }, [resolvedTheme]);
+    const root = document.documentElement;
+    const read = () => {
+      const styles = getComputedStyle(root);
+      setValues(
+        Object.fromEntries(
+          COLOUR_TOKENS.map((name) => [name, styles.getPropertyValue(`--${name}`).trim()]),
+        ),
+      );
+    };
+    read();
+    const observer = new MutationObserver(read);
+    observer.observe(root, { attributes: true, attributeFilter: ['class'] });
+    return () => observer.disconnect();
+  }, []);
 
   return values;
 }
@@ -70,7 +76,10 @@ export function ColourSection() {
             />
             <span className="flex min-w-0 flex-col">
               <code className="font-mono text-sm">--{name}</code>
-              <span className="truncate font-mono text-xs text-muted-foreground">
+              <span
+                data-testid={`token-value-${name}`}
+                className="truncate font-mono text-xs text-muted-foreground"
+              >
                 {values[name] ?? ''}
               </span>
             </span>

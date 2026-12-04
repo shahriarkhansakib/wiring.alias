@@ -53,13 +53,24 @@ test.describe('edge cases', () => {
     await waitForThemeToggle(page, 'System');
     await chooseTheme(page, 'Dark');
 
-    // Read the class once, as soon as the HTML is parsed and before React hydrates: next-themes'
-    // inline script must already have applied the saved theme (no retrying assertion here).
-    await page.reload({ waitUntil: 'domcontentloaded' });
-    const darkBeforeHydration = await page.evaluate(() =>
-      document.documentElement.classList.contains('dark'),
+    // Record the class on <html> at the moment the parser inserts the header, which comes right
+    // after next-themes' inline script and long before React hydrates. If the class is there
+    // then, the first paint is already dark.
+    await page.addInitScript(() => {
+      const observer = new MutationObserver(() => {
+        if (document.querySelector('header')) {
+          (window as { darkWhenHeaderParsed?: boolean }).darkWhenHeaderParsed =
+            document.documentElement.classList.contains('dark');
+          observer.disconnect();
+        }
+      });
+      observer.observe(document, { childList: true, subtree: true });
+    });
+    await page.reload();
+    const darkWhenHeaderParsed = await page.evaluate(
+      () => (window as { darkWhenHeaderParsed?: boolean }).darkWhenHeaderParsed,
     );
-    expect(darkBeforeHydration).toBe(true);
+    expect(darkWhenHeaderParsed).toBe(true);
     await waitForThemeToggle(page, 'Dark');
   });
 
@@ -95,7 +106,7 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('a saved theme that is not light, dark or system falls back without errors', async ({
+  test('an unknown saved theme does not break the page, and the toggle still works', async ({
     page,
   }) => {
     const errors: string[] = [];

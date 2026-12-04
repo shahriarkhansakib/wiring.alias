@@ -60,7 +60,9 @@ Other scales:
 - **Radius:** controls `rounded-lg` (8px), cards `rounded-xl` (12px), pills `rounded-full`.
 - **Shadows:** `shadow-sm` / `md` / `lg` for the light theme; in dark they are nearly invisible
   and surfaces separate by lightness instead.
-- **Motion:** transitions default to 150ms with an ease-out curve; reduced motion turns them off.
+- **Motion:** `--duration-fast` (150ms, the default for every transition) and `--duration-normal`
+  (200ms, use `duration-(--duration-normal)`), with an ease-out curve; reduced motion turns them
+  off.
 - **Spacing:** Tailwind's default 4px scale, no custom spacing tokens.
 
 ## The accent: do and don't

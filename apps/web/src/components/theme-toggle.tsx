@@ -3,7 +3,7 @@
 import { Monitor, Moon, Sun } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { useSyncExternalStore } from 'react';
+import { useId, useSyncExternalStore } from 'react';
 
 const THEME_OPTIONS = [
   { value: 'light', Icon: Sun },
@@ -31,6 +31,8 @@ export function ThemeToggle() {
   // The saved theme is only known in the browser. Until then no option is checked, so the server
   // HTML and the first client render match (no hydration mismatch).
   const isMounted = useIsMounted();
+  // A unique group name, so a second toggle on the page (a mobile menu later) is its own group.
+  const groupName = useId();
 
   return (
     <fieldset className="inline-flex items-center gap-0.5 rounded-lg border border-input p-0.5">
@@ -38,11 +40,13 @@ export function ThemeToggle() {
       {THEME_OPTIONS.map(({ value, Icon }) => (
         <label
           key={value}
-          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md px-2 text-sm text-muted-foreground transition-colors hover:text-foreground has-checked:bg-accent has-checked:text-accent-foreground has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
+          // The checked option gets an `input`-coloured border (3:1 or more on the background,
+          // tested in contrast.test.ts), so the selection does not rely on a faint fill alone.
+          className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md border border-transparent px-2 text-sm text-muted-foreground transition-colors hover:text-foreground has-checked:border-input has-checked:bg-card has-checked:text-foreground has-checked:shadow-sm has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ring"
         >
           <input
             type="radio"
-            name="theme"
+            name={groupName}
             value={value}
             checked={isMounted && theme === value}
             onChange={() => setTheme(value)}

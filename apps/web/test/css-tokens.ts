@@ -50,7 +50,18 @@ export function colourToken(tokens: Map<string, string>, theme: ThemeName, name:
   return colour;
 }
 
-/** WCAG 2 contrast ratio between two tokens of one theme (1 to 21). */
+/** Like colourToken, but also rejects translucent colours, whose contrast depends on what is behind. */
+function opaqueColourToken(tokens: Map<string, string>, theme: ThemeName, name: string) {
+  const colour = colourToken(tokens, theme, name);
+  if ((colour.alpha ?? 1) < 1) {
+    throw new Error(
+      `Token "--${name}" in the ${theme} theme is translucent, so its contrast cannot be checked.`,
+    );
+  }
+  return colour;
+}
+
+/** WCAG 2 contrast ratio between two opaque tokens of one theme (1 to 21). */
 export function contrastRatio(
   tokens: Map<string, string>,
   theme: ThemeName,
@@ -58,7 +69,7 @@ export function contrastRatio(
   background: string,
 ): number {
   return wcagContrast(
-    colourToken(tokens, theme, foreground),
-    colourToken(tokens, theme, background),
+    opaqueColourToken(tokens, theme, foreground),
+    opaqueColourToken(tokens, theme, background),
   );
 }

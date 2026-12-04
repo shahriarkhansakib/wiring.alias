@@ -44,7 +44,10 @@
   --radius-2xl: 1rem;
   --radius-4xl: 2rem;
 
-  /* Motion: calm, short and ease-out. Reduced motion is handled in globals.css. */
+  /* Motion: calm, short and ease-out. Reduced motion is handled in globals.css. Transitions
+     default to 150ms; use `duration-(--duration-normal)` for the slower 200ms. */
+  --duration-fast: 150ms;
+  --duration-normal: 200ms;
   --ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   --default-transition-duration: 150ms;
   --default-transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);

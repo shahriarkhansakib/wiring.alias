@@ -56,14 +56,16 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
 ## Tests
 
 Vitest unit tests live in `test/` (outside `src/`, because they read files and `src/` may not use
-`fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of every
-token pair in both themes; `hard-coded-values.test.ts` rejects design values written into
+`fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of the
+text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
 `src/app` and `src/components`.
 
 Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
 and 404), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard) and
 `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
-console errors, external requests and axe WCAG 2.2 AA scans in both themes).
+console errors in the production build, external requests and axe WCAG 2.2 AA scans in both
+themes). React's development-only warnings don't show in a production build, so check the
+console under `pnpm dev` by hand when you change the theme setup.
 `pnpm test:e2e` builds the app (through Turborepo) and runs them against `next start` on port 3100,
 so they do not clash with `pnpm dev` on 3000. Install the browser once with
 `pnpm --filter @alias/web exec playwright install chromium`.

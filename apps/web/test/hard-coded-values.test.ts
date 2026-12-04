@@ -46,7 +46,7 @@ describe('no hard-coded design values in pages and components', () => {
       expect(findHardCodedValues(source, 'x.tsx')).toEqual([]);
     });
 
-    it('does not mistake an in-page link or an id for a hex colour', () => {
+    it('does not mistake a non-hex in-page link (#colours) or an id for a hex colour', () => {
       const source = `<a href="#colours">Colours</a> <section id="design-input-default" />`;
       expect(findHardCodedValues(source, 'x.tsx')).toEqual([]);
     });
@@ -59,6 +59,8 @@ describe('no hard-coded design values in pages and components', () => {
         `style={{ color: 'rgb(0 0 0)', background: 'hsl(0 0% 0%)' }}`,
         `const amber = 'oklch(0.8 0.14 75)';`,
         `className="bg-[var(--x)] border-[#fff] ring-[3px] shadow-[0_0_0_1px] from-[red] to-[blue]"`,
+        `className="bg-(--brand) text-(length:--big) !bg-[red] drop-shadow-[0_1px_red] outline-[3px]"`,
+        `const mixed = 'color-mix(in oklch, red, blue)';`,
       ].join('\n');
       expect(findHardCodedValues(source, 'x.tsx').map(({ literal }) => literal)).toEqual([
         '#e8af48',
@@ -72,6 +74,12 @@ describe('no hard-coded design values in pages and components', () => {
         'shadow-[0_0_0_1px]',
         'from-[red]',
         'to-[blue]',
+        'bg-(--brand)',
+        'text-(length:--big)',
+        'bg-[red]',
+        'drop-shadow-[0_1px_red]',
+        'outline-[3px]',
+        'color-mix(',
       ]);
     });
 

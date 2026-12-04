@@ -25,15 +25,20 @@ const TEXT_PAIRS: [string, string][] = [
   ['info-foreground', 'info'],
   ['link', 'background'],
   ['link', 'card'],
+  // Error messages (invalid input) use `text-destructive` on the page and on cards.
+  ['destructive', 'background'],
+  ['destructive', 'card'],
 ];
 
-/** Pairs that are not text: the focus ring and input outlines against the surfaces they sit on. */
+/**
+ * Pairs that are not text: the focus ring, and input outlines (also the selected theme option's
+ * border) against the surfaces they sit on.
+ */
 const NON_TEXT_PAIRS: [string, string][] = [
   ['ring', 'background'],
   ['ring', 'card'],
   ['input', 'background'],
   ['input', 'card'],
-  ['destructive', 'background'],
 ];
 
 describe('design token contrast (WCAG 2.2 AA)', () => {
@@ -97,6 +102,15 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
       const { dark } = readThemeTokens(':root {}\n.dark {\n  --ring: not-a-colour;\n}');
       expect(() => colourToken(dark, 'dark', 'ring')).toThrow(
         'Token "--ring" in the dark theme is not a colour: "not-a-colour".',
+      );
+    });
+
+    it('a translucent token fails, because its contrast depends on what is behind it', () => {
+      const { dark } = readThemeTokens(
+        ':root {}\n.dark {\n  --ring: oklch(0.8 0.14 75 / 50%);\n  --card: oklch(0.2 0 0);\n}',
+      );
+      expect(() => contrastRatio(dark, 'dark', 'ring', 'card')).toThrow(
+        'Token "--ring" in the dark theme is translucent, so its contrast cannot be checked.',
       );
     });
 

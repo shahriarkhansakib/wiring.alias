@@ -56,7 +56,10 @@ test.describe('edge cases', () => {
     await page.goto('/design');
     const money = page.getByTestId('money-sample');
     await expect(money).toHaveText('৳1,250.00');
-    await page.evaluate(() => document.fonts.ready);
+    // Load the Bengali face for the taka sign explicitly, so the check never races the font load.
+    await money.evaluate((element) =>
+      document.fonts.load(`600 24px ${getComputedStyle(element).fontFamily}`, '৳'),
+    );
 
     // Chromium's DevTools protocol reports the font files that actually drew the node's text.
     // Family names come from the font files, not from next/font's hashed CSS names.
@@ -77,12 +80,31 @@ test.describe('edge cases', () => {
     expect(families.filter((name) => !/^(Noto Sans Bengali|Geist)/.test(name))).toEqual([]);
     const noto = fonts.find(({ familyName }) => /^Noto Sans Bengali/.test(familyName));
     expect(noto?.glyphCount).toBe(1);
+    await cdp.detach();
+  });
+
+  test('the token values on /design follow a theme change made with the toggle', async ({
+    page,
+  }) => {
+    await openInTheme(page, '/design', 'light');
+    const background = page.getByTestId('token-value-background');
+    await expect(background).not.toHaveText('');
+    const lightValue = await background.textContent();
+
+    await page
+      .locator('label')
+      .filter({ has: page.getByRole('radio', { name: 'Dark' }) })
+      .click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
+    await expect(background).not.toHaveText(lightValue ?? '');
   });
 });
 
 test.describe('error cases', () => {
   for (const path of PAGES) {
-    test(`${path} logs no console errors or warnings, hydration included`, async ({ page }) => {
+    // Runs against the production build, which logs real errors (failed hydration included) but
+    // not React's development-only warnings; those were checked by hand under `pnpm dev`.
+    test(`${path} logs no console errors or warnings in the production build`, async ({ page }) => {
       const problems: string[] = [];
       page.on('console', (message) => {
         if (message.type() === 'error' || message.type() === 'warning') {
