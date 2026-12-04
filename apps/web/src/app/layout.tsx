@@ -1,16 +1,40 @@
 import type { Metadata } from 'next';
+import { NextIntlClientProvider } from 'next-intl';
+import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
+import { SiteHeader } from '@/components/site-header';
+import { ThemeProvider } from '@/components/theme-provider';
+import { cn } from '@/lib/utils';
+import { geistMono, geistSans, notoSansBengali } from './fonts';
 import './globals.css';
 
-export const metadata: Metadata = {
-  title: 'Alias prototype',
-  description: 'Clickable, frontend-only prototype of Alias, running on mock data',
-};
+export async function generateMetadata(): Promise<Metadata> {
+  const t = await getTranslations('metadata');
+  return {
+    title: t('title'),
+    description: t('description'),
+  };
+}
 
-export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+export default async function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
+  const locale = await getLocale();
+
   return (
-    <html lang="en">
-      <body>{children}</body>
+    // next-themes changes the class on <html> before React hydrates, so the attribute differs
+    // between server and client on purpose; suppressHydrationWarning covers this element only.
+    <html
+      lang={locale}
+      suppressHydrationWarning
+      className={cn(geistSans.variable, geistMono.variable, notoSansBengali.variable)}
+    >
+      <body className="min-h-dvh">
+        <NextIntlClientProvider>
+          <ThemeProvider>
+            <SiteHeader />
+            {children}
+          </ThemeProvider>
+        </NextIntlClientProvider>
+      </body>
     </html>
   );
 }
