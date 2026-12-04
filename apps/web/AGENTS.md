@@ -17,6 +17,11 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
 
 ## How it works
 
+- **Next.js docs:** Next 16 differs from what most AI tools were trained on. Before writing
+  Next.js code, read the matching guide in `node_modules/next/dist/docs/` (the docs for the
+  installed version, from this folder). `next.config.ts` turns off `next dev`'s own generated
+  blocks in this file (`agentRules: false`, `experimental.agentUpgrade: false`); this line
+  replaces them.
 - `src/app/layout.tsx` is the root layout (`<html lang="en">`); `src/app/page.tsx` is `/`.
 - Import app code through the `@/` alias (`@/lib/data/briefs` means `src/lib/data/briefs`), set in
   `tsconfig.json`.
