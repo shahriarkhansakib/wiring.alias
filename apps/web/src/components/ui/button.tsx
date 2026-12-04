@@ -12,7 +12,8 @@ import { cn } from '@/lib/utils';
 // `aria-disabled` looks and behaves like `disabled` (dimmed, no hover change, no pointer), so a
 // loading button can stay focusable.
 // A client component because the loading guard is a click handler. Server components can still
-// render <Button> (without onClick); call `buttonVariants` only from client components.
+// render <Button> (without onClick). `buttonVariants` is not exported: a server component calling
+// it from this client module would get a client reference, not the function.
 const buttonVariants = cva(
   "group/button inline-flex shrink-0 items-center justify-center gap-2 rounded-lg border border-transparent bg-clip-padding font-medium whitespace-nowrap transition-colors select-none active:not-aria-[haspopup]:not-aria-disabled:translate-y-px disabled:pointer-events-none disabled:opacity-50 aria-disabled:cursor-not-allowed aria-disabled:opacity-50 aria-invalid:border-destructive [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4",
   {
@@ -78,7 +79,14 @@ function Button({
         className={classes}
         // A link or other child cannot be `disabled`; announce it with aria-disabled instead.
         aria-disabled={disabled || undefined}
-        onClick={onClick}
+        onClick={(event: React.MouseEvent<HTMLButtonElement>) => {
+          // A disabled link must not navigate either, so it behaves as it looks.
+          if (disabled) {
+            event.preventDefault();
+            return;
+          }
+          onClick?.(event);
+        }}
         {...props}
       >
         {children}
@@ -111,4 +119,4 @@ function Button({
   );
 }
 
-export { Button, buttonVariants };
+export { Button };

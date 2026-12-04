@@ -78,5 +78,25 @@ describe('Money and ChatBubble rendered to HTML', () => {
       expect(error).not.toHaveBeenCalled();
       expect(warn).not.toHaveBeenCalled();
     });
+
+    it('ChatBubble shows no time for an ISO string without an offset (local time differs per runtime)', () => {
+      const html = render(
+        <ChatBubble author="client" authorName="Nusrat" sentAt="2026-03-14T09:05:00" text="Hi" />,
+      );
+      expect(html).toContain('Hi');
+      expect(html).not.toContain('<time');
+    });
+
+    it('ChatBubble accepts a +06:00 offset and shows the same Dhaka time as Z', () => {
+      const html = render(
+        <ChatBubble
+          author="client"
+          authorName="Nusrat"
+          sentAt="2026-03-14T15:05:00+06:00"
+          text="Hi"
+        />,
+      );
+      expect(html).toContain('>3:05');
+    });
   });
 });

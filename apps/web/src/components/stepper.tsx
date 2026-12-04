@@ -18,7 +18,9 @@ export function Stepper({ steps }: { steps: Step[] }) {
     <ol className="flex flex-col gap-3 sm:flex-row sm:gap-4">
       {steps.map(({ label, state }, index) => (
         <li
-          key={label}
+          // Steps never reorder, and two steps may share a label, so the position is the key.
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list of steps.
+          key={index}
           data-state={state}
           aria-current={state === 'current' ? 'step' : undefined}
           className="flex min-w-0 items-center gap-2 sm:flex-1"

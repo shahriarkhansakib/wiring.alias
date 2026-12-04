@@ -245,6 +245,17 @@ test.describe('error cases', () => {
     await expect(page.getByTestId('loading-button-clicks')).toHaveText('Clicked 0 times');
   });
 
+  test('a link in the Sheet closes it and leaves the page at the linked section', async ({
+    page,
+  }) => {
+    await openDesign(page);
+    await page.getByRole('button', { name: 'Open menu' }).click();
+    const sheet = page.getByRole('dialog', { name: 'Menu' });
+    await sheet.getByRole('link', { name: 'Chat' }).click();
+    await expect(sheet).toBeHidden();
+    await expect(page.getByRole('heading', { level: 2, name: 'Chat' })).toBeInViewport();
+  });
+
   test("ErrorState's retry button calls onRetry once per click", async ({ page }) => {
     await openDesign(page);
     const retries = page.getByTestId('retry-count');

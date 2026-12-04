@@ -172,7 +172,8 @@
         "tania": "Tania Rahman"
       },
       "before": "Above the separator",
-      "after": "Below the separator"
+      "after": "Below the separator",
+      "beside": "Beside it"
     },
     "chat": {
       "title": "Chat",

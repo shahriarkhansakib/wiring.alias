@@ -13,8 +13,8 @@ export function TypingIndicator() {
     <div role="status" className="inline-flex items-center gap-2 text-sm text-muted-foreground">
       <span aria-hidden="true" className="flex gap-1">
         <span className="size-1.5 rounded-full bg-muted-foreground motion-safe:animate-bounce" />
-        <span className="size-1.5 rounded-full bg-muted-foreground [animation-delay:150ms] motion-safe:animate-bounce" />
-        <span className="size-1.5 rounded-full bg-muted-foreground [animation-delay:300ms] motion-safe:animate-bounce" />
+        <span className="size-1.5 rounded-full bg-muted-foreground [animation-delay:var(--duration-fast)] motion-safe:animate-bounce" />
+        <span className="size-1.5 rounded-full bg-muted-foreground [animation-delay:calc(var(--duration-fast)*2)] motion-safe:animate-bounce" />
       </span>
       {t('label')}
     </div>

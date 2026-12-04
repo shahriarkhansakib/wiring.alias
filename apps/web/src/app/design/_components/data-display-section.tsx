@@ -38,7 +38,7 @@ export async function DataDisplaySection() {
 
   return (
     <DesignSection id="data-display" title={t('title')} howToUse={t('howToUse')}>
-      <Table>
+      <Table label={t('tableCaption')}>
         <TableCaption>{t('tableCaption')}</TableCaption>
         <TableHeader>
           <TableRow>
@@ -86,7 +86,7 @@ export async function DataDisplaySection() {
         <div className="flex h-5 items-center gap-3">
           <span>{t('after')}</span>
           <Separator orientation="vertical" />
-          <span>{t('columns.budget')}</span>
+          <span>{t('beside')}</span>
         </div>
       </div>
     </DesignSection>

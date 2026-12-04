@@ -89,29 +89,29 @@ Other scales:
 `components/` are the **Alias components**: hand-written, product-specific pieces every screen
 reuses. Every one is on `/design`.
 
-| Component                                | Where                   | Use it for                                                  | Accessibility                                                                               |
-| ---------------------------------------- | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
-| `Button`                                 | `ui/button`             | Actions; one `primary` per view                             | `loading` keeps focus (`aria-disabled`, `aria-busy`) and ignores clicks; a client component |
-| `Input`, `Label`, `Textarea`             | `ui/`                   | Text entry; Textarea for chat input and comments            | Always a `Label` with `htmlFor`; mark errors with `aria-invalid`                            |
-| `Switch`                                 | `ui/switch`             | On/off settings that apply at once (AI / human takeover)    | `role="switch"`; Space toggles; needs a `Label`                                             |
-| `Select`                                 | `ui/select`             | One option from a short list (admin filters)                | Arrow keys, type-ahead, Esc; label the trigger                                              |
-| `Tabs`                                   | `ui/tabs`               | Views of the same content                                   | Arrow keys move between tabs                                                                |
-| `DropdownMenu`                           | `ui/dropdown-menu`      | Row actions, account menu                                   | Arrow keys; Esc returns focus to the trigger                                                |
-| `Dialog`                                 | `ui/dialog`             | Confirm approve / request changes                           | Traps focus, Esc closes, focus returns; needs a `DialogTitle`                               |
-| `Sheet`                                  | `ui/sheet`              | Mobile navigation in the client area                        | As Dialog; needs a `SheetTitle`                                                             |
-| `Tooltip`                                | `ui/tooltip`            | Hints on icon buttons                                       | Opens on focus and hover; never the only label                                              |
-| `Toaster` / `toast()`                    | `ui/sonner`             | "Brief approved", "Published"                               | Mounted once in the root layout; polite live region; follows the theme                      |
-| `Table`                                  | `ui/table`              | Admin lists                                                 | Scrolls inside its focusable wrapper; number columns `text-right tabular-nums`              |
-| `Avatar`                                 | `ui/avatar`             | People                                                      | Initials only (no photos); `aria-hidden` when the name is next to it                        |
-| `Skeleton`, `Separator`, `Card`, `Badge` | `ui/`                   | Loading shapes, structure, surfaces, short labels           | Skeleton and Separator are decorative                                                       |
-| `ApprovalStatusBadge`                    | `approval-status-badge` | Status of a brief, budget plan or creatives                 | Text + icon for every status; never amber                                                   |
-| `ChatBubble`                             | `chat-bubble`           | One chat message; `viewer` picks whose side sits at the end | Plain text only; `<time>` in Dhaka time; AI and staff differ by icon and text               |
-| `TypingIndicator`                        | `typing-indicator`      | "Alias is typing…"                                          | `role="status"`; dots stop under reduced motion                                             |
-| `Stepper`                                | `stepper`               | The client's journey progress                               | `<ol>`; `aria-current="step"`; complete steps say so                                        |
-| `Money`                                  | `money`                 | Every amount of taka                                        | Integer poisha only; throws on anything else                                                |
-| `EmptyState`                             | `empty-state`           | Nothing to show yet                                         | Icon is decorative; the title and description carry the meaning                             |
-| `LoadingState`                           | `loading-state`         | Content is loading                                          | `role="status"` with a hidden "Loading…"                                                    |
-| `ErrorState`                             | `error-state`           | Loading or an action failed                                 | `role="alert"`; `onRetry` is a function, so the screen must be a client component           |
+| Component                                | Where                   | Use it for                                                  | Accessibility                                                                                |
+| ---------------------------------------- | ----------------------- | ----------------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `Button`                                 | `ui/button`             | Actions; one `primary` per view                             | `loading` keeps focus (`aria-disabled`, `aria-busy`) and ignores clicks; a client component  |
+| `Input`, `Label`, `Textarea`             | `ui/`                   | Text entry; Textarea for chat input and comments            | Always a `Label` with `htmlFor`; mark errors with `aria-invalid`                             |
+| `Switch`                                 | `ui/switch`             | On/off settings that apply at once (AI / human takeover)    | `role="switch"`; Space toggles; needs a `Label`                                              |
+| `Select`                                 | `ui/select`             | One option from a short list (admin filters)                | Arrow keys, type-ahead, Esc; label the trigger                                               |
+| `Tabs`                                   | `ui/tabs`               | Views of the same content                                   | Arrow keys move between tabs                                                                 |
+| `DropdownMenu`                           | `ui/dropdown-menu`      | Row actions, account menu                                   | Arrow keys; Esc returns focus to the trigger                                                 |
+| `Dialog`                                 | `ui/dialog`             | Confirm approve / request changes                           | Traps focus, Esc closes, focus returns; needs a `DialogTitle`                                |
+| `Sheet`                                  | `ui/sheet`              | Mobile navigation in the client area                        | As Dialog; needs a `SheetTitle`                                                              |
+| `Tooltip`                                | `ui/tooltip`            | Hints on icon buttons                                       | Opens on focus and hover; never the only label                                               |
+| `Toaster` / `toast()`                    | `ui/sonner`             | "Brief approved", "Published"                               | Mounted once in the root layout; polite live region; follows the theme                       |
+| `Table`                                  | `ui/table`              | Admin lists                                                 | Scrolls inside a focusable region named by `label`; number columns `text-right tabular-nums` |
+| `Avatar`                                 | `ui/avatar`             | People                                                      | Initials only (no photos); `aria-hidden` when the name is next to it                         |
+| `Skeleton`, `Separator`, `Card`, `Badge` | `ui/`                   | Loading shapes, structure, surfaces, short labels           | Skeleton and Separator are decorative                                                        |
+| `ApprovalStatusBadge`                    | `approval-status-badge` | Status of a brief, budget plan or creatives                 | Text + icon for every status; never amber                                                    |
+| `ChatBubble`                             | `chat-bubble`           | One chat message; `viewer` picks whose side sits at the end | Plain text only; `<time>` in Dhaka time; AI and staff differ by icon and text                |
+| `TypingIndicator`                        | `typing-indicator`      | "Alias is typing…"                                          | `role="status"`; dots stop under reduced motion                                              |
+| `Stepper`                                | `stepper`               | The client's journey progress                               | `<ol>`; `aria-current="step"`; complete steps say so                                         |
+| `Money`                                  | `money`                 | Every amount of taka                                        | Integer poisha only; throws on anything else                                                 |
+| `EmptyState`                             | `empty-state`           | Nothing to show yet                                         | Icon is decorative; the title and description carry the meaning                              |
+| `LoadingState`                           | `loading-state`         | Content is loading                                          | `role="status"` with a hidden "Loading…"                                                     |
+| `ErrorState`                             | `error-state`           | Loading or an action failed                                 | `role="alert"`; `onRetry` is a function, so the screen must be a client component            |
 
 ### Text in shared components
 
@@ -124,7 +124,9 @@ A component's own fixed words ("Try again", "Loading…", "Alias is typing…", 
 
 Format them with next-intl (`useFormatter().dateTime`), never `toLocaleString`. The time zone is
 fixed to `Asia/Dhaka` in `src/i18n/request.ts`, so the server and the browser print the same
-text and hydration never mismatches. Times arrive as ISO 8601 strings.
+text and hydration never mismatches. Times arrive as ISO 8601 strings **with an offset** (`Z` or
+`+06:00`); `ChatBubble` shows no time for a string without one, because each runtime would read it
+in its own local time.
 
 ## Add or change a token
 

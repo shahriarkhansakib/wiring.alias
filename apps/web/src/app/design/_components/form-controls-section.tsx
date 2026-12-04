@@ -1,3 +1,4 @@
+import { ApprovalStatusSchema } from '@alias/contracts';
 import { getTranslations } from 'next-intl/server';
 import { Label } from '@/components/ui/label';
 import {
@@ -10,14 +11,6 @@ import {
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { DesignSection } from './design-section';
-
-const STATUSES = [
-  'draft',
-  'staff_review',
-  'client_review',
-  'changes_requested',
-  'approved',
-] as const;
 
 /** Textarea, Switch and Select, each with its Label, in their normal and disabled states. */
 export async function FormControlsSection() {
@@ -57,7 +50,7 @@ export async function FormControlsSection() {
             <SelectValue placeholder={t('selectPlaceholder')} />
           </SelectTrigger>
           <SelectContent>
-            {STATUSES.map((value) => (
+            {ApprovalStatusSchema.options.map((value) => (
               <SelectItem key={value} value={value}>
                 {status(value)}
               </SelectItem>

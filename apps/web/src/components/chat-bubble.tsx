@@ -10,7 +10,11 @@ type ChatBubbleProps = {
   author: MessageAuthor;
   /** The author's display name, already translated where needed ("Nusrat Ahmed", "Alias"). */
   authorName: string;
-  /** When the message was sent, as an ISO 8601 string (the shape fixtures and storage use). */
+  /**
+   * When the message was sent: an ISO 8601 string **with an offset** (`2026-03-14T09:05:00Z` or
+   * `…+06:00`), the shape fixtures and storage use. A string without one would be read as each
+   * runtime's local time, so it is treated as invalid and no time is shown.
+   */
   sentAt: string;
   /** Plain text. Line breaks are kept; HTML is shown as text, never rendered. */
   text: string;
@@ -27,8 +31,15 @@ function isOwnSide(author: MessageAuthor, viewer: ChatViewer): boolean {
   return viewer === 'client' ? author === 'client' : author === 'ai' || author === 'staff';
 }
 
-/** Parses an ISO 8601 string. An invalid string gives `null`, so the bubble shows no time. */
+/** Ends in `Z` or a `±hh:mm` offset, so every runtime reads the same instant. */
+const HAS_OFFSET = /(?:Z|[+-]\d{2}:\d{2})$/;
+
+/**
+ * Parses an ISO 8601 string with an offset. Anything else gives `null`, so the bubble shows no
+ * time rather than a wrong one (or a server/browser mismatch).
+ */
 function parseSentAt(sentAt: string): Date | null {
+  if (!HAS_OFFSET.test(sentAt)) return null;
   const date = new Date(sentAt);
   return Number.isNaN(date.getTime()) ? null : date;
 }
@@ -62,7 +73,12 @@ export function ChatBubble({
         className="mx-auto max-w-prose px-4 text-center text-xs wrap-anywhere text-muted-foreground"
       >
         {text}
-        {time ? <> · {time}</> : null}
+        {time ? (
+          <>
+            <span aria-hidden="true"> · </span>
+            {time}
+          </>
+        ) : null}
       </p>
     );
   }
