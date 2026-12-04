@@ -1,24 +1,23 @@
 ---
 trigger: always_on
-description: "Secrets, environment files and destructive commands."
+description: "Public repo, secrets, real data and destructive commands."
 ---
 
 # Security
 
+- This repository is **public**. Never commit secrets, tokens, passwords, real personal data or
+  real client data. The prototype needs no secrets and has no env files; if a task seems to need
+  one, stop and ask.
 - Never read, print, copy or commit any env file other than `.env.example` (`.env`, `.env.local`,
-  `.env.development`, `.env.test`, `.env.staging`, `.env.production` and their `.local` forms) or
-  any other file holding secrets. Learn which variables exist from `.env.example`.
-- Never hard-code keys, tokens, passwords or connection strings in code, tests, fixtures or logs.
-  Read them from the environment through the existing config loader.
-- Never log personal data (emails, phone numbers, chat content) at `info` level or above.
-- Ask before running anything destructive or irreversible: `pnpm db:reset` (deletes the local
-  Docker volume; never add `--yes` without approval), `pnpm db:reset:schema`,
-  `docker compose down -v`, dropping tables,
-  `rm -rf`, deleting branches, or any command against a non-local database.
+  `.env.development`, `.env.test`, `.env.staging`, `.env.production` and their `.local` forms).
+- Mock data is fictional: invented Bangladeshi businesses, people and numbers. No real people's
+  photos, real brands' ads or logos.
+- No network calls: never call a real API, LLM or Meta endpoint, in code or in tests.
+- Ask before running anything destructive or irreversible: `rm -rf`, deleting branches, or
+  discarding someone's local work.
 - Follow the hard rules in the root `AGENTS.md` (Git): never merge, approve or mark a PR ready,
   never push to `main`, never force-push, rebase or `reset --hard`, never discard local work
-  (`git switch --discard-changes` / `-f`, `git branch -D` / `-f` / `-M` / `-C`), never delete
-  remote branches,
-  never skip hooks with `--no-verify`. Push only your issue branch, after the `pre-pr-check`
-  skill passes.
-- Never weaken authentication, authorization, rate limiting or 2FA to make a test pass.
+  (`git restore .`, `git checkout -- .` / `-f`, `git clean -f`, `git stash drop` / `clear`,
+  `git switch --discard-changes` / `-f`, `git branch -D` / `-f` / `-M` / `-C`), never delete
+  remote branches, never skip hooks with `--no-verify`. Push only your issue branch, after the
+  `pre-pr-check` skill passes.

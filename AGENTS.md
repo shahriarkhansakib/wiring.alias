@@ -3,13 +3,13 @@
 Instructions for every AI coding agent working in this repository (Claude Code, Antigravity,
 Cursor, Codex, Copilot, Gemini CLI and others). Humans: this is also the fastest onboarding read.
 
-This file is the **single source of truth** for agent instructions. Once issue #1 is merged,
-tool-specific files (`CLAUDE.md`, `.claude/`) are generated from it and from `.agents/` by
-`pnpm agents:sync`; never edit the generated files by hand.
+This file is the **single source of truth** for agent instructions. Tool-specific files
+(`CLAUDE.md`, `.claude/rules`, `.claude/skills`) are generated from it and from `.agents/` by
+`pnpm agents:sync`; never edit the generated files by hand. See `docs/agents/README.md` for how
+each tool finds these files.
 
-> **Bootstrap state.** Right now the repository holds only `README.md`, `AGENTS.md` and
-> `.gitignore`. Sections marked _(planned)_ describe what issue #1 and the issues after it create.
-> When an issue makes a planned item real, update this file in the same PR and remove the marker.
+> Items marked _(planned)_ do not exist yet; later issues create them. When an issue makes a
+> planned item real, update this file in the same PR and remove the marker.
 
 ## What this repository is
 
@@ -55,38 +55,44 @@ the main repo, and do not try to keep the two in sync.
 - **Pricing** is shown on the landing page with clearly marked placeholder tiers, and never
   enforced.
 
-## Repository map _(planned)_
+## Repository map
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 (App Router) app: landing page, client area, admin panel. |
-| `apps/web/src/app` | Routes, in route groups for the marketing site, the client area and the admin panel. |
-| `apps/web/src/components` | Design-system components (shadcn/ui) and shared UI. |
-| `apps/web/src/lib/data` | The data-access layer: the **only** code that touches mock data. |
-| `apps/web/src/mocks` | Typed fixtures. Fictional businesses only. |
-| `apps/web/messages/en.json` | Every user-facing string. |
-| `packages/contracts` | Zod v4 schemas and inferred types (brief, budget plan, creative, campaign, message, client, …). |
-| `packages/config` | Shared TypeScript presets and Turborepo config. |
-| `docs/adr` | Architecture Decision Records. |
-| `docs/screen-map.md` | Every screen, what is on it, and how users move between them. |
+| `apps/web` | Next.js 16 (App Router) app. Today: a placeholder page at `/`. Later: landing page, client area, admin panel. |
+| `apps/web/src/app` | Routes. _(planned)_ Route groups for the marketing site, the client area and the admin panel. |
+| `apps/web/src/components` | _(planned)_ Design-system components (shadcn/ui) and shared UI. |
+| `apps/web/src/lib/data` | _(planned)_ The data-access layer: the **only** code that touches mock data. |
+| `apps/web/src/mocks` | _(planned)_ Typed fixtures. Fictional businesses only. |
+| `apps/web/messages/en.json` | _(planned)_ Every user-facing string. |
+| `apps/web/e2e` | Playwright smoke tests. |
+| `packages/contracts` | Zod v4 schemas and inferred types. Today: `money.ts` (BDT in poisha). Later: brief, budget plan, creative, campaign, message, client, … |
+| `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
+| `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
+| `docs/adr` | Architecture Decision Records (none yet). |
+| `docs/agents` | How each AI tool finds its instructions; the guardrails in detail. |
+| `docs/screen-map.md` | _(planned)_ Every screen, what is on it, and how users move between them. |
 | `.agents/` | Canonical agent rules and skills (source of truth). |
 
 Package names use the `@alias/*` scope (`@alias/web`, `@alias/contracts`, `@alias/config`) so that
 code moved into the main repo keeps its imports.
 
-## Commands _(planned, from #1)_
+## Commands
 
 Use **pnpm** only (never npm or yarn). Node ≥ 22.14.
 
 ```sh
 pnpm install
+pnpm dev:doctor          # check Node, pnpm, installed dependencies, git hooks, free port 3000
 pnpm dev                 # web app on http://localhost:3000
 pnpm build
 pnpm check               # Biome format + lint
 pnpm format              # Biome format, writes files
+pnpm lint:arch           # architecture boundaries (ESLint): data layer, contracts, no server code
 pnpm typecheck
 pnpm test:unit           # Vitest
-pnpm test:e2e            # Playwright smoke tests
+pnpm test:e2e            # Playwright smoke tests (builds the app first)
+pnpm test:scripts        # tests for scripts/ (agent sync, guard hook, doctor, lint rules)
 pnpm agents:sync         # regenerate tool-specific agent files after editing .agents/ or AGENTS.md
 pnpm agents:check        # fail if generated agent files are out of date (CI runs this)
 ```
@@ -101,8 +107,8 @@ including failures.
 2. **Plan first, then stop.** Read the issue and **all of its comments**, read the code it touches
    and the nearest `AGENTS.md`, then post a plan as a comment on the issue: what you found, files
    to change, approach, tests (happy / edge / error), how you will verify, open questions with your
-   default answers. **Wait for approval** before editing. The `task` skill (from #1) runs this
-   loop.
+   default answers. **Wait for approval** before editing. The `task` skill (`/task <n>`) runs
+   this loop.
 3. **Read the nearest `AGENTS.md`.** Before editing files in a folder, read the `AGENTS.md` closest
    to it. It overrides this file for that area.
 4. **Keep docs true.** If a change alters what a folder does or how, update its `AGENTS.md` in the
@@ -126,6 +132,7 @@ including failures.
   example `getBriefs()`, `getBrief(id)`, `approveBrief(id, by)`. Functions are `async` and return
   contract types, so swapping one for a real API call later is a small, local change.
 - **Components and pages never import `src/mocks/` directly.** Only `src/lib/data/` does.
+  `pnpm lint:arch` enforces this, and that `packages/contracts` imports only `zod`.
 - Fixtures are validated against their schemas in tests.
 - Demo state lives in memory and is saved to `localStorage` by the data layer. Wrap storage access
   in `try/catch` and fall back to the fixtures. A **Reset demo** action restores the fixtures.
@@ -149,8 +156,9 @@ including failures.
 - **Styling:** Tailwind CSS v4 + shadcn/ui (recorded in an ADR by the design-system issue).
 - **Look and feel:** subtle and minimal: calm neutral surfaces, one warm accent colour, thin 1px
   borders, rounded cards, generous whitespace, small confident type. Reference:
-  https://syncit-media-player.vercel.app/. The palette and theme are fixed in the design-system
-  issue.
+  https://syncit-media-player.vercel.app/. The palette is fixed in the design-system issue.
+- **Themes:** the app has **both light and dark themes**, built from the same design tokens. A
+  theme toggle switches them; the default follows the system setting.
 - **Layout:** the client area is mobile-first; the admin panel is desktop-first.
 - **Text:** every user-facing string comes from `messages/en.json` through next-intl. No
   hard-coded strings in components. English only for now; leave room for longer text later.
@@ -158,7 +166,7 @@ including failures.
   visible focus state. Text contrast meets WCAG 2.2 AA.
 - Server Components by default; add `'use client'` only where interaction needs it.
 
-## Testing _(planned, from #1)_
+## Testing
 
 Every **new or changed** test suite has three clearly separated sections, in this order:
 **happy paths**, then **edge cases**, then **error cases**:
@@ -173,7 +181,9 @@ What to test:
   missing records, invalid transitions (approving something already approved) and invalid input.
 - **The journey** (Playwright): smoke tests that the main path through the app still works. Keep
   them few and stable.
+- **Repo scripts** (Vitest, `pnpm test:scripts`): `scripts/*.test.mjs`.
 - Assert on behaviour, not implementation details. Tests run with simulated delays turned off.
+  The `test-suite` skill has the details.
 
 ## Git
 
@@ -202,13 +212,17 @@ Sakib normally reviews and merges. When he is unavailable, the PR's author may s
 
 Never merge a PR (including through `gh api`), never approve one, never mark a PR ready for review,
 never push to `main`, never force-push (including `+refspec`), never rebase, never
-`git reset --hard`, never discard someone's local work (`git restore .`, `git checkout -- .`,
-`git clean -fd`, `git stash drop` or `clear`), never delete remote branches, never skip hooks
+`git reset --hard`, never discard someone's local work (`git restore .`, `git checkout -- .` or
+`-f`, `git clean -fd`, `git stash drop` or `clear`, `git switch --discard-changes` or `-f`,
+`git branch -D` / `-f` / `-M` / `-C`), never delete remote branches, never skip hooks
 (`--no-verify`, `-n`), and never read `.env*` files other than `.env.example`.
 
-Claude Code backs these with deny rules and a guard hook _(planned, from #1)_. They are a
-best-effort speed bump. The real enforcement is GitHub's ruleset on `main`: PR required, CI
-`verify` must pass, squash only, linear history, no force push, no deletion.
+Claude Code backs these with `permissions.deny` in `.claude/settings.json` and the
+`scripts/agent-guard.mjs` `PreToolUse` hook (details in `docs/agents/README.md`). The same
+file turns off AI attribution (`attribution`). They are a best-effort speed bump: a git alias, a
+script or a command written another way can get around them. The real enforcement is GitHub's
+ruleset on `main`: PR required, CI `verify` must pass, squash only, linear history, no force
+push, no deletion.
 
 ## Security
 
@@ -217,6 +231,19 @@ best-effort speed bump. The real enforcement is GitHub's ruleset on `main`: PR r
 - Never read, print or commit any env file other than `.env.example`.
 - Never run destructive commands (`rm -rf`, deleting branches, resetting history) without explicit
   approval.
+
+## Skills available (in `.agents/skills/`)
+
+| Skill | Use it to |
+| --- | --- |
+| `task` | Take an issue from `gh issue view` to a draft PR: plan, approval, implement, test, review, push |
+| `pre-pr-check` | Run the CI steps in order and confirm the branch is safe to push and open as a draft PR |
+| `test-suite` | Write or extend Vitest and Playwright tests in happy / edge / error sections |
+| `write-adr` | Record an architecture decision in `docs/adr/` |
+
+The `task` skill's review step uses the Claude Code reviewer subagent (`.claude/agents/reviewer.md`)
+where available. Other tools (Antigravity, Cursor, Codex) run the same checklist by hand:
+`.agents/skills/task/review-checklist.md`.
 
 ## The rule that matters most
 

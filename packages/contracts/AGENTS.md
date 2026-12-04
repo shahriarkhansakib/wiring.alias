@@ -1,34 +1,43 @@
-# AGENTS.md — packages/contracts
+# AGENTS.md: packages/contracts
 
-Pure Zod v4 schemas and the TypeScript types inferred from them. Read the root `AGENTS.md` first.
+Pure Zod v4 schemas and the TypeScript types inferred from them (`@alias/contracts`). Read the
+root `AGENTS.md` first.
 
 ## What it does
 
-Defines the shape of every object that crosses the web ↔ API boundary today: auth (`auth.ts`),
-access context (`access.ts`), customer workspace (`customer.ts`), platform admin (`platform.ts`),
-errors (`errors.ts`), health (`health.ts`) and pagination (`pagination.ts`), all re-exported from
-`src/index.ts`. Planned: contracts between systems (brief, budget plan, creative, publish request,
-performance report) and with the Python creative service. If two parts of the system exchange it,
-its schema lives here.
+Defines the shape of every entity the prototype shows. Today there is one file:
+
+- `src/money.ts`: `BdtAmountSchema` (an amount in poisha: a whole, non-negative, safe integer;
+  1 BDT = 100 poisha), its type `BdtAmount`, and `formatBdt(amount)` for display.
+
+Planned: brief, budget plan, creative, campaign, message, client and the other entities, added by
+the issues that first need them. Everything is re-exported from `src/index.ts`.
+
+## How it works
+
+- `pnpm --filter @alias/contracts build` compiles `src/` to `dist/` with `tsc`
+  (`tsconfig.build.json`, which leaves out tests). Consumers import `@alias/contracts`, which
+  resolves to `dist/index.js`. Turborepo builds it before anything that depends on it.
+- `typecheck` (`tsconfig.json`) checks the source and the tests.
+- Tests sit next to the code (`src/money.test.ts`) and run with Vitest: `pnpm test:unit`.
+- Local imports use the `.js` suffix (`./money.js`), as Node's ES modules require.
 
 ## Rules
 
-- No runtime dependencies other than `zod`. No I/O, no framework imports, no business logic
-  (`pnpm lint:arch` rejects any other import).
-- Name the schema `<Name>Schema` and export its inferred type as `<Name>` right after it:
+- No dependency other than `zod`; no I/O, framework imports or app logic. `pnpm lint:arch`
+  rejects any other import in `src/` (tests may import `vitest`).
+- Name the schema `<Name>Schema` and export its inferred type as `<Name>` right after it.
+- `.describe()` on every field whose meaning is not obvious.
+- Money is an integer in poisha, never a float.
+- A contract change updates every fixture, data function, screen and test that uses it, in the
+  same pull request.
 
-  ```ts
-  export const PlatformAdminItemSchema = z.object({ ... });
-  export type PlatformAdminItem = z.infer<typeof PlatformAdminItemSchema>;
-  ```
+## Why
 
-- Endpoint bodies are usually named `<Action>RequestSchema` / `<Action>ResponseSchema`
-  (`ProvisionPlatformAdminRequestSchema`, `MeResponseSchema`). Errors use `ApiErrorEnvelopeSchema`.
-- Re-export every new file from `src/index.ts`. Consumers import from `@alias/contracts` only.
-- From now on, give every field whose meaning is not obvious a `.describe()` explaining it. Existing
-  schemas do not use `.describe()` yet; add it when you touch a field.
-- From now on, contracts between systems are **versioned** (`CampaignBriefV1Schema` /
-  `CampaignBriefV1`). A breaking change adds a new version; never change an existing version's
-  meaning. No versioned contracts exist yet; the web ↔ API contracts above are not versioned.
-- Changing a contract means updating every producer and consumer in the same pull request, and their
-  tests.
+Schemas first means the fixtures, the data layer and the screens all agree on one shape, checked
+at run time and at compile time, and the types can move into the main Alias app unchanged.
+
+`formatBdt` is hand-written rather than `Intl.NumberFormat` because `Intl`'s output depends on each
+runtime's locale data: Node 22 prints `BDT 1,250.00` for `en-BD`, and browsers can differ from
+Node, which would break server rendering and tests. The integer version always prints
+`৳1,250.00`, with Bangladeshi lakh and crore grouping for large amounts (`৳1,23,45,678.90`).

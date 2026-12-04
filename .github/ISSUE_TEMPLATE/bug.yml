@@ -20,7 +20,7 @@ body:
     id: actual
     attributes:
       label: Actual
-      description: What happened instead. Paste errors as text (`pnpm dev:stream` gives copyable logs). Never paste secrets or `.env` content.
+      description: What happened instead. Paste errors as text, not screenshots. Never paste secrets or real personal data.
     validations:
       required: true
   - type: textarea

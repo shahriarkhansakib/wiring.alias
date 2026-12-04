@@ -27,7 +27,7 @@ Read the body and **every comment**: later comments may approve, amend or narrow
 ```sh
 git switch main
 git pull --ff-only
-git switch -c <type>/<n>-<slug>      # e.g. feat/12-intake-history, fix/31-otp-resend
+git switch -c <type>/<n>-<slug>      # e.g. feat/12-intake-quick-replies, fix/31-brief-version
 ```
 
 `<type>` is a conventional commit type (`feat`, `fix`, `chore`, `docs`, `refactor`, `test`).
@@ -37,7 +37,8 @@ git switch -c <type>/<n>-<slug>      # e.g. feat/12-intake-history, fix/31-otp-r
 
 Read the code the issue touches and the nearest `AGENTS.md` of each folder you will edit. Write
 a plan: what you found, files to change, approach, tests (happy / edge / error), how you will
-verify, open questions with your default answer. Post it:
+verify, open questions with your default answer. If the issue needs anything outside the MVP
+(`README.md`) or a product decision nobody has made, ask instead of guessing. Post it:
 
 ```sh
 gh issue comment <n> --body-file <plan.md>
@@ -49,9 +50,11 @@ approval comes with amendments, post them as a comment on the issue before imple
 ## 5. Implement
 
 - Follow the approved plan; if it has to change, say so and why.
-- Add or update tests in happy / edge / error sections (`api-test-suite` skill).
-- Update every changed module's `AGENTS.md`; record significant decisions as an ADR.
-- Commit as you go with conventional messages (`<type>(<scope>): <what>`).
+- Add or update tests in happy / edge / error sections (`test-suite` skill).
+- Update the `AGENTS.md` of every folder whose behaviour changed; record significant decisions as
+  an ADR (`write-adr` skill).
+- Commit as you go with conventional messages (`<type>(<scope>): <what>`). No AI attribution:
+  no `Co-Authored-By` trailer for an AI and no "Generated with" line, in commits or the PR.
 
 ## 6. Check
 
@@ -59,7 +62,9 @@ approval comes with amendments, post them as a comment on the issue before imple
 pnpm check
 pnpm typecheck
 pnpm lint:arch
-pnpm test
+pnpm test:unit
+pnpm test:scripts      # when scripts/ changed
+pnpm test:e2e          # when apps/web changed
 ```
 
 Fix every failure and run them again. Report results honestly. Never use `--no-verify`; if a git

@@ -11,7 +11,7 @@ These are the steps of `.github/workflows/ci.yml`, in the same order. If CI chan
 `ci.yml`, and update this list. Run them from the repository root and report each result
 honestly, including failures. Stop at the first failure, fix it, and start again.
 
-Steps 9, 10 and 13 need the local services: `docker compose up -d --wait` (Postgres 18 + Mailpit).
+`pnpm dev:doctor` first checks Node, pnpm, the installed dependencies and the git hooks.
 
 | # | CI step | Command |
 | --- | --- | --- |
@@ -23,25 +23,21 @@ Steps 9, 10 and 13 need the local services: `docker compose up -d --wait` (Postg
 | 6 | Test repository scripts | `pnpm test:scripts` |
 | 7 | Typecheck | `pnpm typecheck` |
 | 8 | Run unit tests | `pnpm test:unit` |
-| 9 | Run database migrations | `pnpm db:migrate` |
-| 10 | Run PostgreSQL integration tests | `pnpm test:integration` (resets the local database) |
-| 11 | Build packages and apps | `pnpm build` |
-| 12 | Install Playwright Chromium | `pnpm --filter @alias/web exec playwright install chromium` (once per machine; CI adds `--with-deps`) |
-| 13 | Run Playwright E2E tests | `pnpm test:e2e` |
+| 9 | Build packages and apps | `pnpm build` |
+| 10 | Install Playwright Chromium | `pnpm --filter @alias/web exec playwright install chromium` (once per machine; CI adds `--with-deps`) |
+| 11 | Run Playwright E2E tests | `pnpm test:e2e` |
 
 ## 2. Confirm before pushing
 
 - You are on an issue branch named `<type>/<issue>-<slug>`, never `main`
   (`git branch --show-current`).
-- Commits use conventional messages (`<type>(<scope>): <what>`). Several commits are fine: the PR
-  is squash-merged.
-- Every changed module's `AGENTS.md` still describes what the code does.
+- Commits use conventional messages (`<type>(<scope>): <what>`) with no AI attribution. Several
+  commits are fine: the PR is squash-merged.
+- Every changed folder's `AGENTS.md` still describes what the code does.
 - New or changed test suites use happy / edge / error sections.
-- New env vars are in `.env.example` and in `turbo.json`; DB changes are migrations and
-  `pnpm db:reset` still works.
-- `git diff origin/main...HEAD` contains no `.env` file, no `.env` content, no secret, key, token
-  or password, no personal data, no debug logs and no unrelated changes. Never open a `.env`
-  file to check; check the diff.
+- `git diff origin/main...HEAD` contains no `.env` file, no secret, key, token or password, no
+  real personal or client data, no network call, no debug logs and no unrelated changes. Never
+  open a `.env` file to check; check the diff.
 
 ## 3. Push and open the draft PR
 
@@ -54,5 +50,5 @@ gh pr create --draft --base main --title "<type>(<scope>): <what>" --body-file <
 PR URL, the check results from step 1, and anything left open.
 
 Never push to `main`, never force-push, never rebase, amend or reset pushed commits, never skip
-hooks (`--no-verify`), never mark the PR ready for review, and never merge. Only the owner merges.
-If a hook fails, stop, fix the cause or ask.
+hooks (`--no-verify`), never mark the PR ready for review, and never merge. If a hook fails,
+stop, fix the cause or ask.

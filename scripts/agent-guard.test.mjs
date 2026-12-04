@@ -102,6 +102,40 @@ describe('happy paths', () => {
     });
   });
 
+  describe('commands that discard local work (wiring.alias #1)', () => {
+    it.each([
+      'git restore --staged .',
+      'git restore apps/web/src/app/page.tsx',
+      'git restore -- apps/web/src/app/page.tsx',
+      'git checkout main',
+      'git checkout -b feat/3-x',
+      'git checkout -- apps/web/src/app/page.tsx',
+      'git stash',
+      'git stash push -m "wip"',
+      'git stash list',
+      'git stash show -p',
+      'git stash pop',
+      'git clean -n',
+      'git clean -nd',
+    ])('allows %s', (command) => {
+      expect(bash(command)).toEqual({ allowed: true });
+    });
+
+    it.each([
+      ['git restore .', 'whole tree'],
+      ['git checkout -- .', 'whole tree'],
+      ['git checkout -f', 'checkout -f'],
+      ['git clean -fd', 'untracked files'],
+      ['git stash drop', 'stashed local work'],
+      ['git stash clear', 'stashed local work'],
+    ])('blocks %s and says it discards local work', (command, why) => {
+      const result = bash(command);
+      expect(result.allowed).toBe(false);
+      expect(result.reason).toContain(why);
+      expect(result.reason).toContain('local work');
+    });
+  });
+
   it('runHook allows a normal command with exit code 0', () => {
     expect(runHook(payload('git commit -m x'), { currentBranch: () => 'feat/1-x' })).toEqual({
       exitCode: 0,
@@ -276,6 +310,49 @@ describe('edge cases', () => {
     },
   );
 
+  it.each([
+    // whole-tree pathspecs in other spellings, and other flag orders
+    'git restore ./',
+    'git restore :/',
+    'git restore "*"',
+    'git restore --worktree --staged .',
+    'git restore -SW .',
+    'git restore --source HEAD~1 .',
+    'git restore --pathspec-from-file=files.txt',
+    'git checkout .',
+    'git checkout HEAD -- .',
+    'git checkout --force main',
+    'git checkout main -f',
+    'git checkout -fb feat/3-x',
+    'git clean -xdf',
+    'git clean -d --force',
+    'git clean --forc',
+    'git stash -q drop stash@{0}',
+    'git -c clean.requireForce=false clean -d',
+    'git config clean.requireForce false',
+    // hidden in chains, groups, substitutions and other shells
+    'git status && git restore .',
+    'pnpm test; (git clean -fd)',
+    'echo $(git stash clear)',
+    'bash -c "git checkout -- ."',
+    'git -C apps/web restore .',
+    'sudo git clean -fdx',
+  ])('blocks the discard-local-work command %s', (command) => {
+    expect(bash(command).allowed).toBe(false);
+  });
+
+  it.each([
+    'git restore .',
+    'git checkout -- .',
+    'git checkout -f',
+    'git clean -fd',
+    'git stash drop',
+    'git stash clear',
+    "pwsh -Command 'git clean -fd'",
+  ])('blocks the discard-local-work command in PowerShell: %s', (command) => {
+    expect(pwsh(command).allowed).toBe(false);
+  });
+
   it('blocks a bare push or a push of HEAD when the branch cannot be read', () => {
     expect(bash('git push', null).allowed).toBe(false);
     expect(bash('git push origin HEAD', null).allowed).toBe(false);
@@ -375,6 +452,24 @@ describe('error cases', () => {
     'git branch "$OPT" feat/1-x',
   ])('fails closed on a branch command built at run time: %s', (command) => {
     expect(bash(command).allowed).toBe(false);
+  });
+
+  it.each([
+    'git restore "$P"',
+    'git restore -- $(cat files.txt)',
+    'git checkout "$TARGET"',
+    'git clean $FLAGS',
+    'git stash "$ACTION"',
+  ])('fails closed on a discard-local-work command built at run time: %s', (command) => {
+    const result = bash(command);
+    expect(result.allowed).toBe(false);
+    expect(result.reason).toContain('only known at run time');
+  });
+
+  it('runHook exits 2 and explains why for a discard-local-work command', () => {
+    const result = runHook(payload('git clean -fd'), { currentBranch: () => 'feat/1-x' });
+    expect(result.exitCode).toBe(2);
+    expect(result.stderr).toContain('`git clean -f` is forbidden');
   });
 
   it('allows an unparseable command that runs neither git nor gh', () => {

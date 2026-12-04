@@ -9,7 +9,7 @@ and fails if the generated files are out of date.
 | File                     | Purpose                                                                                              |
 | ------------------------ | ---------------------------------------------------------------------------------------------------- |
 | `AGENTS.md` (root)       | Project-wide instructions: commands, architecture, testing, git, security.                           |
-| `<folder>/AGENTS.md`     | Extra instructions for one area (`apps/api`, `apps/web`, `packages/contracts`, each API module).     |
+| `<folder>/AGENTS.md`     | Extra instructions for one area (`apps/web`, `packages/contracts`, `packages/config`, …).            |
 | `.agents/rules/*.md`     | Short, focused rules. Frontmatter `trigger: always_on`, or `trigger: glob` with `globs` (see below). |
 | `.agents/skills/<name>/` | `SKILL.md` plus any files it needs: procedures an agent loads when the task matches (Agent Skills).  |
 | `.agents/claude-code.md` | Claude-Code-only notes, appended to the root `CLAUDE.md`.                                            |
@@ -60,8 +60,8 @@ How `scripts/sync-agent-config.mjs` behaves (tests: `pnpm test:scripts`):
   tools and, in shell commands it can analyse, to `<` redirects and to commands it recognises such
   as `cat`, `head`, `tail`, `sed` and `tee`.
 - `deny`: Bash and PowerShell rules for any command that names one of those files as an argument
-  (`cat .env`, `source apps/api/.env`, `Get-Content .env.local`). This also blocks
-  `cp .env.example .env`; a person runs that setup step.
+  (`cat .env`, `source apps/web/.env`, `Get-Content .env.local`). The prototype has no env files;
+  the rules stay so that one added by mistake is never read.
 
 What these rules do **not** block: commands that read a file without naming it (`grep -r SECRET .`),
 programs that open files themselves (a Node or Python script), the same command written another way
@@ -76,8 +76,10 @@ isolation for shell commands) with the unsandboxed retry turned off.
   `gh pr merge`, `gh pr ready`, `gh pr review … --approve`, `gh api …merge…`, force-pushes
   (`--force`, `-f`, `--mirror`, `+refspec`), pushes to `main`, `git push --delete`/`-d`/`:branch`,
   `--no-verify` on push and commit, `git rebase`, `git pull --rebase`, `git reset --hard`,
-  `git switch --discard-changes` / `-f` / `--force`, `git branch -D` / `-f` / `--force`. The hook
-  also blocks `git branch -M` / `-C`. PowerShell rules match without regard to case, so
+  `git switch --discard-changes` / `-f` / `--force`, `git branch -D` / `-f` / `--force` (copied from
+  main), and this repo's discard-local-work rules: `git restore .` / `./` / `:/…`,
+  `git checkout .` / `-- .` / `-f` / `--force`, `git clean -f…` / `--force`, `git stash drop` /
+  `clear`. The hook also blocks `git branch -M` / `-C`. PowerShell rules match without regard to case, so
   `PowerShell(git branch -D*)` also denies the safe `git branch -d` from the PowerShell tool
   (checked live); use the Bash tool for it, where rules are case-sensitive.
   For `git commit`, the deny rules match `--no-verify` / `-n` only right after `commit`: a
@@ -91,12 +93,18 @@ isolation for shell commands) with the unsandboxed retry turned off.
   exits 2 with the reason for anything forbidden, including what the deny rules cannot express: a
   bare `git push` while on `main`, `gh api` paths ending in `/merge`, `/merges` or
   `/ready_for_review` with any method, approving reviews through the REST API or GraphQL,
-  `HUSKY=0`, and `git config` / `git -c` for `core.hooksPath`, `alias.*`, `pull.rebase` and push
-  settings.
+  `HUSKY=0`, `git config` / `git -c` for `core.hooksPath`, `alias.*`, `pull.rebase`, push
+  settings and `clean.requireForce`, and every spelling of the discard-local-work commands: whole-
+  tree pathspecs (`.`, `./`, `./*`, `*`, `:/`, `:(top)`, `--pathspec-from-file`), clustered or
+  abbreviated flags (`git clean -xdf`, `--forc`). Restoring or checking out a single named file
+  stays allowed, and so do `git restore --staged .` (it only unstages), `git clean -n` and
+  `git stash pop`.
 - **Fail closed:** it blocks a git or gh command that cannot be parsed, or whose options or
   refspecs are only known at run time (`git push origin "$BRANCH"`, `$(...)`, brace expansion,
   `$'…'`, PowerShell `@splat` or `(expression)`). The one exception is the refspec
-  `"$(git branch --show-current)"`. It also blocks `eval`, `bash -c` and `iex` with a run-time
+  `"$(git branch --show-current)"`. `git restore`, `git checkout`, `git clean` and `git stash`
+  with any run-time word are blocked too (a variable could hold `.` or `-f`); use `git switch` to
+  change branches. It also blocks `eval`, `bash -c` and `iex` with a run-time
   payload, a shell that reads git or gh commands from stdin, and `xargs` or `find -exec` running
   git or gh. A bare push is blocked when the current branch cannot be read.
 - **Fail open:** a malformed hook payload is allowed with a warning. Tests:
@@ -108,8 +116,8 @@ Both layers are a **best-effort speed bump**. Known gaps: a git or gh alias that
 a script file (`bash deploy.sh`, `pwsh -File x.ps1`, `node x.js`) that runs git itself, `cd` into
 another repository before a bare `git push` (the branch is read from the session's folder), and
 `push.default` or `remote.<name>.push` settings that were set before the session. **The real
-enforcement is GitHub's `protect-main` ruleset** (PR required, `verify` must pass, squash only,
-linear history, no force push, no deletion, no bypass).
+enforcement is GitHub's ruleset on `main`** (PR required, `verify` must pass, squash only,
+linear history, no force push, no deletion).
 
 ## What each tool reads
 
@@ -125,7 +133,7 @@ linear history, no force push, no deletion, no bypass).
   context on every turn) or `trigger: glob`. For knowledge needed only sometimes, write a skill.
 - **A skill:** create `.agents/skills/<name>/SKILL.md` with `name` and `description` frontmatter.
   The description decides when agents load it, so say what it does and when to use it.
-- **A module's instructions:** create `<module>/AGENTS.md` with What it does / How it works / Why.
+- **A folder's instructions:** create `<folder>/AGENTS.md` with What it does / How it works / Why.
 
 Then run `pnpm agents:sync` and commit everything, including the generated files.
 

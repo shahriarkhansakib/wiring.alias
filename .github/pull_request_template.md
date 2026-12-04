@@ -1,6 +1,6 @@
 ## Summary
 
-<!-- What changed and why, in a few sentences. -->
+<!-- What changed and WHY, in a few sentences, in your own words. -->
 
 Closes #
 
@@ -12,14 +12,14 @@ Closes #
 
 ## Screenshots
 
-<!-- UI changes only: before / after. Delete this section otherwise. -->
+<!-- UI changes only: before / after, mobile and desktop where it matters. Delete this section otherwise. -->
 
 ## Definition of done
 
 - [ ] Acceptance criteria of the issue are met and checked in the Vercel preview
 - [ ] Tests added or updated, in happy / edge / error sections
 - [ ] CI `verify` is green
-- [ ] Every changed module's `AGENTS.md` is updated
-- [ ] New env vars are in `.env.example` and `turbo.json`
-- [ ] DB changes are migrations, and `pnpm db:reset` still works
-- [ ] No secrets, debug logs or unrelated changes
+- [ ] Every changed folder's `AGENTS.md` is updated
+- [ ] `messages/en.json` holds every new user-facing string _(not applicable until i18n exists)_
+- [ ] No secrets, real data, debug logs or unrelated changes
+- [ ] I can explain every line of this PR

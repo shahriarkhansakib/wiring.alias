@@ -1,20 +1,21 @@
 ---
-name: api-test-suite
-description: Write or extend Vitest tests for the API organised into happy paths, edge cases and error cases. Use whenever adding or changing an endpoint, use case or domain rule.
+name: test-suite
+description: Write or extend Vitest tests (schemas, data-access functions, scripts) and Playwright specs organised into happy paths, edge cases and error cases. Use whenever adding or changing a schema, a data function, a screen in the journey or a repo script.
 ---
 
-# API test suite
+# Test suite
 
 ## Where tests go
 
-- **Unit tests** (`*.unit.test.ts`) sit next to the code they test, for domain rules and use cases.
-  No database: fake the ports. Examples: `modules/authz/domain/policies.unit.test.ts`,
-  `modules/authz/application/authorization-engine.unit.test.ts`, `shared/id.unit.test.ts`.
-- **Integration tests** (`*.integration.test.ts`) live in `apps/api/src/test/`. They build the
-  real app with `createApiApp` from `src/app.ts` and call it over HTTP against real Postgres
-  (`docker compose up -d --wait`, then `pnpm db:migrate`). They reset the local database first.
-  Read `apps/api/src/test/auth-platform.integration.test.ts` and the helpers next to it
-  (`totp.ts`) before writing new helpers.
+- **Schemas and pure functions** (`packages/contracts`): `src/<name>.test.ts` next to the file,
+  run by `pnpm test:unit`. Example: `packages/contracts/src/money.test.ts`.
+- **Data-access functions** (planned, `apps/web/src/lib/data/`): `<entity>.test.ts` next to the
+  file. Call the public `async` functions; reset the demo state before each test; turn the
+  simulated delays off.
+- **Fixtures** (planned, `apps/web/src/mocks/`): one test parses every fixture with its schema.
+- **The journey** (Playwright): `apps/web/e2e/<area>.spec.ts`, run by `pnpm test:e2e` against a
+  production build. Smoke tests only: a few stable checks that the main path still works.
+- **Repo scripts**: `scripts/<name>.test.mjs`, run by `pnpm test:scripts` (Vitest globals).
 
 ## Shape of every new or changed suite
 
@@ -26,27 +27,39 @@ describe('<unit under test>', () => {
     // the intended use, one test per distinct successful outcome
   });
   describe('edge cases', () => {
-    // empty input, limits, Unicode and Bangla text, duplicates, concurrency, ordering, time zones
+    // empty lists, limits, long and Unicode or Bangla text, duplicates, repeated actions
   });
   describe('error cases', () => {
-    // invalid input (400), unauthenticated (401), forbidden role (403),
-    // not found (404), conflicts (409), upstream failure
+    // invalid input, missing records, invalid transitions, unknown routes
   });
 });
 ```
 
-Suites written before this rule do not have these sections yet. They are known exceptions: when
-you change one, move its tests into the three sections in the same pull request.
+Playwright uses the same three sections with `test.describe('happy paths')` and so on.
+
+## Catalogue
+
+Edge cases to consider:
+
+- empty lists and empty strings; one item; many items
+- limits: zero, the largest allowed value, the longest text
+- long, Unicode and Bangla text (`বাংলা`), emoji
+- duplicates, and the same action done twice (approve, then approve again)
+- the 375px mobile width for client screens
+
+Error cases to consider:
+
+- invalid input rejected by the schema (wrong type, negative money, fractions of a poisha)
+- a missing record (`getBrief('missing')`)
+- an invalid transition (approving something already approved, the client approving before staff)
+- an unknown route (404)
 
 ## Checklist
 
-- Every endpoint: one test per role that may call it and one per role that may not
-  (customer user, `platform_admin`, `super_admin`, unauthenticated).
-- Planned: once tenancy exists, a user from organisation A can never read or change organisation
-  B's data. There is no tenant concept yet.
-- Writes: assert the database state and the `audit_logs` row, not just the response.
-- Errors: assert `error.code` from the shared error envelope (`ApiErrorEnvelopeSchema`), not
-  only the status.
-- Test names read as sentences: `it('rejects provisioning by a platform_admin')`.
-- Run `pnpm --filter @alias/api test:unit` and `pnpm --filter @alias/api test:integration`;
-  report real results.
+- Assert behaviour: returned data, the visible text and roles a user sees; not internals.
+- Prefer `getByRole` and accessible names in Playwright; they also prove accessibility.
+- No real network, no real dates where they matter (pass the date in), no random data without a
+  fixed seed.
+- Test names read as sentences: `it('rejects a fraction of a poisha')`.
+- Run the suite you changed (`pnpm test:unit`, `pnpm test:scripts` or `pnpm test:e2e`) and report
+  the real result.

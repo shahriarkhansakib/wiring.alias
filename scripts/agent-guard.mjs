@@ -13,6 +13,8 @@
  *   git push --no-verify, git commit --no-verify / -n, core.hooksPath, HUSKY=0
  *   git rebase, git pull --rebase, git reset --hard
  *   git switch --discard-changes / -f / --force, git branch -D / -f / --force / -M / -C
+ *   discarding local work: git restore of the whole tree (`.`, `:/`, `*`), git checkout -f /
+ *   --force / -- ., git clean -f, git stash drop / clear, clean.requireForce
  *   git config / git -c for core.hooksPath, alias.*, pull.rebase and push settings
  *   gh pr merge, gh pr ready, gh pr review --approve
  *   gh api .../merge, .../merges, .../ready_for_review, approving reviews, graphql mutations
@@ -433,6 +435,10 @@ const FORBIDDEN_CONFIG = [
     /^(push\.default|remote\..+\.push|remote\..+\.mirror)$/i,
     'changing what git push sends is forbidden',
   ],
+  [
+    /^clean\.requireforce$/i,
+    'changing clean.requireForce is forbidden: it lets `git clean` delete untracked local work',
+  ],
 ];
 
 const configKeyReason = (key) => FORBIDDEN_CONFIG.find(([re]) => re.test(key))?.[1] ?? null;
@@ -679,9 +685,109 @@ function analyzeGit(args, ctx) {
       return analyzeSwitch(rest);
     case 'branch':
       return analyzeBranch(rest);
+    case 'restore':
+      return analyzeRestore(rest);
+    case 'checkout':
+      return analyzeCheckout(rest);
+    case 'clean':
+      return analyzeClean(rest);
+    case 'stash':
+      return analyzeStash(rest);
     default:
       return null;
   }
+}
+
+// ---------------------------------------------------------------------------------------------
+// Commands that discard local work (this repo's addition to main's guard). Each one can throw
+// away uncommitted or untracked changes that may belong to the user, not to the agent.
+// ---------------------------------------------------------------------------------------------
+
+const RESTORE_TREE =
+  '`git restore` of the whole tree (`.`, `:/`, `*`) is forbidden: it discards local work in every file; restore only single files you changed yourself';
+const CHECKOUT_FORCE = '`git checkout -f` / `--force` is forbidden: it discards local work';
+const CHECKOUT_TREE =
+  '`git checkout -- .` (the whole tree) is forbidden: it discards local work in every file';
+const CLEAN =
+  '`git clean -f` is forbidden: it deletes untracked files, which may be local work; ask the user';
+const STASH = '`git stash drop` / `clear` is forbidden: it deletes stashed local work';
+
+/** Pathspecs that cover the whole working tree: `.`, `./`, `./*`, `*`, `:/`, `:/*`, `:(top)`. */
+const WHOLE_TREE = /^(?:\.\/?\*?|\*|:\/[.*]?|:\(top\)[.*]?)$/;
+
+/**
+ * Splits `rest` into option words and pathspecs (every non-option word, and every word after
+ * `--`). `valued` lists the options whose value is the next word; that value is skipped.
+ */
+function splitPathspecs(rest, valued) {
+  const options = [];
+  const pathspecs = [];
+  for (let k = 0; k < rest.length; k++) {
+    const t = rest[k].text;
+    if (t === '--') {
+      pathspecs.push(...rest.slice(k + 1).map((w) => w.text));
+      break;
+    }
+    if (t.startsWith('-') && t.length > 1) {
+      options.push(t);
+      if (valued.has(t)) k++;
+    } else {
+      pathspecs.push(t);
+    }
+  }
+  return { options, pathspecs };
+}
+
+function analyzeRestore(rest) {
+  const { options, pathspecs } = splitPathspecs(rest, new Set(['-s', '--source']));
+  const has = (short, long) =>
+    options.some((t) =>
+      t.startsWith('--') ? abbrev(t.split('=')[0], long, 4) : t.slice(1).includes(short),
+    );
+  // `--staged` alone only unstages; the working tree is touched by default or with --worktree.
+  if (has('S', '--staged') && !has('W', '--worktree')) return null;
+  // A run-time pathspec could be `.`, so it cannot be checked.
+  if (rest.some((w) => w.dynamic)) return `this git restore ${RUNTIME}`;
+  if (options.some((t) => abbrev(t.split('=')[0], '--pathspec-from-file', 4))) {
+    return RESTORE_TREE;
+  }
+  return pathspecs.some((p) => WHOLE_TREE.test(p)) ? RESTORE_TREE : null;
+}
+
+function analyzeCheckout(rest) {
+  // A run-time word could be `-f` or `.`, so it cannot be checked. Use `git switch` for branches.
+  if (rest.some((w) => w.dynamic)) return `this git checkout ${RUNTIME}`;
+  const valued = new Set(['-b', '-B', '--orphan', '--conflict']);
+  const { options, pathspecs } = splitPathspecs(rest, valued);
+  for (const t of options) {
+    if (t.startsWith('--')) {
+      const name = t.split('=')[0];
+      if (abbrev(name, '--force', 4)) return CHECKOUT_FORCE;
+      if (abbrev(name, '--pathspec-from-file', 4)) return CHECKOUT_TREE;
+    } else {
+      for (const c of t.slice(1)) {
+        if (c === 'f') return CHECKOUT_FORCE;
+        if (c === 'b' || c === 'B') break; // the rest of the word is the branch name
+      }
+    }
+  }
+  return pathspecs.some((p) => WHOLE_TREE.test(p)) ? CHECKOUT_TREE : null;
+}
+
+function analyzeClean(rest) {
+  if (rest.some((w) => w.dynamic)) return `this git clean ${RUNTIME}`;
+  const { options } = splitPathspecs(rest, new Set(['-e', '--exclude']));
+  const forces = options.some((t) =>
+    t.startsWith('--') ? abbrev(t.split('=')[0], '--force', 4) : t.slice(1).includes('f'),
+  );
+  return forces ? CLEAN : null;
+}
+
+function analyzeStash(rest) {
+  const sub = rest.find((w) => !w.text.startsWith('-'));
+  if (!sub) return null;
+  if (sub.dynamic) return `this git stash ${RUNTIME}`;
+  return sub.text === 'drop' || sub.text === 'clear' ? STASH : null;
 }
 
 const DISCARD =
