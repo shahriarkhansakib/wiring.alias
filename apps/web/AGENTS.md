@@ -12,7 +12,7 @@ foundation is in place: tokens, light and dark themes, self-hosted fonts, next-i
 five components (see `docs/design-system.md`).
 
 Planned (later issues): the landing page, the client area (mobile-first) and the admin panel
-(desktop-first), in route groups under `src/app`; more components (#4); the data-access layer in
+(desktop-first), in route groups under `src/app`; more components (the second design-system issue); the data-access layer in
 `src/lib/data`; typed fixtures in `src/mocks`.
 
 ## How it works
