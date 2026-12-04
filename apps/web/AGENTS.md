@@ -8,11 +8,12 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 Today: a placeholder page at `/` ("Alias prototype"), the internal style guide at `/design`
 (`noindex`, not linked from the product) and Next's default 404 page, all under a minimal header
 with the "Alias" wordmark and the Light / Dark / System theme toggle. The design system
-foundation is in place: tokens, light and dark themes, self-hosted fonts, next-intl and the first
-five components (see `docs/design-system.md`).
+foundation and the component set are in place: tokens, light and dark themes, self-hosted fonts,
+next-intl, the shadcn primitives and the Alias components (see the catalogue in
+`docs/design-system.md`).
 
 Planned (later issues): the landing page, the client area (mobile-first) and the admin panel
-(desktop-first), in route groups under `src/app`; more components (the second design-system issue); the data-access layer in
+(desktop-first), in route groups under `src/app`; the data-access layer in
 `src/lib/data`; typed fixtures in `src/mocks`.
 
 ## How it works
@@ -41,7 +42,8 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
   Bengali (Bengali subset, from `@fontsource-variable/noto-sans-bengali`) for `৳`, all through
   next/font, so nothing is downloaded from another host.
 - **Text:** next-intl without i18n routing: `src/i18n/request.ts` fixes the locale to `en` and
-  loads `messages/en.json`; `src/global.d.ts` types the keys, so a mistyped key fails
+  loads `messages/en.json`, with the time zone fixed to `Asia/Dhaka` so dates format the same on
+  the server and in the browser; `src/global.d.ts` types the keys, so a mistyped key fails
   `pnpm typecheck`. Server components use `getTranslations`, client components `useTranslations`.
 
 ## Rules
@@ -63,13 +65,15 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
 Vitest unit tests live in `test/` (outside `src/`, because they read files and `src/` may not use
 `fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of the
 text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
-`src/app` and `src/components`.
+`src/app` and `src/components`; `components.test.tsx` renders components to HTML with
+`react-dom/server` (no DOM) to check `Money` and `ChatBubble`.
 
 Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
-and 404), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard) and
-`design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
+and 404), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard),
+`components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
+components) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
 console errors in the production build, external requests and axe WCAG 2.2 AA scans in both
-themes). React's development-only warnings don't show in a production build, so check the
+themes, also with a Dialog and a Sheet open). React's development-only warnings don't show in a production build, so check the
 console under `pnpm dev` by hand when you change the theme setup.
 `pnpm test:e2e` builds the app (through Turborepo) and runs them against `next start` on port 3100,
 so they do not clash with `pnpm dev` on 3000. Install the browser once with

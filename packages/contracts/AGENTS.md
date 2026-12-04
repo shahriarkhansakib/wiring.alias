@@ -5,10 +5,14 @@ root `AGENTS.md` first.
 
 ## What it does
 
-Defines the shape of every entity the prototype shows. Today there is one file:
+Defines the shape of every entity the prototype shows. Today:
 
 - `src/money.ts`: `BdtAmountSchema` (an amount in poisha: a whole, non-negative, safe integer;
   1 BDT = 100 poisha), its type `BdtAmount`, and `formatBdt(amount)` for display.
+- `src/approval-status.ts`: `ApprovalStatusSchema` (`draft`, `staff_review`, `client_review`,
+  `changes_requested`, `approved`: staff approve first, then the client) and `ApprovalStatus`.
+- `src/message-author.ts`: `MessageAuthorSchema` (`client`, `ai`, `staff`, `system`) and
+  `MessageAuthor`.
 
 Planned: brief, budget plan, creative, campaign, message, client and the other entities, added by
 the issues that first need them. Everything is re-exported from `src/index.ts`.

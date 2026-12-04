@@ -26,7 +26,8 @@ at `/design` (internal, not linked from the product). Why Tailwind CSS v4 + shad
 | Tokens → Tailwind utilities, base styles, focus outline, reduced motion | `apps/web/src/app/globals.css`                                   |
 | Fonts (self-hosted)                                                     | `apps/web/src/app/fonts.ts`                                      |
 | Theme provider and toggle                                               | `apps/web/src/components/theme-provider.tsx`, `theme-toggle.tsx` |
-| Generated components                                                    | `apps/web/src/components/ui/`                                    |
+| Generated components (shadcn primitives)                                | `apps/web/src/components/ui/`                                    |
+| Alias components (hand-written)                                         | `apps/web/src/components/`                                       |
 | Strings                                                                 | `apps/web/messages/en.json`                                      |
 
 ## Tokens
@@ -81,6 +82,49 @@ Other scales:
 - Every component shows hover, focus-visible, disabled and invalid (`aria-invalid`) states.
 - Themes: `next-themes` puts `.dark` on `<html>`, defaults to the system setting, remembers the
   choice, and sets the class before paint (no flash). The toggle offers Light / Dark / System.
+
+## Components
+
+`ui/` holds the **shadcn primitives**: generated, then themed with tokens. The files next to it in
+`components/` are the **Alias components**: hand-written, product-specific pieces every screen
+reuses. Every one is on `/design`.
+
+| Component                                | Where                   | Use it for                                                  | Accessibility                                                                               |
+| ---------------------------------------- | ----------------------- | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `Button`                                 | `ui/button`             | Actions; one `primary` per view                             | `loading` keeps focus (`aria-disabled`, `aria-busy`) and ignores clicks; a client component |
+| `Input`, `Label`, `Textarea`             | `ui/`                   | Text entry; Textarea for chat input and comments            | Always a `Label` with `htmlFor`; mark errors with `aria-invalid`                            |
+| `Switch`                                 | `ui/switch`             | On/off settings that apply at once (AI / human takeover)    | `role="switch"`; Space toggles; needs a `Label`                                             |
+| `Select`                                 | `ui/select`             | One option from a short list (admin filters)                | Arrow keys, type-ahead, Esc; label the trigger                                              |
+| `Tabs`                                   | `ui/tabs`               | Views of the same content                                   | Arrow keys move between tabs                                                                |
+| `DropdownMenu`                           | `ui/dropdown-menu`      | Row actions, account menu                                   | Arrow keys; Esc returns focus to the trigger                                                |
+| `Dialog`                                 | `ui/dialog`             | Confirm approve / request changes                           | Traps focus, Esc closes, focus returns; needs a `DialogTitle`                               |
+| `Sheet`                                  | `ui/sheet`              | Mobile navigation in the client area                        | As Dialog; needs a `SheetTitle`                                                             |
+| `Tooltip`                                | `ui/tooltip`            | Hints on icon buttons                                       | Opens on focus and hover; never the only label                                              |
+| `Toaster` / `toast()`                    | `ui/sonner`             | "Brief approved", "Published"                               | Mounted once in the root layout; polite live region; follows the theme                      |
+| `Table`                                  | `ui/table`              | Admin lists                                                 | Scrolls inside its focusable wrapper; number columns `text-right tabular-nums`              |
+| `Avatar`                                 | `ui/avatar`             | People                                                      | Initials only (no photos); `aria-hidden` when the name is next to it                        |
+| `Skeleton`, `Separator`, `Card`, `Badge` | `ui/`                   | Loading shapes, structure, surfaces, short labels           | Skeleton and Separator are decorative                                                       |
+| `ApprovalStatusBadge`                    | `approval-status-badge` | Status of a brief, budget plan or creatives                 | Text + icon for every status; never amber                                                   |
+| `ChatBubble`                             | `chat-bubble`           | One chat message; `viewer` picks whose side sits at the end | Plain text only; `<time>` in Dhaka time; AI and staff differ by icon and text               |
+| `TypingIndicator`                        | `typing-indicator`      | "Alias is typing…"                                          | `role="status"`; dots stop under reduced motion                                             |
+| `Stepper`                                | `stepper`               | The client's journey progress                               | `<ol>`; `aria-current="step"`; complete steps say so                                        |
+| `Money`                                  | `money`                 | Every amount of taka                                        | Integer poisha only; throws on anything else                                                |
+| `EmptyState`                             | `empty-state`           | Nothing to show yet                                         | Icon is decorative; the title and description carry the meaning                             |
+| `LoadingState`                           | `loading-state`         | Content is loading                                          | `role="status"` with a hidden "Loading…"                                                    |
+| `ErrorState`                             | `error-state`           | Loading or an action failed                                 | `role="alert"`; `onRetry` is a function, so the screen must be a client component           |
+
+### Text in shared components
+
+Content (titles, messages, labels, names) arrives **as props, already translated** by the screen.
+A component's own fixed words ("Try again", "Loading…", "Alias is typing…", status names) live in
+`messages/en.json` under one namespace per component (`errorState`, `loadingState`,
+`typingIndicator`, `approvalStatus`, …).
+
+### Dates and times
+
+Format them with next-intl (`useFormatter().dateTime`), never `toLocaleString`. The time zone is
+fixed to `Asia/Dhaka` in `src/i18n/request.ts`, so the server and the browser print the same
+text and hydration never mismatches. Times arrive as ISO 8601 strings.
 
 ## Add or change a token
 
