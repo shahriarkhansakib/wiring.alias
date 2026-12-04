@@ -79,7 +79,10 @@ isolation for shell commands) with the unsandboxed retry turned off.
   `git switch --discard-changes` / `-f` / `--force`, `git branch -D` / `-f` / `--force` (copied from
   main), and this repo's discard-local-work rules: `git restore .` / `./` / `:/…`,
   `git checkout .` / `-- .` / `-f` / `--force`, `git clean -f…` / `--force`, `git stash drop` /
-  `clear`. The hook also blocks `git branch -M` / `-C`. PowerShell rules match without regard to case, so
+  `clear`. The `git restore` and `git clean` rules are deliberately narrow (no `git restore * .`
+  or `git clean -*f*`): wider patterns would also deny `git restore --staged .`, which only
+  unstages, and dry runs such as `git clean -n -- leaf`. The hook catches the other spellings.
+  The hook also blocks `git branch -M` / `-C`. PowerShell rules match without regard to case, so
   `PowerShell(git branch -D*)` also denies the safe `git branch -d` from the PowerShell tool
   (checked live); use the Bash tool for it, where rules are case-sensitive.
   For `git commit`, the deny rules match `--no-verify` / `-n` only right after `commit`: a
