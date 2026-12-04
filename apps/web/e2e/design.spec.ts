@@ -57,9 +57,15 @@ test.describe('edge cases', () => {
     const money = page.getByTestId('money-sample');
     await expect(money).toHaveText('৳1,250.00');
     // Load the Bengali face for the taka sign explicitly, so the check never races the font load.
-    await money.evaluate((element) =>
-      document.fonts.load(`600 24px ${getComputedStyle(element).fontFamily}`, '৳'),
-    );
+    // Load it by its own family, not the whole font stack: document.fonts.load() rejects if any
+    // face in the stack fails, and Geist's fallback face is `local(Arial)`, which Linux CI lacks.
+    await money.evaluate(async (element) => {
+      const bengaliFamily = getComputedStyle(element)
+        .getPropertyValue('--font-bengali-source')
+        .trim();
+      if (!bengaliFamily) throw new Error('--font-bengali-source is not set on the page.');
+      await document.fonts.load(`600 24px ${bengaliFamily}`, '৳');
+    });
 
     // Chromium's DevTools protocol reports the font files that actually drew the node's text.
     // Family names come from the font files, not from next/font's hashed CSS names.
