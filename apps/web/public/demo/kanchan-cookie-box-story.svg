@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" role="img" aria-labelledby="t">
+  <title id="t">Eid cookie box</title>
+  <rect width="1080" height="1920" fill="#fff6ee"/>
+  <circle cx="540" cy="880" r="430" fill="#fbe7ec"/>
+  <rect x="300" y="1000" width="480" height="240" rx="20" fill="#e58aa3"/><rect x="510" y="1000" width="60" height="240" fill="#ffd36b"/>
+  <rect x="340" y="790" width="400" height="200" rx="20" fill="#f3a9bd"/><rect x="515" y="790" width="50" height="200" fill="#ffd36b"/>
+  <rect x="390" y="610" width="300" height="170" rx="20" fill="#e58aa3"/><rect x="520" y="610" width="40" height="170" fill="#ffd36b"/>
+  <path d="M540 610 c-60 -70 -120 -20 -60 0z M540 610 c60 -70 120 -20 60 0z" fill="#ffd36b"/>
+  <path d="M820 420 a70 70 0 1 0 60 105 a56 56 0 1 1 -60 -105z" fill="#ffd36b"/>
+  <text x="540" y="1460" text-anchor="middle" font-family="Georgia, serif" font-size="104" fill="#6b3529">Eid cookie box</text>
+  <text x="540" y="1560" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" fill="#8a4b3c">Kanchan Bake House</text>
+</svg>

@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" role="img" aria-labelledby="t">
+  <title id="t">Custom cakes</title>
+  <rect width="1080" height="1080" fill="#fbe7ec"/>
+  <circle cx="540" cy="470" r="330" fill="#f6cfd9"/>
+  <rect x="300" y="560" width="480" height="190" rx="24" fill="#e58aa3"/>
+  <rect x="360" y="400" width="360" height="170" rx="24" fill="#f3a9bd"/>
+  <path d="M300 600 q40 40 80 0 q40 40 80 0 q40 40 80 0 q40 40 80 0 q40 40 80 0 q40 40 80 0 v-40 h-480z" fill="#fff6ee"/>
+  <path d="M360 440 q30 30 60 0 q30 30 60 0 q30 30 60 0 q30 30 60 0 q30 30 60 0 q30 30 60 0 v-40 h-360z" fill="#fff6ee"/>
+  <rect x="525" y="300" width="30" height="100" rx="8" fill="#ffd36b"/>
+  <ellipse cx="540" cy="285" rx="18" ry="30" fill="#ff9d3c"/>
+  <rect x="250" y="750" width="580" height="24" rx="12" fill="#8a4b3c"/>
+  <text x="540" y="900" text-anchor="middle" font-family="Georgia, serif" font-size="88" fill="#6b3529">Custom cakes</text>
+  <text x="540" y="975" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" fill="#8a4b3c">Kanchan Bake House</text>
+</svg>
