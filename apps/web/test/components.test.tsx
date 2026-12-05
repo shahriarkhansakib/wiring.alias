@@ -4,7 +4,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { ChatBubble } from '../src/components/chat-bubble';
+import { DesignSystemLink } from '../src/components/design-system-link';
 import { Money } from '../src/components/money';
+
+// DesignSystemLink reads the current path with usePathname, which needs Next's router. Each test
+// sets the path it wants here.
+const navigation = vi.hoisted(() => ({ pathname: '/' }));
+vi.mock('next/navigation', () => ({ usePathname: () => navigation.pathname }));
 
 /** Renders a component to HTML inside the same next-intl setup the app uses. */
 function render(node: ReactNode): string {
@@ -97,6 +103,50 @@ describe('Money and ChatBubble rendered to HTML', () => {
         />,
       );
       expect(html).toContain('>3:05');
+    });
+  });
+});
+
+describe('DesignSystemLink rendered to HTML', () => {
+  describe('happy paths', () => {
+    it('renders a real link to /design with the "Design system" label', () => {
+      navigation.pathname = '/';
+      const html = render(<DesignSystemLink />);
+      expect(html).toMatch(/^<a [^>]*href="\/design"/);
+      expect(html).toContain('>Design system</span>');
+    });
+
+    it('marks the link as the current page on /design', () => {
+      navigation.pathname = '/design';
+      expect(render(<DesignSystemLink />)).toContain('aria-current="page"');
+    });
+  });
+
+  describe('edge cases', () => {
+    it('hides the label visually below sm but keeps it for screen readers, and hides the icon', () => {
+      navigation.pathname = '/';
+      const html = render(<DesignSystemLink />);
+      expect(html).toContain('<span class="sr-only sm:not-sr-only">Design system</span>');
+      expect(html).toMatch(/<svg [^>]*aria-hidden="true"/);
+    });
+
+    // Only an exact `/design` counts as the current page.
+    it.each([
+      ['a path below /design', '/design/colours'],
+      ['a path that only starts like /design', '/designs'],
+    ])('does not mark %s as the current page', (_label, pathname) => {
+      navigation.pathname = pathname;
+      expect(render(<DesignSystemLink />)).not.toContain('aria-current');
+    });
+  });
+
+  describe('error cases', () => {
+    it.each([
+      ['the home page', '/'],
+      ['an unknown route', '/this-route-does-not-exist'],
+    ])('leaves aria-current out on %s', (_label, pathname) => {
+      navigation.pathname = pathname;
+      expect(render(<DesignSystemLink />)).not.toContain('aria-current');
     });
   });
 });
