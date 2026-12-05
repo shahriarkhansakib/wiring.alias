@@ -99,11 +99,11 @@ apps/web/                 Next.js app (today a placeholder page and /design; lat
   src/app/                routes (planned: route groups for marketing, client and admin)
   src/components/         design-system components (shadcn/ui) and shared UI
   src/styles/tokens.css   design tokens for the light and dark themes
-  src/lib/data/           (planned) data-access layer: the only code that touches mock data
-  src/mocks/              (planned) typed fixtures (fictional businesses only)
+  src/lib/data/           data-access layer: the only code that touches mock data
+  src/mocks/              typed fixtures and the demo story (fictional businesses only)
   messages/en.json        every user-facing string
   e2e/                    Playwright smoke tests
-packages/contracts/       Zod schemas and types (today: money in BDT; later brief, budget plan, …)
+packages/contracts/       Zod schemas and types (money in BDT, every entity, the demo state)
 packages/config/          shared TypeScript presets and architecture lint rules
 scripts/                  agent config sync, agent guard hook, dev:doctor (with tests)
 docs/                     ADRs, design system guide, agent docs, screen and flow map

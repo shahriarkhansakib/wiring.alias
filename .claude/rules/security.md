@@ -18,3 +18,5 @@
   `git switch --discard-changes` / `-f`, `git branch -D` / `-f` / `-M` / `-C`), never delete
   remote branches, never skip hooks with `--no-verify`. Push only your issue branch, after the
   `pre-pr-check` skill passes.
+- Never tick "I can explain every line" in a PR description: that box is the human reviewer's
+  statement.

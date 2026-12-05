@@ -260,5 +260,19 @@
   },
   "toaster": {
     "label": "Notifications"
+  },
+  "designDemoData": {
+    "metaTitle": "Demo data check · Alias prototype",
+    "title": "Demo data check",
+    "intro": "Demo data lives only in your browser. The server sends loading states; the data appears once the page has loaded, and a change in one card updates the other. This page is for developers and reviewers.",
+    "sessionTitle": "Signed in",
+    "loadingSession": "Loading who is signed in…",
+    "signedInAs": "Signed in as {name}",
+    "signedOut": "Nobody is signed in",
+    "personasTitle": "Demo personas",
+    "loadingPersonas": "Loading the demo personas…",
+    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
+    "signInAs": "Sign in as {name}",
+    "loadError": "The demo data could not be loaded."
   }
 }

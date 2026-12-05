@@ -13,6 +13,8 @@
     "CLAUDE.md",
     "apps/web/CLAUDE.md",
     "apps/web/src/components/CLAUDE.md",
+    "apps/web/src/lib/data/CLAUDE.md",
+    "apps/web/src/mocks/CLAUDE.md",
     "packages/config/CLAUDE.md",
     "packages/contracts/CLAUDE.md"
   ]

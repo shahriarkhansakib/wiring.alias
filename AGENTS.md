@@ -63,11 +63,11 @@ the main repo, and do not try to keep the two in sync.
 | `apps/web/src/app` | Routes. _(planned)_ Route groups for the marketing site, the client area and the admin panel. |
 | `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`) and shared UI (theme toggle, header). |
 | `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
-| `apps/web/src/lib/data` | _(planned)_ The data-access layer: the **only** code that touches mock data. |
-| `apps/web/src/mocks` | _(planned)_ Typed fixtures. Fictional businesses only. |
+| `apps/web/src/lib/data` | The data-access layer: the **only** code that touches mock data. One browser-only store, the actions, the access rules, the demo checkpoints and `useDemoQuery`. |
+| `apps/web/src/mocks` | Typed fixtures and the story script the checkpoints replay. Fictional businesses only. |
 | `apps/web/messages/en.json` | Every user-facing string (next-intl, typed keys). |
 | `apps/web/e2e` | Playwright smoke tests. |
-| `packages/contracts` | Zod v4 schemas and inferred types. Today: `money.ts` (BDT in poisha). Later: brief, budget plan, creative, campaign, message, client, … |
+| `packages/contracts` | Zod v4 schemas and inferred types: money (BDT in poisha), every entity in the screen map's Contracts table, `DemoState` and the checkpoint ids. |
 | `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
 | `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
 | `docs/adr` | Architecture Decision Records (0001: styling system). |
@@ -219,6 +219,9 @@ never push to `main`, never force-push (including `+refspec`), never rebase, nev
 `-f`, `git clean -fd`, `git stash drop` or `clear`, `git switch --discard-changes` or `-f`,
 `git branch -D` / `-f` / `-M` / `-C`), never delete remote branches, never skip hooks
 (`--no-verify`, `-n`), and never read `.env*` files other than `.env.example`.
+
+Agents never tick **"I can explain every line"** in a PR description: it is the human
+reviewer's statement, and only they can make it. Tick only the other boxes you actually met.
 
 Claude Code backs these with `permissions.deny` in `.claude/settings.json` and the
 `scripts/agent-guard.mjs` `PreToolUse` hook (details in `docs/agents/README.md`). The same

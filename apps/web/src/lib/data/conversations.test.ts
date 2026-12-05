@@ -1,0 +1,291 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { getBrief } from './briefs';
+import {
+  completeIntake,
+  getConversation,
+  getIntakeConversation,
+  getMessages,
+  getOrganisationConversation,
+  handBackConversation,
+  listConversations,
+  sendMessage,
+  startIntake,
+  takeOverConversation,
+} from './conversations';
+import { getCurrentRun } from './runs';
+import { getSession, signIn, signOut } from './session';
+import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const KANCHAN = 'org-kanchan-bake-house';
+const CATERING_CONVERSATION = 'conversation-kanchan-catering';
+
+async function intakeId(): Promise<string> {
+  const intake = await getIntakeConversation();
+  if (!intake) throw new Error('expected an intake conversation');
+  return intake.id;
+}
+
+/** Answers the remaining intake questions with their first quick reply. */
+async function finishIntake(): Promise<void> {
+  const id = await intakeId();
+  for (let i = 0; i < 4; i += 1) {
+    const last = (await getMessages(id)).at(-1);
+    if (!last?.quickReplies[0]) return;
+    await sendMessage({ conversationId: id, text: last.quickReplies[0] });
+  }
+}
+
+describe('conversations', () => {
+  describe('happy paths', () => {
+    it('a visitor starts the intake: the AI asks the first question with quick replies', async () => {
+      await startAt('start');
+      const conversation = await startIntake();
+      expect(conversation).toMatchObject({ organisationId: null, state: 'ai_handling' });
+      const [first] = await getMessages(conversation.id);
+      expect(first).toMatchObject({ author: 'ai' });
+      expect(first?.quickReplies).toContain('Custom cakes');
+    });
+
+    it('each answer gets the next scripted question, then the email request', async () => {
+      await startAt('start');
+      await startIntake();
+      await finishIntake();
+      const messages = await getMessages(await intakeId());
+      expect(messages.map((m) => m.author)).toEqual([
+        'ai',
+        'client',
+        'ai',
+        'client',
+        'ai',
+        'client',
+        'ai',
+        'client',
+        'ai',
+      ]);
+      expect(messages.at(-1)?.text).toContain('What email');
+    });
+
+    it('completeIntake signs in as Farzana, creates run 1 and brief v1 in staff_review (D8)', async () => {
+      await startAt('intake_in_progress');
+      await finishIntake();
+      await completeIntake({ email: 'any.email@example.com' });
+
+      const session = await getSession();
+      expect(session).toMatchObject({
+        persona: { id: 'persona-farzana' },
+        selectedOrganisationId: KANCHAN,
+      });
+      const run = await getCurrentRun(KANCHAN);
+      expect(run).toMatchObject({ number: 1, stage: 'brief' });
+      const conversation = await getOrganisationConversation(KANCHAN);
+      expect(conversation?.runId).toBe(run?.id);
+      await signIn({ email: TANVIR });
+      expect((await getBrief(run?.id ?? ''))?.status).toBe('staff_review');
+    });
+
+    it('staff take over (system message), reply, and hand back (system message)', async () => {
+      await startAt('start', TANVIR);
+      await takeOverConversation({ conversationId: CATERING_CONVERSATION });
+      await sendMessage({
+        conversationId: CATERING_CONVERSATION,
+        text: 'Hello, I can help with that.',
+      });
+      await handBackConversation({ conversationId: CATERING_CONVERSATION });
+
+      const messages = (await getMessages(CATERING_CONVERSATION)).slice(-3);
+      expect(messages.map((m) => [m.author, m.text])).toEqual([
+        ['system', 'Tanvir Hasan from Alias took over the conversation'],
+        ['staff', 'Hello, I can help with that.'],
+        ['system', 'Tanvir Hasan handed the conversation back to the AI'],
+      ]);
+      expect(messages[1]?.staffId).toBe('persona-tanvir');
+      expect((await getConversation(CATERING_CONVERSATION))?.state).toBe('ai_handling');
+    });
+
+    it('after the intake, the AI answers a client with the one canned reply', async () => {
+      await startAt('brief_in_staff_review', FARZANA);
+      const conversation = await getOrganisationConversation(KANCHAN);
+      await sendMessage({
+        conversationId: conversation?.id ?? '',
+        text: 'When will I see the brief?',
+      });
+      const last = (await getMessages(conversation?.id ?? '')).at(-1);
+      expect(last).toMatchObject({
+        author: 'ai',
+        text: expect.stringContaining('Thanks for your message'),
+      });
+    });
+  });
+
+  describe('edge cases', () => {
+    it('two answers sent while the AI is typing get one reply, and no question is skipped', async () => {
+      await startAt('intake_in_progress');
+      const id = await intakeId();
+      // Two quick replies tapped inside one "typing" delay: both are sent before either reply.
+      await Promise.all([
+        sendMessage({ conversationId: id, text: 'Dhanmondi, Mohammadpur and Lalmatia' }),
+        sendMessage({ conversationId: id, text: 'All of Dhaka' }),
+      ]);
+      const aiTexts = (await getMessages(id))
+        .filter((message) => message.author === 'ai')
+        .map((message) => message.text);
+      expect(aiTexts).toHaveLength(4);
+      expect(aiTexts.at(-1)).toBe('How much would you like to spend on ads, and for how long?');
+      // The brief isn't ready until the last question is answered.
+      await expect(completeIntake({ email: FARZANA })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('while staff handle a conversation the AI stays silent', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const id = (await getOrganisationConversation(KANCHAN))?.id ?? '';
+      await takeOverConversation({ conversationId: id });
+      await signIn({ email: FARZANA });
+      await sendMessage({ conversationId: id, text: 'Are you there?' });
+      expect((await getMessages(id)).at(-1)).toMatchObject({ author: 'client' });
+    });
+
+    it('a client writing in a conversation waiting for staff gets no AI reply', async () => {
+      await startAt('start', FARZANA);
+      await sendMessage({ conversationId: CATERING_CONVERSATION, text: 'Any news?' });
+      expect((await getMessages(CATERING_CONVERSATION)).at(-1)?.author).toBe('client');
+    });
+
+    it('take over and hand back can repeat', async () => {
+      await startAt('start', TANVIR);
+      for (let i = 0; i < 2; i += 1) {
+        await takeOverConversation({ conversationId: CATERING_CONVERSATION });
+        await handBackConversation({ conversationId: CATERING_CONVERSATION });
+      }
+      const system = (await getMessages(CATERING_CONVERSATION)).filter(
+        (m) => m.author === 'system',
+      );
+      expect(system).toHaveLength(5); // the fixture's "waiting" line plus four
+    });
+
+    it('a visitor writing again before the email step is reminded to give it', async () => {
+      await startAt('start');
+      await startIntake();
+      await finishIntake();
+      const id = await intakeId();
+      await sendMessage({ conversationId: id, text: 'Hello?' });
+      expect((await getMessages(id)).at(-1)?.text).toContain('enter your email');
+    });
+
+    it('keeps Bangla text and line breaks in a message, trimmed', async () => {
+      await startAt('start', FARZANA);
+      await sendMessage({ conversationId: CATERING_CONVERSATION, text: '  ধন্যবাদ!\nকাল কথা হবে।  ' });
+      expect((await getMessages(CATERING_CONVERSATION)).at(-1)?.text).toBe('ধন্যবাদ!\nকাল কথা হবে।');
+    });
+
+    it('staff see the visitor’s intake in their list; the client does not', async () => {
+      await startAt('intake_in_progress', TANVIR);
+      expect((await listConversations()).some((c) => c.organisationId === null)).toBe(true);
+      await signIn({ email: FARZANA });
+      expect((await listConversations()).some((c) => c.organisationId === null)).toBe(false);
+    });
+
+    it('an organisation with no conversation yet gives null', async () => {
+      await startAt('start', FARZANA);
+      expect(await getOrganisationConversation(KANCHAN)).toBeNull();
+    });
+  });
+
+  describe('error cases', () => {
+    it('a signed-in persona can’t start an intake (D7)', async () => {
+      await startAt('start', FARZANA);
+      await expect(startIntake()).rejects.toMatchObject({ code: 'invalid_transition' });
+    });
+
+    it('a second intake can’t start while one is open', async () => {
+      await startAt('intake_in_progress');
+      await expect(startIntake()).rejects.toMatchObject({ code: 'invalid_transition' });
+    });
+
+    it('completeIntake before the last answer is invalid_transition', async () => {
+      await startAt('intake_in_progress');
+      await expect(completeIntake({ email: FARZANA })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('completeIntake with a blank email is invalid_input', async () => {
+      await startAt('intake_in_progress');
+      await finishIntake();
+      await expect(completeIntake({ email: '   ' })).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+    });
+
+    it('completeIntake when Kanchan Bake House already has a run is invalid_transition', async () => {
+      await startAt('results_in');
+      await startIntake();
+      await finishIntake();
+      await expect(completeIntake({ email: FARZANA })).rejects.toMatchObject({
+        code: 'invalid_transition',
+        message: expect.stringContaining('already has a run'),
+      });
+    });
+
+    it('staff can’t reply before taking over', async () => {
+      await startAt('start', TANVIR);
+      await expect(
+        sendMessage({ conversationId: CATERING_CONVERSATION, text: 'Hi' }),
+      ).rejects.toMatchObject({ code: 'invalid_transition' });
+    });
+
+    it('taking over twice is invalid_transition; handing back an AI conversation too', async () => {
+      await startAt('start', TANVIR);
+      await takeOverConversation({ conversationId: CATERING_CONVERSATION });
+      await expect(
+        takeOverConversation({ conversationId: CATERING_CONVERSATION }),
+      ).rejects.toMatchObject({ code: 'invalid_transition' });
+      await handBackConversation({ conversationId: CATERING_CONVERSATION });
+      await expect(
+        handBackConversation({ conversationId: CATERING_CONVERSATION }),
+      ).rejects.toMatchObject({ code: 'invalid_transition' });
+    });
+
+    it('a client can’t take over a conversation (forbidden)', async () => {
+      await startAt('start', FARZANA);
+      await expect(
+        takeOverConversation({ conversationId: CATERING_CONVERSATION }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('an empty message is invalid_input', async () => {
+      await startAt('start', FARZANA);
+      await expect(
+        sendMessage({ conversationId: CATERING_CONVERSATION, text: ' \n ' }),
+      ).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+    });
+
+    it('a visitor can’t read or write a client’s conversation (not_signed_in)', async () => {
+      await startAt('start');
+      await expect(getMessages(CATERING_CONVERSATION)).rejects.toMatchObject({
+        code: 'not_signed_in',
+      });
+      await signOut();
+      await expect(
+        sendMessage({ conversationId: CATERING_CONVERSATION, text: 'hi' }),
+      ).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+
+    it('an unknown conversation is null to read and not_found to write', async () => {
+      await startAt('start', NUSRAT);
+      expect(await getConversation('conversation-404')).toBeNull();
+      await expect(
+        sendMessage({ conversationId: 'conversation-404', text: 'hi' }),
+      ).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+  });
+});

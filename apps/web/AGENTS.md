@@ -13,9 +13,14 @@ foundation and the component set are in place: tokens, light and dark themes, se
 next-intl, the shadcn primitives and the Alias components (see the catalogue in
 `docs/design-system.md`).
 
+The demo's data is in place too: typed fixtures in `src/mocks` (see its `AGENTS.md`), the creative
+SVGs in `public/demo/`, and the data-access layer in `src/lib/data` (see its `AGENTS.md`): one
+browser-only store, the actions that move a run through the journey, the access rules, the demo
+checkpoints and the `useDemoQuery` hook. `/design/demo-data` (`noindex`) checks the hook in a real
+browser.
+
 Planned (later issues): the landing page, the client area (mobile-first) and the admin panel
-(desktop-first), in route groups under `src/app`; the data-access layer in
-`src/lib/data`; typed fixtures in `src/mocks`.
+(desktop-first), in route groups under `src/app`.
 
 ## How it works
 
@@ -63,8 +68,10 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
 
 ## Tests
 
-Vitest unit tests live in `test/` (outside `src/`, because they read files and `src/` may not use
-`fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of the
+Vitest unit tests: `pnpm --filter @alias/web test:unit`. `test/setup.ts` turns the simulated
+delays off for every file. The data layer's tests sit next to it in `src/lib/data/*.test.ts` (see
+its `AGENTS.md`; the hook test runs in happy-dom). Tests that read files live in `test/` (outside
+`src/`, which may not use `fs`); `demo-images.test.ts` checks every creative's SVG exists. `contrast.test.ts` checks the WCAG contrast of the
 text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
 `src/app` and `src/components`; `components.test.tsx` renders components to HTML with
 `react-dom/server` (no DOM) to check `Money`, `ChatBubble` and `DesignSystemLink`
@@ -75,7 +82,9 @@ and 404), `header.spec.ts` (the wordmark and Design system links: navigation, 37
 `aria-current`, working without JavaScript), `theme.spec.ts` (the toggle, system default,
 persistence, no flash, keyboard),
 `components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
-components) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
+components), `demo-data.spec.ts` (`/design/demo-data`: loading states from the server, data after
+hydration with no console errors, one change updating two cards, two tabs keeping their own
+persona, corrupted or blocked `localStorage`, 375px, axe in both themes) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
 console errors in the production build, external requests and axe WCAG 2.2 AA scans in both
 themes, also with a Dialog and a Sheet open). React's development-only warnings don't show in a production build, so check the
 console under `pnpm dev` by hand when you change the theme setup.

@@ -8,7 +8,7 @@ description: "How tests are structured in this repository."
 
 - Where tests live:
   - Schema and pure-function tests: `packages/*/src/**/*.test.ts` next to the code (Vitest).
-  - Data-access tests: next to the data functions in `apps/web/src/lib/data/` (planned; Vitest).
+  - Data-access tests: next to the data functions in `apps/web/src/lib/data/` (Vitest).
   - Playwright smoke tests of the journey: `apps/web/e2e/*.spec.ts`.
   - Repo scripts: `scripts/*.test.mjs` (`pnpm test:scripts`).
 - **New or changed suites** have three top-level sections, in this order: happy paths, edge cases,
