@@ -420,7 +420,7 @@ One run, across the three actors. Edge labels show the `ApprovalStatusSchema` va
 moves to. Dotted edges are _Later_.
 
 ```mermaid
-flowchart TB
+flowchart LR
   subgraph Client
     C1["Landing: Start a free chat"]
     C2["Intake chat"]
