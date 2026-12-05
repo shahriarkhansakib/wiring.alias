@@ -1,0 +1,167 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import {
+  approveBrief,
+  getBrief,
+  getBriefById,
+  getBriefVersions,
+  requestBriefChanges,
+} from './briefs';
+import { listKnowledgeFacts } from './knowledge';
+import { getCurrentRun } from './runs';
+import { signIn } from './session';
+import { FARZANA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const KANCHAN = 'org-kanchan-bake-house';
+
+async function runId(): Promise<string> {
+  const run = await getCurrentRun(KANCHAN);
+  if (!run) throw new Error('expected a run');
+  return run.id;
+}
+
+describe('briefs', () => {
+  describe('happy paths', () => {
+    it('staff approve brief v1: staff_review → client_review, with one record', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      await approveBrief({ runId: await runId(), side: 'staff' });
+      const brief = await getBrief(await runId());
+      expect(brief?.status).toBe('client_review');
+      expect(brief?.approvals).toEqual([
+        expect.objectContaining({ by: 'persona-tanvir', side: 'staff', decision: 'approved' }),
+      ]);
+    });
+
+    it('the client approves: approved, the run moves to the plan, a fact is learned', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await approveBrief({ runId: await runId(), side: 'client' });
+      expect((await getBrief(await runId()))?.status).toBe('approved');
+      expect((await getCurrentRun(KANCHAN))?.stage).toBe('plan');
+      expect((await listKnowledgeFacts(KANCHAN)).map((f) => f.source)).toEqual(['chat', 'brief']);
+    });
+
+    it('the client requests changes (D6): v1 closed with the comment, v2 in staff_review', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await requestBriefChanges({
+        runId: await runId(),
+        comment: 'Add cookie boxes for Eid gifts',
+      });
+      await signIn({ email: TANVIR });
+      const versions = await getBriefVersions(await runId());
+      expect(versions.map((b) => [b.version, b.status])).toEqual([
+        [1, 'changes_requested'],
+        [2, 'staff_review'],
+      ]);
+      expect(versions[0]?.approvals.at(-1)?.comment).toBe('Add cookie boxes for Eid gifts');
+      expect(versions[1]?.offer).toContain('cookie boxes');
+    });
+  });
+
+  describe('edge cases', () => {
+    it('while v2 is in staff review the client sees v1 only, read-only (Q1)', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await requestBriefChanges({ runId: await runId(), comment: 'More pink, please' });
+      const versions = await getBriefVersions(await runId());
+      expect(versions.map((b) => b.version)).toEqual([1]);
+      expect((await getBrief(await runId()))?.status).toBe('changes_requested');
+    });
+
+    it('the second version goes through staff and then the client, like the first', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await requestBriefChanges({ runId: await runId(), comment: 'Add cookie boxes' });
+      await signIn({ email: TANVIR });
+      await approveBrief({ runId: await runId(), side: 'staff' });
+      await signIn({ email: FARZANA });
+      await approveBrief({ runId: await runId(), side: 'client' });
+      expect((await getBriefVersions(await runId())).map((b) => b.status)).toEqual([
+        'changes_requested',
+        'approved',
+      ]);
+    });
+
+    it('a third version is possible: each change request adds one', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      for (let round = 0; round < 2; round += 1) {
+        await requestBriefChanges({ runId: await runId(), comment: `Round ${round + 1}` });
+        await signIn({ email: TANVIR });
+        await approveBrief({ runId: await runId(), side: 'staff' });
+        await signIn({ email: FARZANA });
+      }
+      expect((await getBriefVersions(await runId())).map((b) => b.version)).toEqual([1, 2, 3]);
+    });
+
+    it('a client never gets a brief in staff_review, by run or by id (Q1)', async () => {
+      await startAt('brief_in_staff_review', FARZANA);
+      expect(await getBrief(await runId())).toBeNull();
+      expect(await getBriefVersions(await runId())).toEqual([]);
+      await signIn({ email: TANVIR });
+      const id = (await getBrief(await runId()))?.id ?? '';
+      await signIn({ email: FARZANA });
+      expect(await getBriefById(id)).toBeNull();
+    });
+
+    it('an admin can approve on the staff side too', async () => {
+      await startAt('brief_in_staff_review', NUSRAT);
+      await approveBrief({ runId: await runId(), side: 'staff' });
+      expect((await getBrief(await runId()))?.approvals[0]?.by).toBe('persona-nusrat');
+    });
+  });
+
+  describe('error cases', () => {
+    it('approving an already approved brief is invalid_transition', async () => {
+      await startAt('brief_approved', FARZANA);
+      await expect(approveBrief({ runId: await runId(), side: 'client' })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('the client approving before staff is invalid_transition', async () => {
+      await startAt('brief_in_staff_review', FARZANA);
+      await expect(approveBrief({ runId: await runId(), side: 'client' })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('staff approving on the client’s side is forbidden', async () => {
+      await startAt('brief_in_client_review', TANVIR);
+      await expect(approveBrief({ runId: await runId(), side: 'client' })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('a client approving on the staff side is forbidden', async () => {
+      await startAt('brief_in_staff_review', FARZANA);
+      await expect(approveBrief({ runId: await runId(), side: 'staff' })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it.each(['', '   ', '\n'])('a blank change request %j is empty_comment', async (comment) => {
+      await startAt('brief_in_client_review', FARZANA);
+      await expect(requestBriefChanges({ runId: await runId(), comment })).rejects.toMatchObject({
+        code: 'empty_comment',
+      });
+    });
+
+    it('a client acting on another organisation’s brief is forbidden', async () => {
+      await startAt('brief_in_client_review', RASHED);
+      await expect(approveBrief({ runId: 'run-2', side: 'client' })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('an unknown run is not_found; signed out is not_signed_in', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await expect(approveBrief({ runId: 'run-404', side: 'client' })).rejects.toMatchObject({
+        code: 'not_found',
+      });
+      await startAt('brief_in_client_review');
+      await expect(approveBrief({ runId: 'run-2', side: 'client' })).rejects.toMatchObject({
+        code: 'not_signed_in',
+      });
+    });
+  });
+});

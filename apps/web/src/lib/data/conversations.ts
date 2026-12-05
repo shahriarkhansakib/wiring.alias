@@ -12,6 +12,7 @@ import { STORY_ORGANISATION_ID } from '@/mocks/story-script';
 import {
   canSeeOrganisation,
   isStaff,
+  requireOrganisationAccess,
   requireSignedIn,
   requireStaff,
   sessionPersona,
@@ -337,13 +338,10 @@ export async function getOrganisationConversation(
   organisationId: string,
 ): Promise<Conversation | null> {
   const state = readState();
-  requireSignedIn(state);
+  // Access first: "no conversation" must not leak for an organisation the persona can't see.
+  requireOrganisationAccess(state, organisationId);
   const conversation = state.conversations.find((c) => c.organisationId === organisationId);
-  if (!conversation) {
-    findById(state.organisations, organisationId, 'organisation');
-    return null;
-  }
-  return copy(requireConversationAccess(state, conversation.id));
+  return copy(conversation ?? null);
 }
 
 /** A conversation's messages, oldest first. */
