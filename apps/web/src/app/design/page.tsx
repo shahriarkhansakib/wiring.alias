@@ -16,7 +16,7 @@ import { StatesSection } from './_components/states-section';
 import { StatusSection } from './_components/status-section';
 import { TypeSection } from './_components/type-section';
 
-/** Internal style guide for developers and reviewers: not linked from the product, not indexed. */
+/** Internal style guide for the team: linked from the header, not indexed. */
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('design');
   return {
