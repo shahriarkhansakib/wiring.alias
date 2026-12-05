@@ -24,6 +24,12 @@ function Probe({ query }: { query: () => Promise<string> }) {
   return <p>data: {result.data}</p>;
 }
 
+/** Like `Probe`, but the query depends on a prop, as `getBrief(runId)` depends on `runId`. */
+function KeyedProbe({ id, query }: { id: string; query: (id: string) => Promise<string> }) {
+  const result = useDemoQuery(() => query(id), [id]);
+  return <p>{result.status === 'success' ? `data: ${result.data}` : result.status}</p>;
+}
+
 /** A promise the test resolves by hand, to control the order results arrive in. */
 function deferred<T>() {
   let resolve: (value: T) => void = () => {};
@@ -123,6 +129,21 @@ describe('useDemoQuery', () => {
       expect(container.textContent).toBe('data: before');
       await act(async () => second.resolve('after'));
       expect(container.textContent).toBe('data: after');
+    });
+
+    it('when the deps change it shows loading, never data for the old deps', async () => {
+      const forB = deferred<string>();
+      const query = (id: string) => (id === 'a' ? Promise.resolve('run a') : forB.promise);
+      await act(async () => {
+        root = createRoot(container);
+        root.render(<KeyedProbe id="a" query={query} />);
+      });
+      expect(container.textContent).toBe('data: run a');
+
+      await act(async () => root?.render(<KeyedProbe id="b" query={query} />));
+      expect(container.textContent).toBe('loading');
+      await act(async () => forB.resolve('run b'));
+      expect(container.textContent).toBe('data: run b');
     });
 
     it('a result that arrives after unmounting is ignored', async () => {

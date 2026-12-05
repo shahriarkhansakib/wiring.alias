@@ -96,6 +96,11 @@ function consistencyProblems(state: DemoState): string[] {
   for (const campaign of state.campaigns) {
     check(runIds.has(campaign.runId), `campaign ${campaign.id} → run`);
     check(orgIds.has(campaign.organisationId), `campaign ${campaign.id} → org`);
+    const run = state.runs.find((r) => r.id === campaign.runId);
+    check(
+      run === undefined || run.organisationId === campaign.organisationId,
+      `campaign ${campaign.id}: its organisation is its run's`,
+    );
     check(creativeSetIds.has(campaign.creativeSetId), `campaign ${campaign.id} → creative set`);
   }
   for (const m of state.campaignMetrics)

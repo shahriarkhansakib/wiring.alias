@@ -27,12 +27,6 @@ describe('ApprovalRecordSchema', () => {
   });
 
   describe('edge cases', () => {
-    it('accepts an approval that carries a comment', () => {
-      expect(ApprovalRecordSchema.safeParse({ ...approval, comment: 'Looks good' }).success).toBe(
-        true,
-      );
-    });
-
     it('accepts a Bangla comment with line breaks', () => {
       const bangla = {
         ...approval,
@@ -47,6 +41,7 @@ describe('ApprovalRecordSchema', () => {
     it.each([
       ['a change request with no comment', { ...approval, decision: 'changes_requested' }],
       ['a blank comment', { ...approval, decision: 'changes_requested', comment: '   ' }],
+      ['an approval with a comment', { ...approval, decision: 'approved', comment: 'Looks good' }],
       ['an unknown side', { ...approval, side: 'ai' }],
       ['an unknown decision', { ...approval, decision: 'rejected' }],
       ['no time', { ...approval, at: undefined }],

@@ -28,5 +28,9 @@ export const ApprovalRecordSchema = z
   .refine((record) => record.decision !== 'changes_requested' || record.comment !== null, {
     message: 'A change request needs a comment',
     path: ['comment'],
+  })
+  .refine((record) => record.decision !== 'approved' || record.comment === null, {
+    message: 'A plain approval has no comment',
+    path: ['comment'],
   });
 export type ApprovalRecord = z.infer<typeof ApprovalRecordSchema>;

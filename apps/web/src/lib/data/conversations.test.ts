@@ -122,6 +122,25 @@ describe('conversations', () => {
   });
 
   describe('edge cases', () => {
+    it('two answers sent while the AI is typing get one reply, and no question is skipped', async () => {
+      await startAt('intake_in_progress');
+      const id = await intakeId();
+      // Two quick replies tapped inside one "typing" delay: both are sent before either reply.
+      await Promise.all([
+        sendMessage({ conversationId: id, text: 'Dhanmondi, Mohammadpur and Lalmatia' }),
+        sendMessage({ conversationId: id, text: 'All of Dhaka' }),
+      ]);
+      const aiTexts = (await getMessages(id))
+        .filter((message) => message.author === 'ai')
+        .map((message) => message.text);
+      expect(aiTexts).toHaveLength(4);
+      expect(aiTexts.at(-1)).toBe('How much would you like to spend on ads, and for how long?');
+      // The brief isn't ready until the last question is answered.
+      await expect(completeIntake({ email: FARZANA })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
     it('while staff handle a conversation the AI stays silent', async () => {
       await startAt('brief_in_staff_review', TANVIR);
       const id = (await getOrganisationConversation(KANCHAN))?.id ?? '';

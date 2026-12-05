@@ -73,6 +73,9 @@ export function clientRequestChanges<T extends Versioned>(
   at: IsoDateTime,
   what: string,
 ): T {
+  // The state first: a change request on something already approved is the wrong step, whatever
+  // the comment says.
+  requireStatus(output, 'client_review', what, 'request changes');
   const trimmed = comment.trim();
   if (trimmed.length === 0) {
     throw new DemoError(
@@ -80,7 +83,6 @@ export function clientRequestChanges<T extends Versioned>(
       'Say what should change: a change request needs a comment.',
     );
   }
-  requireStatus(output, 'client_review', what, 'request changes');
   const record: ApprovalRecord = {
     by,
     side: 'client',

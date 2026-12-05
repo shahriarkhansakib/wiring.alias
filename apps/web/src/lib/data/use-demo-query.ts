@@ -21,7 +21,9 @@ import { getStoreVersion, subscribe } from './store';
  *   Every component reading the demo updates together.
  * - Results arrive out of order when changes come quickly. Each run of the effect is cancelled by
  *   the next one (the effect's cleanup), so only the latest query's result is kept.
- * - Earlier data stays on screen while a re-query runs, so a change doesn't flash "loading".
+ * - Earlier data stays on screen while a store change re-runs the query, so a change doesn't flash
+ *   "loading". When `deps` change (another run, another brief), it is `loading` until the new
+ *   query answers: data for the old deps is never shown.
  * - A thrown error (`DemoError` such as `forbidden`) becomes `status: 'error'`; `retry` runs the
  *   query again.
  */
@@ -30,10 +32,15 @@ export type DemoQueryResult<T> =
   | { status: 'success'; data: T; error: undefined; retry: () => void }
   | { status: 'error'; data: undefined; error: unknown; retry: () => void };
 
+/** A query's result, with the deps it was run for, so data for other deps is never shown. */
 type Outcome<T> =
-  | { status: 'loading' }
-  | { status: 'success'; data: T }
-  | { status: 'error'; error: unknown };
+  | { status: 'loading'; deps: DependencyList }
+  | { status: 'success'; data: T; deps: DependencyList }
+  | { status: 'error'; error: unknown; deps: DependencyList };
+
+function sameDeps(a: DependencyList, b: DependencyList): boolean {
+  return a.length === b.length && a.every((value, index) => Object.is(value, b[index]));
+}
 
 /** The server (and hydration) never has a store version: demo data is browser-only. */
 const getServerVersion = (): number | null => null;
@@ -44,7 +51,7 @@ export function useDemoQuery<T>(query: () => Promise<T>, deps: DependencyList): 
     getStoreVersion,
     getServerVersion,
   );
-  const [outcome, setOutcome] = useState<Outcome<T>>({ status: 'loading' });
+  const [outcome, setOutcome] = useState<Outcome<T>>({ status: 'loading', deps });
   const [attempt, setAttempt] = useState(0);
 
   // `query` is a new function on every render; `deps` says when it really changed, as with
@@ -55,10 +62,10 @@ export function useDemoQuery<T>(query: () => Promise<T>, deps: DependencyList): 
     let superseded = false;
     query().then(
       (data) => {
-        if (!superseded) setOutcome({ status: 'success', data });
+        if (!superseded) setOutcome({ status: 'success', data, deps });
       },
       (error: unknown) => {
-        if (!superseded) setOutcome({ status: 'error', error });
+        if (!superseded) setOutcome({ status: 'error', error, deps });
       },
     );
     return () => {
@@ -67,11 +74,13 @@ export function useDemoQuery<T>(query: () => Promise<T>, deps: DependencyList): 
   }, [storeVersion, attempt, ...deps]);
 
   const retry = useCallback(() => {
-    setOutcome({ status: 'loading' });
+    setOutcome((current) => ({ status: 'loading', deps: current.deps }));
     setAttempt((count) => count + 1);
   }, []);
 
-  if (storeVersion === null || outcome.status === 'loading') {
+  // Earlier data stays on screen while a store change re-runs the same query, but not when the
+  // deps changed: run A's brief must never show as run B's.
+  if (storeVersion === null || outcome.status === 'loading' || !sameDeps(outcome.deps, deps)) {
     return { status: 'loading', data: undefined, error: undefined, retry };
   }
   if (outcome.status === 'error') {

@@ -63,8 +63,8 @@ function findIntake(state: DemoState): Conversation | null {
 }
 
 /** How many answers the visitor has given in the intake. */
-function intakeAnswerCount(state: DemoState, conversationId: string): number {
-  return messagesOf(state, conversationId).filter((message) => message.author === 'client').length;
+function intakeAiMessageCount(state: DemoState, conversationId: string): number {
+  return messagesOf(state, conversationId).filter((message) => message.author === 'ai').length;
 }
 
 /** May this persona (or the signed-out visitor, `null`) see the conversation? */
@@ -162,8 +162,11 @@ export function applyAiReply(state: DemoState, input: { conversationId: string }
   if (!isIntake(conversation)) {
     return addMessage(state, conversation.id, { author: 'ai', text: cannedReplyText });
   }
-  const answers = intakeAnswerCount(state, conversation.id);
-  const nextQuestion = intakeQuestions[answers];
+  // Count what the AI has said, not what the client sent: the intake opens with question 1, so
+  // the AI's n-th reply is question n + 1. Two quick replies tapped during one "typing" delay get
+  // one reply (the second finds the AI's message last), so no question is ever skipped.
+  const asked = intakeAiMessageCount(state, conversation.id);
+  const nextQuestion = intakeQuestions[asked];
   if (nextQuestion) {
     return addMessage(state, conversation.id, {
       author: 'ai',
@@ -171,7 +174,7 @@ export function applyAiReply(state: DemoState, input: { conversationId: string }
       quickReplies: nextQuestion.quickReplies,
     });
   }
-  const text = answers === intakeQuestions.length ? briefReadyText : emailReminderText;
+  const text = asked === intakeQuestions.length ? briefReadyText : emailReminderText;
   return addMessage(state, conversation.id, { author: 'ai', text });
 }
 
@@ -190,7 +193,8 @@ export function applyCompleteIntake(state: DemoState, input: { email: string }):
   const intake = findIntake(state);
   if (!intake)
     throw new DemoError('invalid_transition', 'There is no intake conversation to complete.');
-  if (intakeAnswerCount(state, intake.id) < intakeQuestions.length) {
+  // The brief is ready once the AI has asked every question and said so (briefReadyText).
+  if (intakeAiMessageCount(state, intake.id) <= intakeQuestions.length) {
     throw new DemoError(
       'invalid_transition',
       'The intake is not finished: the brief is not ready yet.',

@@ -50,9 +50,19 @@ access and approval rules enforced here, not only in the UI.
   days after publishing). New ids are `<prefix>-<n>` (see `src/mocks/AGENTS.md` for why they can't
   collide with fixture ids). Replaying the story twice gives byte-identical state.
 - **Access (D2).** Every read and action resolves the session's persona first. A record the persona
-  may not see throws `forbidden`; a record that doesn't exist reads as `null` (actions on it throw
-  `not_found`), so a screen can tell "no access" from "not found". Nobody signed in throws
-  `not_signed_in`, except the visitor's intake and the public persona list.
+  may not see throws `forbidden`, so a screen can tell "no access" from "not found". What "not
+  found" looks like depends on the read:
+  - **By its own id** (`getRun`, `getBriefById`, `getConversation`, `getCampaign`,
+    `getOrganisation`): an unknown id reads as `null`.
+  - **By a parent's id** (`getBrief(runId)`, `getPlan`, `getCreativeSet`, `getCurrentRun(orgId)`,
+    `getMessages`, `getCampaignMetrics`, `getMetaConnection`, `listKnowledgeFacts`): an unknown
+    parent throws `not_found`. A known parent with nothing yet reads as `null` (or `[]`), for
+    example `getPlan` before the plan is generated.
+  - Actions on a missing record throw `not_found`.
+
+  Nobody signed in throws `not_signed_in`, except: `getSession`, `listDemoPersonas`, and the
+  visitor's intake (`startIntake`, `getIntakeConversation`, `getConversation` and `getMessages` on
+  it, `sendMessage` to it, `completeIntake`).
 - **Approvals.** `approval.ts` is the map's state diagram: staff approve (`staff_review →
   client_review`), then the client (`client_review → approved`), or the client requests changes
   (`client_review → changes_requested`, comment required). A new version always starts in
@@ -81,7 +91,9 @@ hydration mismatch. So:
   runs it again after every `commit` anywhere, so every reader updates together.
 - Results can arrive out of order when changes come quickly: each run of the hook's effect is
   cancelled by the next (its cleanup sets a flag), so only the latest query's result is kept.
-  Earlier data stays on screen while a re-query runs.
+  Earlier data stays on screen while a store change re-runs the query. When `deps` change (another
+  run, another brief) the hook is `loading` until the new answer: each result remembers the deps
+  it was for, so one run's data never shows as another's.
 - A thrown `DemoError` becomes `status: 'error'`; `retry()` runs the query again.
 
 ```tsx
@@ -136,6 +148,9 @@ runs in happy-dom. `test/demo-images.test.ts` checks that every creative's SVG e
 - Starting run 2 from the insights ("Use for next run"); `completeIntake` refuses an organisation
   that already has a run.
 - Syncing two open tabs (a `storage` event listener in `store.ts`).
+- **Saved demos outlive fixture changes.** A saved state that still passes `DemoStateSchema` is
+  kept, so after a fixture fix is merged, earlier visitors see the old fixtures until they press
+  **Reset demo**. A fixture change that must reach everyone bumps `STORAGE_KEY` (`alias-demo:v2`).
 
 ## Why
 

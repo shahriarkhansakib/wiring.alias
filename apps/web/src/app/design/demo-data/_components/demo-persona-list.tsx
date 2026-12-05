@@ -35,7 +35,12 @@ export function DemoPersonaList() {
                     {t('role', { role: persona.role })}
                   </span>
                 </span>
-                <Button variant="outline" onClick={() => signIn({ email: persona.email })}>
+                <Button
+                  variant="outline"
+                  // The demo personas always exist, so this can't fail in practice; `void` marks
+                  // the promise as handled on purpose. Real screens show a toast on failure.
+                  onClick={() => void signIn({ email: persona.email }).catch(() => {})}
+                >
                   {t('signInAs', { name: persona.name })}
                 </Button>
               </li>

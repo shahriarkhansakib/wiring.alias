@@ -136,5 +136,11 @@ describe('the shared approval state machine', () => {
         clientRequestChanges(output('client_review'), 'p', comment, AT, 'the brief'),
       ).toThrowError(expect.objectContaining({ code: 'empty_comment' }));
     });
+
+    it('a blank change request on an approved version is the wrong step, not a blank comment', () => {
+      expect(() =>
+        clientRequestChanges(output('approved'), 'p', '  ', AT, 'the brief'),
+      ).toThrowError(expect.objectContaining({ code: 'invalid_transition' }));
+    });
   });
 });
