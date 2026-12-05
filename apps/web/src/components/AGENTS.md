@@ -14,7 +14,11 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   `docs/design-system.md` says when to use each.
 - `theme-provider.tsx`: next-themes setup (`.dark` on `<html>`, system default, no flash).
 - `theme-toggle.tsx`: the Light / Dark / System radio group (icons only below `sm`).
-- `site-header.tsx`: the minimal header with the "Alias" wordmark and the toggle.
+- `site-header.tsx`: the minimal header (a server component): the "Alias" wordmark linking to
+  `/`, then `DesignSystemLink`, then the toggle.
+- `design-system-link.tsx`: the header link to `/design` (a ghost `buttonVariants` on a Next
+  `<Link>`, icon only below `sm`). A client component only because `aria-current="page"` needs
+  `usePathname`. Skeleton A moves it into the demo toolbar.
 
 ## How it works
 

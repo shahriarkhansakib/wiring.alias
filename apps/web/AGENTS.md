@@ -6,8 +6,9 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 ## What it does
 
 Today: a placeholder page at `/` ("Alias prototype"), the internal style guide at `/design`
-(`noindex`, not linked from the product) and Next's default 404 page, all under a minimal header
-with the "Alias" wordmark and the Light / Dark / System theme toggle. The design system
+(`noindex`; linked from the header for the team, and moves into the demo toolbar in skeleton A)
+and Next's default 404 page, all under a minimal header: the "Alias" wordmark linking to `/`, the
+**Design system** link and the Light / Dark / System theme toggle. The design system
 foundation and the component set are in place: tokens, light and dark themes, self-hosted fonts,
 next-intl, the shadcn primitives and the Alias components (see the catalogue in
 `docs/design-system.md`).
@@ -66,10 +67,12 @@ Vitest unit tests live in `test/` (outside `src/`, because they read files and `
 `fs`): `pnpm --filter @alias/web test:unit`. `contrast.test.ts` checks the WCAG contrast of the
 text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
 `src/app` and `src/components`; `components.test.tsx` renders components to HTML with
-`react-dom/server` (no DOM) to check `Money` and `ChatBubble`.
+`react-dom/server` (no DOM) to check `Money`, `ChatBubble` and `DesignSystemLink`
+(`next/navigation` mocked).
 
 Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
-and 404), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard),
+and 404), `header.spec.ts` (the wordmark and Design system links: navigation, 375px, Tab order,
+`aria-current`, working without JavaScript), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard),
 `components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
 components) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
 console errors in the production build, external requests and axe WCAG 2.2 AA scans in both

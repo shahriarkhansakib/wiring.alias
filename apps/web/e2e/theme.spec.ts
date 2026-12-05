@@ -79,7 +79,9 @@ test.describe('edge cases', () => {
     await page.goto('/');
     await waitForThemeToggle(page, 'System');
 
-    // The header is the first thing on the page; Tab lands on the checked radio of the group.
+    // The toggle comes right after the Design system link (header.spec.ts checks the whole Tab
+    // order). Tab from that link lands on the checked radio of the group.
+    await page.getByRole('link', { name: 'Design system' }).focus();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('radio', { name: 'System' })).toBeFocused();
 
