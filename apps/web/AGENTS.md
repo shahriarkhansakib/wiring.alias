@@ -72,7 +72,8 @@ text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test
 
 Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
 and 404), `header.spec.ts` (the wordmark and Design system links: navigation, 375px, Tab order,
-`aria-current`, working without JavaScript), `theme.spec.ts` (the toggle, system default, persistence, no flash, keyboard),
+`aria-current`, working without JavaScript), `theme.spec.ts` (the toggle, system default,
+persistence, no flash, keyboard),
 `components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
 components) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
 console errors in the production build, external requests and axe WCAG 2.2 AA scans in both

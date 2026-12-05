@@ -130,8 +130,12 @@ describe('DesignSystemLink rendered to HTML', () => {
       expect(html).toMatch(/<svg [^>]*aria-hidden="true"/);
     });
 
-    it('does not mark a path below /design as the current page', () => {
-      navigation.pathname = '/design/colours';
+    // Only an exact `/design` counts as the current page.
+    it.each([
+      ['a path below /design', '/design/colours'],
+      ['a path that only starts like /design', '/designs'],
+    ])('does not mark %s as the current page', (_label, pathname) => {
+      navigation.pathname = pathname;
       expect(render(<DesignSystemLink />)).not.toContain('aria-current');
     });
   });
@@ -140,7 +144,6 @@ describe('DesignSystemLink rendered to HTML', () => {
     it.each([
       ['the home page', '/'],
       ['an unknown route', '/this-route-does-not-exist'],
-      ['a path that only starts like /design', '/designs'],
     ])('leaves aria-current out on %s', (_label, pathname) => {
       navigation.pathname = pathname;
       expect(render(<DesignSystemLink />)).not.toContain('aria-current');
