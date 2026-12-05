@@ -31,8 +31,8 @@ export type DemoSession = z.infer<typeof DemoSessionSchema>;
 
 /**
  * The whole demo: every collection plus the session and the demo clock. This is what the data
- * layer keeps in memory and saves to `localStorage`. It is demo-only and does not move to the
- * main app; the entity schemas do.
+ * layer keeps in memory and saves in the browser (the session per tab). It is demo-only and does
+ * not move to the main app; the entity schemas do.
  */
 export const DemoStateSchema = z.object({
   schemaVersion: z.literal(DEMO_STATE_SCHEMA_VERSION),

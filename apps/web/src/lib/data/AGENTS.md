@@ -12,7 +12,7 @@ access and approval rules enforced here, not only in the UI.
 
 | File | What it holds |
 | --- | --- |
-| `store.ts` | The one in-memory `DemoState`, saved to `localStorage['alias-demo:v1']`; `commit`, `subscribe`. |
+| `store.ts` | The one in-memory `DemoState`: the demo saved to `localStorage['alias-demo:v1']` (shared by every tab), the session to `sessionStorage['alias-demo:v1:session']` (per tab); `commit`, `subscribe`, and the listener for other tabs' saves. |
 | `use-demo-query.ts` | `useDemoQuery(query, deps)`: the hook client components read through. |
 | `errors.ts` | `DemoError` with a `code` naming the broken rule (`forbidden`, `invalid_transition`, …). |
 | `access.ts` | Who may see what (D2): clients their organisations, operators their assigned clients, admins all. |
@@ -21,6 +21,7 @@ access and approval rules enforced here, not only in the UI.
 | `records.ts` | Ids (`nextId`), the demo clock (`tick`), find and replace helpers. |
 | `simulate-work.ts` | `simulateWork(kind)`: the one shared delay helper, and its off switch. |
 | `session.ts` | `signIn`, `signOut`, `selectOrganisation`, `getSession`, `listDemoPersonas`. |
+| `session-rules.ts` | Pure session rules shared with the store: `sessionFor`, `keepValidSession`. |
 | `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation` and the chat reads. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`. |
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`. |
@@ -73,6 +74,25 @@ access and approval rules enforced here, not only in the UI.
   version readable.
 - **Reads return copies** (`structuredClone`), so a screen can't change the store by mutating what
   it got.
+
+### Several tabs: one shared demo, one session per tab
+
+The natural way to show the workflow is two tabs: the client in one, staff in the other, an
+approval in one appearing live in the other. So the store saves the demo and the session apart:
+
+- **The demo** (every record and the clock) goes to `localStorage`, which all tabs share. It is
+  saved signed out, so the saved copy is still a valid `DemoState`.
+- **The session** (persona and selected workspace) goes to `sessionStorage`, which is per tab. So
+  **View as** in one tab doesn't change who is signed in in another. A new tab starts signed out.
+- In memory the two are still one `DemoState`, so transitions, checkpoints and the schema don't
+  know about the split.
+- **Live updates.** When another tab saves, the browser fires a `storage` event in this one. The
+  store (listening once, from its first read) reloads the demo through the same validate-or-fall-
+  back path, keeps this tab's session if it is still valid (`keepValidSession`), and notifies
+  every reader. Without this, a tab would keep its stale copy in memory and its next save would
+  silently erase the other tab's change.
+- A `resetDemo` in one tab resets the demo in every tab; each keeps its own persona where the
+  checkpoint still has them.
 
 ### Reading demo data in a component (and why the server never renders it)
 
@@ -131,7 +151,9 @@ event code plus an `en.json` key.
 ## Tests
 
 Next to the code (`*.test.ts`), run by `pnpm test:unit`, with delays off and a fresh in-memory
-`localStorage` per test (`test-support.ts`). `checkpoints.test.ts` loads every checkpoint and checks
+`localStorage` and `sessionStorage` per test (`test-support.ts`; `freshStore(shared, tab)` with the
+same storages simulates a reload, a new tab storage a second tab). `store.test.ts` fires fake
+`storage` events on a stubbed `window` to check other tabs' saves. `checkpoints.test.ts` loads every checkpoint and checks
 it against `DemoStateSchema`, against its row of the map's table (one small assertion helper per
 checkpoint), and for consistency (unique ids, every reference resolves). `use-demo-query.test.tsx`
 runs in happy-dom. `test/demo-images.test.ts` checks that every creative's SVG exists.
@@ -147,7 +169,6 @@ runs in happy-dom. `test/demo-images.test.ts` checks that every creative's SVG e
 - Staff request changes (`staff_review → changes_requested`, Later in the map).
 - Starting run 2 from the insights ("Use for next run"); `completeIntake` refuses an organisation
   that already has a run.
-- Syncing two open tabs (a `storage` event listener in `store.ts`).
 - **Saved demos outlive fixture changes.** A saved state that still passes `DemoStateSchema` is
   kept, so after a fixture fix is merged, earlier visitors see the old fixtures until they press
   **Reset demo**. A fixture change that must reach everyone bumps `STORAGE_KEY` (`alias-demo:v2`).

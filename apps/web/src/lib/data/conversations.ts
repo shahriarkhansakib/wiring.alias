@@ -20,7 +20,7 @@ import {
 import { DemoError } from './errors';
 import { addKnowledgeFacts } from './knowledge';
 import { copy, findById, nextId, replaceById, tick } from './records';
-import { sessionFor } from './session';
+import { sessionFor } from './session-rules';
 import { simulateWork } from './simulate-work';
 import { commit, readState } from './store';
 

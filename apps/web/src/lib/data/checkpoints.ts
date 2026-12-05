@@ -20,7 +20,8 @@ import { DemoError } from './errors';
 import { applyConnectMeta } from './meta';
 import { applyApprovePlan, applyGeneratePlan } from './plans';
 import { currentRunOf } from './runs';
-import { applySignIn, sessionFor } from './session';
+import { applySignIn } from './session';
+import { sessionFor } from './session-rules';
 import { commit } from './store';
 
 /**

@@ -83,8 +83,8 @@ and 404), `header.spec.ts` (the wordmark and Design system links: navigation, 37
 persistence, no flash, keyboard),
 `components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
 components), `demo-data.spec.ts` (`/design/demo-data`: loading states from the server, data after
-hydration with no console errors, one change updating two cards, corrupted or blocked
-`localStorage`, 375px, axe in both themes) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
+hydration with no console errors, one change updating two cards, two tabs keeping their own
+persona, corrupted or blocked `localStorage`, 375px, axe in both themes) and `design.spec.ts` (`/design`, 375px width, the `৳` font through Chromium's DevTools protocol,
 console errors in the production build, external requests and axe WCAG 2.2 AA scans in both
 themes, also with a Dialog and a Sheet open). React's development-only warnings don't show in a production build, so check the
 console under `pnpm dev` by hand when you change the theme setup.

@@ -1,41 +1,15 @@
 import type { DemoState, Persona } from '@alias/contracts';
 import { VIEW_AS_PERSONA_IDS } from '@/mocks/personas';
-import { canSeeOrganisation, requireOrganisationAccess, sessionPersona } from './access';
+import { requireOrganisationAccess, sessionPersona } from './access';
 import { DemoError } from './errors';
 import { copy } from './records';
+import { sessionFor } from './session-rules';
 import { commit, readState } from './store';
 
 /**
  * Who is using the demo: fake sign-in, sign-out and the workspace switcher. Signing in creates no
  * records, so it doesn't move the demo clock.
  */
-
-/** The organisation a persona starts in: their first one (clients), none (staff). */
-function defaultOrganisationFor(persona: Persona): string | null {
-  return persona.role === 'client' ? (persona.organisationIds[0] ?? null) : null;
-}
-
-/**
- * The session for `persona`, keeping `preferredOrganisationId` when the persona may see it
- * (so switching persona or resetting the demo doesn't lose the workspace for no reason).
- */
-export function sessionFor(
-  state: DemoState,
-  persona: Persona | null,
-  preferredOrganisationId: string | null,
-): DemoState['session'] {
-  if (!persona) return { personaId: null, selectedOrganisationId: null };
-  const keepsPreferred =
-    preferredOrganisationId !== null &&
-    state.organisations.some((organisation) => organisation.id === preferredOrganisationId) &&
-    canSeeOrganisation(state, persona, preferredOrganisationId);
-  return {
-    personaId: persona.id,
-    selectedOrganisationId: keepsPreferred
-      ? preferredOrganisationId
-      : defaultOrganisationFor(persona),
-  };
-}
 
 // ── Pure transitions ────────────────────────────────────────────────────────────────────────
 

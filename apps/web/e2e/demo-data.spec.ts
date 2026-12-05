@@ -3,7 +3,8 @@ import { expect, type Page, test } from '@playwright/test';
 
 // /design/demo-data checks the data layer's hook in a real browser against the production build:
 // the server sends only loading states, demo data appears after hydration, one change updates
-// every reader, and a broken or blocked localStorage falls back to the start fixtures.
+// every reader, two tabs keep their own persona, and a broken or blocked localStorage falls back
+// to the start fixtures.
 const PATH = '/design/demo-data';
 const STORAGE_KEY = 'alias-demo:v1';
 const WCAG_22_AA = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa'];
@@ -65,6 +66,21 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
+  // The session is per tab (sessionStorage); the demo itself is shared (localStorage).
+  test('two tabs keep their own signed-in persona', async ({ context }) => {
+    const clientTab = await context.newPage();
+    const staffTab = await context.newPage();
+    await openDemoData(clientTab);
+    await openDemoData(staffTab);
+
+    await clientTab.getByRole('button', { name: 'Sign in as Farzana Akter' }).click();
+    await staffTab.getByRole('button', { name: 'Sign in as Tanvir Hasan' }).click();
+    await expect(staffTab.getByTestId('signed-in-as')).toHaveText('Signed in as Tanvir Hasan');
+
+    await clientTab.reload();
+    await expect(clientTab.getByTestId('signed-in-as')).toHaveText('Signed in as Farzana Akter');
+  });
+
   test('no horizontal scroll at 375px wide', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await openDemoData(page);

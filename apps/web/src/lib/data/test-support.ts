@@ -51,9 +51,17 @@ export function createThrowingStorage(): Storage {
   };
 }
 
-/** Gives the next reads a fresh store backed by `storage` (empty by default). */
-export function freshStore(storage: Storage = createMemoryStorage()): Storage {
+/**
+ * Gives the next reads a fresh store, as if the page had just loaded: `storage` stands in for
+ * `localStorage` (the demo every tab shares) and `tabStorage` for `sessionStorage` (this tab's
+ * session). Both are empty by default; pass the same ones again to simulate a reload.
+ */
+export function freshStore(
+  storage: Storage = createMemoryStorage(),
+  tabStorage: Storage = createMemoryStorage(),
+): Storage {
   vi.stubGlobal('localStorage', storage);
+  vi.stubGlobal('sessionStorage', tabStorage);
   forgetLoadedStateForTests();
   return storage;
 }
