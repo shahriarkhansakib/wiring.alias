@@ -1,0 +1,195 @@
+import type {
+  Campaign,
+  CampaignMetrics,
+  DemoState,
+  Insight,
+  InsightSummary,
+} from '@alias/contracts';
+import { addMinutes } from '@/mocks/demo-clock';
+import {
+  CAMPAIGN_DAYS,
+  campaignName,
+  insightContent,
+  knowledgeAfterResults,
+  metricsContent,
+} from '@/mocks/scripted-outputs';
+import { requireOrganisationAccess, requireSignedIn, requireStaff } from './access';
+import { DemoError } from './errors';
+import { addKnowledgeFacts } from './knowledge';
+import { isMetaConnected } from './meta';
+import { copy, findById, nextId, tick } from './records';
+import { requireRunAccess, withRunStage } from './runs';
+import { simulateWork } from './simulate-work';
+import { commit, readState } from './store';
+import { latestOf } from './versions';
+
+/**
+ * Publishing to Meta, the campaign's (fake) results and the insights agent's analysis.
+ */
+
+const MINUTES_PER_DAY = 24 * 60;
+
+// ── Pure transitions ────────────────────────────────────────────────────────────────────────
+
+/**
+ * Staff publish the run's approved creatives on the client's own ad account: a live campaign. Needs
+ * the client's approval of the creatives and a connected Meta account (D9).
+ */
+export function applyPublishCampaign(state: DemoState, input: { runId: string }): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  requireStaff(state, run.organisationId);
+  const creativeSet = latestOf(state.creativeSets, run.id);
+  if (creativeSet?.status !== 'approved') {
+    throw new DemoError(
+      'invalid_transition',
+      'Publish only after the client approves the creatives.',
+    );
+  }
+  if (!isMetaConnected(state, run.organisationId)) {
+    throw new DemoError(
+      'meta_not_connected',
+      'Waiting for the client to connect Meta: Alias publishes on their own ad account.',
+    );
+  }
+  if (state.campaigns.some((campaign) => campaign.runId === run.id)) {
+    throw new DemoError('invalid_transition', 'This run is already published.');
+  }
+  const plan = latestOf(state.budgetPlans, run.id);
+  if (!plan) throw new DemoError('not_found', `Run "${run.id}" has no budget plan.`);
+
+  const { state: ticked, now } = tick(state);
+  const campaign: Campaign = {
+    id: nextId('campaign', ticked.campaigns),
+    runId: run.id,
+    organisationId: run.organisationId,
+    name: campaignName,
+    status: 'live',
+    publishedAt: now,
+    budget: plan.total,
+    creativeSetId: creativeSet.id,
+  };
+  return withRunStage({ ...ticked, campaigns: [...ticked.campaigns, campaign] }, run, 'live');
+}
+
+/**
+ * The campaign's results come in: Meta's (fake) metrics for its 14 days, the insights agent's
+ * analysis, and what Alias learned. Simulated time passes: the demo clock moves to the end of the
+ * campaign if it is earlier. No persona is needed; this stands for Meta and the insights agent.
+ */
+export function applyRecordResults(state: DemoState, input: { campaignId: string }): DemoState {
+  const campaign = findById(state.campaigns, input.campaignId, 'campaign');
+  if (campaign.status !== 'live') {
+    throw new DemoError('invalid_transition', 'Only a live campaign reports results.');
+  }
+  if (state.campaignMetrics.some((metrics) => metrics.campaignId === campaign.id)) {
+    throw new DemoError('invalid_transition', 'This campaign already has its results.');
+  }
+  const run = findById(state.runs, campaign.runId, 'run');
+  const campaignEnd = addMinutes(campaign.publishedAt, CAMPAIGN_DAYS * MINUTES_PER_DAY);
+  const clockAtEnd = Date.parse(state.clock) < Date.parse(campaignEnd) ? campaignEnd : state.clock;
+  const { state: ticked, now } = tick({ ...state, clock: clockAtEnd });
+
+  const metrics: CampaignMetrics = {
+    campaignId: campaign.id,
+    from: campaign.publishedAt,
+    to: campaignEnd,
+    ...metricsContent,
+  };
+  const insight: Insight = {
+    id: nextId('insight', ticked.insights),
+    campaignId: campaign.id,
+    ...structuredClone(insightContent),
+    createdAt: now,
+  };
+  const next = withRunStage(
+    {
+      ...ticked,
+      campaignMetrics: [...ticked.campaignMetrics, metrics],
+      insights: [...ticked.insights, insight],
+    },
+    run,
+    'results',
+  );
+  return addKnowledgeFacts(next, campaign.organisationId, knowledgeAfterResults);
+}
+
+// ── Actions ─────────────────────────────────────────────────────────────────────────────────
+
+/** "Publishing…" with the shared delay, then the live campaign. Checks the rules before waiting. */
+export async function publishCampaign(input: { runId: string }): Promise<Campaign> {
+  applyPublishCampaign(readState(), input);
+  await simulateWork('publish');
+  const next = commit((state) => applyPublishCampaign(state, input));
+  return copy(next.campaigns.find((campaign) => campaign.runId === input.runId) as Campaign);
+}
+
+/** Records the campaign's results (see `applyRecordResults`). */
+export async function recordResults(input: { campaignId: string }): Promise<void> {
+  commit((state) => applyRecordResults(state, input));
+}
+
+// ── Reads ───────────────────────────────────────────────────────────────────────────────────
+
+function requireCampaignAccess(state: DemoState, campaignId: string): Campaign {
+  const campaign = findById(state.campaigns, campaignId, 'campaign');
+  requireOrganisationAccess(state, campaign.organisationId);
+  return campaign;
+}
+
+/** The organisation's campaigns, newest first. */
+export async function listCampaigns(organisationId: string): Promise<Campaign[]> {
+  const state = readState();
+  requireOrganisationAccess(state, organisationId);
+  return copy(
+    state.campaigns
+      .filter((campaign) => campaign.organisationId === organisationId)
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt)),
+  );
+}
+
+/** A campaign by id, or `null`. Throws `forbidden` for another organisation's campaign. */
+export async function getCampaign(campaignId: string): Promise<Campaign | null> {
+  const state = readState();
+  if (!state.campaigns.some((campaign) => campaign.id === campaignId)) return null;
+  return copy(requireCampaignAccess(state, campaignId));
+}
+
+/** The run's campaign, or `null` before it is published. */
+export async function getCampaignForRun(runId: string): Promise<Campaign | null> {
+  const state = readState();
+  requireRunAccess(state, runId);
+  return copy(state.campaigns.find((campaign) => campaign.runId === runId) ?? null);
+}
+
+/** The campaign's metrics, or `null` before the results are in. CTR and CPC are derived. */
+export async function getCampaignMetrics(campaignId: string): Promise<CampaignMetrics | null> {
+  const state = readState();
+  requireCampaignAccess(state, campaignId);
+  return copy(state.campaignMetrics.find((metrics) => metrics.campaignId === campaignId) ?? null);
+}
+
+/** The full insight, with the staff-only findings and recommendations (D14). Staff only. */
+export async function getInsight(campaignId: string): Promise<Insight | null> {
+  const state = readState();
+  const campaign = requireCampaignAccess(state, campaignId);
+  requireStaff(state, campaign.organisationId);
+  return copy(state.insights.find((insight) => insight.campaignId === campaignId) ?? null);
+}
+
+/** The client-visible part of the insight: its summary (D14). */
+export async function getInsightSummary(campaignId: string): Promise<InsightSummary | null> {
+  const state = readState();
+  requireSignedIn(state);
+  requireCampaignAccess(state, campaignId);
+  const insight = state.insights.find((candidate) => candidate.campaignId === campaignId);
+  if (!insight) return null;
+  const { id, summary, createdAt } = insight;
+  return { id, campaignId, summary, createdAt };
+}
+
+/** Shared by the checkpoint replay: the run's campaign id. */
+export function campaignIdOfRun(state: DemoState, runId: string): string {
+  const campaign = state.campaigns.find((candidate) => candidate.runId === runId);
+  if (!campaign) throw new DemoError('not_found', `Run "${runId}" has no campaign.`);
+  return campaign.id;
+}

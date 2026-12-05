@@ -1,0 +1,361 @@
+import type { Conversation, DemoState, Message, Persona } from '@alias/contracts';
+import {
+  briefReadyText,
+  cannedReplyText,
+  emailReminderText,
+  intakeCompleteText,
+  intakeQuestions,
+} from '@/mocks/intake-script';
+import { DEMO_CLIENT_OWNER_ID } from '@/mocks/personas';
+import { briefV1, knowledgeAfterIntake } from '@/mocks/scripted-outputs';
+import { STORY_ORGANISATION_ID } from '@/mocks/story-script';
+import {
+  canSeeOrganisation,
+  isStaff,
+  requireSignedIn,
+  requireStaff,
+  sessionPersona,
+} from './access';
+import { DemoError } from './errors';
+import { addKnowledgeFacts } from './knowledge';
+import { copy, findById, nextId, replaceById, tick } from './records';
+import { sessionFor } from './session';
+import { simulateWork } from './simulate-work';
+import { commit, readState } from './store';
+
+/**
+ * Chats: the visitor's intake (`/chat`), the client's conversation (`/app/chat`) and the staff
+ * inbox (`/admin/inbox`). The AI's replies are scripted (`src/mocks/intake-script.ts`).
+ */
+
+// ── Helpers ─────────────────────────────────────────────────────────────────────────────────
+
+type NewMessage = Pick<Message, 'author' | 'text'> &
+  Partial<Pick<Message, 'staffId' | 'quickReplies'>>;
+
+function addMessage(state: DemoState, conversationId: string, message: NewMessage): DemoState {
+  const { state: ticked, now } = tick(state);
+  const record: Message = {
+    id: nextId('message', ticked.messages),
+    conversationId,
+    author: message.author,
+    staffId: message.staffId ?? null,
+    text: message.text,
+    sentAt: now,
+    quickReplies: message.quickReplies ?? [],
+  };
+  return { ...ticked, messages: [...ticked.messages, record] };
+}
+
+function messagesOf(state: DemoState, conversationId: string): Message[] {
+  return state.messages.filter((message) => message.conversationId === conversationId);
+}
+
+/** A visitor's intake: a conversation with no organisation yet. */
+function isIntake(conversation: Conversation): boolean {
+  return conversation.organisationId === null;
+}
+
+/** The open intake conversation, if there is one. */
+function findIntake(state: DemoState): Conversation | null {
+  return state.conversations.find(isIntake) ?? null;
+}
+
+/** How many answers the visitor has given in the intake. */
+function intakeAnswerCount(state: DemoState, conversationId: string): number {
+  return messagesOf(state, conversationId).filter((message) => message.author === 'client').length;
+}
+
+/** May this persona (or the signed-out visitor, `null`) see the conversation? */
+function canSeeConversation(state: DemoState, persona: Persona | null, conversation: Conversation) {
+  if (conversation.organisationId === null) return persona === null || isStaff(persona);
+  return persona !== null && canSeeOrganisation(state, persona, conversation.organisationId);
+}
+
+function requireConversationAccess(state: DemoState, conversationId: string): Conversation {
+  const conversation = findById(state.conversations, conversationId, 'conversation');
+  const persona = sessionPersona(state);
+  if (!canSeeConversation(state, persona, conversation)) {
+    if (!persona) throw new DemoError('not_signed_in', 'Sign in to read this conversation.');
+    throw new DemoError('forbidden', `${persona.name} has no access to this conversation.`);
+  }
+  return conversation;
+}
+
+function staffName(state: DemoState, staffId: string): string {
+  return findById(state.personas, staffId, 'persona').name;
+}
+
+// ── Pure transitions ────────────────────────────────────────────────────────────────────────
+
+/** A visitor starts the free chat: a new conversation and the AI's first question. */
+export function applyStartIntake(state: DemoState): DemoState {
+  if (sessionPersona(state)) {
+    throw new DemoError(
+      'invalid_transition',
+      "A signed-in persona chats in their organisation's conversation (/app/chat, D7), not a new intake.",
+    );
+  }
+  if (findIntake(state)) {
+    throw new DemoError('invalid_transition', 'An intake conversation is already open.');
+  }
+  const conversation: Conversation = {
+    id: nextId('conversation', state.conversations),
+    organisationId: null,
+    runId: null,
+    state: 'ai_handling',
+    assignedStaffId: null,
+  };
+  const withConversation = { ...state, conversations: [...state.conversations, conversation] };
+  const [firstQuestion] = intakeQuestions;
+  if (!firstQuestion) throw new Error('The intake script has no questions.');
+  return addMessage(withConversation, conversation.id, {
+    author: 'ai',
+    text: firstQuestion.text,
+    quickReplies: firstQuestion.quickReplies,
+  });
+}
+
+/**
+ * Adds the signed-in persona's message (or the visitor's, in the intake). The AI's answer is a
+ * separate step, `applyAiReply`, so the app can show the typing indicator in between.
+ *
+ * - The visitor may write only in the intake.
+ * - A client writes in their organisation's conversation.
+ * - Staff write only after taking the conversation over (the composer is disabled before).
+ */
+export function applySendMessage(
+  state: DemoState,
+  input: { conversationId: string; text: string },
+): DemoState {
+  const text = input.text.trim();
+  if (text.length === 0) throw new DemoError('invalid_input', 'A message needs some text.');
+  const conversation = requireConversationAccess(state, input.conversationId);
+  const persona = sessionPersona(state);
+
+  if (persona && isStaff(persona)) {
+    if (conversation.state !== 'staff_handling' || conversation.assignedStaffId !== persona.id) {
+      throw new DemoError(
+        'invalid_transition',
+        'Take the conversation over before replying: the AI or another staff member is answering.',
+      );
+    }
+    return addMessage(state, conversation.id, { author: 'staff', staffId: persona.id, text });
+  }
+  return addMessage(state, conversation.id, { author: 'client', text });
+}
+
+/**
+ * The scripted AI answers the client's last message, if the AI is handling the conversation and
+ * the last message is the client's. Otherwise nothing changes (the AI stays silent while staff
+ * handle it).
+ *
+ * In the intake: the next question, then "your brief is ready, what's your email?", then a
+ * reminder to give the email. After the intake: the one canned reply.
+ */
+export function applyAiReply(state: DemoState, input: { conversationId: string }): DemoState {
+  const conversation = findById(state.conversations, input.conversationId, 'conversation');
+  const lastMessage = messagesOf(state, conversation.id).at(-1);
+  if (conversation.state !== 'ai_handling' || lastMessage?.author !== 'client') return state;
+
+  if (!isIntake(conversation)) {
+    return addMessage(state, conversation.id, { author: 'ai', text: cannedReplyText });
+  }
+  const answers = intakeAnswerCount(state, conversation.id);
+  const nextQuestion = intakeQuestions[answers];
+  if (nextQuestion) {
+    return addMessage(state, conversation.id, {
+      author: 'ai',
+      text: nextQuestion.text,
+      quickReplies: nextQuestion.quickReplies,
+    });
+  }
+  const text = answers === intakeQuestions.length ? briefReadyText : emailReminderText;
+  return addMessage(state, conversation.id, { author: 'ai', text });
+}
+
+/**
+ * The intake's email step: signs the visitor in as the demo client owner (any non-blank email is
+ * accepted, see `/chat` in the screen map), joins the conversation to Kanchan Bake House, creates
+ * run 1 and brief v1, which goes straight to `staff_review` (D8).
+ */
+export function applyCompleteIntake(state: DemoState, input: { email: string }): DemoState {
+  if (input.email.trim().length === 0) {
+    throw new DemoError('invalid_input', 'Enter an email to continue.');
+  }
+  if (sessionPersona(state)) {
+    throw new DemoError('invalid_transition', 'Already signed in: the intake is for visitors.');
+  }
+  const intake = findIntake(state);
+  if (!intake)
+    throw new DemoError('invalid_transition', 'There is no intake conversation to complete.');
+  if (intakeAnswerCount(state, intake.id) < intakeQuestions.length) {
+    throw new DemoError(
+      'invalid_transition',
+      'The intake is not finished: the brief is not ready yet.',
+    );
+  }
+
+  const organisation = findById(state.organisations, STORY_ORGANISATION_ID, 'organisation');
+  if (state.runs.some((run) => run.organisationId === organisation.id)) {
+    throw new DemoError(
+      'invalid_transition',
+      `The intake is already complete: ${organisation.name} already has a run.`,
+    );
+  }
+  const owner = findById(state.personas, DEMO_CLIENT_OWNER_ID, 'persona');
+
+  const { state: ticked, now } = tick(state);
+  const runId = nextId('run', ticked.runs);
+  let next: DemoState = {
+    ...ticked,
+    runs: [
+      ...ticked.runs,
+      { id: runId, organisationId: organisation.id, number: 1, stage: 'brief', startedAt: now },
+    ],
+    briefs: [
+      ...ticked.briefs,
+      {
+        id: nextId('brief', ticked.briefs),
+        runId,
+        version: 1,
+        status: 'staff_review',
+        approvals: [],
+        businessName: organisation.name,
+        ...structuredClone(briefV1),
+      },
+    ],
+    conversations: replaceById(ticked.conversations, {
+      ...intake,
+      organisationId: organisation.id,
+      runId,
+    }),
+    session: sessionFor(ticked, owner, organisation.id),
+  };
+  next = addMessage(next, intake.id, { author: 'ai', text: intakeCompleteText });
+  return addKnowledgeFacts(next, organisation.id, knowledgeAfterIntake);
+}
+
+/** Staff take over: the AI goes quiet, the staff member answers (adds a `system` message). */
+export function applyTakeOverConversation(
+  state: DemoState,
+  input: { conversationId: string },
+): DemoState {
+  const conversation = findById(state.conversations, input.conversationId, 'conversation');
+  const persona = requireStaff(state, conversation.organisationId);
+  if (conversation.state === 'staff_handling') {
+    throw new DemoError(
+      'invalid_transition',
+      `${staffName(state, conversation.assignedStaffId ?? persona.id)} is already answering this conversation.`,
+    );
+  }
+  const updated: Conversation = {
+    ...conversation,
+    state: 'staff_handling',
+    assignedStaffId: persona.id,
+  };
+  return addMessage(
+    { ...state, conversations: replaceById(state.conversations, updated) },
+    conversation.id,
+    { author: 'system', text: `${persona.name} from Alias took over the conversation` },
+  );
+}
+
+/** Staff hand the conversation back to the AI (adds a `system` message). */
+export function applyHandBackConversation(
+  state: DemoState,
+  input: { conversationId: string },
+): DemoState {
+  const conversation = findById(state.conversations, input.conversationId, 'conversation');
+  const persona = requireStaff(state, conversation.organisationId);
+  if (conversation.state !== 'staff_handling') {
+    throw new DemoError(
+      'invalid_transition',
+      'Only a conversation a staff member took over can be handed back to the AI.',
+    );
+  }
+  const updated: Conversation = { ...conversation, state: 'ai_handling', assignedStaffId: null };
+  return addMessage(
+    { ...state, conversations: replaceById(state.conversations, updated) },
+    conversation.id,
+    { author: 'system', text: `${persona.name} handed the conversation back to the AI` },
+  );
+}
+
+// ── Actions ─────────────────────────────────────────────────────────────────────────────────
+
+export async function startIntake(): Promise<Conversation> {
+  const next = commit(applyStartIntake);
+  return copy(findIntake(next) as Conversation);
+}
+
+/**
+ * Sends a message. When the AI is handling the conversation and the sender is the client, the AI
+ * "types" (the shared delay) and then answers.
+ */
+export async function sendMessage(input: { conversationId: string; text: string }): Promise<void> {
+  const next = commit((state) => applySendMessage(state, input));
+  const conversation = findById(next.conversations, input.conversationId, 'conversation');
+  const sentByClient = next.messages.at(-1)?.author === 'client';
+  if (conversation.state === 'ai_handling' && sentByClient) {
+    await simulateWork('reply');
+    commit((state) => applyAiReply(state, { conversationId: input.conversationId }));
+  }
+}
+
+export async function completeIntake(input: { email: string }): Promise<void> {
+  commit((state) => applyCompleteIntake(state, input));
+}
+
+export async function takeOverConversation(input: { conversationId: string }): Promise<void> {
+  commit((state) => applyTakeOverConversation(state, input));
+}
+
+export async function handBackConversation(input: { conversationId: string }): Promise<void> {
+  commit((state) => applyHandBackConversation(state, input));
+}
+
+// ── Reads ───────────────────────────────────────────────────────────────────────────────────
+
+/** The visitor's open intake conversation (`/chat`), or `null`. Not for signed-in clients (D7). */
+export async function getIntakeConversation(): Promise<Conversation | null> {
+  const state = readState();
+  const intake = findIntake(state);
+  if (!intake || !canSeeConversation(state, sessionPersona(state), intake)) return null;
+  return copy(intake);
+}
+
+/** A conversation by id, or `null`. Throws `forbidden` for one the persona may not see. */
+export async function getConversation(conversationId: string): Promise<Conversation | null> {
+  const state = readState();
+  if (!state.conversations.some((conversation) => conversation.id === conversationId)) return null;
+  return copy(requireConversationAccess(state, conversationId));
+}
+
+/** The organisation's conversation (`/app/chat`), or `null` when it has none yet. */
+export async function getOrganisationConversation(
+  organisationId: string,
+): Promise<Conversation | null> {
+  const state = readState();
+  requireSignedIn(state);
+  const conversation = state.conversations.find((c) => c.organisationId === organisationId);
+  if (!conversation) {
+    findById(state.organisations, organisationId, 'organisation');
+    return null;
+  }
+  return copy(requireConversationAccess(state, conversation.id));
+}
+
+/** A conversation's messages, oldest first. */
+export async function getMessages(conversationId: string): Promise<Message[]> {
+  const state = readState();
+  requireConversationAccess(state, conversationId);
+  return copy(messagesOf(state, conversationId));
+}
+
+/** Every conversation the signed-in persona may see (the inbox list for staff). */
+export async function listConversations(): Promise<Conversation[]> {
+  const state = readState();
+  const persona = requireSignedIn(state);
+  return copy(state.conversations.filter((c) => canSeeConversation(state, persona, c)));
+}
