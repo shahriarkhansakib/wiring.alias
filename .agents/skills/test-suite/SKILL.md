@@ -9,10 +9,13 @@ description: Write or extend Vitest tests (schemas, data-access functions, scrip
 
 - **Schemas and pure functions** (`packages/contracts`): `src/<name>.test.ts` next to the file,
   run by `pnpm test:unit`. Example: `packages/contracts/src/money.test.ts`.
-- **Data-access functions** (planned, `apps/web/src/lib/data/`): `<entity>.test.ts` next to the
-  file. Call the public `async` functions; reset the demo state before each test; turn the
-  simulated delays off.
-- **Fixtures** (planned, `apps/web/src/mocks/`): one test parses every fixture with its schema.
+- **Data-access functions** (`apps/web/src/lib/data/`): `<entity>.test.ts` next to the file.
+  Call the public `async` functions. Start each test from a checkpoint with
+  `startAt(checkpoint, email)` from `test-support.ts` (a fresh in-memory `localStorage`, signed in
+  as that persona). Delays are already off (`test/setup.ts`). Assert errors on their `code`:
+  `await expect(action()).rejects.toMatchObject({ code: 'forbidden' })`.
+- **Fixtures and checkpoints** (`apps/web/src/mocks/`): `src/lib/data/checkpoints.test.ts` parses
+  `start` and every checkpoint with `DemoStateSchema` and checks each against the screen map.
 - **The journey** (Playwright): `apps/web/e2e/<area>.spec.ts`, run by `pnpm test:e2e` against a
   production build. Smoke tests only: a few stable checks that the main path still works.
 - **Repo scripts**: `scripts/<name>.test.mjs`, run by `pnpm test:scripts` (Vitest globals).

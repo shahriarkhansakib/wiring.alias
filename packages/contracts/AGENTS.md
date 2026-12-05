@@ -14,8 +14,24 @@ Defines the shape of every entity the prototype shows. Today:
 - `src/message-author.ts`: `MessageAuthorSchema` (`client`, `ai`, `staff`, `system`) and
   `MessageAuthor`.
 
-Planned: brief, budget plan, creative, campaign, message, client and the other entities, added by
-the issues that first need them. Everything is re-exported from `src/index.ts`.
+- `src/ids-and-times.ts`: `EntityIdSchema` (a non-empty string), `IsoDateTimeSchema` (ISO 8601
+  **with an offset**, `Z` or `±hh:mm`; a time without one is rejected) and `NonBlankTextSchema`.
+- One file per entity of the screen map's
+  [Contracts](../../docs/screen-map.md#contracts-the-skeleton-needs) table:
+  `client-organisation.ts`, `persona.ts`, `run.ts`, `conversation.ts`, `message.ts`,
+  `approval-record.ts`, `brief.ts`, `budget-plan.ts` (with `ResearchSummarySchema`),
+  `creative.ts`, `creative-set.ts`, `campaign.ts`, `campaign-metrics.ts`, `insight.ts` (with
+  `InsightSummarySchema`, the client-visible part, D14), `knowledge-fact.ts`,
+  `meta-connection.ts`.
+- `src/demo-state.ts`: `DemoStateSchema`, the whole demo store (every collection, the session
+  and the demo clock), and `DEMO_STATE_SCHEMA_VERSION`. Demo-only: it does not move to the main
+  app.
+- `src/checkpoint-id.ts`: `CheckpointIdSchema`, the 11 demo checkpoints in story order.
+
+Rules that span fields live in the schema as `.refine`s, so bad data fails at the boundary: a
+budget plan's allocations add up to its total; a staff message names its staff member; a change
+request carries a comment; a connected Meta account has every field and a not-connected one has
+none; clicks never exceed impressions. Everything is re-exported from `src/index.ts`.
 
 ## How it works
 
@@ -33,6 +49,9 @@ the issues that first need them. Everything is re-exported from `src/index.ts`.
 - Name the schema `<Name>Schema` and export its inferred type as `<Name>` right after it.
 - `.describe()` on every field whose meaning is not obvious.
 - Money is an integer in poisha, never a float.
+- Times use `IsoDateTimeSchema`; ids use `EntityIdSchema`. Display text uses `NonBlankTextSchema`.
+- A field that can be unknown is `.nullable()` (always present, sometimes `null`), not optional,
+  so every record has the same keys.
 - A contract change updates every fixture, data function, screen and test that uses it, in the
   same pull request.
 
