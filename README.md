@@ -105,7 +105,7 @@ apps/web/                 Next.js app (today a placeholder page and /design; lat
 packages/contracts/       Zod schemas and types (today: money in BDT; later brief, budget plan, …)
 packages/config/          shared TypeScript presets and architecture lint rules
 scripts/                  agent config sync, agent guard hook, dev:doctor (with tests)
-docs/                     ADRs, design system guide, agent docs (planned: screen map)
+docs/                     ADRs, design system guide, agent docs, screen and flow map
 .agents/                  AI agent rules and skills (source of truth)
 ```
 
@@ -145,7 +145,8 @@ own words. Using AI to write code is fine; not understanding it is not.
 ## Roadmap
 
 1. **Foundation (Sakib):** monorepo, tooling and CI → design system (tokens, core components,
-   styling ADR) → screen and flow map → walking skeleton of the whole journey.
+   styling ADR) → [screen and flow map](docs/screen-map.md) → walking skeleton of the whole
+   journey.
 2. **Expansion (team):** small issues, one PR each, grouped by system. Each one deepens one part
    of the skeleton. Every developer's first issue is onboarding: trace one screen from route to
    component to data function to mock, and document it.

@@ -73,7 +73,7 @@ the main repo, and do not try to keep the two in sync.
 | `docs/adr` | Architecture Decision Records (0001: styling system). |
 | `docs/design-system.md` | Design principles, tokens, accent rules, and how to add a token or a shadcn component. |
 | `docs/agents` | How each AI tool finds its instructions; the guardrails in detail. |
-| `docs/screen-map.md` | _(planned)_ Every screen, what is on it, and how users move between them. |
+| [`docs/screen-map.md`](docs/screen-map.md) | Every screen, what is on it, and how users move between them; the decisions and the split into skeleton issues A–D. Read it before building a screen. |
 | `.agents/` | Canonical agent rules and skills (source of truth). |
 
 Package names use the `@alias/*` scope (`@alias/web`, `@alias/contracts`, `@alias/config`) so that
