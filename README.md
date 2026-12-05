@@ -70,9 +70,10 @@ If a feature is not in the left column, do not build it. Ask first.
   AG-4 planner, the creative studio, the publishing queue and campaigns, insights, staff and
   settings.
 
-There is no real sign-in. A realistic fake sign-in screen plus a developer-only **"View as"**
-switcher (client, operator, admin) lets one person click through both sides. Demo data is kept in
-the browser, and a **Reset demo** button restores it.
+There is no real sign-in. A realistic fake sign-in screen plus a **"View as"** switcher (client,
+operator, admin), in a demo toolbar clearly marked as not part of the product, lets one person
+click through both sides. Demo data is kept in the browser, and a **Reset demo** button restores
+it.
 
 ## Tech stack
 

@@ -97,12 +97,14 @@ Route group `(marketing)`. No sign-in needed. Mobile-first.
   privacy note.
 - **Components:** `ChatBubble` (`viewer="client"`), `TypingIndicator`, `Button` (quick replies as
   `outline`, Continue as primary), `Input`, `Label`, chat composer (`Textarea` + `Button`, **new
-  (B)**).
-- **Reads:** `Conversation`, `Message`. **Writes:** messages, then a `Run` with a `Brief` (v1, D8:
-  straight to `staff_review`) and the account.
+  (A)**).
+- **Reads:** `Conversation`, `Message`. **Writes:** messages (a visitor's conversation has no
+  organisation yet). At the email step, once the organisation is known: the account, then the
+  `Run` and its `Brief` v1 (D8: straight to `staff_review`).
 - **Skeleton now (B):** the scripted happy path with quick replies only; the email step; any email
   signs the visitor in as the demo client owner (see [personas](#demo-personas-and-data-story)),
-  the conversation joins Kanchan Bake House, and the page goes to `/app/chat` (D7).
+  the conversation joins Kanchan Bake House, and the page goes to `/app/chat` (D7). This differs
+  from `/sign-in` on purpose: here the visitor is creating an account, so every email is accepted.
 - **Later:** canned answers to free text; resuming a conversation after a reload; a staff
   takeover visible to the client (a `system` message "Tanvir from Alias joined"); validation
   message for a malformed email.
@@ -126,6 +128,11 @@ Route group `(client)` under `/app`. Mobile-first: a header with the workspace s
 navigation in a `Sheet` below `md`. Every screen shows the **current run** (D3) of the selected
 organisation. A client persona sees only organisations they belong to.
 
+**Waiting state (Q1), the same on the brief, plan and creatives screens:** while the current
+version is not yet in `client_review` (`draft`, `staff_review`), the screen shows an `EmptyState`,
+"The Alias team is preparing this", and never the unapproved draft. When an earlier version exists
+(brief v1 while v2 is in `staff_review`), it stays readable, read-only, below the `EmptyState`.
+
 Shell components: client header and navigation (**new (A)**, built from `Sheet`, `DropdownMenu`,
 `Avatar`), workspace switcher (**new (A)**, a `DropdownMenu` listing the persona's
 organisations).
@@ -137,8 +144,8 @@ organisations).
 | Client members | The **next action** card's button (for example "Review your brief", "Connect Meta") |
 
 - **Main content:** `Stepper` (D13) with the current run's progress; one "next action" card that
-  says what is waiting for the client and links there. When nothing is waiting: "Alias is working
-  on it" with what Alias is doing.
+  says what is waiting for the client and links there. When nothing is waiting: "The Alias team
+  is preparing this" with what Alias is doing.
 - **Components:** `Stepper`, `Card`, `Button` (as a link, `buttonVariants`), `ApprovalStatusBadge`.
 - **Reads:** `Run`, `Brief`, `BudgetPlan`, `CreativeSet`, `MetaConnection`, `Campaign`.
 - **Skeleton now (B):** Stepper and next-action card for every stage of the run, including
@@ -154,11 +161,11 @@ organisations).
 
 - **Main content:** the organisation's conversation (the intake chat continues here, D7); the
   composer.
-- **Components:** `ChatBubble` (`viewer="client"`), `TypingIndicator`, chat composer (**new
-  (B)**).
+- **Components:** `ChatBubble` (`viewer="client"`), `TypingIndicator`, chat composer (from A).
 - **Reads:** `Conversation`, `Message`.
-- **Skeleton now (B):** read the conversation, send a message (Alias answers with one canned
-  reply).
+- **Skeleton now (B):** read the conversation, send a message. While the conversation is
+  `ai_handling`, Alias answers with one canned reply; once staff have taken over, the AI stays
+  silent and staff replies (sent from the inbox) appear here.
 - **Later:** a live indicator of who is answering (AI or staff member); canned answers by
   keyword; quick replies after the intake is over; unread marker.
 
@@ -170,8 +177,7 @@ organisations).
 
 - **Main content:** the brief's fields; `ApprovalStatusBadge`; the version line ("Version 2 ·
   Version 1: changes requested") with older versions readable, read-only. Before staff have
-  approved (`draft`, `staff_review`), an `EmptyState`: "The Alias team is checking your brief"
-  (Q1).
+  approved, the [waiting state](#client-area).
 - **Components:** `Card`, `ApprovalStatusBadge`, `Money` (budget), `Button`, `Dialog` (confirm
   Approve; Request changes with a `Textarea` comment), `Toaster`.
 - **Reads:** `Run`, `Brief` (all versions), `ApprovalRecord`.
@@ -188,8 +194,8 @@ organisations).
 | Client members | **Approve**    |
 
 - **Main content:** total budget and duration, the split by placement (`Money`), expected results
-  as a range, the research summary; status badge. Before `client_review`, the same "Alias is
-  working on it" `EmptyState` as the brief.
+  as a range, the research summary; status badge. Before `client_review`, the
+  [waiting state](#client-area).
 - **Components:** `Card`, `Money`, `Table` (the split), `ApprovalStatusBadge`, `Dialog`,
   `Toaster`.
 - **Reads:** `Run`, `BudgetPlan`, `ResearchSummary`.
@@ -204,8 +210,9 @@ organisations).
 | Client members | **Approve all** |
 
 - **Main content:** a grid of the run's creatives, each an image with its copy (primary text,
-  headline, call to action), shown in a Feed or Story frame; status badge for the set.
-- **Components:** creative preview (**new (B)**, `Card` with a Feed / Story frame),
+  headline, call to action), shown in a Feed or Story frame; status badge for the set. Before
+  `client_review`, the [waiting state](#client-area).
+- **Components:** creative preview (**new (A)**, `Card` with a Feed / Story frame),
   `ApprovalStatusBadge`, `Dialog`, `Toaster`.
 - **Reads:** `Run`, `CreativeSet`, `Creative`.
 - **Skeleton now (B):** the grid and Approve all → the set is `approved`; Home then asks to
@@ -221,7 +228,7 @@ organisations).
 
 - **Main content:** the list of campaigns (skeleton: one). Detail: status, dates, budget, the
   metrics (spend, impressions, clicks, CTR, CPC, messages) and the insights summary (D14).
-- **Components:** `Card`, `Money`, `Badge` (campaign status), metric tile (**new (B)**, a `Card`
+- **Components:** `Card`, `Money`, `Badge` (campaign status), metric tile (**new (A)**, a `Card`
   with a label and a `tabular-nums` value), `EmptyState` (no campaign yet).
 - **Reads:** `Campaign`, `CampaignMetrics`, `Insight` (summary only).
 - **Skeleton now (B):** one live campaign with fake metrics and the insights summary.
@@ -252,8 +259,7 @@ organisations).
   `Toaster`, `Avatar`.
 - **Reads:** `MetaConnection`, `Persona`, `ClientOrganisation`.
 - **Skeleton now (B):** Connect Meta → a simulated consent `Dialog` ("Alias will manage ads on
-  your ad account") → pick the one fake ad account → connected, with account and Page name. The
-  Google and TikTok rows show disabled "Coming later" controls.
+  your ad account") → pick the one fake ad account → connected, with account and Page name.
 - **Later:** members and invitations; organisation details; disconnect Meta; edit the profile.
 
 ### Admin panel
@@ -281,16 +287,16 @@ Shell components: admin sidebar and header (**new (A)**).
 
 #### `/admin/inbox`: Operator inbox
 
-| Who sees it       | Primary action         |
-| ----------------- | ---------------------- |
-| Operators, admins | **Send** (staff reply) |
+| Who sees it       | Primary action                                                       |
+| ----------------- | -------------------------------------------------------------------- |
+| Operators, admins | Per state: **Take over** (the `Switch`), then **Send** (staff reply) |
 
 - **Main content:** conversation list with each one's state (AI handling / staff handling /
   waiting for staff); the selected conversation; the takeover `Switch` ("AI is answering" ⇄ "You
   are answering"); the staff composer, enabled once staff have taken over; a side panel with the
   client and the draft brief (link to `/admin/briefs/[id]`).
 - **Components:** `ChatBubble` (`viewer="staff"`), `TypingIndicator`, `Switch`, `Label`, chat
-  composer (from B, or **new (C)** if C lands first), `Badge`, `Avatar`, `Card`.
+  composer (from A), `Badge`, `Avatar`, `Card`.
 - **Reads:** `Conversation`, `Message`, `ClientOrganisation`, `Brief`.
 - **Skeleton now (C):** the list, one conversation, take over and hand back with the `Switch`
   (each adds a `system` message), send a staff message.
@@ -350,7 +356,7 @@ Shell components: admin sidebar and header (**new (A)**).
 
 - **Main content:** the approved plans waiting for creatives; for the selected one, fake
   "generating…", then the grid (images and copy, Feed and Story).
-- **Components:** creative preview (from B), `Button` (`loading`), `LoadingState`,
+- **Components:** creative preview (from A), `Button` (`loading`), `LoadingState`,
   `ApprovalStatusBadge`, `Dialog`, `Toaster`.
 - **Reads:** `BudgetPlan`, `CreativeSet`, `Creative`.
 - **Skeleton now (D):** Generate creatives → set v1 `staff_review` → Approve → `client_review`.
@@ -358,13 +364,14 @@ Shell components: admin sidebar and header (**new (A)**).
 
 #### `/admin/publishing`: Publishing queue
 
-| Who sees it       | Primary action      |
-| ----------------- | ------------------- |
-| Operators, admins | **Publish to Meta** |
+| Who sees it       | Primary action                             |
+| ----------------- | ------------------------------------------ |
+| Operators, admins | **Publish to Meta** (for the selected run) |
 
-- **Main content:** runs whose creatives the client approved; each shows the client's Meta
-  connection. Not connected: a clear blocked state ("Waiting for the client to connect Meta"), no
-  publish button.
+- **Main content:** runs whose creatives the client approved, each with the client's Meta
+  connection; the selected run's details and the one **Publish to Meta** button (rows carry no
+  buttons, as on the planner and studio). Not connected: a clear blocked state ("Waiting for the
+  client to connect Meta"), no publish button.
 - **Components:** `Table`, `Badge`, `Button` (`loading`), `EmptyState`, `Toaster`.
 - **Reads:** `Run`, `CreativeSet`, `MetaConnection`, `Campaign`.
 - **Skeleton now (D):** Publish to Meta (fake delay) → a live `Campaign`, then a link to it.
@@ -378,7 +385,7 @@ Shell components: admin sidebar and header (**new (A)**).
 
 - **Main content:** the fake metrics; the insights agent's analysis and its next-run
   recommendations (staff-only, D14).
-- **Components:** metric tile (from B), `Card`, `Money`, `Badge`.
+- **Components:** metric tile (from A), `Card`, `Money`, `Badge`.
 - **Reads:** `Campaign`, `CampaignMetrics`, `Insight`.
 - **Skeleton now (D):** metrics, analysis and recommendations, read-only.
 - **Later:** "Use for next run" (starts run 2 from the recommendations); charts; an admin
@@ -391,7 +398,8 @@ Shell components: admin sidebar and header (**new (A)**).
 | Admins (Q2) | **Open inbox** → `/admin/inbox` (D5) |
 
 - **Main content:** a read-only `Table` of staff: name, role (admin / operator), assigned
-  clients.
+  clients. "Operator" is the issue's "staff" role, named as in the README's "View as" list; both
+  roles are Alias staff.
 - **Components:** `Table`, `Badge`, `Avatar`.
 - **Reads:** `Persona`, `ClientOrganisation`.
 - **Skeleton now (C):** the list.
@@ -399,12 +407,12 @@ Shell components: admin sidebar and header (**new (A)**).
 
 ### Everywhere
 
-| Screen or part                 | Primary action                        | Skeleton now                                                                                                                                                                       | Later                          |
-| ------------------------------ | ------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------ |
-| **Demo toolbar** (**new (A)**) | None: a tool, not part of the product | (A) On every page, collapsible, labelled "Demo", muted (D10). View as (client owner, operator, admin: `Select`), Reset demo (confirm `Dialog`), Design system link, `ThemeToggle`. | Jump to a demo checkpoint (Q3) |
-| `/design`                      | None: internal style guide            | Exists. Linked from the demo toolbar                                                                                                                                               | —                              |
-| 404 (`not-found`)              | **Go home**                           | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona)                                                                                            | —                              |
-| Error page (`error`)           | **Try again**                         | (A) `ErrorState` with retry                                                                                                                                                        | —                              |
+| Screen or part                 | Primary action                        | Skeleton now                                                                                                                                                                                                                                           | Later                             |
+| ------------------------------ | ------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------- |
+| **Demo toolbar** (**new (A)**) | None: a tool, not part of the product | (A) On every page, collapsible, labelled "Demo", muted (D10). View as (client owner, operator, admin: `Select`), Reset demo to a [checkpoint](#demo-checkpoints) (`Select`, default `start`, confirm `Dialog`, Q3), Design system link, `ThemeToggle`. | Remember the last checkpoint used |
+| `/design`                      | None: internal style guide            | Exists. Linked from the demo toolbar                                                                                                                                                                                                                   | —                                 |
+| 404 (`not-found`)              | **Go home**                           | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona)                                                                                                                                                                | —                                 |
+| Error page (`error`)           | **Try again**                         | (A) `ErrorState` with retry                                                                                                                                                                                                                            | —                                 |
 
 ## Journey flow
 
@@ -443,7 +451,7 @@ flowchart TB
 
   C1 --> C2
   C2 <--> A1
-  S1 -.->|"supervise / take over"| C2
+  S1 -->|"take over / hand back"| C2
   A1 --> C3
   A1 -->|"brief v1: draft → staff_review"| S2
   S2 -->|"staff approve: client_review"| C4
@@ -569,24 +577,24 @@ Names and key fields only; skeleton A writes them as Zod schemas in `packages/co
 strings. Times are ISO 8601 strings with an offset. Money is always `BdtAmount` (poisha). Existing
 contracts: `BdtAmount`, `ApprovalStatus`, `MessageAuthor`.
 
-| Contract             | Key fields                                                                                                                                                                                                 |
-| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `ClientOrganisation` | `id`, `name`, `city`, `industry`, `assignedStaffIds`                                                                                                                                                       |
-| `Persona` (user)     | `id`, `name`, `email`, `role` (`client` / `operator` / `admin`), `organisationIds` (clients: the organisations they belong to)                                                                             |
-| `Run`                | `id`, `organisationId`, `number` (1, 2, …), `stage` (`intake` / `brief` / `plan` / `creatives` / `publishing` / `live` / `results`), `startedAt`. The current run is the latest.                           |
-| `Conversation`       | `id`, `organisationId` (empty for a visitor until the email step), `runId`, `state` (`ai_handling` / `staff_handling` / `waiting_for_staff`), `assignedStaffId`                                            |
-| `Message`            | `id`, `conversationId`, `author` (`MessageAuthor`), `staffId` (when `staff`), `text`, `sentAt`, `quickReplies` (AI messages in the intake)                                                                 |
-| `ApprovalRecord`     | `by` (persona id), `side` (`staff` / `client`), `decision` (`approved` / `changes_requested`), `comment`, `at`. Embedded in every versioned output.                                                        |
-| `Brief`              | `id`, `runId`, `version`, `status` (`ApprovalStatus`), `approvals`, `businessName`, `offer`, `goal`, `audience` (area, age range, interests), `budget` (`BdtAmount`), `durationDays`, `keyMessage`, `tone` |
-| `BudgetPlan`         | `id`, `runId`, `version`, `status`, `approvals`, `total` (`BdtAmount`), `durationDays`, `allocations` (placement, amount), `expectedResults` (messages, low–high), `researchSummary`                       |
-| `ResearchSummary`    | `points` (short findings), `competitorNotes`, `assumptions`. Part of `BudgetPlan`.                                                                                                                         |
-| `CreativeSet`        | `id`, `runId`, `version`, `status`, `approvals`, `creatives`                                                                                                                                               |
-| `Creative`           | `id`, `placement` (`feed` / `story`), `imageSrc` (a local file), `imageAlt`, `primaryText`, `headline`, `callToAction`                                                                                     |
-| `Campaign`           | `id`, `runId`, `organisationId`, `name`, `status` (`live` / `paused` / `ended`), `publishedAt`, `budget`, `creativeSetId`                                                                                  |
-| `CampaignMetrics`    | `campaignId`, `from`, `to`, `spend` (`BdtAmount`), `impressions`, `clicks`, `messages`. CTR and CPC are derived for display, never stored.                                                                 |
-| `Insight`            | `id`, `campaignId`, `summary` (client-visible), `findings`, `recommendations` (staff-only, D14), `createdAt`                                                                                               |
-| `KnowledgeFact`      | `id`, `organisationId`, `statement`, `source` (`chat` / `brief` / `campaign`), `learnedAt`                                                                                                                 |
-| `MetaConnection`     | `organisationId`, `status` (`not_connected` / `connected`), `adAccountName`, `adAccountId` (fake), `pageName`, `connectedAt`, `connectedBy`                                                                |
+| Contract             | Key fields                                                                                                                                                                                                                                                                                                                                                                                     |
+| -------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `ClientOrganisation` | `id`, `name`, `city`, `industry`, `assignedStaffIds`                                                                                                                                                                                                                                                                                                                                           |
+| `Persona` (user)     | `id`, `name`, `email`, `role` (`client` / `operator` / `admin`), `organisationIds` (clients: the organisations they belong to)                                                                                                                                                                                                                                                                 |
+| `Run`                | `id`, `organisationId`, `number` (1, 2, …), `stage` (`intake` / `brief` / `plan` / `creatives` / `publishing` / `live` / `results`), `startedAt`. The current run is the latest. Created at the intake's email step, when the organisation is known. The `Stepper` (D13) shows `stage`, with "Connect Meta" as current when the stage is `publishing` and `MetaConnection` is `not_connected`. |
+| `Conversation`       | `id`, `organisationId` (empty for a visitor until the email step), `runId`, `state` (`ai_handling` / `staff_handling` / `waiting_for_staff`), `assignedStaffId`                                                                                                                                                                                                                                |
+| `Message`            | `id`, `conversationId`, `author` (`MessageAuthor`), `staffId` (when `staff`), `text`, `sentAt`, `quickReplies` (AI messages in the intake)                                                                                                                                                                                                                                                     |
+| `ApprovalRecord`     | `by` (persona id), `side` (`staff` / `client`), `decision` (`approved` / `changes_requested`), `comment`, `at`. Embedded in every versioned output.                                                                                                                                                                                                                                            |
+| `Brief`              | `id`, `runId`, `version`, `status` (`ApprovalStatus`), `approvals`, `businessName`, `offer`, `goal`, `audience` (area, age range, interests), `budget` (`BdtAmount`), `durationDays`, `keyMessage`, `tone`                                                                                                                                                                                     |
+| `BudgetPlan`         | `id`, `runId`, `version`, `status`, `approvals`, `total` (`BdtAmount`), `durationDays`, `allocations` (placement, amount), `expectedResults` (messages, low–high), `researchSummary`                                                                                                                                                                                                           |
+| `ResearchSummary`    | `points` (short findings), `competitorNotes`, `assumptions`. Part of `BudgetPlan`.                                                                                                                                                                                                                                                                                                             |
+| `CreativeSet`        | `id`, `runId`, `version`, `status`, `approvals`, `creatives`                                                                                                                                                                                                                                                                                                                                   |
+| `Creative`           | `id`, `placement` (`feed` / `story`), `imageSrc` (a local file), `imageAlt`, `primaryText`, `headline`, `callToAction`                                                                                                                                                                                                                                                                         |
+| `Campaign`           | `id`, `runId`, `organisationId`, `name`, `status` (`live` / `paused` / `ended`), `publishedAt`, `budget`, `creativeSetId`                                                                                                                                                                                                                                                                      |
+| `CampaignMetrics`    | `campaignId`, `from`, `to`, `spend` (`BdtAmount`), `impressions`, `clicks`, `messages`. CTR and CPC are derived for display, never stored.                                                                                                                                                                                                                                                     |
+| `Insight`            | `id`, `campaignId`, `summary` (client-visible), `findings`, `recommendations` (staff-only, D14), `createdAt`                                                                                                                                                                                                                                                                                   |
+| `KnowledgeFact`      | `id`, `organisationId`, `statement`, `source` (`chat` / `brief` / `campaign`), `learnedAt`                                                                                                                                                                                                                                                                                                     |
+| `MetaConnection`     | `organisationId`, `status` (`not_connected` / `connected`), `adAccountName`, `adAccountId` (fake), `pageName`, `connectedAt`, `connectedBy`                                                                                                                                                                                                                                                    |
 
 A versioned output (brief, plan, creative set) is one record **per version**: same `runId`,
 `version` 1, 2, …; the highest is the current one, older ones are read-only.
@@ -632,14 +640,16 @@ Other people in the fixtures (not in "View as"): Rashed Karim, owner of Shapla W
 7. Tanvir publishes. The campaign shows: spend ৳28,450, 182,400 impressions, 3,720 clicks (CTR
    2.04%), CPC ৳7.65, 214 messages.
 8. The insights agent: Stories brought messages at the lowest cost, most orders came between
-   7 and 10 pm. Recommendation (staff-only): move a fifth of the budget to Stories next run and
-   run evening-only. Knowledge facts are added along the way (delivery area, best sellers,
+   7 and 10 pm. Recommendation (staff-only): for the next run, Stories ৳12,000, Facebook Feed
+   ৳11,000, Instagram Feed ৳7,000, ads shown in the evening only. Knowledge facts are added along the way (delivery area, best sellers,
    minimum order, peak hours).
 
 ### Demo checkpoints
 
-Named states of the fixtures along the story. **Reset demo** restores `start`. Each skeleton
-issue builds and demos from its checkpoint, so it does not wait for the issue before it.
+Named states of the fixtures along the story. **Reset demo** in the demo toolbar restores
+`start` by default, or any checkpoint picked in its `Select` (Q3). Each skeleton issue builds and
+demos from its checkpoints, in the running app and in tests, so it does not wait for the issue
+before it.
 
 | Checkpoint                   | Kanchan Bake House (a) is at                                 |
 | ---------------------------- | ------------------------------------------------------------ |
@@ -661,12 +671,12 @@ issue builds and demos from its checkpoint, so it does not wait for the issue be
 bullet becomes a team issue. A skeleton issue that needs something from another one's screens
 stubs it with a link, not a copy.
 
-| Issue                                          | Builds                                                                                                                                                                                                                                                                                                    | Starts from                                                                                                                                                           |
-| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **A: shell, routes, demo toolbar, data**       | All contracts above; fixtures for every checkpoint (validated in tests); the data-access layer with `localStorage` and Reset demo; the shared delay helper; route groups with every route rendering its title; client and admin shells, workspace switcher; demo toolbar; `/sign-in`; 404 and error pages | Nothing: it creates the checkpoints                                                                                                                                   |
-| **B: client journey**                          | `/`, `/chat`, `/app`, `/app/chat`, `/app/brief` (with Request changes, D6), `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` (Connect Meta)                                                                                                                    | `start` for the landing and chat; `brief_in_client_review`, `plan_in_client_review`, `creatives_in_client_review`, `creatives_approved` and `results_in` for the rest |
-| **C: admin inbox, brief review, planner**      | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/staff`                                                                                                                                                                                             | `intake_in_progress` (inbox), `brief_in_staff_review` (brief review), `brief_approved` (planner)                                                                      |
-| **D: studio, publishing, campaigns, insights** | `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`                                                                                                                                                                                                                                             | `plan_approved` (studio), `creatives_approved` and `meta_connected` (publishing), `results_in` (campaign)                                                             |
+| Issue                                          | Builds                                                                                                                                                                                                                                                                                                                                                                                                          | Starts from                                                                                                                                                                                                                                                             |
+| ---------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| **A: shell, routes, demo toolbar, data**       | All contracts above; fixtures for every checkpoint (validated in tests); the data-access layer with `localStorage` and Reset demo to a checkpoint; the shared delay helper; route groups with every route rendering its title; client and admin shells, workspace switcher; demo toolbar; the shared components chat composer, creative preview and metric tile (on `/design`); `/sign-in`; 404 and error pages | Nothing: it creates the checkpoints                                                                                                                                                                                                                                     |
+| **B: client journey**                          | `/`, `/chat`, `/app`, `/app/chat`, `/app/brief` (with Request changes, D6), `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` (Connect Meta)                                                                                                                                                                                                                          | `start` for the landing and chat; `brief_in_client_review` (brief), `plan_in_client_review` (plan), `creatives_in_client_review` (creatives), `creatives_approved` (settings: Connect Meta), `results_in` (campaigns, history); any checkpoint for Home and `/app/chat` |
+| **C: admin inbox, brief review, planner**      | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/staff`                                                                                                                                                                                                                                                                                                   | `intake_in_progress` (inbox), `brief_in_staff_review` (brief review), `brief_approved` (planner); any checkpoint for the dashboard, clients and staff                                                                                                                   |
+| **D: studio, publishing, campaigns, insights** | `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`                                                                                                                                                                                                                                                                                                                                                   | `plan_approved` (studio), `creatives_approved` and `meta_connected` (publishing), `results_in` (campaign)                                                                                                                                                               |
 
 A ends with one Playwright smoke test that walks the routes; B, C and D each extend the journey
 test for their part.
@@ -676,9 +686,9 @@ test for their part.
 Found while writing this map; not covered by the decisions above. Each has a default, `proposed`
 until Sakib answers in the PR review.
 
-| #   | Question                                                                                                       | Proposed default                                                                                                                                                                              | Status     |
-| --- | -------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
-| Q1  | What does the client see on the brief, plan or creatives before staff have approved (`draft`, `staff_review`)? | An `EmptyState` saying the Alias team is working on it. The client never sees an output staff have not approved.                                                                              | `proposed` |
-| Q2  | Who sees `/admin/staff`?                                                                                       | Admins only; operators don't see it in the sidebar.                                                                                                                                           | `proposed` |
-| Q3  | How does a skeleton issue reach its starting state in the running app?                                         | Fixtures for every checkpoint exist from A. In the skeleton, Reset demo restores `start` and tests load a checkpoint directly; a "Jump to checkpoint" control in the demo toolbar is _Later_. | `proposed` |
-| Q4  | Where do the creative images come from?                                                                        | A few simple made-up product images (cakes, cookie boxes, sarees) committed under `apps/web/public/demo/`; no stock photos of real brands or people.                                          | `proposed` |
+| #   | Question                                                                                                       | Proposed default                                                                                                                                                                                                              | Status     |
+| --- | -------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+| Q1  | What does the client see on the brief, plan or creatives before staff have approved (`draft`, `staff_review`)? | An `EmptyState` saying the Alias team is working on it. The client never sees an output staff have not approved.                                                                                                              | `proposed` |
+| Q2  | Who sees `/admin/staff`?                                                                                       | Admins only; operators don't see it in the sidebar.                                                                                                                                                                           | `proposed` |
+| Q3  | How does a skeleton issue reach its starting state in the running app?                                         | Fixtures for every checkpoint exist from A. The demo toolbar's Reset demo has a checkpoint `Select` (default `start`), built by A, so a reviewer can open C or D's screens before B exists; tests load a checkpoint directly. | `proposed` |
+| Q4  | Where do the creative images come from?                                                                        | A few simple made-up product images (cakes, cookie boxes, sarees) committed under `apps/web/public/demo/`; no stock photos of real brands or people.                                                                          | `proposed` |
