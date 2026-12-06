@@ -7,6 +7,7 @@ import {
   getBriefVersions,
   requestBriefChanges,
 } from './briefs';
+import { buildCheckpoint } from './checkpoints';
 import { listKnowledgeFacts } from './knowledge';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
@@ -206,8 +207,8 @@ describe('getAnsweredChangeRequest (the comment a version answers, D6)', () => {
   describe('error cases', () => {
     it("another client's brief is forbidden", async () => {
       await startAt('brief_approved', RASHED);
-      const ids = (await import('./checkpoints')).buildCheckpoint('brief_approved').briefs;
-      const kanchanBrief = ids.find((brief) => brief.businessName === 'Kanchan Bake House');
+      const briefs = buildCheckpoint('brief_approved').briefs;
+      const kanchanBrief = briefs.find((brief) => brief.businessName === 'Kanchan Bake House');
       await expect(getAnsweredChangeRequest(kanchanBrief?.id ?? '')).rejects.toMatchObject({
         code: 'forbidden',
       });

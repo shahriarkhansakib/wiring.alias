@@ -18,8 +18,9 @@ import {
 
 /**
  * The client's decisions on the brief, until skeleton B2 builds `/app/brief`: applied in Node to
- * the saved demo with the data layer's own transitions, as Farzana, then saved back. Every tab
- * picks the change up through the `storage` event.
+ * the saved demo with the data layer's own transitions, as Farzana, then saved back. Other tabs
+ * pick the change up through the `storage` event; the writing tab doesn't get that event, so it
+ * reloads, and its stale in-memory demo can never overwrite the change.
  */
 async function asFarzanaInTheDataLayer(page: Page, change: (state: DemoState) => DemoState) {
   const saved: DemoState = await page.evaluate(
@@ -33,6 +34,7 @@ async function asFarzanaInTheDataLayer(page: Page, change: (state: DemoState) =>
     key: DEMO_STORAGE_KEY,
     value: JSON.stringify(next),
   });
+  await page.reload();
 }
 
 /** Approves the open brief or plan in the staff tab through its confirm dialog. */

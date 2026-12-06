@@ -631,7 +631,6 @@
     "newVisitor": "New visitor",
     "unassigned": "Nobody assigned",
     "allClients": "All clients",
-    "version": "Version {version}",
     "approveCancel": "Cancel"
   },
   "adminDashboard": {
@@ -671,7 +670,6 @@
     "emptyTitle": "No conversations yet",
     "emptyDescription": "Conversations with your clients and new visitors will appear here.",
     "logLabel": "Conversation with {name}",
-    "client": "Client",
     "alias": "Alias",
     "you": "You",
     "staffFallback": "Alias team",
@@ -738,28 +736,22 @@
     "queueLabel": "Briefs waiting for a plan",
     "emptyTitle": "No briefs waiting for a plan",
     "emptyDescription": "A brief appears here once the client approves it.",
-    "selectPrompt": "Pick a brief from the list.",
     "item": {
-      "run": "Run {number}",
       "needsPlan": "Needs a plan",
       "toReview": "Plan to review",
       "withClient": "With the client"
     },
-    "briefSummary": "Brief v{version} · {days, plural, one {# day} other {# days}}",
+    "briefSummary": "Brief v{version} · {days, plural, one {# day} other {# days}} · {budget}",
     "openBrief": "Open the brief",
     "generate": "Generate plan",
     "generating": "Generating the plan…",
     "generateDescription": "The AG-4 planner researches the market and splits the budget across placements.",
-    "generated": "Plan v1 is ready for your review.",
+    "generated": "Plan v{version} is ready for your review.",
     "generateError": "The plan wasn't generated. Please try again.",
     "planTitle": "Budget plan v{version}",
-    "total": "Total",
-    "duration": "{days, plural, one {# day} other {# days}}",
     "splitLabel": "Budget split by placement",
     "placement": "Placement",
     "amount": "Amount",
-    "expected": "Expected results",
-    "expectedValue": "{low} to {high} message conversations",
     "research": "Research summary",
     "findings": "Findings",
     "competitors": "Competitors",
@@ -771,7 +763,10 @@
     "approved": "Plan sent to the client.",
     "approveError": "The plan wasn't sent. Please try again.",
     "waitingClient": "Waiting for the client to approve the plan.",
-    "loadError": "We couldn't load the planner."
+    "loadError": "We couldn't load the planner.",
+    "totalLine": "Total: {amount} · {days, plural, one {# day} other {# days}}",
+    "expectedLine": "Expected results: {low} to {high} message conversations",
+    "itemLine": "Run {number} · {state}"
   },
   "adminClients": {
     "title": "Clients",
@@ -819,9 +814,10 @@
     "adAccount": "Ad account",
     "page": "Facebook Page",
     "connectedAt": "Connected",
-    "assigned": "Assigned staff",
-    "industry": "Business",
-    "loadError": "We couldn't load this client."
+    "loadError": "We couldn't load this client.",
+    "subtitle": "{city} · {industry}",
+    "assignedLine": "Assigned staff: {names}",
+    "adAccountValue": "{name} ({id})"
   },
   "adminStaff": {
     "title": "Staff",

@@ -1,7 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { getBrief } from './briefs';
+import { getBrief, getBriefVersions, requestBriefChanges } from './briefs';
 import { buildCheckpoint } from './checkpoints';
 import { getCurrentRun } from './runs';
+import { signIn } from './session';
 import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
 import { getStaffWork, staffWorkOf } from './work-queue';
 
@@ -44,6 +45,21 @@ describe('getStaffWork (the admin dashboard counts)', () => {
   });
 
   describe('edge cases', () => {
+    it('after a change request, brief v2 counts once and the link opens v2, not v1', async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      const run = await getCurrentRun(KANCHAN);
+      await requestBriefChanges({
+        runId: run?.id ?? '',
+        comment: 'Add cookie boxes for Eid gifts',
+      });
+      await signIn({ email: TANVIR });
+      const [, v2] = await getBriefVersions(run?.id ?? '');
+      expect(await getStaffWork()).toMatchObject({
+        briefsToReview: 1,
+        firstBriefToReviewId: v2?.id,
+      });
+    });
+
     it("at start only Kanchan Catering's chat waits for staff", async () => {
       await startAt('start', TANVIR);
       expect(await getStaffWork()).toEqual({ ...NONE, chatsWaiting: 1 });

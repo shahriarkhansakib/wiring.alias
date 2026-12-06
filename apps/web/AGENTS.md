@@ -58,7 +58,7 @@ through `useDemoQuery`. Shared admin parts live in `src/app/(admin)/admin/_compo
 
 - **`/admin`** (`staff-dashboard.tsx`): **Open inbox** and five link cards from
   `getStaffWork()` (the rules are in `src/lib/data/work-queue.ts`). Briefs have no list (D4): the
-  card opens the oldest brief waiting, or the clients list when none is.
+  card opens the waiting brief whose run started first, or the clients list when none is.
 - **`/admin/inbox`** (`operator-inbox.tsx`): the selected conversation is in the URL
   (`?conversation=<id>`, read by the page from `searchParams`), so a client's **Open
   conversation** links to it; an unknown or forbidden id falls back to the first conversation
@@ -159,7 +159,7 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 { persona })` builds a checkpoint in Node with the data layer's own replay and writes it to
 `localStorage` before the page loads (once per tab, so a reload keeps the test's changes);
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
-transitions (a takeover before skeleton C has an inbox). Start new specs this way, not through
+transitions (a client decision before skeleton B2 builds `/app/brief`). Start new specs this way, not through
 the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
 journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C continues in a staff tab
 through brief review (v1, the client's change request, v2) and the planner to the plan in

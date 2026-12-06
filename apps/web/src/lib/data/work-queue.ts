@@ -14,11 +14,17 @@ import { latestOf } from './versions';
  */
 
 export type StaffWork = {
-  /** Conversations in `waiting_for_staff`. */
+  /**
+   * Conversations in `waiting_for_staff` of the staff member's clients. A visitor's intake has no
+   * client yet and is always `ai_handling` (nothing moves an intake to waiting), so it never counts.
+   */
   chatsWaiting: number;
   /** Current runs whose latest brief is in `staff_review`. */
   briefsToReview: number;
-  /** The oldest brief waiting for staff, for the card's link (D4: there is no briefs list). */
+  /**
+   * The brief waiting for staff whose run started first, for the card's link (D4: there is no
+   * briefs list), the same order as the planner's queue.
+   */
   firstBriefToReviewId: string | null;
   /** Brief approved and no plan yet, or the latest plan in `staff_review`. */
   plansToWork: number;
@@ -44,6 +50,7 @@ export function staffWorkOf(state: DemoState, persona: Persona): StaffWork {
     readyToPublish: 0,
   };
 
+  let firstBriefRunStart = Number.POSITIVE_INFINITY;
   for (const organisation of state.organisations) {
     if (!visible(organisation.id)) continue;
     const run = currentRunOf(state, organisation.id);
@@ -55,7 +62,11 @@ export function staffWorkOf(state: DemoState, persona: Persona): StaffWork {
 
     if (brief?.status === 'staff_review') {
       work.briefsToReview += 1;
-      work.firstBriefToReviewId ??= brief.id;
+      const runStart = Date.parse(run.startedAt);
+      if (runStart < firstBriefRunStart) {
+        firstBriefRunStart = runStart;
+        work.firstBriefToReviewId = brief.id;
+      }
     }
     if ((brief?.status === 'approved' && !plan) || plan?.status === 'staff_review') {
       work.plansToWork += 1;

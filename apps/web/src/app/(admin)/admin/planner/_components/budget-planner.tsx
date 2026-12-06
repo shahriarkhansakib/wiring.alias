@@ -1,6 +1,6 @@
 'use client';
 
-import type { BudgetPlan } from '@alias/contracts';
+import { type BudgetPlan, formatBdt } from '@alias/contracts';
 import { PiggyBank } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
@@ -27,7 +27,11 @@ import { approvePlan, generatePlan, listPlannerQueue, type PlannerItem } from '@
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
 
-/** Where a queue item is: no plan yet, a plan for staff to review, or with the client. */
+/**
+ * Where a queue item is: no plan yet, a plan for staff to review, or with the client. A queue
+ * item's plan is only ever `staff_review` or `client_review` (generated plans start in staff
+ * review, and the run leaves the queue once the client approves).
+ */
 function itemStateKey(plan: BudgetPlan | null) {
   if (!plan) return 'needsPlan' as const;
   return plan.status === 'staff_review' ? ('toReview' as const) : ('withClient' as const);
@@ -49,9 +53,8 @@ function PlanDetails({ plan }: { plan: BudgetPlan }) {
         <h3 className="font-medium">{t('planTitle', { version: plan.version })}</h3>
         <ApprovalStatusBadge status={plan.status} />
       </div>
-      <p className="text-sm">
-        <span className="text-muted-foreground">{t('total')}: </span>
-        <Money amount={plan.total} /> · {t('duration', { days: plan.durationDays })}
+      <p className="text-sm tabular-nums">
+        {t('totalLine', { amount: formatBdt(plan.total), days: plan.durationDays })}
       </p>
       <Table label={t('splitLabel')}>
         <TableHeader>
@@ -71,10 +74,7 @@ function PlanDetails({ plan }: { plan: BudgetPlan }) {
           ))}
         </TableBody>
       </Table>
-      <p className="text-sm">
-        <span className="text-muted-foreground">{t('expected')}: </span>
-        {t('expectedValue', plan.expectedResults.messages)}
-      </p>
+      <p className="text-sm">{t('expectedLine', plan.expectedResults.messages)}</p>
       <div className="flex flex-col gap-3">
         <h4 className="font-medium">{t('research')}</h4>
         {lists.map((list) =>
@@ -82,8 +82,10 @@ function PlanDetails({ plan }: { plan: BudgetPlan }) {
             <div key={list.key} className="flex flex-col gap-1">
               <h5 className="text-sm text-muted-foreground">{t(list.key)}</h5>
               <ul className="list-disc pl-5 text-sm">
-                {list.items.map((item) => (
-                  <li key={item}>{item}</li>
+                {list.items.map((item, index) => (
+                  // Findings are plain strings that may repeat; their order is their identity.
+                  // biome-ignore lint/suspicious/noArrayIndexKey: a static list, never reordered.
+                  <li key={index}>{item}</li>
                 ))}
               </ul>
             </div>
@@ -123,7 +125,7 @@ export function BudgetPlanner({ selectedRunId }: { selectedRunId: string | null 
     setGeneratingRunId(runId);
     try {
       await generatePlan({ runId });
-      toast.success(t('generated'));
+      toast.success(t('generated', { version: 1 }));
     } catch {
       toast.error(t('generateError'));
     } finally {
@@ -189,8 +191,10 @@ export function BudgetPlanner({ selectedRunId }: { selectedRunId: string | null 
                   >
                     <span>{item.organisation.name}</span>
                     <span className="text-xs text-muted-foreground">
-                      {t('item.run', { number: item.run.number })} ·{' '}
-                      {t(`item.${itemStateKey(item.plan)}`)}
+                      {t('itemLine', {
+                        number: item.run.number,
+                        state: t(`item.${itemStateKey(item.plan)}`),
+                      })}
                     </span>
                   </Link>
                 </li>
@@ -207,8 +211,8 @@ export function BudgetPlanner({ selectedRunId }: { selectedRunId: string | null 
               {t('briefSummary', {
                 version: selected.brief.version,
                 days: selected.brief.durationDays,
-              })}{' '}
-              · <Money amount={selected.brief.budget} />
+                budget: formatBdt(selected.brief.budget),
+              })}
             </CardDescription>
           </CardHeader>
           <CardContent className="flex flex-col gap-6">

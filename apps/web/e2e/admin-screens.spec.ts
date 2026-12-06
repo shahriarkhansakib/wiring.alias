@@ -127,7 +127,9 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('as Tanvir, Shapla Weaves is in no count and no list, and its URL says "no access"', async ({
+  // The dashboard counts' scoping to Shapla Weaves is checked in work-queue.test.ts (staffWorkOf),
+  // where a waiting chat can be added for it.
+  test('as Tanvir, Shapla Weaves is not in the client list, and its URL says "no access"', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });

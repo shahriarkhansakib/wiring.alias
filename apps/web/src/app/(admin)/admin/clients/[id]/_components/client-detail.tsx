@@ -75,10 +75,12 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
         <div className="flex flex-col gap-1">
           <h1 className="text-2xl font-semibold tracking-tight">{organisation.name}</h1>
           <p className="text-sm text-muted-foreground">
-            {organisation.city} · {organisation.industry}
+            {t('subtitle', { city: organisation.city, industry: organisation.industry })}
           </p>
           <p className="text-sm text-muted-foreground">
-            {t('assigned')}: {staffNames.length > 0 ? staffNames.join(', ') : labels('unassigned')}
+            {t('assignedLine', {
+              names: staffNames.length > 0 ? staffNames.join(', ') : labels('unassigned'),
+            })}
           </p>
         </div>
         <Link href={inboxHref} className={buttonVariants()}>
@@ -168,7 +170,10 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
                 <div>
                   <dt className="text-muted-foreground">{t('adAccount')}</dt>
                   <dd>
-                    {meta.adAccountName} ({meta.adAccountId})
+                    {t('adAccountValue', {
+                      name: meta.adAccountName ?? '',
+                      id: meta.adAccountId ?? '',
+                    })}
                   </dd>
                 </div>
                 <div>

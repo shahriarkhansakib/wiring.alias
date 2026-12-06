@@ -63,6 +63,13 @@ test.describe('edge cases', () => {
     await expect(page.getByText('No briefs waiting for a plan')).toBeVisible();
   });
 
+  test('once the client approved the plan, the run leaves the queue', async ({ page }) => {
+    await seedCheckpoint(page, 'plan_approved', { persona: 'nusrat' });
+    await page.goto('/admin/planner');
+    await expect(page.getByText('No briefs waiting for a plan')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Generate plan' })).toHaveCount(0);
+  });
+
   for (const theme of ['light', 'dark'] as const) {
     test(`axe finds no WCAG 2.2 AA violations in the ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
@@ -75,10 +82,10 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('once the client approved the plan, the run leaves the queue', async ({ page }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'nusrat' });
+  test('a client opening the planner goes to /sign-in', async ({ page }) => {
+    await seedCheckpoint(page, 'brief_approved', { persona: 'farzana' });
     await page.goto('/admin/planner');
-    await expect(page.getByText('No briefs waiting for a plan')).toBeVisible();
+    await expect(page).toHaveURL('/sign-in');
     await expect(page.getByRole('button', { name: 'Generate plan' })).toHaveCount(0);
   });
 });
