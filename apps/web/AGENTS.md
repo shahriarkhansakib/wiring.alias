@@ -5,10 +5,19 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 
 ## What it does
 
-Today: a placeholder page at `/` ("Alias prototype"), the internal style guide at `/design`
-(`noindex`; linked from the header for the team, and moves into the demo toolbar in skeleton A)
-and Next's default 404 page, all under a minimal header: the "Alias" wordmark linking to `/`, the
-**Design system** link and the Light / Dark / System theme toggle. The design system
+Every route of the screen map exists (skeleton A2). Screens not built yet show their title and
+"This screen is built in skeleton B1 / B2 / C / D". The route groups in `src/app`:
+
+| Group | Routes | Frame |
+| --- | --- | --- |
+| `(marketing)` | `/` (still the placeholder until B1), `/chat`, `/sign-in` | The slim `SiteHeader` (wordmark, Sign in) |
+| `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` |
+| `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` |
+
+Outside the groups: `/design` (the internal style guide, `noindex`, with the slim header),
+`not-found.tsx` ("Page not found", **Go home** by persona) and `error.tsx` (`ErrorState`, retry).
+The **demo toolbar** is rendered by the root layout above every page (see
+`src/components/AGENTS.md`). The design system
 foundation and the component set are in place: tokens, light and dark themes, self-hosted fonts,
 next-intl, the shadcn primitives and the Alias components (see the catalogue in
 `docs/design-system.md`).
@@ -19,8 +28,27 @@ browser-only store, the actions that move a run through the journey, the access 
 checkpoints and the `useDemoQuery` hook. `/design/demo-data` (`noindex`) checks the hook in a real
 browser.
 
-Planned (later issues): the landing page, the client area (mobile-first) and the admin panel
-(desktop-first), in route groups under `src/app`.
+Planned (skeletons B–D): the screens themselves, each replacing its placeholder.
+
+### Access in the browser
+
+The session lives in the browser (`sessionStorage`), so the server can't check who is signed in.
+The guards are client components:
+
+- `RoleGuard` (in each group's layout): `/app/*` needs a client, `/admin/*` an operator or
+  admin; anyone else goes to `/sign-in`. `/admin/staff` has its own `RoleGuard` for admins only
+  (Q2), which shows "This page is for admins" to an operator instead of redirecting.
+- `RecordAccess` (in each `[id]` page): asks the data layer for the record. `forbidden` shows
+  "You don't have access to this client"; `null` shows "Page not found" inside the shell
+  (Next's `notFound()` is documented for Server Components only, so it isn't used here).
+- Both show `LoadingState` until the session is known (it is always `loading` on the server), so
+  the wrong screen never flashes. The data layer enforces the same rules on every read; the guards
+  only decide what to show.
+- **View as** changes the session and then the page. `src/lib/session-navigation.ts` lets the
+  page being left wait instead of redirecting the new persona to `/sign-in` on the way.
+
+`src/lib` also holds `persona-home.ts` (`homeFor(role)`: `/app`, `/admin` or `/`) and
+`initials.ts` (people are shown by initials).
 
 ## How it works
 
@@ -29,7 +57,7 @@ Planned (later issues): the landing page, the client area (mobile-first) and the
   installed version, from this folder). `next.config.ts` turns off `next dev`'s own generated
   blocks in this file (`agentRules: false`, `experimental.agentUpgrade: false`); this line
   replaces them.
-- `src/app/layout.tsx` is the root layout (`<html lang="en">`); `src/app/page.tsx` is `/`.
+- `src/app/layout.tsx` is the root layout (`<html lang="en">`); `src/app/(marketing)/page.tsx` is `/`.
 - Import app code through the `@/` alias (`@/lib/data/briefs` means `src/lib/data/briefs`), set in
   `tsconfig.json`.
 - `@alias/contracts` is a workspace dependency. It is compiled to `dist/` by its own `build`, which
@@ -75,11 +103,20 @@ its `AGENTS.md`; the hook test runs in happy-dom). Tests that read files live in
 text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
 `src/app` and `src/components`; `components.test.tsx` renders components to HTML with
 `react-dom/server` (no DOM) to check `Money`, `ChatBubble` and `DesignSystemLink`
-(`next/navigation` mocked).
+(`next/navigation` mocked). `src/lib/navigation-helpers.test.ts` covers the shells' pure helpers
+(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move).
 
-Playwright tests live in `e2e/`, in happy / edge / error sections: `smoke.spec.ts` (the home page
-and 404), `header.spec.ts` (the wordmark and Design system links: navigation, 375px, Tab order,
-`aria-current`, working without JavaScript), `theme.spec.ts` (the toggle, system default,
+Playwright tests live in `e2e/`, in happy / edge / error sections. `support.ts` holds the shared
+helpers: `prepareDemo(page, persona?)` turns the delays off and signs the tab in by writing its
+session to `sessionStorage` before the page loads. `routes.spec.ts` walks every route once as the
+persona who should see it, then the guards (signed out on every route, the wrong role once per
+shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
+current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on
+both shells. `demo-toolbar.spec.ts` covers View as (the one test that signs in through it), Reset
+demo, collapsing, pushing the page down at 375px and Tab order. `sign-in.spec.ts` covers both ways
+in, the inline error and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the home page
+and 404), `header.spec.ts` (the slim header's wordmark and Sign in links, working without
+JavaScript), `theme.spec.ts` (the toggle, system default,
 persistence, no flash, keyboard),
 `components.spec.ts` (keyboard, focus, toasts, chat alignment and time zone, 375px for the new
 components), `demo-data.spec.ts` (`/design/demo-data`: loading states from the server, data after

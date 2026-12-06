@@ -1,12 +1,11 @@
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
-import { DesignSystemLink } from '@/components/design-system-link';
-import { ThemeToggle } from '@/components/theme-toggle';
+import { buttonVariants } from '@/components/ui/button-variants';
 
 /**
- * The header on every page for now: the text wordmark (no logo yet) linking home, the link to the
- * internal style guide, and the theme toggle. Skeleton A turns the right-hand group into the demo
- * toolbar; `DesignSystemLink` moves there as is.
+ * The slim header of the public pages, `/design` and the 404 page: the text wordmark (no logo yet)
+ * linking home and a **Sign in** link. The client area and the admin panel have their own headers,
+ * and the demo toolbar (theme, View as, Design system) sits above every page.
  */
 export async function SiteHeader() {
   const t = await getTranslations('siteHeader');
@@ -17,10 +16,9 @@ export async function SiteHeader() {
         <Link href="/" className="rounded-sm font-semibold tracking-tight">
           {t('wordmark')}
         </Link>
-        <div className="flex items-center gap-2">
-          <DesignSystemLink />
-          <ThemeToggle />
-        </div>
+        <Link href="/sign-in" className={buttonVariants({ variant: 'ghost', size: 'sm' })}>
+          {t('signIn')}
+        </Link>
       </div>
     </header>
   );

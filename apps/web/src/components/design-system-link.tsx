@@ -10,13 +10,13 @@ import { cn } from '@/lib/utils';
 const DESIGN_SYSTEM_PATH = '/design';
 
 /**
- * The header link to the internal style guide at `/design`, for the team. A client component only
+ * The demo toolbar's link to the internal style guide at `/design`, for the team. A client component only
  * because `aria-current` needs the current path (`usePathname`), which server components can't
  * read. It still renders a real `<a href>` on the server, so it works before JavaScript loads.
  * Below the `sm` breakpoint only the icon shows; the label stays available to screen readers.
  */
 export function DesignSystemLink() {
-  const t = useTranslations('siteHeader');
+  const t = useTranslations('demoToolbar');
   const isCurrentPage = usePathname() === DESIGN_SYSTEM_PATH;
 
   return (

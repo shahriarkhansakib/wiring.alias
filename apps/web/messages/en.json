@@ -5,7 +5,7 @@
   },
   "siteHeader": {
     "wordmark": "Alias",
-    "designSystem": "Design system"
+    "signIn": "Sign in"
   },
   "themeToggle": {
     "legend": "Theme",
@@ -274,5 +274,147 @@
     "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
     "signInAs": "Sign in as {name}",
     "loadError": "The demo data could not be loaded."
+  },
+  "screens": {
+    "metaTitle": "{title} · Alias prototype",
+    "notBuiltTitle": "Not built yet",
+    "builtIn": "This screen is built in skeleton {skeleton}.",
+    "titles": {
+      "chat": "Chat with Alias",
+      "appHome": "Home",
+      "appChat": "Chat",
+      "appBrief": "Your brief",
+      "appPlan": "Budget plan",
+      "appCreatives": "Creatives",
+      "appCampaigns": "Campaigns",
+      "appCampaign": "Campaign",
+      "appHistory": "Knowledge and history",
+      "appSettings": "Settings",
+      "adminDashboard": "Dashboard",
+      "adminInbox": "Inbox",
+      "adminClients": "Clients",
+      "adminClient": "Client",
+      "adminBrief": "Brief review",
+      "adminPlanner": "Budget planner",
+      "adminStudio": "Creative studio",
+      "adminPublishing": "Publishing queue",
+      "adminCampaign": "Campaign and insights",
+      "adminStaff": "Staff"
+    }
+  },
+  "access": {
+    "checking": "Checking who is signed in…",
+    "loadingRecord": "Loading…",
+    "loadError": "We could not check who is signed in.",
+    "recordLoadError": "This page could not be loaded.",
+    "noAccessTitle": "You don't have access to this client",
+    "noAccessDescription": "Ask an Alias admin to assign this client to you.",
+    "noAccessClientTitle": "You don't have access to this page",
+    "noAccessClientDescription": "It belongs to a business that is not one of your workspaces.",
+    "adminsOnlyTitle": "This page is for admins",
+    "adminsOnlyDescription": "Only Alias admins can see the staff list."
+  },
+  "notFound": {
+    "metaTitle": "Page not found · Alias prototype",
+    "title": "Page not found",
+    "emptyTitle": "This page doesn't exist",
+    "description": "Check the address, or go back to your home page.",
+    "goHome": "Go home"
+  },
+  "errorPage": {
+    "title": "Something went wrong",
+    "message": "This page could not be shown."
+  },
+  "clientShell": {
+    "wordmark": "Alias",
+    "navLabel": "Client area",
+    "menuTitle": "Navigation",
+    "menuDescription": "The pages of your workspace",
+    "openMenu": "Open navigation",
+    "nav": {
+      "home": "Home",
+      "chat": "Chat",
+      "brief": "Brief",
+      "plan": "Plan",
+      "creatives": "Creatives",
+      "campaigns": "Campaigns",
+      "history": "History",
+      "settings": "Settings"
+    }
+  },
+  "adminShell": {
+    "wordmark": "Alias",
+    "navLabel": "Admin panel",
+    "menuTitle": "Admin navigation",
+    "menuDescription": "The sections of the admin panel",
+    "openMenu": "Open navigation",
+    "nav": {
+      "dashboard": "Dashboard",
+      "inbox": "Inbox",
+      "clients": "Clients",
+      "planner": "Planner",
+      "studio": "Studio",
+      "publishing": "Publishing",
+      "staff": "Staff"
+    }
+  },
+  "workspaceSwitcher": {
+    "current": "Workspace: {name}",
+    "label": "Your workspaces",
+    "loading": "Loading your workspaces…",
+    "loadError": "Workspaces could not load. Try again",
+    "switchFailed": "The workspace could not be switched. Try again."
+  },
+  "personaMenu": {
+    "trigger": "Account menu for {name}",
+    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
+    "signOut": "Sign out",
+    "signOutFailed": "Sign-out failed. Try again."
+  },
+  "demoToolbar": {
+    "label": "Demo",
+    "hide": "Hide demo tools",
+    "show": "Show demo tools",
+    "viewAs": "View as",
+    "signedOut": "Signed out",
+    "viewAsFailed": "Could not switch persona. Try again.",
+    "checkpoint": "Checkpoint",
+    "reset": "Reset demo",
+    "confirmTitle": "Reset the demo?",
+    "confirmDescription": "The demo goes back to “{checkpoint}”. Every change made since is lost, in every open tab.",
+    "confirm": "Reset",
+    "cancel": "Cancel",
+    "resetDone": "Demo reset to “{checkpoint}”",
+    "resetFailed": "The demo could not be reset. Try again.",
+    "designSystem": "Design system",
+    "checkpoints": {
+      "start": "Start",
+      "intake_in_progress": "Intake in progress",
+      "brief_in_staff_review": "Brief in staff review",
+      "brief_in_client_review": "Brief in client review",
+      "brief_approved": "Brief approved",
+      "plan_in_client_review": "Plan in client review",
+      "plan_approved": "Plan approved",
+      "creatives_in_client_review": "Creatives in client review",
+      "creatives_approved": "Creatives approved",
+      "meta_connected": "Meta connected",
+      "results_in": "Results in"
+    },
+    "loading": "Loading…"
+  },
+  "signIn": {
+    "metaTitle": "Sign in · Alias prototype",
+    "title": "Sign in",
+    "description": "This is a demo, so there are no passwords. Enter a demo persona’s email, or pick a persona below.",
+    "emailLabel": "Email",
+    "continue": "Continue",
+    "emptyEmail": "Enter an email address.",
+    "unknownEmail": "No demo account uses this email. Pick one of the personas below.",
+    "failed": "Sign-in failed. Try again.",
+    "personasTitle": "Or sign in as a demo persona",
+    "loadingPersonas": "Loading the demo personas…",
+    "personasLoadError": "The demo personas could not be loaded.",
+    "signInAs": "Sign in as {name}",
+    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}"
   }
 }

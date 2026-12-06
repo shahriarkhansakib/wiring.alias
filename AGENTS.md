@@ -59,9 +59,9 @@ the main repo, and do not try to keep the two in sync.
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 (App Router) app. Today: a placeholder page at `/` and the internal style guide at `/design`. Later: landing page, client area, admin panel. |
-| `apps/web/src/app` | Routes. _(planned)_ Route groups for the marketing site, the client area and the admin panel. |
-| `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`) and shared UI (theme toggle, header). |
+| `apps/web` | Next.js 16 (App Router) app. Today: every route of the screen map (placeholders until skeletons B–D build them), the client and admin shells, the demo toolbar, `/sign-in` and the internal style guide at `/design`. |
+| `apps/web/src/app` | Routes, in route groups: `(marketing)` (`/`, `/chat`, `/sign-in`), `(client)` (`/app/*`) and `(admin)` (`/admin/*`), plus `/design`, `not-found` and `error`. |
+| `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and access guards (`shell/`) and the demo toolbar (`demo-toolbar/`). |
 | `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
 | `apps/web/src/lib/data` | The data-access layer: the **only** code that touches mock data. One browser-only store, the actions, the access rules, the demo checkpoints and `useDemoQuery`. |
 | `apps/web/src/mocks` | Typed fixtures and the story script the checkpoints replay. Fictional businesses only. |
