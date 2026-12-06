@@ -1,10 +1,17 @@
-import type { ApprovalSide, BudgetPlan, DemoState } from '@alias/contracts';
+import type {
+  ApprovalSide,
+  Brief,
+  BudgetPlan,
+  ClientOrganisation,
+  DemoState,
+  Run,
+} from '@alias/contracts';
 import { planContent } from '@/mocks/scripted-outputs';
-import { requireSide, requireStaff } from './access';
+import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
 import { approveOnSide } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
-import { requireRunAccess, withRunStage } from './runs';
+import { currentRunOf, requireRunAccess, withRunStage } from './runs';
 import { simulateWork } from './simulate-work';
 import { commit, readState } from './store';
 import { latestOf, visibleVersions } from './versions';
@@ -84,4 +91,34 @@ export async function getPlanVersions(runId: string): Promise<BudgetPlan[]> {
   const state = readState();
   requireRunAccess(state, runId);
   return copy(visibleVersions(state, state.budgetPlans, runId));
+}
+
+/** One run in the AG-4 planner's queue: its client, its approved brief and its plan, if any. */
+export type PlannerItem = {
+  run: Run;
+  organisation: ClientOrganisation;
+  brief: Brief;
+  plan: BudgetPlan | null;
+};
+
+/**
+ * The planner's queue (`/admin/planner`): every current run at the plan stage of a client the
+ * staff member may see, oldest run first. A run joins when the client approves its brief and
+ * leaves when the client approves its plan (the run moves on to the creatives). Staff only.
+ */
+export async function listPlannerQueue(): Promise<PlannerItem[]> {
+  const state = readState();
+  const persona = requireSignedIn(state);
+  if (!isStaff(persona)) throw new DemoError('forbidden', 'Only Alias staff use the planner.');
+  const items: PlannerItem[] = [];
+  for (const organisation of state.organisations) {
+    if (!canSeeOrganisation(state, persona, organisation.id)) continue;
+    const run = currentRunOf(state, organisation.id);
+    if (run?.stage !== 'plan') continue;
+    const brief = latestOf(state.briefs, run.id);
+    if (!brief) continue;
+    items.push({ run, organisation, brief, plan: latestOf(state.budgetPlans, run.id) });
+  }
+  items.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt));
+  return copy(items);
 }

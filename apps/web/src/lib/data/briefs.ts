@@ -1,4 +1,4 @@
-import type { ApprovalSide, Brief, DemoState } from '@alias/contracts';
+import type { ApprovalRecord, ApprovalSide, Brief, DemoState } from '@alias/contracts';
 import { briefV2, knowledgeAfterBriefApproved } from '@/mocks/scripted-outputs';
 import { requireSide } from './access';
 import { approveOnSide, clientRequestChanges } from './approval';
@@ -110,4 +110,19 @@ export async function getBriefById(briefId: string): Promise<Brief | null> {
   requireRunAccess(state, brief.runId);
   const visible = visibleVersions(state, state.briefs, brief.runId).some((v) => v.id === briefId);
   return visible ? copy(brief) : null;
+}
+
+/**
+ * The client's change request this brief version answers (D6): the `changes_requested` record on
+ * the version before it. `null` for v1, for a version that answers none, or an unknown id.
+ */
+export async function getAnsweredChangeRequest(briefId: string): Promise<ApprovalRecord | null> {
+  const brief = await getBriefById(briefId);
+  if (!brief) return null;
+  const state = readState();
+  const previous = visibleVersions(state, state.briefs, brief.runId).find(
+    (version) => version.version === brief.version - 1,
+  );
+  const request = previous?.approvals.findLast((record) => record.decision === 'changes_requested');
+  return copy(request ?? null);
 }
