@@ -2,7 +2,7 @@
 
 import type { Message } from '@alias/contracts';
 import { useEffect, useRef } from 'react';
-import { ChatBubble } from '@/components/chat-bubble';
+import { ChatBubble, type ChatViewer } from '@/components/chat-bubble';
 import { TypingIndicator } from '@/components/typing-indicator';
 
 type ConversationLogProps = {
@@ -13,14 +13,23 @@ type ConversationLogProps = {
   names: { client: string; ai: string; staff: (staffId: string | null) => string };
   /** Show "Alias is typing…" under the last message. */
   typing: boolean;
+  /** Whose side is "mine": the client (`/chat`, `/app/chat`) or staff (`/admin/inbox`). */
+  viewer?: ChatViewer;
 };
 
 /**
- * A conversation as the client sees it (`/chat` and `/app/chat`): the messages in a `role="log"`
- * list, so screen readers announce new ones politely, and the typing indicator below. A screen
- * part shared by two routes, not a catalogue component: it only arranges `ChatBubble`s.
+ * A conversation as the client (`/chat`, `/app/chat`) or staff (`/admin/inbox`) see it: the
+ * messages in a `role="log"` list, so screen readers announce new ones politely, and the typing
+ * indicator below. A screen part shared by three routes, not a catalogue component: it only
+ * arranges `ChatBubble`s.
  */
-export function ConversationLog({ messages, label, names, typing }: ConversationLogProps) {
+export function ConversationLog({
+  messages,
+  label,
+  names,
+  typing,
+  viewer = 'client',
+}: ConversationLogProps) {
   const endRef = useRef<HTMLDivElement>(null);
 
   // Keep the newest message in view as the conversation grows.
@@ -48,7 +57,7 @@ export function ConversationLog({ messages, label, names, typing }: Conversation
                 authorName={nameOf(message)}
                 sentAt={message.sentAt}
                 text={message.text}
-                viewer="client"
+                viewer={viewer}
               />
             </li>
           ))}
