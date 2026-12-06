@@ -125,8 +125,26 @@ if (brief.status === 'error') return <ErrorState message={t('loadError')} onRetr
 
 `/design/demo-data` is a small page that proves this in a real browser (`e2e/demo-data.spec.ts`):
 loading states in the server-rendered page, data after hydration, one change updating two cards,
-no console errors, broken or blocked `localStorage`. Skeleton A2's smoke tests will cover the same
-ground on the real routes; the page can be removed then.
+no console errors, broken or blocked `localStorage`. Skeleton A2's specs now cover the hydration
+check on the real routes (`e2e/shells.spec.ts`); the page stays for now and can be removed in a
+later cleanup.
+
+### Signing in from a test
+
+The session is this tab's `sessionStorage['alias-demo:v1:session']`, a `DemoSession`
+(`{ personaId, selectedOrganisationId }`). A Playwright test signs a tab in without clicking by
+writing it before the page loads, which is the supported test path (`e2e/support.ts`,
+`prepareDemo`):
+
+```ts
+await page.addInitScript((session) => {
+  window.sessionStorage.setItem('alias-demo:v1:session', JSON.stringify(session));
+}, { personaId: 'persona-tanvir', selectedOrganisationId: null });
+```
+
+The store validates it like any saved session (`DemoSessionSchema`, then `keepValidSession`), so a
+wrong id just means signed out. Keep at least one test per way in that signs in through the UI
+(View as, `/sign-in`).
 
 ### The delay switch
 
