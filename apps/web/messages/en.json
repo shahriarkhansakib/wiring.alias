@@ -13,10 +13,6 @@
     "dark": "Dark",
     "system": "System"
   },
-  "home": {
-    "title": "Alias prototype",
-    "description": "A clickable prototype of the Alias marketing platform. Screens arrive issue by issue."
-  },
   "design": {
     "metaTitle": "Design system · Alias prototype",
     "title": "Design system",
@@ -228,6 +224,16 @@
       "loadingLabel": "Loading briefs…",
       "errorMessage": "We couldn't load your briefs.",
       "retries": "Retried {count, plural, one {# time} other {# times}}"
+    },
+    "chatComposer": {
+      "title": "Chat composer",
+      "howToUse": "ChatComposer is the message box under a conversation. Enter sends, Shift+Enter adds a new line, and a message of only spaces cannot be sent. Pass disabledReason to disable it and say why (for example in the inbox before staff take a conversation over).",
+      "defaultTitle": "Ready",
+      "disabledTitle": "Disabled, with the reason",
+      "label": "Message Alias",
+      "placeholder": "Write a message…",
+      "sent": "Sent: {text}",
+      "disabledReason": "Take the conversation over to reply. The AI is answering it now."
     }
   },
   "approvalStatus": {
@@ -416,5 +422,178 @@
     "personasLoadError": "The demo personas could not be loaded.",
     "signInAs": "Sign in as {name}",
     "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}"
+  },
+  "chatComposer": {
+    "send": "Send"
+  },
+  "landing": {
+    "metaTitle": "Alias: more customers from your Meta ads",
+    "hero": {
+      "eyebrow": "For businesses in Bangladesh",
+      "title": "More customers from your Facebook and Instagram ads",
+      "description": "Tell Alias about your business in a short chat. Our team and AI agents write your brief, plan your budget, make your ads and run them on your own Meta ad account.",
+      "cta": "Start a free chat",
+      "signInPrompt": "Already working with Alias?",
+      "signIn": "Sign in"
+    },
+    "howItWorks": {
+      "title": "How it works",
+      "steps": {
+        "chat": {
+          "title": "Chat with Alias",
+          "description": "Answer a few questions about what you sell and who buys it. No account needed."
+        },
+        "brief": {
+          "title": "Approve your brief",
+          "description": "Alias writes a campaign brief. Our team checks it, then you approve it or ask for changes."
+        },
+        "plan": {
+          "title": "Approve your budget plan",
+          "description": "See where your money goes across Facebook and Instagram, and the results to expect."
+        },
+        "creatives": {
+          "title": "Approve your ads",
+          "description": "Images and text made for your business, checked by our team before you see them."
+        },
+        "publish": {
+          "title": "Go live on Meta",
+          "description": "Connect your own Meta ad account. Alias publishes the campaign on it."
+        },
+        "results": {
+          "title": "See your results",
+          "description": "Spend, clicks and messages, with what worked and what to try next."
+        }
+      }
+    },
+    "pricing": {
+      "title": "Pricing",
+      "bannerTitle": "Free during early access",
+      "bannerDescription": "These plans are placeholders while we shape our pricing. Nothing is charged during early access.",
+      "placeholder": "Placeholder",
+      "perMonth": "management fee per month",
+      "tiers": {
+        "starter": {
+          "name": "Starter",
+          "point1": "One campaign at a time",
+          "point2": "Facebook and Instagram image ads",
+          "point3": "Monthly results summary"
+        },
+        "growth": {
+          "name": "Growth",
+          "point1": "Up to three campaigns at a time",
+          "point2": "A new set of creatives every month",
+          "point3": "Weekly results summary"
+        },
+        "scale": {
+          "name": "Scale",
+          "point1": "Unlimited campaigns",
+          "point2": "A dedicated Alias team member",
+          "point3": "Results and insights every week"
+        }
+      }
+    }
+  },
+  "intakeChat": {
+    "title": "Chat with Alias",
+    "description": "Answer a few questions and Alias writes your campaign brief. No account needed.",
+    "logLabel": "Conversation with Alias",
+    "you": "You",
+    "alias": "Alias",
+    "staffFallback": "Alias team",
+    "quickRepliesLabel": "Suggested answers",
+    "composerLabel": "Message Alias",
+    "composerPlaceholder": "Write your answer…",
+    "emailLabel": "Your email",
+    "emailPrivacy": "We use your email only to create your account and send you your brief. We never share it.",
+    "continue": "Continue",
+    "loadError": "We couldn't load the chat.",
+    "sendError": "Your message wasn't sent. Please try again.",
+    "completeError": "We couldn't create your account. Please try again.",
+    "redirecting": "Opening your chat…"
+  },
+  "clientHome": {
+    "title": "Home",
+    "progressLabel": "Your campaign's progress",
+    "nextStep": "Next step",
+    "steps": {
+      "chat": "Chat",
+      "brief": "Brief",
+      "plan": "Budget plan",
+      "creatives": "Creatives",
+      "connectMeta": "Connect Meta",
+      "live": "Live",
+      "results": "Results"
+    },
+    "actions": {
+      "chat": {
+        "title": "Chat with Alias about your first campaign",
+        "description": "Tell Alias what you sell and what you want from your ads. Your brief comes next.",
+        "link": "Go to chat"
+      },
+      "noConversation": {
+        "title": "Your first campaign starts with a chat",
+        "description": "When your conversation with Alias starts, your next step shows here."
+      },
+      "preparingBrief": {
+        "title": "The Alias team is preparing your brief",
+        "description": "We check every brief before you see it. We will tell you in your chat when it is ready."
+      },
+      "preparingPlan": {
+        "title": "The Alias team is preparing your budget plan",
+        "description": "We are working out where your budget goes. We will tell you in your chat when it is ready."
+      },
+      "preparingCreatives": {
+        "title": "The Alias team is preparing your creatives",
+        "description": "We are making your ads and checking them. We will tell you in your chat when they are ready."
+      },
+      "reviewBrief": {
+        "title": "Your brief is ready to review",
+        "description": "Approve it, or ask for changes with a comment.",
+        "link": "Review your brief"
+      },
+      "reviewPlan": {
+        "title": "Your budget plan is ready to review",
+        "description": "See where your budget goes and the results to expect.",
+        "link": "Review your budget plan"
+      },
+      "reviewCreatives": {
+        "title": "Your creatives are ready to review",
+        "description": "See your ads as they will appear on Facebook and Instagram.",
+        "link": "Review your creatives"
+      },
+      "connectMeta": {
+        "title": "Connect your Meta ad account",
+        "description": "Your creatives are approved. Connect your Meta ad account so Alias can publish your campaign on it.",
+        "link": "Connect Meta"
+      },
+      "publishing": {
+        "title": "The Alias team is publishing your campaign",
+        "description": "Your Meta ad account is connected. Your campaign goes live soon."
+      },
+      "live": {
+        "title": "Your campaign is live",
+        "description": "Your ads are running. Results come in as the campaign runs.",
+        "link": "See your campaign"
+      },
+      "results": {
+        "title": "Your results are in",
+        "description": "See how your campaign did and what Alias learned for next time.",
+        "link": "See your results"
+      }
+    },
+    "loadError": "We couldn't load your progress."
+  },
+  "clientChat": {
+    "title": "Chat",
+    "logLabel": "Conversation with Alias",
+    "you": "You",
+    "alias": "Alias",
+    "staffFallback": "Alias team",
+    "composerLabel": "Message Alias",
+    "composerPlaceholder": "Write a message…",
+    "emptyTitle": "Your conversation with Alias will appear here",
+    "emptyDescription": "When Alias starts a conversation with your business, you can read and reply to it here.",
+    "loadError": "We couldn't load your conversation.",
+    "sendError": "Your message wasn't sent. Please try again."
   }
 }

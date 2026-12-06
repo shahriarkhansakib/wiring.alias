@@ -3,6 +3,7 @@ import { getTranslations } from 'next-intl/server';
 import { BadgeSection } from './_components/badge-section';
 import { ButtonSection } from './_components/button-section';
 import { CardSection } from './_components/card-section';
+import { ChatComposerSection } from './_components/chat-composer-section';
 import { ChatSection } from './_components/chat-section';
 import { ColourSection } from './_components/colour-section';
 import { DataDisplaySection } from './_components/data-display-section';
@@ -46,6 +47,7 @@ export default async function DesignPage() {
       <OverlaysSection />
       <DataDisplaySection />
       <ChatSection />
+      <ChatComposerSection />
       <StatusSection />
       <MoneySection />
       <StatesSection />
