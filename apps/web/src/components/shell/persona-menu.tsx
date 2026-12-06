@@ -31,13 +31,11 @@ export function PersonaMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button
-          variant="ghost"
-          size="icon"
-          className="rounded-full"
-          aria-label={t('trigger', { name: persona.name })}
-        >
-          <Avatar size="sm">
+        <Button variant="ghost" size="icon" className="rounded-full">
+          {/* Named by text, not aria-label: a visible label ("FA") must be part of the name
+              (WCAG 2.5.3), and the initials alone say little, so they are hidden instead. */}
+          <span className="sr-only">{t('trigger', { name: persona.name })}</span>
+          <Avatar size="sm" aria-hidden="true">
             <AvatarFallback>{initialsOf(persona.name)}</AvatarFallback>
           </Avatar>
         </Button>
