@@ -167,7 +167,8 @@ organisations).
   `ai_handling`, Alias answers with one canned reply; once staff have taken over, the AI stays
   silent and staff replies (sent from the inbox) appear here.
 - **Later:** a live indicator of who is answering (AI or staff member); canned answers by
-  keyword; quick replies after the intake is over; unread marker.
+  keyword; quick replies after the intake is over; unread marker; a signed-in client starts a
+  conversation (an organisation with none shows an empty state, decided on #11).
 
 #### `/app/brief`: Brief review
 

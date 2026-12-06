@@ -10,7 +10,8 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   `select`, `separator`, `sheet`, `skeleton`, `sonner`, `switch`, `table`, `tabs`, `textarea`,
   `tooltip`.
 - The **Alias components**, hand-written, one file each: `approval-status-badge`, `chat-bubble`,
-  `typing-indicator`, `stepper`, `money`, `empty-state`, `loading-state`, `error-state`. They take
+  `chat-composer`, `typing-indicator`, `stepper`, `money`, `empty-state`, `loading-state`,
+  `error-state`. They take
   `@alias/contracts` types (`ApprovalStatus`, `MessageAuthor`, `BdtAmount`). The catalogue in
   `docs/design-system.md` says when to use each.
 - `theme-provider.tsx`: next-themes setup (`.dark` on `<html>`, system default, no flash).
@@ -27,6 +28,10 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   navigation from `md`, a `NavSheet` below) and `AdminShell` (sidebar from `lg`, a `NavSheet`
   below); `NavLink` (the current page); the guards `RoleGuard` and `RecordAccess`;
   `ScreenPlaceholder` (a not-yet-built screen); `PageNotFound` and `HomeLink`.
+
+`ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
+composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus
+to the field after sending. `test/chat-composer.test.tsx` drives it in happy-dom.
 
 `shell/` and `demo-toolbar/` are the app's chrome, used once each, not catalogue components, so
 they are not on `/design`; the e2e specs cover them instead. They read the data layer directly
