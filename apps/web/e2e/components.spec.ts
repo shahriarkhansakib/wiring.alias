@@ -260,7 +260,9 @@ test.describe('error cases', () => {
     const sheet = page.getByRole('dialog', { name: 'Menu' });
     await sheet.getByRole('link', { name: 'Chat' }).click();
     await expect(sheet).toBeHidden();
-    await expect(page.getByRole('heading', { level: 2, name: 'Chat' })).toBeInViewport();
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Chat', exact: true }),
+    ).toBeInViewport();
   });
 
   test("ErrorState's retry button calls onRetry once per click", async ({ page }) => {

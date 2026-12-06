@@ -137,12 +137,13 @@ test.describe('edge cases', () => {
     ).toBeVisible();
     // The AI's last question is no longer the last message, so no quick replies are offered.
     await expect(page.getByRole('list', { name: 'Suggested answers' })).toHaveCount(0);
+    const aiBefore = await aiMessages(page).count();
 
     await composer(page).fill('Hello, is someone there?');
     await page.getByRole('button', { name: 'Send' }).click();
     await expect(log(page).getByText('Hello, is someone there?')).toBeVisible();
     await expect(page.getByRole('status').filter({ hasText: 'typing' })).toHaveCount(0);
-    await expect(aiMessages(page)).toHaveCount(2);
+    await expect(aiMessages(page)).toHaveCount(aiBefore);
   });
 
   test('at 375px nothing scrolls sideways, even with long quick replies', async ({ page }) => {
