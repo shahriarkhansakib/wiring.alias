@@ -128,6 +128,16 @@ test.describe('edge cases', () => {
     }
   });
 
+  test('a client opening another business’s campaign sees "no access", worded for a client', async ({
+    page,
+  }) => {
+    await prepareDemo(page, 'farzana');
+    await page.goto('/app/campaigns/campaign-shapla-1');
+    await expect(page.getByText("You don't have access to this page")).toBeVisible();
+    await expect(page.getByText('Ask an Alias admin')).toHaveCount(0);
+    await expect(pageHeading(page, 'Campaign')).toHaveCount(0);
+  });
+
   test('the admin sees Shapla Weaves and the Staff item', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);

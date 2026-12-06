@@ -123,7 +123,9 @@ test.describe('edge cases', () => {
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
-  test('both shells hydrate with no console errors or warnings', async ({ page }) => {
+  test('the client shell and /sign-in hydrate with no console errors or warnings', async ({
+    page,
+  }) => {
     const problems = collectConsoleProblems(page);
     await prepareDemo(page, 'farzana');
     await page.goto('/app/plan');
@@ -131,6 +133,32 @@ test.describe('edge cases', () => {
     await page.goto('/sign-in');
     await expect(pageHeading(page, 'Sign in')).toBeVisible();
     expect(problems).toEqual([]);
+  });
+
+  test('the admin shell, with and without an [id] check, hydrates with no console problems', async ({
+    page,
+  }) => {
+    const problems = collectConsoleProblems(page);
+    await prepareDemo(page, 'nusrat');
+    await page.goto('/admin');
+    await expect(pageHeading(page, 'Dashboard')).toBeVisible();
+    await page.goto('/admin/clients/org-shapla-weaves');
+    await expect(pageHeading(page, 'Client')).toBeVisible();
+    expect(problems).toEqual([]);
+  });
+
+  test('Tab goes from the demo toolbar into the admin sidebar', async ({ page }) => {
+    await prepareDemo(page, 'nusrat');
+    await page.goto('/admin');
+    await expect(adminNav(page)).toBeVisible();
+    await page.getByRole('button', { name: 'Hide demo tools' }).focus();
+    await page.keyboard.press('Tab');
+    // The sidebar's wordmark, then its first item (the header's wordmark is hidden from lg up).
+    await expect(
+      page.getByRole('complementary').getByRole('link', { name: 'Alias' }),
+    ).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(adminNav(page).getByRole('link', { name: 'Dashboard' })).toBeFocused();
   });
 
   for (const theme of ['light', 'dark'] as const) {
