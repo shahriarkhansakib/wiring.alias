@@ -31,7 +31,10 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus
-to the field after sending. `test/chat-composer.test.tsx` drives it in happy-dom.
+to the field after sending. It clears only the text it sent, so a draft typed while `onSend` runs
+(the AI "typing") survives. `defaultValue` starts it with a draft; `fieldRef` lets a screen move
+focus to the field (the intake does, after a quick reply). `test/chat-composer.test.tsx` drives it
+in happy-dom.
 
 `shell/` and `demo-toolbar/` are the app's chrome, used once each, not catalogue components, so
 they are not on `/design`; the e2e specs cover them instead. They read the data layer directly

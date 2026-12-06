@@ -119,6 +119,8 @@ export function HomeOverview() {
   if (home.status === 'error') {
     return <ErrorState message={t('loadError')} onRetry={home.retry} />;
   }
+  // `null`: no workspace selected yet. A client always has one (the session picks their first
+  // organisation), so this is only the moment before the session is read.
   if (home.status === 'loading' || home.data === null) return <LoadingState />;
 
   const { step, nextAction } = home.data;

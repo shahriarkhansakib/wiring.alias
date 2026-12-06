@@ -35,8 +35,9 @@ export type PersonaKey = keyof typeof PERSONAS;
 
 /**
  * Turns the simulated delays off and, when `persona` is given, signs this tab in before any page
- * script runs (Farzana in `organisationId`, Kanchan Bake House by default). The session is written only if the tab has none yet, so a sign-out or "View as"
- * during the test survives a reload.
+ * script runs (Farzana in `organisationId`, Kanchan Bake House by default). The session is
+ * written only if the tab has none yet, so a sign-out or "View as" during the test survives a
+ * reload.
  */
 export async function prepareDemo(
   page: Page,
@@ -67,7 +68,8 @@ const SEEDED_FLAG_KEY = 'alias-demo:e2e-seeded';
  * Starts the tab from a demo state without clicking through Reset demo (amendment A1 on #11):
  * writes `state` to `localStorage` before the first page loads, as the store saves it (signed
  * out; the session is per tab), then calls `prepareDemo` for the delays and the persona. The
- * state is written once per tab, so a reload in the test keeps the changes made since.
+ * state is written once per tab, so a reload in the test keeps the changes made since. For the
+ * same reason a second call on the same page has no effect: seed once, before the first `goto`.
  * `demo-toolbar.spec.ts` keeps the one test that resets through the UI.
  */
 export async function seedDemo(

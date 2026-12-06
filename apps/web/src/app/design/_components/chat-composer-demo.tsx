@@ -9,7 +9,7 @@ function wait(milliseconds: number) {
   return new Promise((resolve) => setTimeout(resolve, milliseconds));
 }
 
-/** The composer's two states (sending needs a handler, so this is a client part). */
+/** The composer's states (sending needs a handler, so this is a client part). */
 export function ChatComposerDemo() {
   const t = useTranslations('design.chatComposer');
 
@@ -20,6 +20,18 @@ export function ChatComposerDemo() {
         <ChatComposer
           label={t('label')}
           placeholder={t('placeholder')}
+          onSend={async (text) => {
+            await wait(800);
+            toast.success(t('sent', { text }));
+          }}
+        />
+      </div>
+      <div className="flex flex-col gap-2">
+        <p className="text-sm font-medium">{t('longTitle')}</p>
+        <ChatComposer
+          label={t('label')}
+          placeholder={t('placeholder')}
+          defaultValue={t('longDraft')}
           onSend={async (text) => {
             await wait(800);
             toast.success(t('sent', { text }));

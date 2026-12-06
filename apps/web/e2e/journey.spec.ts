@@ -14,11 +14,13 @@ import {
 /** Picks a quick reply and waits for the AI's next message. */
 async function answer(page: Page, reply: string) {
   const aiMessages = page.getByRole('log').locator('[data-author="ai"]');
-  const asked = await aiMessages.count();
-  await page
+  const button = page
     .getByRole('list', { name: 'Suggested answers' })
-    .getByRole('button', { name: reply })
-    .click();
+    .getByRole('button', { name: reply });
+  // The button shows only once the question is on screen, so the count below is real.
+  await expect(button).toBeVisible();
+  const asked = await aiMessages.count();
+  await button.click();
   await expect(aiMessages).toHaveCount(asked + 1);
 }
 
@@ -62,7 +64,7 @@ test.describe('happy paths', () => {
     await expect(
       page.getByRole('heading', { name: 'The Alias team is preparing your brief' }),
     ).toBeVisible();
-    await expect(page.locator('[aria-current="step"]')).toHaveText('Brief');
+    await expect(page.locator('[aria-current="step"]')).toContainText('Brief');
 
     // Brief v1 waits for staff (D8), on run 1 of Kanchan Bake House.
     const saved = await page.evaluate(

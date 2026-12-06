@@ -22,8 +22,9 @@ import {
 } from '@/lib/data/conversations';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { homeFor } from '@/lib/persona-home';
 
-/** Where a signed-in persona continues the conversation (D7). */
+/** Where a signed-in client continues the conversation (D7). */
 const CLIENT_CHAT_PATH = '/app/chat';
 
 /**
@@ -34,14 +35,20 @@ const CLIENT_CHAT_PATH = '/app/chat';
  */
 async function readIntakePage() {
   const { persona } = await getSession();
+  // A signed-in persona leaves: a client to their conversation (D7), staff to their home.
+  const leaveTo = persona
+    ? persona.role === 'client'
+      ? CLIENT_CHAT_PATH
+      : homeFor(persona.role)
+    : null;
   const conversation = persona ? null : await getIntakeConversation();
-  if (!conversation) return { signedIn: persona !== null, intake: null };
+  if (!conversation) return { leaveTo, intake: null };
   const [messages, status, staff] = await Promise.all([
     getMessages(conversation.id),
     getIntakeStatus(),
     getConversationStaff(conversation.id),
   ]);
-  return { signedIn: false, intake: { conversation, messages, status, staff } };
+  return { leaveTo: null, intake: { conversation, messages, status, staff } };
 }
 
 /**
@@ -54,27 +61,38 @@ export function IntakeChat() {
   const t = useTranslations('intakeChat');
   const router = useRouter();
   const page = useDemoQuery(readIntakePage, []);
-  const [replying, setReplying] = useState(false);
+  // Sends waiting for the AI's answer. A count, not a flag: a quick reply and a typed message can
+  // overlap, and the typing indicator must stay until the last one is answered.
+  const [pendingSends, setPendingSends] = useState(0);
   const [startFailed, setStartFailed] = useState(false);
-  // Starts the intake at most once per page, also under StrictMode's doubled effects.
+  // Starts the intake at most once while none is open, also under StrictMode's doubled effects.
   const startRequested = useRef(false);
+  const composerField = useRef<HTMLTextAreaElement>(null);
 
-  const signedIn = page.status === 'success' && page.data.signedIn;
-  const needsIntake = page.status === 'success' && !page.data.signedIn && page.data.intake === null;
+  const leaveTo = page.status === 'success' ? page.data.leaveTo : null;
+  const hasIntake = page.status === 'success' && page.data.intake !== null;
+  const needsIntake = page.status === 'success' && leaveTo === null && !hasIntake;
+  const replying = pendingSends > 0;
 
-  // D7: a signed-in persona (also the visitor right after the email step) chats in /app/chat.
+  // D7: a signed-in client (also the visitor right after the email step) chats in /app/chat.
   useEffect(() => {
-    if (signedIn) router.replace(CLIENT_CHAT_PATH);
-  }, [signedIn, router]);
+    if (leaveTo) router.replace(leaveTo);
+  }, [leaveTo, router]);
 
   useEffect(() => {
+    // An open intake re-arms the start, so one that disappears later (Reset demo to `start` in
+    // this or another tab) is started again instead of loading forever.
+    if (hasIntake) {
+      startRequested.current = false;
+      return;
+    }
     // `startFailed` is a dependency so that "Try again" (which clears it) runs this again.
     if (!needsIntake || startFailed || startRequested.current) return;
     startRequested.current = true;
     startIntake().catch(() => setStartFailed(true));
-  }, [needsIntake, startFailed]);
+  }, [hasIntake, needsIntake, startFailed]);
 
-  if (signedIn) return <LoadingState label={t('redirecting')} />;
+  if (leaveTo) return <LoadingState label={t('redirecting')} />;
   if (page.status === 'error' || startFailed) {
     return (
       <ErrorState
@@ -98,15 +116,22 @@ export function IntakeChat() {
       : [];
 
   async function send(text: string) {
-    setReplying(true);
+    setPendingSends((count) => count + 1);
     try {
       await sendMessage({ conversationId: conversation.id, text });
     } catch (error) {
       toast.error(t('sendError'));
       throw error;
     } finally {
-      setReplying(false);
+      setPendingSends((count) => count - 1);
     }
+  }
+
+  function sendQuickReply(reply: string) {
+    // The quick replies disappear while Alias answers, taking keyboard focus with them: move it
+    // to the message field, the next place to act.
+    composerField.current?.focus();
+    send(reply).catch(() => {});
   }
 
   return (
@@ -133,7 +158,7 @@ export function IntakeChat() {
                   <Button
                     variant="outline"
                     className="h-auto min-h-9 text-left whitespace-normal"
-                    onClick={() => send(reply).catch(() => {})}
+                    onClick={() => sendQuickReply(reply)}
                   >
                     {reply}
                   </Button>
@@ -145,6 +170,7 @@ export function IntakeChat() {
             label={t('composerLabel')}
             placeholder={t('composerPlaceholder')}
             onSend={send}
+            fieldRef={composerField}
           />
         </div>
       )}
@@ -162,11 +188,12 @@ function EmailStep() {
   const privacyId = useId();
   const [email, setEmail] = useState('');
   const [completing, setCompleting] = useState(false);
-  const formRef = useRef<HTMLFormElement>(null);
+  const emailField = useRef<HTMLInputElement>(null);
 
-  // The step appears under the conversation, often below the fold: bring it into view once.
+  // The step replaces the composer the visitor just used (so focus would be lost) and is often
+  // below the fold: focus the email field, which also scrolls it into view.
   useEffect(() => {
-    formRef.current?.scrollIntoView({ block: 'nearest' });
+    emailField.current?.focus();
   }, []);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
@@ -181,13 +208,10 @@ function EmailStep() {
   }
 
   return (
-    <form
-      ref={formRef}
-      onSubmit={handleSubmit}
-      className="flex flex-col gap-3 rounded-xl border p-4"
-    >
+    <form onSubmit={handleSubmit} className="flex flex-col gap-3 rounded-xl border p-4">
       <Label htmlFor={emailId}>{t('emailLabel')}</Label>
       <Input
+        ref={emailField}
         id={emailId}
         type="email"
         autoComplete="email"

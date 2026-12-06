@@ -3,6 +3,7 @@ import { buildCheckpoint } from '@/lib/data/checkpoints';
 import { applyTakeOverConversation } from '@/lib/data/conversations';
 import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
+  DEMO_STORAGE_KEY,
   expectNoAxeViolations,
   horizontalOverflow,
   pageHeading,
@@ -23,6 +24,8 @@ const emailField = (page: Page) => page.getByRole('textbox', { name: 'Your email
 /** Answers the questions still open with these quick replies, waiting for each next question. */
 async function answer(page: Page, replies: string[]) {
   for (const reply of replies) {
+    // The button shows only once the question is on screen, so the count below is real.
+    await expect(quickReply(page, reply)).toBeVisible();
     const asked = await aiMessages(page).count();
     await quickReply(page, reply).click();
     await expect(aiMessages(page)).toHaveCount(asked + 1);
@@ -69,6 +72,44 @@ test.describe('edge cases', () => {
     await page.reload();
     await expect(aiMessages(page)).toHaveCount(3);
     await expect(quickReply(page, 'All of Dhaka')).toBeVisible();
+  });
+
+  test('a quick reply moves keyboard focus to the message field; the email step takes it next', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'intake_in_progress');
+    await page.goto('/chat');
+    await quickReply(page, 'All of Dhaka').focus();
+    await page.keyboard.press('Enter');
+    await expect(composer(page)).toBeFocused();
+    await quickReply(page, '৳15,000 for 7 days').click();
+    await expect(emailField(page)).toBeFocused();
+  });
+
+  test('a reset to start in another tab starts a new intake here, instead of loading forever', async ({
+    page,
+    context,
+  }) => {
+    await seedCheckpoint(page, 'intake_in_progress');
+    await page.goto('/chat');
+    await expect(aiMessages(page)).toHaveCount(3);
+
+    // What Reset demo → Start does in another tab: the intake is gone from the shared demo.
+    const otherTab = await context.newPage();
+    await otherTab.goto('/sign-in');
+    await otherTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(buildCheckpoint('start')),
+    });
+
+    await expect(aiMessages(page)).toHaveCount(1);
+    await expect(quickReply(page, 'Custom cakes')).toBeVisible();
+  });
+
+  test('a signed-in operator opening /chat goes to the admin panel', async ({ page }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto('/chat');
+    await expect(page).toHaveURL('/admin');
   });
 
   test('a signed-in persona opening /chat is sent to /app/chat (D7)', async ({ page }) => {

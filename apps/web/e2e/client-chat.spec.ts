@@ -17,12 +17,18 @@ const aiMessages = (page: Page) => log(page).locator('[data-author="ai"]');
 const composer = (page: Page) => page.getByRole('textbox', { name: 'Message Alias' });
 const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' });
 
+/** Opens /app/chat and waits until the conversation has rendered, so counts are real. */
+async function openChat(page: Page) {
+  await page.goto('/app/chat');
+  await expect(log(page).getByRole('listitem').first()).toBeVisible();
+}
+
 const CANNED_REPLY = 'Thanks for your message! I have noted it';
 
 test.describe('happy paths', () => {
   test('Farzana sends a message and the AI answers with its canned reply', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
-    await page.goto('/app/chat');
+    await openChat(page);
     const before = await aiMessages(page).count();
     expect(before).toBeGreaterThan(0);
 
@@ -54,7 +60,7 @@ test.describe('edge cases', () => {
     context,
   }) => {
     const checkpoint = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
-    await page.goto('/app/chat');
+    await openChat(page);
     const aiBefore = await aiMessages(page).count();
 
     // What Tanvir's inbox would do (skeleton C), through the data layer's own transitions.
@@ -84,7 +90,7 @@ test.describe('edge cases', () => {
 
     await composer(page).fill('Thank you!');
     await composer(page).press('Enter');
-    await expect(log(page).getByText('Thank you!')).toBeVisible();
+    await expect(log(page).getByText('Thank you!', { exact: true })).toBeVisible();
     await expect(aiMessages(page)).toHaveCount(aiBefore);
   });
 
@@ -93,7 +99,7 @@ test.describe('edge cases', () => {
       persona: 'farzana',
       organisationId: ORGANISATIONS.kanchanCatering,
     });
-    await page.goto('/app/chat');
+    await openChat(page);
     const before = await aiMessages(page).count();
     await composer(page).fill('Any news about the wedding menu?');
     await composer(page).press('Enter');
@@ -132,7 +138,7 @@ test.describe('edge cases', () => {
 test.describe('error cases', () => {
   test('a message of only spaces cannot be sent', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
-    await page.goto('/app/chat');
+    await openChat(page);
     const messages = await log(page).getByRole('listitem').count();
     await composer(page).fill('    ');
     await expect(sendButton(page)).toBeDisabled();

@@ -1,5 +1,6 @@
 import type { ApprovalStatus, DemoState } from '@alias/contracts';
 import { requireOrganisationAccess } from './access';
+import { DemoError } from './errors';
 import { isMetaConnected } from './meta';
 import { copy } from './records';
 import { currentRunOf } from './runs';
@@ -35,7 +36,10 @@ export type NextAction =
   | { kind: 'no_conversation' }
   /** Staff are preparing the output (Q1: the client never sees it before staff approve). */
   | { kind: 'preparing'; output: ReviewedOutput }
-  /** The output waits for the client's approval. */
+  /**
+   * The output waits for the client's approval. `status` is always `client_review` today; it is
+   * there for Home's `ApprovalStatusBadge`, so the badge never guesses.
+   */
   | { kind: 'review'; output: ReviewedOutput; status: ApprovalStatus }
   /** The creatives are approved; Meta must be connected before publishing (D9). */
   | { kind: 'connect_meta' }
@@ -63,7 +67,7 @@ function reviewOrPreparing(
 
 function campaignIdOf(state: DemoState, runId: string): string {
   const campaign = state.campaigns.find((candidate) => candidate.runId === runId);
-  if (!campaign) throw new Error(`Run "${runId}" is live but has no campaign.`);
+  if (!campaign) throw new DemoError('not_found', `Run "${runId}" is live but has no campaign.`);
   return campaign.id;
 }
 

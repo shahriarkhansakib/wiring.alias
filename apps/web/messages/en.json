@@ -233,7 +233,9 @@
       "label": "Message Alias",
       "placeholder": "Write a message…",
       "sent": "Sent: {text}",
-      "disabledReason": "Take the conversation over to reply. The AI is answering it now."
+      "disabledReason": "Take the conversation over to reply. The AI is answering it now.",
+      "longTitle": "A long draft (Bangla and English)",
+      "longDraft": "আমাদের বেকারি ধানমন্ডিতে। We bake custom cakes for birthdays and weddings, and cookie boxes for Eid gifts.\nWe deliver to Dhanmondi, Mohammadpur and Lalmatia, usually in the evening. Can you help us get more orders through Facebook and Instagram messages before Eid?"
     }
   },
   "approvalStatus": {

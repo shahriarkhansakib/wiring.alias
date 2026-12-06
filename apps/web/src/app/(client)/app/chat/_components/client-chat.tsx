@@ -39,9 +39,12 @@ async function readClientChat() {
 export function ClientChat() {
   const t = useTranslations('clientChat');
   const chat = useDemoQuery(readClientChat, []);
-  const [replying, setReplying] = useState(false);
+  // Sends waiting for the AI's answer: a count, so the typing indicator stays until the last.
+  const [pendingSends, setPendingSends] = useState(0);
 
   if (chat.status === 'error') return <ErrorState message={t('loadError')} onRetry={chat.retry} />;
+  // `null`: no workspace selected yet. A client always has one (the session picks their first
+  // organisation), so this is only the moment before the session is read.
   if (chat.status === 'loading' || chat.data === null) return <LoadingState />;
 
   const { conversation, messages, staff } = chat.data;
@@ -57,14 +60,14 @@ export function ClientChat() {
 
   async function send(text: string) {
     if (!conversation) return;
-    setReplying(true);
+    setPendingSends((count) => count + 1);
     try {
       await sendMessage({ conversationId: conversation.id, text });
     } catch (error) {
       toast.error(t('sendError'));
       throw error;
     } finally {
-      setReplying(false);
+      setPendingSends((count) => count - 1);
     }
   }
 
@@ -78,7 +81,7 @@ export function ClientChat() {
           ai: t('alias'),
           staff: (id) => staff.find((member) => member.id === id)?.name ?? t('staffFallback'),
         }}
-        typing={replying && conversation.state === 'ai_handling'}
+        typing={pendingSends > 0 && conversation.state === 'ai_handling'}
       />
       <ChatComposer
         label={t('composerLabel')}

@@ -142,6 +142,23 @@ describe('ChatComposer', () => {
       await act(async () => finish());
       expect(field().value).toBe('');
     });
+
+    it('a draft typed while the last message is sending is kept', async () => {
+      let finish: () => void = () => {};
+      mount({ onSend: vi.fn(() => new Promise<void>((done) => (finish = done))) });
+      type('First message');
+      await pressEnter();
+      type('A new draft');
+      await act(async () => finish());
+      expect(field().value).toBe('A new draft');
+    });
+
+    it('starts from a defaultValue draft, which can be sent', async () => {
+      const onSend = mount({ defaultValue: 'A saved draft' });
+      expect(field().value).toBe('A saved draft');
+      await clickSend();
+      expect(onSend).toHaveBeenCalledExactlyOnceWith('A saved draft');
+    });
   });
 
   describe('error cases', () => {

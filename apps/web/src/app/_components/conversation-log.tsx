@@ -37,19 +37,23 @@ export function ConversationLog({ messages, label, names, typing }: Conversation
 
   return (
     <div className="flex flex-col gap-4">
-      <ol role="log" aria-label={label} aria-live="polite" className="flex flex-col gap-4">
-        {messages.map((message) => (
-          <li key={message.id}>
-            <ChatBubble
-              author={message.author}
-              authorName={nameOf(message)}
-              sentAt={message.sentAt}
-              text={message.text}
-              viewer="client"
-            />
-          </li>
-        ))}
-      </ol>
+      {/* The log role sits on a wrapper: on the <ol> itself it would replace the list role and
+          leave the <li>s outside any list. `role="log"` is polite by itself. */}
+      <div role="log" aria-label={label}>
+        <ol className="flex flex-col gap-4">
+          {messages.map((message) => (
+            <li key={message.id}>
+              <ChatBubble
+                author={message.author}
+                authorName={nameOf(message)}
+                sentAt={message.sentAt}
+                text={message.text}
+                viewer="client"
+              />
+            </li>
+          ))}
+        </ol>
+      </div>
       {typing ? <TypingIndicator /> : null}
       <div ref={endRef} />
     </div>

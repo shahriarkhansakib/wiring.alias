@@ -2,7 +2,8 @@ import { expect, type Page, test } from '@playwright/test';
 import { expectNoAxeViolations, horizontalOverflow, pageHeading, prepareDemo } from './support';
 
 // The landing page (`/`, skeleton B1): the hero's one primary action, How it works and pricing
-// (D11). It reads no demo data, so these tests need no checkpoint.
+// (D11). It reads no demo data, so these tests need no checkpoint; `prepareDemo` (delays off,
+// signed out) is called only where a test clicks through to a page that does.
 
 const LANDING_TITLE = 'More customers from your Facebook and Instagram ads';
 const main = (page: Page) => page.getByRole('main');

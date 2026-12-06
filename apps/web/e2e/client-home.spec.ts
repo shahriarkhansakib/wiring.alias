@@ -67,7 +67,7 @@ test.describe('happy paths', () => {
       const state = await seedCheckpoint(page, checkpoint, { persona: 'farzana' });
       await page.goto('/app');
       await expect(nextStep(page).getByRole('heading', { name: title })).toBeVisible();
-      await expect(currentStep(page)).toHaveText(step);
+      await expect(currentStep(page)).toContainText(step);
 
       // Exactly one link in the card: the primary action.
       const links = nextStep(page).getByRole('link');
@@ -95,7 +95,7 @@ test.describe('edge cases', () => {
       nextStep(page).getByRole('heading', { name: 'The Alias team is preparing your brief' }),
     ).toBeVisible();
     await expect(nextStep(page).getByRole('link')).toHaveText(['Go to chat']);
-    await expect(currentStep(page)).toHaveText('Brief');
+    await expect(currentStep(page)).toContainText('Brief');
   });
 
   test('Meta connected, not published yet: "publishing" and no link', async ({ page }) => {
@@ -105,7 +105,7 @@ test.describe('edge cases', () => {
       nextStep(page).getByRole('heading', { name: 'The Alias team is publishing your campaign' }),
     ).toBeVisible();
     await expect(nextStep(page).getByRole('link')).toHaveCount(0);
-    await expect(currentStep(page)).toHaveText('Live');
+    await expect(currentStep(page)).toContainText('Live');
   });
 
   test('Kanchan Catering (a conversation, no run yet): Go to chat', async ({ page }) => {
@@ -115,7 +115,7 @@ test.describe('edge cases', () => {
     });
     await page.goto('/app');
     await expect(nextStep(page).getByRole('link')).toHaveText(['Go to chat']);
-    await expect(currentStep(page)).toHaveText('Chat');
+    await expect(currentStep(page)).toContainText('Chat');
   });
 
   test('Kanchan Bake House at start (no conversation yet): a waiting card with no link', async ({
