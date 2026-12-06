@@ -34,7 +34,9 @@ export function ViewAsSelect() {
   const session = useDemoQuery(getSession, []);
 
   const isReady = personas.status === 'success' && session.status === 'success';
-  const value = isReady ? (session.data.persona?.id ?? SIGNED_OUT) : undefined;
+  // Always a string: '' shows the placeholder while loading. An `undefined` value would make
+  // Radix switch the Select from uncontrolled to controlled, which it warns about.
+  const value = isReady ? (session.data.persona?.id ?? SIGNED_OUT) : '';
 
   async function viewAs(personaId: string) {
     const persona =

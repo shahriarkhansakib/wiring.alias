@@ -6,7 +6,7 @@ export const generateMetadata = () => screenMetadata('adminClient');
 export default async function AdminClientPage({ params }: PageProps<'/admin/clients/[id]'>) {
   const { id } = await params;
   return (
-    <RecordAccess kind="organisation" id={id}>
+    <RecordAccess area="admin" kind="organisation" id={id}>
       <ScreenPlaceholder screen="adminClient" />
     </RecordAccess>
   );

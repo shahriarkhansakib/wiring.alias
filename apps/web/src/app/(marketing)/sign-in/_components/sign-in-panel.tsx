@@ -38,6 +38,8 @@ export function SignInPanel() {
   const [email, setEmail] = useState('');
   const [problem, setProblem] = useState<EmailProblem | null>(null);
   const [signingIn, setSigningIn] = useState(false);
+  /** The persona whose button was pressed, so a double click doesn't sign in twice. */
+  const [pendingPersonaId, setPendingPersonaId] = useState<string | null>(null);
   const personas = useDemoQuery(listDemoPersonas, []);
 
   /** Signs in by email and goes to the persona's home; throws what `signIn` throws. */
@@ -106,8 +108,13 @@ export function SignInPanel() {
                   <Button
                     variant="outline"
                     className="h-auto w-full justify-start gap-3 py-2 text-left"
+                    loading={pendingPersonaId === persona.id}
                     onClick={() => {
-                      signInAndGoHome(persona.email).catch(() => toast.error(t('failed')));
+                      setPendingPersonaId(persona.id);
+                      signInAndGoHome(persona.email).catch(() => {
+                        setPendingPersonaId(null);
+                        toast.error(t('failed'));
+                      });
                     }}
                   >
                     {/* The initials repeat the name, so screen readers skip them. */}

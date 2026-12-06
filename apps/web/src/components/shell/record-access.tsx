@@ -24,6 +24,8 @@ const READS: Record<RecordKind, (id: string) => Promise<unknown>> = {
 
 type RecordAccessProps = {
   kind: RecordKind;
+  /** Who is looking: staff are told to ask for the client, a client that it isn't theirs. */
+  area: 'client' | 'admin';
   id: string;
   children: ReactNode;
 };
@@ -34,7 +36,7 @@ type RecordAccessProps = {
  * shown as "You don't have access to this client"; an unknown id reads as `null`, shown as
  * "Page not found".
  */
-export function RecordAccess({ kind, id, children }: RecordAccessProps) {
+export function RecordAccess({ kind, area, id, children }: RecordAccessProps) {
   const t = useTranslations('access');
   const record = useDemoQuery(() => READS[kind](id), [kind, id]);
 
@@ -44,8 +46,8 @@ export function RecordAccess({ kind, id, children }: RecordAccessProps) {
       return (
         <EmptyState
           icon={ShieldAlert}
-          title={t('noAccessTitle')}
-          description={t('noAccessDescription')}
+          title={t(area === 'admin' ? 'noAccessTitle' : 'noAccessClientTitle')}
+          description={t(area === 'admin' ? 'noAccessDescription' : 'noAccessClientDescription')}
         />
       );
     }

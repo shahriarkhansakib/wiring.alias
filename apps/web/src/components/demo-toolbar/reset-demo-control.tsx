@@ -58,7 +58,13 @@ export function ResetDemoControl() {
       <Label htmlFor={triggerId} className="text-xs font-normal">
         {t('checkpoint')}
       </Label>
-      <Select value={checkpoint} onValueChange={(value) => setCheckpoint(value as CheckpointId)}>
+      <Select
+        value={checkpoint}
+        onValueChange={(value) => {
+          const picked = CHECKPOINT_IDS.find((id) => id === value);
+          if (picked) setCheckpoint(picked);
+        }}
+      >
         <SelectTrigger id={triggerId} className="bg-background">
           <SelectValue />
         </SelectTrigger>

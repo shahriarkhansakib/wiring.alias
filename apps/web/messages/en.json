@@ -309,6 +309,8 @@
     "recordLoadError": "This page could not be loaded.",
     "noAccessTitle": "You don't have access to this client",
     "noAccessDescription": "Ask an Alias admin to assign this client to you.",
+    "noAccessClientTitle": "You don't have access to this page",
+    "noAccessClientDescription": "It belongs to a business that is not one of your workspaces.",
     "adminsOnlyTitle": "This page is for admins",
     "adminsOnlyDescription": "Only Alias admins can see the staff list."
   },

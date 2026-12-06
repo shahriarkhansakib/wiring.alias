@@ -44,16 +44,19 @@ export function WorkspaceSwitcher() {
   }
 
   const selectedId = session.data.selectedOrganisationId;
-  const selected = organisations.data.find((organisation) => organisation.id === selectedId);
+  // Falls back to the first organisation, so the trigger always has a visible name.
+  const selected =
+    organisations.data.find((organisation) => organisation.id === selectedId) ??
+    organisations.data[0];
 
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" size="sm" className="min-w-0">
           {/* The visible name alone says little to a screen reader, so it says "Workspace: …". */}
-          <span className="sr-only">{t('current', { name: selected?.name ?? '' })}</span>
+          <span className="sr-only">{t('current', { name: selected?.name ?? t('label') })}</span>
           <span aria-hidden="true" className="truncate font-medium">
-            {selected?.name}
+            {selected?.name ?? t('label')}
           </span>
           <ChevronsUpDown aria-hidden="true" className="text-muted-foreground" />
         </Button>
