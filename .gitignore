@@ -46,3 +46,4 @@ desktop.ini
 # Personal agent settings (not shared)
 .claude/settings.local.json
 CLAUDE.local.md
+.claude/launch.json
