@@ -1,15 +1,46 @@
+import type { DemoState } from '@alias/contracts';
 import { expect, type Page, test } from '@playwright/test';
+import { applyApproveBrief, applyRequestBriefChanges } from '@/lib/data/briefs';
+import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
   DEMO_STORAGE_KEY,
   ORGANISATIONS,
   pageHeading,
+  prepareDemo,
   SESSION_STORAGE_KEY,
   seedCheckpoint,
 } from './support';
 
 // THE JOURNEY TEST: the main path through the app, one long test that grows with each skeleton
-// issue. B1 (#11) starts it: from `start` to brief v1 in `staff_review`. C and D extend it from
-// where it ends (the brief review, the planner, the studio, publishing, results).
+// issue. B1 (#11) starts it: from `start` to brief v1 in `staff_review`. C (#13) continues it in a
+// staff tab: brief review (v1, then v2 after the client's change request) and the planner, up to
+// the plan in `client_review`. D extends it from there (the studio, publishing, results).
+
+/**
+ * The client's decisions on the brief, until skeleton B2 builds `/app/brief`: applied in Node to
+ * the saved demo with the data layer's own transitions, as Farzana, then saved back. Every tab
+ * picks the change up through the `storage` event.
+ */
+async function asFarzanaInTheDataLayer(page: Page, change: (state: DemoState) => DemoState) {
+  const saved: DemoState = await page.evaluate(
+    (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
+    DEMO_STORAGE_KEY,
+  );
+  const next = applySignOut(
+    change(applySignIn(saved, { email: 'farzana@kanchanbakehouse.example' })),
+  );
+  await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+    key: DEMO_STORAGE_KEY,
+    value: JSON.stringify(next),
+  });
+}
+
+/** Approves the open brief or plan in the staff tab through its confirm dialog. */
+async function staffApprove(page: Page, done: string) {
+  await page.getByRole('button', { name: 'Approve → send to client' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
+  await expect(page.getByText(done)).toBeVisible();
+}
 
 /** Picks a quick reply and waits for the AI's next message. */
 async function answer(page: Page, reply: string) {
@@ -25,8 +56,9 @@ async function answer(page: Page, reply: string) {
 }
 
 test.describe('happy paths', () => {
-  test('the client journey: landing → intake chat → email → /app/chat → Home, brief v1 in staff_review', async ({
+  test('the journey: landing → intake → brief review (v1, change request, v2) → planner → plan in client review', async ({
     page,
+    context,
   }) => {
     await seedCheckpoint(page, 'start');
 
@@ -80,6 +112,40 @@ test.describe('happy paths', () => {
       expect.objectContaining({ version: 1, status: 'staff_review' }),
     ]);
 
-    // Skeleton C continues here: Tanvir reviews brief v1 in /admin/briefs/[id].
+    // 5. Tanvir, in a staff tab, opens brief v1 from the dashboard and sends it to the client.
+    const staff = await context.newPage();
+    await prepareDemo(staff, 'tanvir');
+    await staff.goto('/admin');
+    await staff.getByRole('link', { name: 'Review the next brief' }).click();
+    await expect(pageHeading(staff, 'Brief review')).toBeVisible();
+    await staffApprove(staff, 'Brief sent to the client.');
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Review your brief' })).toBeVisible();
+
+    // 6. Farzana requests changes (D6); brief v2 comes back to Tanvir with her comment.
+    const runId: string = run.id;
+    await asFarzanaInTheDataLayer(page, (state) =>
+      applyRequestBriefChanges(state, { runId, comment: 'Add cookie boxes for Eid gifts' }),
+    );
+    await staff.goto('/admin');
+    await staff.getByRole('link', { name: 'Review the next brief' }).click();
+    await expect(staff.getByText('Version 2 of 2')).toBeVisible();
+    await expect(staff.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
+    await staffApprove(staff, 'Brief sent to the client.');
+
+    // 7. Farzana approves v2; the brief waits in the planner.
+    await asFarzanaInTheDataLayer(page, (state) =>
+      applyApproveBrief(state, { runId, side: 'client' }),
+    );
+    await staff.goto('/admin/planner');
+    await staff.getByRole('button', { name: 'Generate plan' }).click();
+    await expect(staff.getByText('Budget plan v1')).toBeVisible();
+    await staffApprove(staff, 'Plan sent to the client.');
+
+    // 8. Farzana's Home asks her to review the plan.
+    await page.reload();
+    await expect(page.getByRole('link', { name: 'Review your budget plan' })).toBeVisible();
+
+    // Skeleton D continues here: Farzana approves the plan, Tanvir generates the creatives.
   });
 });

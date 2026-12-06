@@ -20,6 +20,7 @@ import { getOrganisationConversation } from '@/lib/data/conversations';
 import { getOrganisation } from '@/lib/data/organisations';
 import { getRun } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { cn } from '@/lib/utils';
 
 /** The brief, its versions, the change request it answers, its client and conversation. */
 async function readBriefReview(briefId: string) {
@@ -38,9 +39,17 @@ async function readBriefReview(briefId: string) {
   return { brief, run, versions, changeRequest, organisation, conversation };
 }
 
-function Field({ label, children }: { label: string; children: ReactNode }) {
+function Field({
+  label,
+  children,
+  className,
+}: {
+  label: string;
+  children: ReactNode;
+  className?: string;
+}) {
   return (
-    <div className="flex flex-col gap-1">
+    <div className={cn('flex flex-col gap-1', className)}>
       <dt className="text-sm text-muted-foreground">{label}</dt>
       <dd>{children}</dd>
     </div>
@@ -149,9 +158,9 @@ export function StaffBriefReview({ briefId }: { briefId: string }) {
               {t('fields.durationValue', { days: brief.durationDays })}
             </Field>
             <Field label={t('fields.tone')}>{brief.tone}</Field>
-            <div className="sm:col-span-2">
-              <Field label={t('fields.keyMessage')}>{brief.keyMessage}</Field>
-            </div>
+            <Field label={t('fields.keyMessage')} className="sm:col-span-2">
+              {brief.keyMessage}
+            </Field>
           </dl>
         </CardContent>
       </Card>
