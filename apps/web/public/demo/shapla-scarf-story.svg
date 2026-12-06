@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" role="img" aria-labelledby="t">
+  <title id="t">Handwoven scarves</title>
+  <rect width="1080" height="1920" fill="#eef4ea"/>
+  <circle cx="540" cy="860" r="430" fill="#d7e8cf"/>
+  <g transform="rotate(-12 540 860)">
+    <rect x="400" y="420" width="280" height="880" rx="20" fill="#f4efe1"/>
+    <rect x="400" y="520" width="280" height="50" fill="#b8323f"/><rect x="400" y="620" width="280" height="30" fill="#2f6b4f"/>
+    <rect x="400" y="760" width="280" height="50" fill="#b8323f"/><rect x="400" y="860" width="280" height="30" fill="#2f6b4f"/>
+    <rect x="400" y="1000" width="280" height="50" fill="#b8323f"/><rect x="400" y="1100" width="280" height="30" fill="#2f6b4f"/>
+    <path d="M410 1300 v50 M450 1300 v50 M490 1300 v50 M530 1300 v50 M570 1300 v50 M610 1300 v50 M650 1300 v50" stroke="#e9c46a" stroke-width="10"/>
+  </g>
+  <text x="540" y="1520" text-anchor="middle" font-family="Georgia, serif" font-size="100" fill="#1f4a36">Handwoven scarves</text>
+  <text x="540" y="1620" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" fill="#2f6b4f">Shapla Weaves · Sylhet</text>
+</svg>

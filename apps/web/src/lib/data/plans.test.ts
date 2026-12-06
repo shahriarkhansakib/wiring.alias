@@ -1,0 +1,82 @@
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { approvePlan, generatePlan, getPlan, getPlanVersions } from './plans';
+import { getCurrentRun } from './runs';
+import { signIn } from './session';
+import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+const KANCHAN = 'org-kanchan-bake-house';
+const runId = async () => (await getCurrentRun(KANCHAN))?.id ?? '';
+
+describe('budget plans', () => {
+  describe('happy paths', () => {
+    it('staff generate plan v1 for an approved brief, straight to staff_review (D8)', async () => {
+      await startAt('brief_approved', TANVIR);
+      await generatePlan({ runId: await runId() });
+      const plan = await getPlan(await runId());
+      expect(plan).toMatchObject({ version: 1, status: 'staff_review', total: 3_000_000 });
+    });
+
+    it('staff then the client approve; the run moves on to the creatives', async () => {
+      await startAt('plan_in_client_review', FARZANA);
+      await approvePlan({ runId: await runId(), side: 'client' });
+      expect((await getPlan(await runId()))?.status).toBe('approved');
+      expect((await getCurrentRun(KANCHAN))?.stage).toBe('creatives');
+    });
+  });
+
+  describe('edge cases', () => {
+    it('a client sees no plan while it is in staff review (Q1)', async () => {
+      await startAt('brief_approved', TANVIR);
+      await generatePlan({ runId: await runId() });
+      await signIn({ email: FARZANA });
+      expect(await getPlan(await runId())).toBeNull();
+      expect(await getPlanVersions(await runId())).toEqual([]);
+    });
+
+    it('a run without a plan yet reads as null', async () => {
+      await startAt('brief_approved', NUSRAT);
+      expect(await getPlan(await runId())).toBeNull();
+    });
+  });
+
+  describe('error cases', () => {
+    it('generating before the brief is approved is invalid_transition', async () => {
+      await startAt('brief_in_client_review', TANVIR);
+      await expect(generatePlan({ runId: await runId() })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('generating a second plan is invalid_transition', async () => {
+      await startAt('plan_in_client_review', TANVIR);
+      await expect(generatePlan({ runId: await runId() })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('a client can’t generate a plan (forbidden)', async () => {
+      await startAt('brief_approved', FARZANA);
+      await expect(generatePlan({ runId: await runId() })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('approving an already approved plan is invalid_transition', async () => {
+      await startAt('plan_approved', FARZANA);
+      await expect(approvePlan({ runId: await runId(), side: 'client' })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('approving a plan that doesn’t exist is not_found', async () => {
+      await startAt('brief_approved', TANVIR);
+      await expect(approvePlan({ runId: await runId(), side: 'staff' })).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+  });
+});

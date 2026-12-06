@@ -22,4 +22,4 @@ Closes #
 - [ ] Every changed folder's `AGENTS.md` is updated
 - [ ] `messages/en.json` holds every new user-facing string _(not applicable until i18n exists)_
 - [ ] No secrets, real data, debug logs or unrelated changes
-- [ ] I can explain every line of this PR
+- [ ] I can explain every line of this PR _(the human reviewer ticks this; authors' agents leave it)_

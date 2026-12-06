@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1080" role="img" aria-labelledby="t">
+  <title id="t">Eid cookie box</title>
+  <rect width="1080" height="1080" fill="#fff6ee"/>
+  <circle cx="540" cy="470" r="330" fill="#fbe7ec"/>
+  <rect x="270" y="440" width="540" height="300" rx="20" fill="#e58aa3"/>
+  <rect x="510" y="440" width="60" height="300" fill="#ffd36b"/>
+  <path d="M270 440 l-30 -120 h600 l-30 120z" fill="#f3a9bd"/>
+  <circle cx="380" cy="380" r="56" fill="#c98a5a"/><circle cx="380" cy="380" r="10" fill="#6b3529"/>
+  <circle cx="540" cy="360" r="60" fill="#d9a066"/><circle cx="525" cy="350" r="10" fill="#6b3529"/><circle cx="560" cy="375" r="9" fill="#6b3529"/>
+  <circle cx="700" cy="380" r="56" fill="#c98a5a"/><circle cx="700" cy="380" r="10" fill="#6b3529"/>
+  <path d="M770 220 a60 60 0 1 0 50 90 a48 48 0 1 1 -50 -90z" fill="#ffd36b"/>
+  <text x="540" y="890" text-anchor="middle" font-family="Georgia, serif" font-size="84" fill="#6b3529">Eid cookie box</text>
+  <text x="540" y="965" text-anchor="middle" font-family="Arial, sans-serif" font-size="40" fill="#8a4b3c">Kanchan Bake House</text>
+</svg>

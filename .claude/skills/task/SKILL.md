@@ -88,7 +88,8 @@ gh pr create --draft --base main --title "<type>(<scope>): <what>" --body-file <
 ```
 
 The body follows `.github/pull_request_template.md`, with `Closes #<n>`, real "How to test"
-steps and the definition-of-done boxes you actually met ticked.
+steps and the definition-of-done boxes you actually met ticked. Never tick "I can explain every
+line": that box belongs to the human reviewer.
 
 ## 9. Report
 

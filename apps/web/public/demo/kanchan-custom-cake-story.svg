@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1080 1920" role="img" aria-labelledby="t">
+  <title id="t">Custom cakes</title>
+  <rect width="1080" height="1920" fill="#fbe7ec"/>
+  <circle cx="540" cy="900" r="420" fill="#f6cfd9"/>
+  <rect x="260" y="1000" width="560" height="240" rx="28" fill="#e58aa3"/>
+  <rect x="340" y="800" width="400" height="210" rx="28" fill="#f3a9bd"/>
+  <path d="M260 1050 q46 46 93 0 q46 46 93 0 q46 46 93 0 q46 46 93 0 q46 46 93 0 q46 46 95 0 v-50 h-560z" fill="#fff6ee"/>
+  <path d="M340 850 q33 33 67 0 q33 33 67 0 q33 33 67 0 q33 33 67 0 q33 33 67 0 q33 33 65 0 v-50 h-400z" fill="#fff6ee"/>
+  <rect x="440" y="680" width="28" height="120" rx="8" fill="#ffd36b"/><ellipse cx="454" cy="665" rx="16" ry="28" fill="#ff9d3c"/>
+  <rect x="526" y="660" width="28" height="140" rx="8" fill="#ffd36b"/><ellipse cx="540" cy="645" rx="16" ry="28" fill="#ff9d3c"/>
+  <rect x="612" y="680" width="28" height="120" rx="8" fill="#ffd36b"/><ellipse cx="626" cy="665" rx="16" ry="28" fill="#ff9d3c"/>
+  <rect x="200" y="1240" width="680" height="28" rx="14" fill="#8a4b3c"/>
+  <text x="540" y="1480" text-anchor="middle" font-family="Georgia, serif" font-size="110" fill="#6b3529">Custom cakes</text>
+  <text x="540" y="1580" text-anchor="middle" font-family="Arial, sans-serif" font-size="48" fill="#8a4b3c">Kanchan Bake House</text>
+</svg>
