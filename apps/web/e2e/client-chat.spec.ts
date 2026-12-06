@@ -1,0 +1,142 @@
+import { expect, type Page, test } from '@playwright/test';
+import { applySendMessage, applyTakeOverConversation } from '@/lib/data/conversations';
+import { applySignIn, applySignOut } from '@/lib/data/session';
+import {
+  DEMO_STORAGE_KEY,
+  expectNoAxeViolations,
+  horizontalOverflow,
+  ORGANISATIONS,
+  seedCheckpoint,
+} from './support';
+
+// The client's conversation (`/app/chat`, skeleton B1): send a message, the AI's canned reply while
+// it handles the conversation, and silence (with staff messages) once staff have taken over.
+
+const log = (page: Page) => page.getByRole('log', { name: 'Conversation with Alias' });
+const aiMessages = (page: Page) => log(page).locator('[data-author="ai"]');
+const composer = (page: Page) => page.getByRole('textbox', { name: 'Message Alias' });
+const sendButton = (page: Page) => page.getByRole('button', { name: 'Send' });
+
+const CANNED_REPLY = 'Thanks for your message! I have noted it';
+
+test.describe('happy paths', () => {
+  test('Farzana sends a message and the AI answers with its canned reply', async ({ page }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    const before = await aiMessages(page).count();
+    expect(before).toBeGreaterThan(0);
+
+    await composer(page).fill('Can we add cookie boxes too?');
+    await sendButton(page).click();
+    await expect(log(page).getByText('Can we add cookie boxes too?')).toBeVisible();
+    await expect(aiMessages(page)).toHaveCount(before + 1);
+    await expect(aiMessages(page).last()).toContainText(CANNED_REPLY);
+    await expect(composer(page)).toHaveValue('');
+  });
+});
+
+test.describe('edge cases', () => {
+  test('Shift+Enter adds a line; Enter sends the message with its line break', async ({ page }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    await composer(page).fill('First line');
+    await composer(page).press('Shift+Enter');
+    await composer(page).pressSequentially('Second line');
+    await expect(composer(page)).toHaveValue('First line\nSecond line');
+    await composer(page).press('Enter');
+    await expect(log(page).locator('[data-author="client"]').last()).toContainText(
+      'First line\nSecond line',
+    );
+  });
+
+  test('a staff message from another tab appears live, and the AI stays silent after the takeover', async ({
+    page,
+    context,
+  }) => {
+    const checkpoint = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    const aiBefore = await aiMessages(page).count();
+
+    // What Tanvir's inbox would do (skeleton C), through the data layer's own transitions.
+    const conversation = checkpoint.conversations.find(
+      (c) => c.organisationId === ORGANISATIONS.kanchanBakeHouse,
+    );
+    if (!conversation) throw new Error('expected the story conversation');
+    let state = applySignIn(checkpoint, { email: 'tanvir@alias.example' });
+    state = applyTakeOverConversation(state, { conversationId: conversation.id });
+    state = applySendMessage(state, {
+      conversationId: conversation.id,
+      text: 'Hi Farzana, Tanvir here. I am checking your brief now.',
+    });
+    const staffTab = await context.newPage();
+    await staffTab.goto('/sign-in');
+    await staffTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(applySignOut(state)),
+    });
+
+    await expect(
+      log(page).getByText('Tanvir Hasan from Alias took over the conversation'),
+    ).toBeVisible();
+    const staffMessage = log(page).locator('[data-author="staff"]');
+    await expect(staffMessage).toContainText('Tanvir Hasan');
+    await expect(staffMessage).toContainText('I am checking your brief now.');
+
+    await composer(page).fill('Thank you!');
+    await composer(page).press('Enter');
+    await expect(log(page).getByText('Thank you!')).toBeVisible();
+    await expect(aiMessages(page)).toHaveCount(aiBefore);
+  });
+
+  test('Kanchan Catering’s conversation waits for staff: no AI reply', async ({ page }) => {
+    await seedCheckpoint(page, 'start', {
+      persona: 'farzana',
+      organisationId: ORGANISATIONS.kanchanCatering,
+    });
+    await page.goto('/app/chat');
+    const before = await aiMessages(page).count();
+    await composer(page).fill('Any news about the wedding menu?');
+    await composer(page).press('Enter');
+    await expect(log(page).getByText('Any news about the wedding menu?')).toBeVisible();
+    await expect(aiMessages(page)).toHaveCount(before);
+  });
+
+  test('an organisation with no conversation yet shows the empty state and no composer', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    await expect(page.getByText('Your conversation with Alias will appear here')).toBeVisible();
+    await expect(composer(page)).toHaveCount(0);
+  });
+
+  test('at 375px nothing scrolls sideways', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    await expect(composer(page)).toBeVisible();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  for (const theme of ['light', 'dark'] as const) {
+    test(`axe finds no WCAG 2.2 AA violations in the ${theme} theme`, async ({ page }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+      await page.goto('/app/chat');
+      await expect(composer(page)).toBeVisible();
+      await expectNoAxeViolations(page);
+    });
+  }
+});
+
+test.describe('error cases', () => {
+  test('a message of only spaces cannot be sent', async ({ page }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
+    await page.goto('/app/chat');
+    const messages = await log(page).getByRole('listitem').count();
+    await composer(page).fill('    ');
+    await expect(sendButton(page)).toBeDisabled();
+    await composer(page).press('Enter');
+    await expect(log(page).getByRole('listitem')).toHaveCount(messages);
+  });
+});

@@ -1,9 +1,14 @@
 import { expect, test } from '@playwright/test';
 
 test.describe('happy paths', () => {
-  test('the home page shows the "Alias prototype" heading', async ({ page }) => {
+  test('the landing page shows its heading', async ({ page }) => {
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Alias prototype' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'More customers from your Facebook and Instagram ads',
+      }),
+    ).toBeVisible();
   });
 });
 

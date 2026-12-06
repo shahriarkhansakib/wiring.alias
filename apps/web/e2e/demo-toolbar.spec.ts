@@ -61,7 +61,9 @@ test.describe('happy paths', () => {
 
     await chooseViewAs(page, 'Signed out');
     await expect(page).toHaveURL('/');
-    await expect(pageHeading(page, 'Alias prototype')).toBeVisible();
+    await expect(
+      pageHeading(page, 'More customers from your Facebook and Instagram ads'),
+    ).toBeVisible();
   });
 
   test('Reset demo to a checkpoint survives a reload, and the Select starts at Start again', async ({
