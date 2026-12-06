@@ -4,13 +4,11 @@ import { getTranslations } from 'next-intl/server';
 import { EmptyState } from '@/components/empty-state';
 
 /**
- * The skeleton issue that builds each screen (docs/screen-map.md, "Skeleton issues A–D"; B is
- * split into B1, #11, and B2, #12). Until then the route shows only its title and this note.
+ * The skeleton issue that builds each screen still to come (docs/screen-map.md, "Skeleton issues
+ * A–D"; B is split into B1, #11, which built `/`, `/chat`, `/app` and `/app/chat`, and B2, #12).
+ * Until then the route shows only its title and this note.
  */
 const BUILT_IN = {
-  chat: 'B1',
-  appHome: 'B1',
-  appChat: 'B1',
   appBrief: 'B2',
   appPlan: 'B2',
   appCreatives: 'B2',
