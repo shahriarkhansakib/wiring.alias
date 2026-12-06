@@ -22,7 +22,8 @@ access and approval rules enforced here, not only in the UI.
 | `simulate-work.ts` | `simulateWork(kind)`: the one shared delay helper, and its off switch. |
 | `session.ts` | `signIn`, `signOut`, `selectOrganisation`, `getSession`, `listDemoPersonas`. |
 | `session-rules.ts` | Pure session rules shared with the store: `sessionFor`, `keepValidSession`. |
-| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation` and the chat reads. |
+| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation` and the chat reads, including `getIntakeStatus()` (`asking` / `brief_ready`: when `/chat` shows the email step, the same rule `completeIntake` checks) and `getConversationStaff(id)` (`{ id, name }` of the staff in one conversation the persona may see, for the names on their bubbles; a client can't call `listStaff`). |
+| `progress.ts` | `getRunProgress(orgId)`: Home's Stepper step (D13) and its **one** next action, from the pure `progressOf(state, orgId)`, which `progress.test.ts` checks at every checkpoint. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`. |
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`. |
 | `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads. |

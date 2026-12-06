@@ -31,11 +31,14 @@ test.describe('happy paths', () => {
       'Overlays and feedback',
       'Data display',
       'Chat',
+      'Chat composer',
       'Status and progress',
       'Money',
       'Empty, loading and error states',
     ]) {
-      await expect(page.getByRole('heading', { level: 2, name: section })).toBeVisible();
+      await expect(
+        page.getByRole('heading', { level: 2, name: section, exact: true }),
+      ).toBeVisible();
     }
   });
 

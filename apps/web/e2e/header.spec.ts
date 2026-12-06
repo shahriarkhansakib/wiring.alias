@@ -18,7 +18,9 @@ test.describe('happy paths', () => {
 
     await wordmark(page).click();
     await expect(page).toHaveURL('/');
-    await expect(pageHeading(page, 'Alias prototype')).toBeVisible();
+    await expect(
+      pageHeading(page, 'More customers from your Facebook and Instagram ads'),
+    ).toBeVisible();
   });
 });
 

@@ -5,12 +5,13 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 
 ## What it does
 
-Every route of the screen map exists (skeleton A2). Screens not built yet show their title and
-"This screen is built in skeleton B1 / B2 / C / D". The route groups in `src/app`:
+Every route of the screen map exists (skeleton A2). Skeleton B1 built `/` (the landing page),
+`/chat` (the intake), `/app` (Home) and `/app/chat`; screens not built yet show their title and
+"This screen is built in skeleton B2 / C / D". The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
-| `(marketing)` | `/` (still the placeholder until B1), `/chat`, `/sign-in` | The slim `SiteHeader` (wordmark, Sign in) |
+| `(marketing)` | `/`, `/chat`, `/sign-in` | The slim `SiteHeader` (wordmark, Sign in) |
 | `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` |
 | `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` |
 
@@ -28,7 +29,23 @@ browser-only store, the actions that move a run through the journey, the access 
 checkpoints and the `useDemoQuery` hook. `/design/demo-data` (`noindex`) checks the hook in a real
 browser.
 
-Planned (skeletons B–D): the screens themselves, each replacing its placeholder.
+### The B1 screens
+
+- **`/`** is a server component and reads no demo data: the hero's **Start a free chat**, How it
+  works and the placeholder pricing (D11).
+- **`/chat`** (`_components/intake-chat.tsx`) reads one snapshot (signed in? the intake, its
+  status, its staff), so the session and the intake never disagree. A signed-in persona goes to
+  `/app/chat` (D7); otherwise it resumes the open intake or starts one, once. Quick replies and
+  the composer while asking, the email step (`type="email" required`, the browser's validation)
+  when `getIntakeStatus()` says `brief_ready`.
+- **`/app`** (`_components/home-overview.tsx`) turns `getRunProgress` into the Stepper and the
+  one next-action card; the rules are in `src/lib/data/progress.ts`.
+- **`/app/chat`** (`_components/client-chat.tsx`): the selected workspace's conversation, the
+  composer, and an empty state when the organisation has none.
+- `src/app/_components/conversation-log.tsx` is the message list both chats share (`role="log"`,
+  `ChatBubble viewer="client"`, the typing indicator). A screen part, not a catalogue component.
+
+Planned (skeletons B2–D): the other screens, each replacing its placeholder.
 
 ### Access in the browser
 
@@ -107,14 +124,22 @@ text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test
 (`homeFor`, `initialsOf`, `isCurrentPath`, the View as move).
 
 Playwright tests live in `e2e/`, in happy / edge / error sections. `support.ts` holds the shared
-helpers: `prepareDemo(page, persona?)` turns the delays off and signs the tab in by writing its
-session to `sessionStorage` before the page loads. `routes.spec.ts` walks every route once as the
+helpers: `prepareDemo(page, persona?, organisationId?)` turns the delays off and signs the tab in
+by writing its session to `sessionStorage` before the page loads. `seedCheckpoint(page, id,
+{ persona })` builds a checkpoint in Node with the data layer's own replay and writes it to
+`localStorage` before the page loads (once per tab, so a reload keeps the test's changes);
+`seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
+transitions (a takeover before skeleton C has an inbox). Start new specs this way, not through
+the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
+journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C and D extend it.
+`landing.spec.ts`, `intake-chat.spec.ts`, `client-home.spec.ts` and `client-chat.spec.ts` cover
+the B1 screens (each with 375px and axe in both themes). `routes.spec.ts` walks every route once as the
 persona who should see it, then the guards (signed out on every route, the wrong role once per
 shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
 current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on
 both shells. `demo-toolbar.spec.ts` covers View as (the one test that signs in through it), Reset
 demo, collapsing, pushing the page down at 375px and Tab order. `sign-in.spec.ts` covers both ways
-in, the inline error and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the home page
+in, the inline error and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the landing page
 and 404), `header.spec.ts` (the slim header's wordmark and Sign in links, working without
 JavaScript), `theme.spec.ts` (the toggle, system default,
 persistence, no flash, keyboard),

@@ -62,9 +62,18 @@ function findIntake(state: DemoState): Conversation | null {
   return state.conversations.find(isIntake) ?? null;
 }
 
-/** How many answers the visitor has given in the intake. */
+/** How many messages the AI has written in the intake (its questions, then "brief ready"). */
 function intakeAiMessageCount(state: DemoState, conversationId: string): number {
   return messagesOf(state, conversationId).filter((message) => message.author === 'ai').length;
+}
+
+/**
+ * Is the intake's brief ready, so the email step can show? Once the AI has asked every question
+ * and said the brief is ready (`briefReadyText`). `applyCompleteIntake` and `getIntakeStatus`
+ * both use this, so the rule lives in one place.
+ */
+function isIntakeBriefReady(state: DemoState, conversationId: string): boolean {
+  return intakeAiMessageCount(state, conversationId) > intakeQuestions.length;
 }
 
 /** May this persona (or the signed-out visitor, `null`) see the conversation? */
@@ -193,8 +202,7 @@ export function applyCompleteIntake(state: DemoState, input: { email: string }):
   const intake = findIntake(state);
   if (!intake)
     throw new DemoError('invalid_transition', 'There is no intake conversation to complete.');
-  // The brief is ready once the AI has asked every question and said so (briefReadyText).
-  if (intakeAiMessageCount(state, intake.id) <= intakeQuestions.length) {
+  if (!isIntakeBriefReady(state, intake.id)) {
     throw new DemoError(
       'invalid_transition',
       'The intake is not finished: the brief is not ready yet.',
@@ -328,6 +336,36 @@ export async function getIntakeConversation(): Promise<Conversation | null> {
   const intake = findIntake(state);
   if (!intake || !canSeeConversation(state, sessionPersona(state), intake)) return null;
   return copy(intake);
+}
+
+/** Where the visitor's intake is: still `asking`, or `brief_ready` (show the email step). */
+export type IntakeStatus = 'asking' | 'brief_ready';
+
+/** The visitor's open intake's status (`/chat`), or `null` when there is no intake to show. */
+export async function getIntakeStatus(): Promise<IntakeStatus | null> {
+  const state = readState();
+  const intake = findIntake(state);
+  if (!intake || !canSeeConversation(state, sessionPersona(state), intake)) return null;
+  return isIntakeBriefReady(state, intake.id) ? 'brief_ready' : 'asking';
+}
+
+/** A staff member as a conversation shows them: the name on their messages, nothing more. */
+export type ConversationStaff = { id: string; name: string };
+
+/**
+ * The staff who wrote in the conversation or are assigned to it, for the names on their bubbles.
+ * A client can't read the staff list (`listStaff`), so this returns only `{ id, name }`, and only
+ * for a conversation the persona may see: it is never a way to list staff.
+ */
+export async function getConversationStaff(conversationId: string): Promise<ConversationStaff[]> {
+  const state = readState();
+  const conversation = requireConversationAccess(state, conversationId);
+  const ids = new Set<string>();
+  if (conversation.assignedStaffId) ids.add(conversation.assignedStaffId);
+  for (const message of messagesOf(state, conversationId)) {
+    if (message.author === 'staff' && message.staffId) ids.add(message.staffId);
+  }
+  return [...ids].map((id) => ({ id, name: staffName(state, id) }));
 }
 
 /** A conversation by id, or `null`. Throws `forbidden` for one the persona may not see. */

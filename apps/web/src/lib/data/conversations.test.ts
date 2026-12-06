@@ -3,7 +3,9 @@ import { getBrief } from './briefs';
 import {
   completeIntake,
   getConversation,
+  getConversationStaff,
   getIntakeConversation,
+  getIntakeStatus,
   getMessages,
   getOrganisationConversation,
   handBackConversation,
@@ -284,6 +286,81 @@ describe('conversations', () => {
       await expect(
         sendMessage({ conversationId: 'conversation-404', text: 'hi' }),
       ).rejects.toMatchObject({
+        code: 'not_found',
+      });
+    });
+  });
+});
+
+describe('intake status and conversation staff (B1 reads)', () => {
+  describe('happy paths', () => {
+    it('the intake is asking until the last answer, then brief_ready', async () => {
+      await startAt('intake_in_progress');
+      expect(await getIntakeStatus()).toBe('asking');
+      await finishIntake();
+      expect(await getIntakeStatus()).toBe('brief_ready');
+    });
+
+    it("a client reads the name of the staff member who took over their organisation's chat", async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const conversation = await getOrganisationConversation(KANCHAN);
+      if (!conversation) throw new Error('expected a conversation');
+      await takeOverConversation({ conversationId: conversation.id });
+      await sendMessage({ conversationId: conversation.id, text: 'Hello from Tanvir' });
+
+      await signIn({ email: FARZANA });
+      expect(await getConversationStaff(conversation.id)).toEqual([
+        { id: 'persona-tanvir', name: 'Tanvir Hasan' },
+      ]);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('there is no intake status when no intake is open', async () => {
+      await startAt('start');
+      expect(await getIntakeStatus()).toBeNull();
+    });
+
+    it('a signed-in client gets no intake status (D7: they chat in /app/chat)', async () => {
+      await startAt('intake_in_progress', FARZANA);
+      expect(await getIntakeStatus()).toBeNull();
+    });
+
+    it('a conversation the AI handles has no staff', async () => {
+      await startAt('brief_in_staff_review', FARZANA);
+      const conversation = await getOrganisationConversation(KANCHAN);
+      expect(await getConversationStaff(conversation?.id ?? '')).toEqual([]);
+    });
+
+    it('returns only id and name: no email or role (A3, never a way to list staff)', async () => {
+      await startAt('intake_in_progress', TANVIR);
+      const id = (await listConversations()).find((c) => c.organisationId === null)?.id ?? '';
+      await takeOverConversation({ conversationId: id });
+      const [staff] = await getConversationStaff(id);
+      expect(Object.keys(staff ?? {}).sort()).toEqual(['id', 'name']);
+    });
+
+    it('lists only staff of this conversation, not every staff member', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const conversation = await getOrganisationConversation(KANCHAN);
+      await takeOverConversation({ conversationId: conversation?.id ?? '' });
+      await signIn({ email: NUSRAT });
+      const names = (await getConversationStaff(conversation?.id ?? '')).map((s) => s.name);
+      expect(names).toEqual(['Tanvir Hasan']);
+    });
+  });
+
+  describe('error cases', () => {
+    it("another organisation's conversation is forbidden", async () => {
+      await startAt('results_in', 'rashed@shaplaweaves.example');
+      await expect(getConversationStaff(CATERING_CONVERSATION)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('an unknown conversation is not_found', async () => {
+      await startAt('results_in', FARZANA);
+      await expect(getConversationStaff('conversation-nowhere')).rejects.toMatchObject({
         code: 'not_found',
       });
     });

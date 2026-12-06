@@ -117,7 +117,12 @@ test.describe('error cases', () => {
     await page.emulateMedia({ colorScheme: 'light' });
 
     await page.goto('/');
-    await expect(page.getByRole('heading', { level: 1, name: 'Alias prototype' })).toBeVisible();
+    await expect(
+      page.getByRole('heading', {
+        level: 1,
+        name: 'More customers from your Facebook and Instagram ads',
+      }),
+    ).toBeVisible();
     await chooseTheme(page, 'Dark');
     await expect(html(page)).toHaveClass(/\bdark\b/);
     expect(errors).toEqual([]);
