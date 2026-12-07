@@ -6,9 +6,11 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 ## What it does
 
 Every route of the screen map exists (skeleton A2). Skeleton B1 built `/` (the landing page),
-`/chat` (the intake), `/app` (Home) and `/app/chat`; skeleton C built `/admin`, `/admin/inbox`,
-`/admin/briefs/[id]`, `/admin/planner`, `/admin/clients` and `[id]` and `/admin/staff`. Screens
-not built yet show their title and "This screen is built in skeleton B2 / D". The route groups in `src/app`:
+`/chat` (the intake), `/app` (Home) and `/app/chat`; B2 built the rest of the client area
+(`/app/brief`, `/app/plan`, `/app/creatives`, `/app/settings`, `/app/campaigns` and `[id]`,
+`/app/history`); skeleton C built `/admin`, `/admin/inbox`, `/admin/briefs/[id]`,
+`/admin/planner`, `/admin/clients` and `[id]` and `/admin/staff`. Screens not built yet (D's)
+show their title and "This screen is built in skeleton D". The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
@@ -47,12 +49,42 @@ browser.
   `ChatBubble` with a `viewer` prop, `client` by default, the typing indicator). A screen part,
   not a catalogue component.
 
+### The B2 screens (client area)
+
+Same pattern as C: a server page with the `<h1>` (`screens.titles`), one client component reading
+through `useDemoQuery`, one `en.json` namespace per screen (`clientBrief`, `clientPlan`,
+`clientCreatives`, `clientSettings`, `clientCampaigns`, `clientCampaign`, `clientHistory`) plus
+`clientRun` for the shared parts in `src/app/(client)/app/_components/`: `readCurrentRun()` (the
+selected workspace and its current run, D3), `WaitingState` (Q1: "The Alias team is preparing
+this") and `NoRunState` (no run yet: Go to chat), `DetailField`, `CampaignStatusBadge`.
+`src/app/_components/approve-dialog.tsx` (`ApproveDialog`, moved from the admin panel) is the
+confirm `Dialog` both areas use.
+
+- **`/app/brief`** (`client-brief.tsx`): the data layer already leaves out unapproved versions
+  (Q1), so the screen decides from the visible ones: none, or the latest `changes_requested`
+  (the next version is with staff) → `WaitingState`; `client_review` → **Approve** (then `/app`)
+  and **Request changes** (`request-changes-dialog.tsx`: a required comment, checked on submit
+  with `noValidate`, so an empty or spaces-only one shows our message under the field, with
+  `aria-invalid` and `aria-describedby`); `approved` → read-only and **See your next step**.
+  Earlier versions are listed below, newest first, each with the client's comment.
+- **`/app/plan`** and **`/app/creatives`**: the same states; the plan's split is a `Table`, the
+  creatives a list of `CreativePreview`s; **Approve** / **Approve all** go back to `/app`.
+- **`/app/settings`** (`client-settings.tsx`, `connect-meta-dialog.tsx`): the Meta card and the
+  profile. **Connect Meta** opens a two-step `Dialog` (consent, then the ad account `Select` from
+  `listMetaAdAccounts`, preselected); connected shows the account, its id, the Page and the date.
+- **`/app/campaigns`**: one `Card` per campaign, its title the link. **`/app/campaigns/[id]`**
+  (inside `RecordAccess`; the `<h1>` is the campaign's name): the six `MetricTile`s, CTR and CPC
+  from `src/lib/campaign-rates.ts` (`clickThroughRate`, `costPerClick` in whole poisha), the
+  insight summary only (D14), and **Chat with Alias about these results**.
+- **`/app/history`**: knowledge facts with their source, every run newest first with its
+  campaign, and **Start a new chat**.
+
 ### The C screens (admin panel)
 
 Each page is a server component with the `<h1>` that renders one client component reading
 through `useDemoQuery`. Shared admin parts live in `src/app/(admin)/admin/_components/`
-(`ApproveDialog`: the primary approve button and its confirm `Dialog` and toasts;
-`assignedStaffNames`). Strings: one namespace per screen (`adminDashboard`, `adminInbox`,
+(`assignedStaffNames`); `ApproveDialog` (the primary approve button, its confirm `Dialog` and
+toasts) is in `src/app/_components/`, shared with the client area. Strings: one namespace per screen (`adminDashboard`, `adminInbox`,
 `adminBrief`, `adminPlanner`, `adminClients`, `adminClient`, `adminStaff`) plus `adminLabels`
 (run stage, conversation state, Meta status, placement, role).
 
@@ -75,7 +107,8 @@ through `useDemoQuery`. Shared admin parts live in `src/app/(admin)/admin/_compo
   the client's name.
 - **`/admin/staff`** (admins only, Q2): the staff `Table` and **Open inbox**.
 
-Planned (skeletons B2 and D): the other screens, each replacing its placeholder.
+Planned (skeleton D): the studio, publishing queue and admin campaign screens, each replacing
+its placeholder.
 
 ### Access in the browser
 
@@ -149,9 +182,11 @@ its `AGENTS.md`; the hook test runs in happy-dom). Tests that read files live in
 `src/`, which may not use `fs`); `demo-images.test.ts` checks every creative's SVG exists. `contrast.test.ts` checks the WCAG contrast of the
 text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test.ts` rejects design values written into
 `src/app` and `src/components`; `components.test.tsx` renders components to HTML with
-`react-dom/server` (no DOM) to check `Money`, `ChatBubble` and `DesignSystemLink`
+`react-dom/server` (no DOM) to check `Money`, `ChatBubble`, `CreativePreview`, `MetricTile` and
+`DesignSystemLink`
 (`next/navigation` mocked). `src/lib/navigation-helpers.test.ts` covers the shells' pure helpers
-(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move).
+(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move); `src/lib/campaign-rates.test.ts`
+the derived CTR and CPC.
 
 Playwright tests live in `e2e/`, in happy / edge / error sections. `support.ts` holds the shared
 helpers: `prepareDemo(page, persona?, organisationId?)` turns the delays off and signs the tab in
@@ -159,17 +194,21 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 { persona })` builds a checkpoint in Node with the data layer's own replay and writes it to
 `localStorage` before the page loads (once per tab, so a reload keeps the test's changes);
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
-transitions (a client decision before skeleton B2 builds `/app/brief`). Start new specs this way, not through
+transitions (for example a live campaign without its results). Start new specs this way, not through
 the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
 journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C continues in a staff tab
-through brief review (v1, the client's change request, v2) and the planner to the plan in
-`client_review` (the client's brief decisions go through the data layer in Node until B2 builds
-`/app/brief`); D extends it. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
+through brief review (v1, the client's change request, v2) and the planner; B2 makes the
+client's decisions clicks (Request changes and Approve on the brief, Approve on the plan and the
+creatives, Connect Meta), with the creatives generated and staff-approved in Node until D builds
+the studio; D extends it from Meta connected. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
 rule), `admin-inbox.spec.ts` (takeover, reply and hand back seen from the visitor's and the
 client's tabs), `admin-brief.spec.ts` and `admin-planner.spec.ts` cover the C screens, with axe in
 both themes.
 `landing.spec.ts`, `intake-chat.spec.ts`, `client-home.spec.ts` and `client-chat.spec.ts` cover
-the B1 screens (each with 375px and axe in both themes). `routes.spec.ts` walks every route once as the
+the B1 screens (each with 375px and axe in both themes); `client-brief.spec.ts` (approve, request
+changes, v2 after a staff tab approves it, the required comment), `client-plan-creatives.spec.ts`,
+`client-settings.spec.ts` (Connect Meta) and `client-results.spec.ts` (the story's numbers, D14,
+history, Kanchan Catering's empty states) cover B2's, the same way. `routes.spec.ts` walks every route once as the
 persona who should see it, then the guards (signed out on every route, the wrong role once per
 shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
 current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on

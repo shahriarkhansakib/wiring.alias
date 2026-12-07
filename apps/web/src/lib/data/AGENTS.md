@@ -28,7 +28,7 @@ access and approval rules enforced here, not only in the UI.
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`, `getAnsweredChangeRequest(briefId)` (the client's `changes_requested` record on the previous version, for staff brief review). |
 | `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads; `listPlannerQueue()` (staff: current runs at the `plan` stage with their brief and plan; a run leaves when the client approves the plan). |
 | `work-queue.ts` | `getStaffWork()`: the admin dashboard's five counts over the clients the staff member may see, from the pure `staffWorkOf(state, persona)` (chats waiting for staff; briefs in `staff_review`; plans to generate or review; creatives to generate or review; creatives approved with Meta connected and no campaign). |
-| `meta.ts` | `connectMeta`, `getMetaConnection`. |
+| `meta.ts` | `connectMeta`, `getMetaConnection`, `listMetaAdAccounts(orgId)` (the fake ad account and Page the simulated consent step offers; client members only). |
 | `campaigns.ts` | `publishCampaign`, `recordResults`, campaign, metrics and insight reads (`getInsightSummary` for clients, D14). |
 | `organisations.ts`, `knowledge.ts` | `listClientsFor`, `getOrganisation`, `listStaff`; `listKnowledgeFacts`. |
 | `checkpoints.ts` | `buildCheckpoint(id)`, `loadCheckpoint(id)`, `resetDemo(id = 'start')`. |
