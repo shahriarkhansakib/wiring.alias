@@ -48,6 +48,34 @@ How `scripts/sync-agent-config.mjs` behaves (tests: `pnpm test:scripts`):
 - `--check` changes nothing and exits 1 if a generated file is missing, out of date, stale or
   unexpected.
 
+## How much an agent runs locally
+
+The `task` and `pre-pr-check` skills keep tokens for the work. **The deterministic gate does not
+change:** CI `verify` runs the full suite on every push, and the ruleset, deny rules, guard hook
+and attribution settings below stay as they are. What agents skip is running, and reading back,
+what CI already does:
+
+- **Local checks:** `format:check`, `lint:biome`, `lint:arch`, `agents:check`, `typecheck`,
+  `test:unit` (and `test:scripts` when `scripts/` changed), plus **only the Playwright specs the
+  change adds or touches** (`pnpm --filter @alias/web exec playwright test <files>
+  --reporter=line`). The full Playwright run belongs to CI. On a CI failure, fix it and re-run
+  only what failed.
+- **Quiet output:** `--output-logs=errors-only` for Turborepo tasks, `--reporter=dot` for Vitest
+  run directly, `--reporter=line` for Playwright, so passing output stays out of the context.
+- **No browser click-through or screenshots** unless the issue or a reviewer asks. Playwright and
+  the human's check of the Vercel preview cover it.
+- **Plan and continue:** the plan (about a page at most, only what the issue doesn't say) is
+  posted on the issue and the agent goes on with its default answers. It stops and waits only
+  when an open question would change product behaviour.
+- **Short PR descriptions:** a 5–10 line summary, the hand-written files to read closely, the
+  Vercel preview link with a click path, and the checks in one line.
+
+The `reviewer` subagent runs on **`sonnet`** (`model:` in its frontmatter), not the session's
+model: reviewing one branch's diff against a fixed checklist doesn't need the largest model, and
+it is the step that reads the most. It reviews hand-written code and tests only, and skips what
+CI checks mechanically. If its findings get worse (missed blockers, noise), set `model: inherit`
+again.
+
 ## Claude Code permissions (`.claude/settings.json`)
 
 - `attribution`: `commit` and `pr` are empty strings, so Claude Code adds no `Co-Authored-By`

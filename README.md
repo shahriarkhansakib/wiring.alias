@@ -173,7 +173,7 @@ full list is in [`AGENTS.md`](AGENTS.md).
 Every change, by a person or an AI agent, follows one loop:
 
 **issue (with acceptance criteria) → branch `<type>/<issue>-<slug>` → plan posted on the issue →
-approval → build with tests → draft PR with `Closes #N` → CI `verify` → review → squash merge**
+build with tests → draft PR with `Closes #N` → CI `verify` → review → squash merge**
 
 `main` is protected: a pull request is required, squash merge only, linear history, no force push,
 no deletion. The full rules are in [`AGENTS.md`](AGENTS.md) and

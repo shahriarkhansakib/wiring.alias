@@ -2,8 +2,8 @@
 
 `main` is the only long-lived branch. Every change, by a person or an AI agent, flows:
 
-**issue → branch → plan on the issue → approval → draft PR into `main` → CI `verify` → review →
-squash merge**
+**issue → branch → plan on the issue → build with tests → draft PR into `main` → CI `verify` →
+review → squash merge**
 
 `main` is protected by a GitHub ruleset: a PR is required, `verify` must pass, squash merge only,
 linear history, no force push, no deletion.
@@ -58,12 +58,14 @@ The prototype has no backend, database, Docker or env files: there is nothing el
    git switch -c <type>/<issue>-<slug>
    ```
 
-3. **Plan.** Post a plan as a comment on the issue (what you found, files, approach, tests, how
-   you will verify, open questions) and wait for approval.
+3. **Plan.** Post a plan as a comment on the issue (what you found, files, tests, open questions
+   with your default answers; about a page at most). Then build. Wait for an answer first only
+   when an open question would change product behaviour.
 4. **Build.** Commit as often as you like on the branch. Add tests in happy / edge / error
    sections. Update the `AGENTS.md` of every folder whose behaviour you change.
-5. **Check.** `pnpm check`, `pnpm lint:arch`, `pnpm typecheck`, `pnpm test:unit`, and
-   `pnpm test:e2e` for UI changes (the `pre-pr-check` skill lists every CI step). The pre-commit
+5. **Check.** `pnpm check`, `pnpm lint:arch`, `pnpm typecheck`, `pnpm test:unit`, and the
+   Playwright specs you added or changed (the `pre-pr-check` skill lists the steps). CI `verify`
+   runs the full suite, every Playwright spec included. The pre-commit
    and pre-push hooks run part of this; never skip them with `--no-verify`. If a hook fails, fix
    the cause.
 6. **PR.** Push the branch and open a **draft** PR into `main`. Fill in the template, including
@@ -105,8 +107,9 @@ Agent instructions live in `AGENTS.md` and `.agents/`; see `docs/agents/README.m
 finds them. Run `pnpm agents:sync` after editing them.
 
 - **`/task <issue>`** (the `task` skill) runs the loop above: reads the issue, refuses a dirty tree
-  or an issue without acceptance criteria, branches, posts a plan and **waits for approval**,
-  implements, checks, reviews, pushes and opens a draft PR.
+  or an issue without acceptance criteria, branches, posts a plan and continues (it **waits**
+  only when an open question would change product behaviour), implements, checks, reviews, pushes
+  and opens a draft PR.
 - **Reviewer.** In Claude Code, the `reviewer` subagent (`.claude/agents/reviewer.md`) reviews the
   branch read-only and ranks findings blocker / should-fix / nit. It is Claude Code-only: in
   Antigravity or other tools, go through `.agents/skills/task/review-checklist.md` by hand.

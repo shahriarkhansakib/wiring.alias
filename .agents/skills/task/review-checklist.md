@@ -4,6 +4,13 @@ Review `git diff origin/main...HEAD` (and `git log origin/main..HEAD`) against t
 each finding as **blocker**, **should-fix** or **nit**, with `file:line` and one sentence on what
 is wrong and why. Report "no findings" for a section only after checking it.
 
+**Scope:** hand-written code and tests. Skip `messages/en.json`, `pnpm-lock.yaml` and the
+generated shadcn files in `apps/web/src/components/ui/` (and the generated agent files) unless the
+diff changes behaviour there. Don't check what CI `verify` already enforces mechanically:
+formatting and lint (Biome), architecture boundaries (`pnpm lint:arch`), types (`pnpm typecheck`),
+generated agent files in sync (`pnpm agents:check`) and hard-coded colours
+(`apps/web/test/hard-coded-values.test.ts`).
+
 ## Correctness
 
 - Does the change do what the issue's acceptance criteria say, and nothing unrelated?
@@ -26,17 +33,15 @@ is wrong and why. Report "no findings" for a section only after checking it.
 
 ## Architecture (root `AGENTS.md`)
 
-- Components and pages read data only through `src/lib/data/`; nothing outside it (and
-  `src/mocks/` itself) imports `src/mocks/` (`pnpm lint:arch` checks it).
 - Data functions are `async` and return `@alias/contracts` types; every entity has a schema.
-- `packages/contracts` imports only `zod`.
+  (The `src/mocks/` and `packages/contracts` import rules are `pnpm lint:arch`'s job.)
 - Server Components by default; `'use client'` only where interaction needs it.
 - Simulated AI uses the shared delay helper and is deterministic.
 
 ## UI (once the design system exists)
 
-- Design tokens only: no hard-coded colours, sizes or shadows in screens. Light and dark themes
-  both work.
+- Design tokens only: no hard-coded sizes or shadows in screens (colour literals are caught by
+  a test). Light and dark themes both work.
 - Every user-facing string comes from `messages/en.json`; layouts leave room for longer text.
 - Every interactive element is keyboard-reachable, has an accessible name and a visible focus
   state; text contrast meets WCAG 2.2 AA. Client screens work at 375px wide.
@@ -51,5 +56,5 @@ is wrong and why. Report "no findings" for a section only after checking it.
 ## Docs and workflow
 
 - Every changed folder's `AGENTS.md` still describes what the code does.
-- Edits to agent instructions are in `AGENTS.md` / `.agents/`, with `pnpm agents:sync` run.
+- Edits to agent instructions are in `AGENTS.md` / `.agents/`, not in the generated files.
 - Commits and the PR carry no AI attribution; the PR description says what changed and why.
