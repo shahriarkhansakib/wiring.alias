@@ -98,7 +98,7 @@ test.describe('edge cases', () => {
   });
 
   test('a live campaign before its results: "no results yet"', async ({ page }) => {
-    // Publishing is skeleton D, so no checkpoint has a live campaign without results: take
+    // No checkpoint has a live campaign without results (`results_in` records them): take
     // `results_in` and remove the story campaign's results, as it was while it ran.
     const results = buildCheckpoint('results_in');
     const campaignId = storyCampaignId(results);

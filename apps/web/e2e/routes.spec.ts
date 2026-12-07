@@ -49,7 +49,8 @@ const ROUTES: RouteCase[] = [
   { path: '/admin/publishing', title: 'Publishing queue', persona: 'tanvir', shell: 'admin' },
   {
     path: '/admin/campaigns/campaign-shapla-1',
-    title: 'Campaign and insights',
+    // Its heading is the campaign's name (skeleton D), as on the client's campaign page.
+    title: 'Shapla Weaves: handloom sarees and scarves',
     persona: 'nusrat',
     shell: 'admin',
   },

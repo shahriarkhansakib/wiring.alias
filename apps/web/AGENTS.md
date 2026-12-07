@@ -9,8 +9,9 @@ Every route of the screen map exists (skeleton A2). Skeleton B1 built `/` (the l
 `/chat` (the intake), `/app` (Home) and `/app/chat`; B2 built the rest of the client area
 (`/app/brief`, `/app/plan`, `/app/creatives`, `/app/settings`, `/app/campaigns` and `[id]`,
 `/app/history`); skeleton C built `/admin`, `/admin/inbox`, `/admin/briefs/[id]`,
-`/admin/planner`, `/admin/clients` and `[id]` and `/admin/staff`. Screens not built yet (D's)
-show their title and "This screen is built in skeleton D". The route groups in `src/app`:
+`/admin/planner`, `/admin/clients` and `[id]` and `/admin/staff`; skeleton D built
+`/admin/studio`, `/admin/publishing` and `/admin/campaigns/[id]`, which completes the walking
+skeleton. The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
@@ -56,9 +57,10 @@ through `useDemoQuery`, one `en.json` namespace per screen (`clientBrief`, `clie
 `clientCreatives`, `clientSettings`, `clientCampaigns`, `clientCampaign`, `clientHistory`) plus
 `clientRun` for the shared parts in `src/app/(client)/app/_components/`: `readCurrentRun()` (the
 selected workspace and its current run, D3), `WaitingState` (Q1: "The Alias team is preparing
-this") and `NoRunState` (no run yet: Go to chat), `DetailField`, `CampaignStatusBadge`.
-`src/app/_components/approve-dialog.tsx` (`ApproveDialog`, moved from the admin panel) is the
-confirm `Dialog` both areas use.
+this") and `NoRunState` (no run yet: Go to chat). The parts both areas use are in
+`src/app/_components/`: `ApproveDialog` (the confirm `Dialog`), `DetailField` and
+`CampaignStatusBadge` (strings in `campaignStatus`). Every page's tab title comes from
+`screenMetadata` (`src/components/shell/screen-metadata.ts`).
 
 - **`/app/brief`** (`client-brief.tsx`): the data layer already leaves out unapproved versions
   (Q1), so the screen decides from the visible ones: none, or the latest `changes_requested`
@@ -107,8 +109,25 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
   the client's name.
 - **`/admin/staff`** (admins only, Q2): the staff `Table` and **Open inbox**.
 
-Planned (skeleton D): the studio, publishing queue and admin campaign screens, each replacing
-its placeholder.
+### The D screens (admin panel)
+
+The same pattern, with the namespaces `adminStudio`, `adminPublishing` and `adminCampaign`.
+
+- **`/admin/studio`** (`creative-studio.tsx`): `listStudioQueue()`, the selected run in
+  `?run=<id>`; one primary per state: **Generate creatives** (`loading`, "Generating the
+  creatives…"), then the `CreativePreview` grid and **Approve → send to client**, then "Waiting
+  for the client".
+- **`/admin/publishing`** (`publishing-queue.tsx`): `listPublishingQueue()`, each row with its
+  Meta status `Badge` and no buttons. For the selected run: not connected → the blocked
+  `EmptyState` ("Waiting for the client to connect Meta") and no publish button (D9); connected →
+  the ad account and **Publish to Meta** (`loading`); published → **Open the campaign**.
+- **`/admin/campaigns/[id]`** (`staff-campaign.tsx`, inside `RecordAccess`): the six
+  `MetricTile`s, the insights agent's summary and findings, the **next-run recommendations**
+  (staff only, D14), a disabled "Use for next run" labelled "Coming later", and **Open client**
+  (D5). A live campaign without results shows "No results yet".
+
+The campaign's 14 days pass with the demo toolbar's **Skip to results** (see
+`src/components/AGENTS.md`); no product screen moves time.
 
 ### Access in the browser
 
@@ -196,14 +215,15 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
 transitions (for example a live campaign without its results). Start new specs this way, not through
 the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
-journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C continues in a staff tab
-through brief review (v1, the client's change request, v2) and the planner; B2 makes the
-client's decisions clicks (Request changes and Approve on the brief, Approve on the plan and the
-creatives, Connect Meta), with the creatives generated and staff-approved in Node until D builds
-the studio; D extends it from Meta connected. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
+whole-workflow test**, the skeleton's definition of done: one tab from `start` to `results_in`
+using only the UI. A visitor's intake becomes Farzana at the email step; every later change of
+persona goes through the toolbar's **View as**, and the campaign's 14 days through **Skip to
+results**. Keep it passing and under about a minute. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
 rule), `admin-inbox.spec.ts` (takeover, reply and hand back seen from the visitor's and the
 client's tabs), `admin-brief.spec.ts` and `admin-planner.spec.ts` cover the C screens, with axe in
-both themes.
+both themes; `admin-studio.spec.ts`, `admin-publishing.spec.ts` (the blocked state, D9) and
+`admin-campaign.spec.ts` (the story's numbers, the recommendations for staff only, D14) cover D's
+the same way.
 `landing.spec.ts`, `intake-chat.spec.ts`, `client-home.spec.ts` and `client-chat.spec.ts` cover
 the B1 screens (each with 375px and axe in both themes); `client-brief.spec.ts` (approve, request
 changes, v2 after a staff tab approves it, the required comment), `client-plan-creatives.spec.ts`,
@@ -212,8 +232,8 @@ history, Kanchan Catering's empty states) cover B2's, the same way. `routes.spec
 persona who should see it, then the guards (signed out on every route, the wrong role once per
 shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
 current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on
-both shells. `demo-toolbar.spec.ts` covers View as (the one test that signs in through it), Reset
-demo, collapsing, pushing the page down at 375px and Tab order. `sign-in.spec.ts` covers both ways
+both shells. `demo-toolbar.spec.ts` covers View as (the one test that signs in through it, besides the
+journey), Reset demo, Skip to results, collapsing, pushing the page down at 375px and Tab order. `sign-in.spec.ts` covers both ways
 in, the inline error and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the landing page
 and 404), `header.spec.ts` (the slim header's wordmark and Sign in links, working without
 JavaScript), `theme.spec.ts` (the toggle, system default,

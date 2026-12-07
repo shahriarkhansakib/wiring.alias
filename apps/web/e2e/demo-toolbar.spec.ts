@@ -1,4 +1,6 @@
+import type { DemoState } from '@alias/contracts';
 import { expect, type Page, test } from '@playwright/test';
+import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   adminNav,
   clientNav,
@@ -6,8 +8,23 @@ import {
   horizontalOverflow,
   pageHeading,
   prepareDemo,
+  seedCheckpoint,
+  seedDemo,
+  storyCampaignId,
   waitForDemoReady,
 } from './support';
+
+/** `results_in` without the story campaign's results: a live campaign still running. */
+function liveCampaignState(): { state: DemoState; campaignId: string } {
+  const results = buildCheckpoint('results_in');
+  const campaignId = storyCampaignId(results);
+  const state: DemoState = {
+    ...results,
+    campaignMetrics: results.campaignMetrics.filter((m) => m.campaignId !== campaignId),
+    insights: results.insights.filter((insight) => insight.campaignId !== campaignId),
+  };
+  return { state, campaignId };
+}
 
 // The demo toolbar (D10): on every page, muted, labelled "Demo", collapsible, pushing the page
 // down. View as (the one test that signs in through it), Reset demo, the Design system link.
@@ -118,9 +135,33 @@ test.describe('happy paths', () => {
     await expect(page).toHaveURL('/design');
     await expect(link).toHaveAttribute('aria-current', 'page');
   });
+
+  test('Skip to results: a live campaign reports its results, and the button turns off', async ({
+    page,
+  }) => {
+    const { state, campaignId } = liveCampaignState();
+    await seedDemo(page, state, 'farzana');
+    await page.goto(`/app/campaigns/${campaignId}`);
+    await expect(page.getByText('No results yet')).toBeVisible();
+    const skip = toolbar(page).getByRole('button', { name: 'Skip to results' });
+    await expect(skip).toHaveAccessibleDescription(
+      'Jumps 14 days: live campaigns report their results.',
+    );
+    await skip.click();
+    await expect(page.getByText('14 days later: the results are in.')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'What Alias learned' })).toBeVisible();
+    await expect(skip).toBeDisabled();
+  });
 });
 
 test.describe('edge cases', () => {
+  test('Skip to results is off when no live campaign is waiting (results in)', async ({ page }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    await page.goto('/admin');
+    await waitForDemoReady(page);
+    await expect(toolbar(page).getByRole('button', { name: 'Skip to results' })).toBeDisabled();
+  });
+
   test('the toolbar is on every kind of page: public, client, admin and 404', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     for (const path of ['/', '/sign-in', '/admin', '/no-such-page']) {

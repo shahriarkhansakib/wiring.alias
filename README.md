@@ -75,6 +75,44 @@ operator, admin), in a demo toolbar clearly marked as not part of the product, l
 click through both sides. Demo data is kept in the browser, and a **Reset demo** button restores
 it.
 
+## Demo the prototype
+
+Run `pnpm dev` and open http://localhost:3000. The **Demo** toolbar at the top of every page is a
+tool for the team, not part of the product.
+
+**The three personas** (the toolbar's **View as**; everyone is invented):
+
+| Persona       | Role     | Sees                                                               |
+| ------------- | -------- | ------------------------------------------------------------------ |
+| Farzana Akter | Client   | Kanchan Bake House (the story) and Kanchan Catering (the switcher) |
+| Tanvir Hasan  | Operator | The two Kanchan clients only, not Shapla Weaves                    |
+| Nusrat Jahan  | Admin    | Every client, and the Staff page                                   |
+
+**The checkpoints** (the toolbar's **Reset demo**) are named points of the story of run 1 at
+Kanchan Bake House: Start, Intake in progress, Brief in staff review, Brief in client review,
+Brief approved, Plan in client review, Plan approved, Creatives in client review, Creatives
+approved, Meta connected, Results in. Reset to one to show a screen without clicking up to it;
+the [screen map](docs/screen-map.md#demo-checkpoints) says what each one holds.
+
+**A 2-minute click path** through the whole journey, from the Start checkpoint (each line
+starts with the persona to pick in View as):
+
+1. **Visitor:** on `/`, **Start a free chat**; pick the four quick replies; give any email. You
+   are now Farzana.
+2. **Tanvir:** on the dashboard, **Review the next brief** → **Approve → send to client**.
+3. **Farzana:** Home → **Review your brief** → **Approve**. (Or **Request changes** first: Tanvir
+   then approves v2.)
+4. **Tanvir:** **Planner** → **Generate plan** → **Approve → send to client**.
+   **Farzana:** **Review your budget plan** → **Approve**.
+5. **Tanvir:** **Studio** → **Generate creatives** → **Approve → send to client**.
+   **Farzana:** **Review your creatives** → **Approve all**, then **Connect Meta** (Home asks).
+6. **Tanvir:** **Publishing** → **Publish to Meta** → **Open the campaign**.
+7. Toolbar: **Skip to results** (the campaign's 14 days pass). Tanvir sees the numbers, the
+   analysis and the next-run recommendations. **Farzana:** Home → **See your results** shows the
+   numbers and the summary only.
+
+`e2e/journey.spec.ts` walks the same path in Playwright on every pull request.
+
 ## Tech stack
 
 | Area            | Choice                                                                                          |

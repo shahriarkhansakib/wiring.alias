@@ -15,7 +15,7 @@ test.describe('happy paths', () => {
     await page.goto('/app/plan');
     await expect(pageHeading(page, 'Budget plan')).toBeVisible();
     await expect(page.getByText('৳30,000.00')).toBeVisible();
-    await expect(page.getByText('14 days')).toBeVisible();
+    await expect(page.getByText('14 days', { exact: true })).toBeVisible();
     await expect(page.getByText('150–250 message conversations')).toBeVisible();
     const split = page.getByRole('region', { name: 'Budget split by placement' });
     await expect(split.getByRole('row', { name: /Facebook Feed.*৳15,000\.00/ })).toBeVisible();

@@ -23,14 +23,14 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   needs `usePathname`.
 - `demo-toolbar/` (D10): `DemoToolbar`, rendered by the root layout above every page, with
   `ViewAsSelect` (sign in as a persona and go to their home), `ResetDemoControl` (a checkpoint
-  `Select` and a confirm `Dialog`), `DesignSystemLink` and `ThemeToggle`.
+  `Select` and a confirm `Dialog`), `SkipToResultsControl`, `DesignSystemLink` and `ThemeToggle`.
 - `CreativePreview` shows the local SVG through `next/image` with `unoptimized` (nothing to
   optimise in an SVG illustration, Q4) and `fill` inside the frame's `aspect-square` /
   `aspect-9/16` box. Its few fixed words (placement, call to action) come from `creativePreview`.
 - `shell/`: the app's frame. `ClientShell` (header, `WorkspaceSwitcher`, `PersonaMenu`, inline
   navigation from `md`, a `NavSheet` below) and `AdminShell` (sidebar from `lg`, a `NavSheet`
   below); `NavLink` (the current page); the guards `RoleGuard` and `RecordAccess`;
-  `ScreenPlaceholder` (a not-yet-built screen: only skeleton D's are left); `PageNotFound` and `HomeLink`.
+  `screenMetadata` (a page's tab title); `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus
@@ -72,6 +72,10 @@ they are not on `/design`; the e2e specs cover them instead. They read the data 
   acceptable for a demo tool.
 - It stays mounted across navigations, so it also ends a **View as** move when the path changes
   (`src/lib/session-navigation.ts`).
+- **Skip to results** (`skip-to-results-control.tsx`, skeleton D) calls the data layer's
+  `skipToResults()`: the 14 days of every live campaign still waiting pass, so its metrics,
+  insight and knowledge facts come in. No product screen can make two weeks pass, so this is a
+  demo tool (D10). It reads `countCampaignsAwaitingResults()` and is disabled at 0.
 - The checkpoint `Select` starts at `start` on every load; the reset demo itself is saved by the
   data layer ("remember the last checkpoint" is Later in the map).
 
