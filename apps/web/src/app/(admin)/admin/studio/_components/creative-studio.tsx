@@ -83,6 +83,7 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
     setGeneratingRunId(runId);
     try {
       await generateCreatives({ runId });
+      // Always v1: a run is generated once (regenerating is Later in the map).
       toast.success(t('generated', { version: 1 }));
     } catch {
       toast.error(t('generateError'));

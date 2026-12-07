@@ -26,7 +26,7 @@ import {
 } from './access';
 import { DemoError } from './errors';
 import { addKnowledgeFacts } from './knowledge';
-import { isMetaConnected } from './meta';
+import { isMetaConnected, metaConnectionOf } from './meta';
 import { copy, findById, nextId, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
 import { simulateWork } from './simulate-work';
@@ -258,8 +258,7 @@ export async function listPublishingQueue(): Promise<PublishingItem[]> {
     if (run?.stage !== 'publishing' && run?.stage !== 'live') continue;
     const creativeSet = latestOf(state.creativeSets, run.id);
     if (creativeSet?.status !== 'approved') continue;
-    const metaConnection = state.metaConnections.find((c) => c.organisationId === organisation.id);
-    if (!metaConnection) continue;
+    const metaConnection = metaConnectionOf(state, organisation.id);
     const campaign = state.campaigns.find((candidate) => candidate.runId === run.id) ?? null;
     items.push({ run, organisation, creativeSet, metaConnection, campaign });
   }

@@ -373,7 +373,8 @@ Shell components: admin sidebar and header (**new (A)**).
   connection; the selected run's details and the one **Publish to Meta** button (rows carry no
   buttons, as on the planner and studio). Not connected: a clear blocked state ("Waiting for the
   client to connect Meta"), no publish button.
-- **Components:** `Table`, `Badge`, `Button` (`loading`), `EmptyState`, `Toaster`.
+- **Components:** a queue list (as on the planner and studio), `Badge`, `Button` (`loading`),
+  `EmptyState`, `Toaster`.
 - **Reads:** `Run`, `CreativeSet`, `MetaConnection`, `Campaign`.
 - **Skeleton now (D):** Publish to Meta (fake delay) → a live `Campaign`, then a link to it.
 - **Later:** schedule a start date; pause and resume a campaign.

@@ -80,7 +80,9 @@ export function StaffCampaign({ campaignId }: { campaignId: string }) {
       <Card>
         <CardContent>
           <dl className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
-            <DetailField label={t('client')}>{organisation?.name}</DetailField>
+            <DetailField label={t('client')}>
+              {organisation?.name ?? campaign.organisationId}
+            </DetailField>
             <DetailField label={t('published')}>{date(campaign.publishedAt)}</DetailField>
             <DetailField label={t('period')}>
               {metrics

@@ -11,7 +11,8 @@ import { commit, readState } from './store';
  * is blocked until it is connected.
  */
 
-function connectionOf(state: DemoState, organisationId: string): MetaConnection {
+/** The organisation's connection record; every organisation has one (`not_found` otherwise). */
+export function metaConnectionOf(state: DemoState, organisationId: string): MetaConnection {
   const connection = state.metaConnections.find((c) => c.organisationId === organisationId);
   if (!connection) {
     throw new DemoError(
@@ -24,7 +25,7 @@ function connectionOf(state: DemoState, organisationId: string): MetaConnection 
 
 /** Is the organisation's Meta ad account connected? (Used by publishing.) */
 export function isMetaConnected(state: DemoState, organisationId: string): boolean {
-  return connectionOf(state, organisationId).status === 'connected';
+  return metaConnectionOf(state, organisationId).status === 'connected';
 }
 
 // ── Pure transitions ────────────────────────────────────────────────────────────────────────
@@ -95,5 +96,5 @@ export async function listMetaAdAccounts(organisationId: string): Promise<MetaAd
 export async function getMetaConnection(organisationId: string): Promise<MetaConnection> {
   const state = readState();
   requireOrganisationAccess(state, organisationId);
-  return copy(connectionOf(state, organisationId));
+  return copy(metaConnectionOf(state, organisationId));
 }

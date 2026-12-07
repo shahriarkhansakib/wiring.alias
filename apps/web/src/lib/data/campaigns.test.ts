@@ -12,11 +12,12 @@ import {
   recordResults,
   skipToResults,
 } from './campaigns';
+import { buildCheckpoint } from './checkpoints';
 import { connectMeta } from './meta';
 import { getCurrentRun } from './runs';
 import { signIn, signOut } from './session';
 import { readState } from './store';
-import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
+import { FARZANA, NUSRAT, startAt, startWith, TANVIR, withRunsAt } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -191,6 +192,18 @@ describe('listPublishingQueue (the publishing queue)', () => {
       await connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' });
       await signIn({ email: NUSRAT });
       expect((await listPublishingQueue())[0]?.metaConnection.status).toBe('connected');
+    });
+
+    it('an operator sees only assigned clients; the admin sees every client (D2)', async () => {
+      // Shapla Weaves (assigned to nobody) with its campaign still live, before its results.
+      const state = withRunsAt(buildCheckpoint('meta_connected'), 'org-shapla-weaves', 'live');
+      await startWith(state, TANVIR);
+      expect((await listPublishingQueue()).map((item) => item.organisation.id)).toEqual([KANCHAN]);
+      await startWith(state, NUSRAT);
+      expect((await listPublishingQueue()).map((item) => item.organisation.id).sort()).toEqual([
+        KANCHAN,
+        'org-shapla-weaves',
+      ]);
     });
   });
 

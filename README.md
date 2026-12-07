@@ -4,8 +4,9 @@ A clickable, frontend-only prototype of **Alias**, built with Next.js and runnin
 data. It looks and behaves close to the real product, but there is no backend, no database and no
 real AI behind it.
 
-> **Status:** walking skeleton. The tooling, design system and demo data are in place, and every
-> route exists inside its shell as a placeholder until its skeleton issue builds it. Items marked _(planned)_ come with later issues (see the Roadmap).
+> **Status:** the walking skeleton is complete. The tooling, design system and demo data are in
+> place, and every screen of the map works end to end ([Demo the prototype](#demo-the-prototype)).
+> Each screen's _Later_ items are left for the team. Items marked _(planned)_ come with later issues (see the Roadmap).
 
 ## What Alias is
 
@@ -133,7 +134,7 @@ Node.js ≥ 22.14 and pnpm (the version in `package.json` `packageManager`) are 
 ## Repository map
 
 ```
-apps/web/                 Next.js app: every route (placeholders until built), shells, demo toolbar, /design
+apps/web/                 Next.js app: every route of the screen map, shells, demo toolbar, /design
   src/app/                routes, in route groups for marketing, client and admin
   src/components/         design-system components (shadcn/ui) and shared UI
   src/styles/tokens.css   design tokens for the light and dark themes

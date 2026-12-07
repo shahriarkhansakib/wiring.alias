@@ -27,7 +27,8 @@ function liveCampaignState(): { state: DemoState; campaignId: string } {
 }
 
 // The demo toolbar (D10): on every page, muted, labelled "Demo", collapsible, pushing the page
-// down. View as (the one test that signs in through it), Reset demo, the Design system link.
+// down. View as (signing in through it; the journey does too), Reset demo, Skip to results, the
+// Design system link.
 
 const toolbar = (page: Page) => page.getByRole('region', { name: 'Demo' });
 const viewAs = (page: Page) => page.getByRole('combobox', { name: 'View as' });

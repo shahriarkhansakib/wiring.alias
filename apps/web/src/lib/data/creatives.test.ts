@@ -1,8 +1,9 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
+import { buildCheckpoint } from './checkpoints';
 import { approveCreatives, generateCreatives, getCreativeSet, listStudioQueue } from './creatives';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
-import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
+import { FARZANA, NUSRAT, startAt, startWith, TANVIR, withRunsAt } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -101,6 +102,18 @@ describe('listStudioQueue (the creative studio)', () => {
       const queue = await listStudioQueue();
       expect(queue).toHaveLength(1);
       expect(queue[0]?.creativeSet?.status).toBe('client_review');
+    });
+
+    it('an operator sees only assigned clients; the admin sees every client (D2)', async () => {
+      // Shapla Weaves (assigned to nobody) with its run back at the creatives stage.
+      const state = withRunsAt(buildCheckpoint('plan_approved'), 'org-shapla-weaves', 'creatives');
+      await startWith(state, TANVIR);
+      expect((await listStudioQueue()).map((item) => item.organisation.id)).toEqual([KANCHAN]);
+      await startWith(state, NUSRAT);
+      expect((await listStudioQueue()).map((item) => item.organisation.id).sort()).toEqual([
+        KANCHAN,
+        'org-shapla-weaves',
+      ]);
     });
   });
 

@@ -1,8 +1,8 @@
-import type { CheckpointId } from '@alias/contracts';
+import type { CheckpointId, DemoState, RunStage } from '@alias/contracts';
 import { vi } from 'vitest';
 import { loadCheckpoint } from './checkpoints';
 import { signIn, signOut } from './session';
-import { forgetLoadedStateForTests } from './store';
+import { forgetLoadedStateForTests, STORAGE_KEY } from './store';
 
 /**
  * Helpers for the data layer's tests only (never imported by app code). They give each test a
@@ -75,4 +75,23 @@ export async function startAt(
   await loadCheckpoint(checkpoint);
   if (email === null) await signOut();
   else await signIn({ email });
+}
+
+/**
+ * A fresh store holding `state` (as if another tab had saved it), signed in as `email`. For states
+ * no checkpoint reaches, such as another client's run in the studio.
+ */
+export async function startWith(state: DemoState, email: string): Promise<void> {
+  freshStore(createMemoryStorage({ [STORAGE_KEY]: JSON.stringify(state) }));
+  await signIn({ email });
+}
+
+/** `state` with the organisation's runs moved to `stage` (only their stage changes). */
+export function withRunsAt(state: DemoState, organisationId: string, stage: RunStage): DemoState {
+  return {
+    ...state,
+    runs: state.runs.map((run) =>
+      run.organisationId === organisationId ? { ...run, stage } : run,
+    ),
+  };
 }

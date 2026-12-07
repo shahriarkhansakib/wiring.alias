@@ -59,7 +59,7 @@ the main repo, and do not try to keep the two in sync.
 
 | Path | What it is |
 | --- | --- |
-| `apps/web` | Next.js 16 (App Router) app. Today: every route of the screen map (skeleton D's admin screens are still placeholders), the client and admin shells, the demo toolbar, `/sign-in` and the internal style guide at `/design`. |
+| `apps/web` | Next.js 16 (App Router) app. Today: every screen of the map, built by skeletons A–D (the walking skeleton is complete), the client and admin shells, the demo toolbar, `/sign-in` and the internal style guide at `/design`. |
 | `apps/web/src/app` | Routes, in route groups: `(marketing)` (`/`, `/chat`, `/sign-in`), `(client)` (`/app/*`) and `(admin)` (`/admin/*`), plus `/design`, `not-found` and `error`. |
 | `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and access guards (`shell/`) and the demo toolbar (`demo-toolbar/`). |
 | `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
