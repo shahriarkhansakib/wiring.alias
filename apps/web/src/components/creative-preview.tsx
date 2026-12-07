@@ -39,7 +39,6 @@ export function CreativePreview({
           alt={creative.imageAlt}
           fill
           unoptimized
-          sizes="(min-width: 768px) 50vw, 100vw"
           className="object-cover"
         />
       </div>

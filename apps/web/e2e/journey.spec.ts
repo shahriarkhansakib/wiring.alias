@@ -148,7 +148,7 @@ test.describe('happy paths', () => {
     await staffApprove(staff, 'Brief sent to the client.');
 
     // 7. Farzana sees v2 (her tab updates by itself) and approves it; Home moves on.
-    await expect(page.getByText('Version 2 · Version 1: Changes requested')).toBeVisible();
+    await expect(page.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
     await clientApprove(page, 'Approve', 'Approve brief');
     await expect(
       page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),

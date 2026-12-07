@@ -34,7 +34,6 @@ async function readClientBrief() {
  */
 export function ClientBrief() {
   const t = useTranslations('clientBrief');
-  const tStatus = useTranslations('approvalStatus');
   const router = useRouter();
   const screen = useDemoQuery(readClientBrief, []);
 
@@ -58,12 +57,15 @@ export function ClientBrief() {
       {current ? (
         <CurrentBrief
           brief={current}
-          versionLine={[
+          versionLine={earlier.reduce(
+            (line, brief) =>
+              t('versionLineMore', {
+                line,
+                version: brief.version,
+                status: brief.status,
+              }),
             t('versionLine', { version: current.version }),
-            ...earlier.map((brief) =>
-              t('earlierVersionLine', { version: brief.version, status: tStatus(brief.status) }),
-            ),
-          ].join(' · ')}
+          )}
           actions={
             current.status === 'client_review' ? (
               <>

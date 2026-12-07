@@ -12,7 +12,7 @@ describe('Meta connection', () => {
   describe('happy paths', () => {
     it('the client connects the fake ad account and Page', async () => {
       await startAt('creatives_approved', FARZANA);
-      await connectMeta({ organisationId: KANCHAN });
+      await connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' });
       expect(await getMetaConnection(KANCHAN)).toMatchObject({
         status: 'connected',
         adAccountName: 'Kanchan Bake House Ads',
@@ -31,7 +31,7 @@ describe('Meta connection', () => {
   describe('edge cases', () => {
     it('is available before any run (D9: always in settings)', async () => {
       await startAt('start', FARZANA);
-      await connectMeta({ organisationId: 'org-kanchan-catering' });
+      await connectMeta({ organisationId: 'org-kanchan-catering', adAccountId: 'act_1000000002' });
       expect((await getMetaConnection('org-kanchan-catering')).status).toBe('connected');
     });
   });
@@ -39,21 +39,35 @@ describe('Meta connection', () => {
   describe('error cases', () => {
     it('connecting twice is invalid_transition', async () => {
       await startAt('meta_connected', FARZANA);
-      await expect(connectMeta({ organisationId: KANCHAN })).rejects.toMatchObject({
+      await expect(
+        connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' }),
+      ).rejects.toMatchObject({
         code: 'invalid_transition',
       });
     });
 
     it('staff can’t connect a client’s account (forbidden)', async () => {
       await startAt('creatives_approved', NUSRAT);
-      await expect(connectMeta({ organisationId: KANCHAN })).rejects.toMatchObject({
+      await expect(
+        connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' }),
+      ).rejects.toMatchObject({
         code: 'forbidden',
       });
     });
 
+    it('an ad account Meta doesn’t offer for the organisation is not_found', async () => {
+      await startAt('creatives_approved', FARZANA);
+      await expect(
+        connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000002' }),
+      ).rejects.toMatchObject({ code: 'not_found' });
+      expect((await getMetaConnection(KANCHAN)).status).toBe('not_connected');
+    });
+
     it('another client can’t connect or read it (forbidden)', async () => {
       await startAt('creatives_approved', RASHED);
-      await expect(connectMeta({ organisationId: KANCHAN })).rejects.toMatchObject({
+      await expect(
+        connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' }),
+      ).rejects.toMatchObject({
         code: 'forbidden',
       });
       await expect(getMetaConnection(KANCHAN)).rejects.toMatchObject({ code: 'forbidden' });

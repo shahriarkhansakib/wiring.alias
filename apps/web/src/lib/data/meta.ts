@@ -29,17 +29,23 @@ export function isMetaConnected(state: DemoState, organisationId: string): boole
 
 // ── Pure transitions ────────────────────────────────────────────────────────────────────────
 
-/** The simulated consent step: connects the organisation's one fake ad account and Page. */
-export function applyConnectMeta(state: DemoState, input: { organisationId: string }): DemoState {
+/**
+ * The simulated consent step: connects the ad account the client picked, which must be one Meta
+ * offers for the organisation (`listMetaAdAccounts`: in the demo, its one fake account and Page).
+ */
+export function applyConnectMeta(
+  state: DemoState,
+  input: { organisationId: string; adAccountId: string },
+): DemoState {
   const persona = requireClientMember(state, input.organisationId);
   if (isMetaConnected(state, input.organisationId)) {
     throw new DemoError('invalid_transition', 'Meta is already connected for this organisation.');
   }
   const account = fakeAdAccounts[input.organisationId];
-  if (!account) {
+  if (account?.adAccountId !== input.adAccountId) {
     throw new DemoError(
       'not_found',
-      `No fake ad account for organisation "${input.organisationId}".`,
+      `Ad account "${input.adAccountId}" is not offered for organisation "${input.organisationId}".`,
     );
   }
   const { state: ticked, now } = tick(state);
@@ -60,14 +66,20 @@ export function applyConnectMeta(state: DemoState, input: { organisationId: stri
 
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
-export async function connectMeta(input: { organisationId: string }): Promise<void> {
+export async function connectMeta(input: {
+  organisationId: string;
+  adAccountId: string;
+}): Promise<void> {
   commit((state) => applyConnectMeta(state, input));
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
 
 /** An ad account Meta offers in the (simulated) consent step, with the Page its ads run from. */
-export type MetaAdAccount = { adAccountName: string; adAccountId: string; pageName: string };
+export type MetaAdAccount = Pick<
+  Extract<MetaConnection, { status: 'connected' }>,
+  'adAccountName' | 'adAccountId' | 'pageName'
+>;
 
 /**
  * The ad accounts the client can pick in the simulated consent step: the organisation's one fake

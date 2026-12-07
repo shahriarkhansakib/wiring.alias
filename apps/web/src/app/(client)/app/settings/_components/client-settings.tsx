@@ -82,7 +82,11 @@ export function ClientSettings() {
               </DetailField>
             </dl>
           ) : (
-            <ConnectMetaDialog organisationId={organisation.id} accounts={accounts} />
+            <ConnectMetaDialog
+              key={organisation.id}
+              organisationId={organisation.id}
+              accounts={accounts}
+            />
           )}
         </CardContent>
       </Card>

@@ -76,7 +76,7 @@ test.describe('happy paths', () => {
     await staff.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
     await expect(staff.getByText('Brief sent to the client.')).toBeVisible();
 
-    await expect(page.getByText('Version 2 · Version 1: Changes requested')).toBeVisible();
+    await expect(page.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
     await expect(page.getByText('Client review', { exact: true })).toBeVisible();
     await expect(approveButton(page)).toBeVisible();
     await expect(page.getByRole('region', { name: 'Version 1' }).getByText(COMMENT)).toBeVisible();

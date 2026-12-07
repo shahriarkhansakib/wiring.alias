@@ -22,7 +22,7 @@ export type StoryStep =
   | { action: 'approvePlan'; side: ApprovalSide }
   | { action: 'generateCreatives' }
   | { action: 'approveCreatives'; side: ApprovalSide }
-  | { action: 'connectMeta' }
+  | { action: 'connectMeta'; adAccountId: string }
   | { action: 'publishCampaign' }
   | { action: 'recordResults' };
 
@@ -81,7 +81,7 @@ export const storyScript: (StoryStep | CheckpointMarker)[] = [
   { checkpoint: 'creatives_approved' },
 
   // 6. Home asks Farzana to connect Meta (D9).
-  { action: 'connectMeta' },
+  { action: 'connectMeta', adAccountId: 'act_1000000001' },
   { checkpoint: 'meta_connected' },
 
   // 7–8. Tanvir publishes; the results and the insights come in 14 days later (recordResults

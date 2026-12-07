@@ -1,5 +1,5 @@
 import type { Brief } from '@alias/contracts';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { DetailField } from '@/app/(client)/app/_components/detail-field';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { Money } from '@/components/money';
@@ -8,15 +8,16 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 /** The brief's fields, as the client reads them. */
 export function BriefFields({ brief }: { brief: Brief }) {
   const t = useTranslations('clientBrief.fields');
+  const format = useFormatter();
   return (
     <dl className="grid gap-4 sm:grid-cols-2">
       <DetailField label={t('offer')}>{brief.offer}</DetailField>
       <DetailField label={t('goal')}>{brief.goal}</DetailField>
-      <DetailField label={t('areas')}>{brief.audience.areas.join(', ')}</DetailField>
+      <DetailField label={t('areas')}>{format.list(brief.audience.areas)}</DetailField>
       <DetailField label={t('ageRange')}>{t('ageValue', brief.audience.ageRange)}</DetailField>
       <DetailField label={t('interests')}>
         {brief.audience.interests.length > 0
-          ? brief.audience.interests.join(', ')
+          ? format.list(brief.audience.interests)
           : t('noInterests')}
       </DetailField>
       <DetailField label={t('budget')}>

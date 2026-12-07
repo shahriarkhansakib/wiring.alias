@@ -56,7 +56,7 @@ test.describe('happy paths', () => {
     await expect(facts.getByText('Delivers in Dhanmondi, Mohammadpur and Lalmatia.')).toBeVisible();
     await expect(facts.getByText('From your chat')).toBeVisible();
     await expect(facts.getByText('From your campaign')).toHaveCount(2);
-    const runs = page.getByRole('region', { name: 'Your campaigns so far' });
+    const runs = page.getByRole('region', { name: 'Your runs' });
     await expect(runs.getByRole('heading', { name: 'Run 1' })).toBeVisible();
     await expect(runs.getByRole('link', { name: CAMPAIGN })).toBeVisible();
 

@@ -78,7 +78,10 @@ export function applyStoryStep(state: DemoState, step: StoryStep): DemoState {
     case 'approveCreatives':
       return applyApproveCreatives(state, { runId: storyRunId(state), side: step.side });
     case 'connectMeta':
-      return applyConnectMeta(state, { organisationId: STORY_ORGANISATION_ID });
+      return applyConnectMeta(state, {
+        organisationId: STORY_ORGANISATION_ID,
+        adAccountId: step.adAccountId,
+      });
     case 'publishCampaign':
       return applyPublishCampaign(state, { runId: storyRunId(state) });
     case 'recordResults':

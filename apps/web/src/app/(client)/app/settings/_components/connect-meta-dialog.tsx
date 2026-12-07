@@ -27,7 +27,8 @@ import { connectMeta, type MetaAdAccount } from '@/lib/data/meta';
 /**
  * **Connect Meta**, simulated (D9): the view's primary button opens a two-step `Dialog`. Step 1 is
  * Meta's consent ("Alias will manage ads on your ad account"); step 2 picks the ad account (the
- * demo offers one, already selected) and connects it. Nothing leaves the browser.
+ * demo offers one, already selected) and connects the picked one. Nothing leaves the browser.
+ * Keyed by the organisation in `ClientSettings`, so switching workspace starts it afresh.
  */
 export function ConnectMetaDialog({
   organisationId,
@@ -51,7 +52,7 @@ export function ConnectMetaDialog({
   async function connect() {
     setConnecting(true);
     try {
-      await connectMeta({ organisationId });
+      await connectMeta({ organisationId, adAccountId: accountId });
       setOpen(false);
       toast.success(t('connected'));
     } catch {
@@ -91,6 +92,9 @@ export function ConnectMetaDialog({
               <DialogTitle>{t('accountTitle')}</DialogTitle>
               <DialogDescription>{t('accountDescription')}</DialogDescription>
             </DialogHeader>
+            {accounts.length === 0 ? (
+              <p className="text-sm text-muted-foreground">{t('noAccounts')}</p>
+            ) : null}
             <div className="flex flex-col gap-2">
               <Label htmlFor={selectId}>{t('accountLabel')}</Label>
               <Select value={accountId} onValueChange={setAccountId}>
