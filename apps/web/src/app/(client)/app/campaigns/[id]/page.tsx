@@ -1,5 +1,5 @@
 import { RecordAccess } from '@/components/shell/record-access';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { ClientCampaign } from './_components/client-campaign';
 
 export const generateMetadata = () => screenMetadata('appCampaign');

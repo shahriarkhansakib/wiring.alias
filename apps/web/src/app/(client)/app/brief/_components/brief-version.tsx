@@ -1,6 +1,6 @@
 import type { Brief } from '@alias/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
-import { DetailField } from '@/app/(client)/app/_components/detail-field';
+import { DetailField } from '@/app/_components/detail-field';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { Money } from '@/components/money';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';

@@ -1,10 +1,17 @@
-import type { ApprovalSide, CreativeSet, DemoState } from '@alias/contracts';
+import type {
+  ApprovalSide,
+  BudgetPlan,
+  ClientOrganisation,
+  CreativeSet,
+  DemoState,
+  Run,
+} from '@alias/contracts';
 import { creativeContents } from '@/mocks/scripted-outputs';
-import { requireSide, requireStaff } from './access';
+import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
 import { approveOnSide } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
-import { requireRunAccess, withRunStage } from './runs';
+import { currentRunOf, requireRunAccess, withRunStage } from './runs';
 import { simulateWork } from './simulate-work';
 import { commit, readState } from './store';
 import { latestOf, visibleVersions } from './versions';
@@ -87,4 +94,35 @@ export async function getCreativeSet(runId: string): Promise<CreativeSet | null>
   const state = readState();
   requireRunAccess(state, runId);
   return copy(visibleVersions(state, state.creativeSets, runId).at(-1) ?? null);
+}
+
+/** One run in the creative studio's queue: its client, its approved plan and its set, if any. */
+export type StudioItem = {
+  run: Run;
+  organisation: ClientOrganisation;
+  plan: BudgetPlan;
+  creativeSet: CreativeSet | null;
+};
+
+/**
+ * The creative studio's queue (`/admin/studio`): every current run at the creatives stage of a
+ * client the staff member may see, oldest run first. A run joins when the client approves its
+ * plan and leaves when the client approves its creatives (the run moves on to publishing). Staff
+ * only.
+ */
+export async function listStudioQueue(): Promise<StudioItem[]> {
+  const state = readState();
+  const persona = requireSignedIn(state);
+  if (!isStaff(persona)) throw new DemoError('forbidden', 'Only Alias staff use the studio.');
+  const items: StudioItem[] = [];
+  for (const organisation of state.organisations) {
+    if (!canSeeOrganisation(state, persona, organisation.id)) continue;
+    const run = currentRunOf(state, organisation.id);
+    if (run?.stage !== 'creatives') continue;
+    const plan = latestOf(state.budgetPlans, run.id);
+    if (!plan) continue;
+    items.push({ run, organisation, plan, creativeSet: latestOf(state.creativeSets, run.id) });
+  }
+  items.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt));
+  return copy(items);
 }

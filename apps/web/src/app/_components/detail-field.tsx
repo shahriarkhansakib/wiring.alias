@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { cn } from '@/lib/utils';
 
-/** One label and value in a `<dl>` of a client review screen. */
+/** One label and value in a `<dl>` of a review or detail screen (client area and admin panel). */
 export function DetailField({
   label,
   children,

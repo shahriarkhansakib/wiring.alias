@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { StaffDashboard } from './_components/staff-dashboard';
 
 export const generateMetadata = () => screenMetadata('adminDashboard');

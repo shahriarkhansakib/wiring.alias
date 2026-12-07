@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { RoleGuard } from '@/components/shell/role-guard';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { StaffList } from './_components/staff-list';
 
 export const generateMetadata = () => screenMetadata('adminStaff');

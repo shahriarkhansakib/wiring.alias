@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { OperatorInbox } from './_components/operator-inbox';
 
 export const generateMetadata = () => screenMetadata('adminInbox');

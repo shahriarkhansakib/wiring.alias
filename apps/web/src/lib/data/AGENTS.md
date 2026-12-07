@@ -26,10 +26,10 @@ access and approval rules enforced here, not only in the UI.
 | `progress.ts` | `getRunProgress(orgId)`: Home's Stepper step (D13) and its **one** next action, from the pure `progressOf(state, orgId)`, which `progress.test.ts` checks at every checkpoint. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`. |
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`, `getAnsweredChangeRequest(briefId)` (the client's `changes_requested` record on the previous version, for staff brief review). |
-| `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads; `listPlannerQueue()` (staff: current runs at the `plan` stage with their brief and plan; a run leaves when the client approves the plan). |
+| `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads; `listPlannerQueue()` (staff: current runs at the `plan` stage with their brief and plan; a run leaves when the client approves the plan) and `listStudioQueue()` (staff: current runs at the `creatives` stage with their approved plan and set; a run leaves when the client approves the creatives). |
 | `work-queue.ts` | `getStaffWork()`: the admin dashboard's five counts over the clients the staff member may see, from the pure `staffWorkOf(state, persona)` (chats waiting for staff; briefs in `staff_review`; plans to generate or review; creatives to generate or review; creatives approved with Meta connected and no campaign). |
 | `meta.ts` | `connectMeta`, `getMetaConnection`, `listMetaAdAccounts(orgId)` (the fake ad account and Page the simulated consent step offers; client members only). |
-| `campaigns.ts` | `publishCampaign`, `recordResults`, campaign, metrics and insight reads (`getInsightSummary` for clients, D14). |
+| `campaigns.ts` | `publishCampaign`, `recordResults`, campaign, metrics and insight reads (`getInsightSummary` for clients, D14); `listPublishingQueue()` (staff: current runs at `publishing` or `live` whose creatives the client approved, with the Meta connection and the campaign; a run leaves when its results are in); `skipToResults()` and `countCampaignsAwaitingResults()` for the demo toolbar (no persona needed, like `resetDemo`). |
 | `organisations.ts`, `knowledge.ts` | `listClientsFor`, `getOrganisation`, `listStaff`; `listKnowledgeFacts`. |
 | `checkpoints.ts` | `buildCheckpoint(id)`, `loadCheckpoint(id)`, `resetDemo(id = 'start')`. |
 | `test-support.ts` | Test-only helpers (fresh in-memory storage, `startAt(checkpoint, email)`). Never import it in app code. |
@@ -180,10 +180,6 @@ runs in happy-dom. `test/demo-images.test.ts` checks that every creative's SVG e
 
 ## Later
 
-- **Triggering the results in the UI (skeleton D).** `recordResults({ campaignId })` needs no
-  persona and moves the clock itself, but "14 days later" can't happen in a click-through. D's plan
-  should propose a control, for example a demo-toolbar-only "Fast-forward 14 days" shown when a
-  live campaign has no results.
 - Request changes on the plan and the creatives (D6 Later): reuse `clientRequestChanges` from
   `approval.ts`, as `briefs.ts` does.
 - Staff request changes (`staff_review → changes_requested`, Later in the map).

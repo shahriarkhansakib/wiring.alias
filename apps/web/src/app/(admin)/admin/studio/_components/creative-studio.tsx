@@ -1,0 +1,182 @@
+'use client';
+
+import { type CreativeSet, formatBdt } from '@alias/contracts';
+import { Images } from 'lucide-react';
+import Link from 'next/link';
+import { useTranslations } from 'next-intl';
+import { type ReactNode, useState } from 'react';
+import { toast } from 'sonner';
+import { ApproveDialog } from '@/app/_components/approve-dialog';
+import { ApprovalStatusBadge } from '@/components/approval-status-badge';
+import { CreativePreview } from '@/components/creative-preview';
+import { EmptyState } from '@/components/empty-state';
+import { ErrorState } from '@/components/error-state';
+import { LoadingState } from '@/components/loading-state';
+import { Button } from '@/components/ui/button';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import {
+  approveCreatives,
+  generateCreatives,
+  listStudioQueue,
+  type StudioItem,
+} from '@/lib/data/creatives';
+import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { cn } from '@/lib/utils';
+
+/**
+ * Where a queue item is: no creatives yet, a set for staff to review, or with the client. A queue
+ * item's set is only ever `staff_review` or `client_review` (generated sets start in staff review,
+ * and the run leaves the queue once the client approves).
+ */
+function itemStateKey(creativeSet: CreativeSet | null) {
+  if (!creativeSet) return 'needsCreatives' as const;
+  return creativeSet.status === 'staff_review' ? ('toReview' as const) : ('withClient' as const);
+}
+
+/** The set's version, status and its creatives as they will appear on Meta (Feed and Story). */
+function CreativeGrid({ creativeSet }: { creativeSet: CreativeSet }) {
+  const t = useTranslations('adminStudio');
+  return (
+    <div className="flex flex-col gap-4">
+      <div className="flex flex-wrap items-center gap-3">
+        <h3 className="font-medium">{t('setTitle', { version: creativeSet.version })}</h3>
+        <ApprovalStatusBadge status={creativeSet.status} />
+      </div>
+      <ul
+        aria-label={t('creativesLabel', { version: creativeSet.version })}
+        className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
+      >
+        {creativeSet.creatives.map((creative) => (
+          <li key={creative.id}>
+            <CreativePreview creative={creative} />
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
+/**
+ * The creative studio: the approved plans waiting for creatives, and for the selected one **one**
+ * primary action per state: **Generate creatives** (the shared delay, "Generating…"), then
+ * **Approve → send to client**, then nothing while the client decides.
+ */
+export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null }) {
+  const t = useTranslations('adminStudio');
+  const queue = useDemoQuery(listStudioQueue, []);
+  const [generatingRunId, setGeneratingRunId] = useState<string | null>(null);
+
+  if (queue.status === 'loading') return <LoadingState />;
+  if (queue.status === 'error')
+    return <ErrorState message={t('loadError')} onRetry={queue.retry} />;
+  if (queue.data.length === 0) {
+    return <EmptyState icon={Images} title={t('emptyTitle')} description={t('emptyDescription')} />;
+  }
+
+  const items = queue.data;
+  const selected: StudioItem | undefined =
+    items.find((item) => item.run.id === selectedRunId) ?? items[0];
+  if (!selected) return null;
+  const isGenerating = generatingRunId === selected.run.id;
+
+  async function generate(runId: string) {
+    setGeneratingRunId(runId);
+    try {
+      await generateCreatives({ runId });
+      // Always v1: a run is generated once (regenerating is Later in the map).
+      toast.success(t('generated', { version: 1 }));
+    } catch {
+      toast.error(t('generateError'));
+    } finally {
+      setGeneratingRunId(null);
+    }
+  }
+
+  let body: ReactNode;
+  if (!selected.creativeSet) {
+    body = (
+      <div className="flex flex-col items-start gap-4">
+        <p className="text-sm text-muted-foreground">{t('generateDescription')}</p>
+        <Button loading={isGenerating} onClick={() => generate(selected.run.id)}>
+          {isGenerating ? t('generating') : t('generate')}
+        </Button>
+        {isGenerating ? <LoadingState label={t('generating')} /> : null}
+      </div>
+    );
+  } else {
+    body = (
+      <div className="flex flex-col gap-6">
+        <CreativeGrid creativeSet={selected.creativeSet} />
+        {selected.creativeSet.status === 'staff_review' ? (
+          <div>
+            <ApproveDialog
+              label={t('approve')}
+              title={t('approveTitle')}
+              description={t('approveDescription', {
+                client: selected.organisation.name,
+                version: selected.creativeSet.version,
+              })}
+              confirmLabel={t('approveConfirm')}
+              doneMessage={t('approved')}
+              errorMessage={t('approveError')}
+              onApprove={() => approveCreatives({ runId: selected.run.id, side: 'staff' })}
+            />
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">{t('waitingClient')}</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-6">
+      <p className="text-muted-foreground">{t('intro')}</p>
+      <div className="grid gap-6 lg:grid-cols-4">
+        <nav aria-label={t('queueLabel')} className="lg:col-span-1">
+          <ul className="flex flex-col gap-2">
+            {items.map((item) => {
+              const isSelected = item.run.id === selected.run.id;
+              return (
+                <li key={item.run.id}>
+                  <Link
+                    href={`/admin/studio?run=${item.run.id}`}
+                    scroll={false}
+                    aria-current={isSelected ? 'true' : undefined}
+                    className={cn(
+                      'flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-muted',
+                      isSelected && 'border-primary bg-muted font-medium',
+                    )}
+                  >
+                    <span>{item.organisation.name}</span>
+                    <span className="text-xs text-muted-foreground">
+                      {t('itemLine', {
+                        number: item.run.number,
+                        state: t(`item.${itemStateKey(item.creativeSet)}`),
+                      })}
+                    </span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <Card className="lg:col-span-3">
+          <CardHeader>
+            <CardTitle>
+              <h2>{selected.organisation.name}</h2>
+            </CardTitle>
+            <CardDescription>
+              {t('planSummary', {
+                version: selected.plan.version,
+                days: selected.plan.durationDays,
+                budget: formatBdt(selected.plan.total),
+              })}
+            </CardDescription>
+          </CardHeader>
+          <CardContent>{body}</CardContent>
+        </Card>
+      </div>
+    </div>
+  );
+}

@@ -1,18 +1,23 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
+  countCampaignsAwaitingResults,
   getCampaign,
   getCampaignForRun,
   getCampaignMetrics,
   getInsight,
   getInsightSummary,
   listCampaigns,
+  listPublishingQueue,
   publishCampaign,
   recordResults,
+  skipToResults,
 } from './campaigns';
+import { buildCheckpoint } from './checkpoints';
+import { connectMeta } from './meta';
 import { getCurrentRun } from './runs';
 import { signIn, signOut } from './session';
 import { readState } from './store';
-import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
+import { FARZANA, NUSRAT, startAt, startWith, TANVIR, withRunsAt } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -147,6 +152,113 @@ describe('campaigns, results and insights', () => {
       await expect(getCampaign('campaign-shapla-1')).rejects.toMatchObject({ code: 'forbidden' });
       await signIn({ email: NUSRAT });
       expect((await getCampaign('campaign-shapla-1'))?.organisationId).toBe('org-shapla-weaves');
+    });
+  });
+});
+
+describe('listPublishingQueue (the publishing queue)', () => {
+  describe('happy paths', () => {
+    it('approved creatives wait for Meta, then are ready, then link to their campaign', async () => {
+      await startAt('creatives_approved', FARZANA);
+      await signIn({ email: TANVIR });
+      const [blocked] = await listPublishingQueue();
+      expect(blocked).toMatchObject({
+        organisation: { id: KANCHAN },
+        creativeSet: { status: 'approved' },
+        metaConnection: { status: 'not_connected' },
+        campaign: null,
+      });
+
+      await startAt('meta_connected', TANVIR);
+      const [ready] = await listPublishingQueue();
+      expect(ready?.metaConnection.status).toBe('connected');
+
+      const campaign = await publishCampaign({ runId: await runId() });
+      const [published] = await listPublishingQueue();
+      expect(published?.campaign).toEqual(campaign);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('is empty before the client approves the creatives, and once the results are in', async () => {
+      await startAt('creatives_in_client_review', TANVIR);
+      expect(await listPublishingQueue()).toEqual([]);
+      await startAt('results_in', NUSRAT);
+      expect(await listPublishingQueue()).toEqual([]);
+    });
+
+    it('a client connecting Meta moves the run from blocked to ready', async () => {
+      await startAt('creatives_approved', FARZANA);
+      await connectMeta({ organisationId: KANCHAN, adAccountId: 'act_1000000001' });
+      await signIn({ email: NUSRAT });
+      expect((await listPublishingQueue())[0]?.metaConnection.status).toBe('connected');
+    });
+
+    it('an operator sees only assigned clients; the admin sees every client (D2)', async () => {
+      // Shapla Weaves (assigned to nobody) with its campaign still live, before its results.
+      const state = withRunsAt(buildCheckpoint('meta_connected'), 'org-shapla-weaves', 'live');
+      await startWith(state, TANVIR);
+      expect((await listPublishingQueue()).map((item) => item.organisation.id)).toEqual([KANCHAN]);
+      await startWith(state, NUSRAT);
+      expect((await listPublishingQueue()).map((item) => item.organisation.id).sort()).toEqual([
+        KANCHAN,
+        'org-shapla-weaves',
+      ]);
+    });
+  });
+
+  describe('error cases', () => {
+    it('a client is forbidden', async () => {
+      await startAt('meta_connected', FARZANA);
+      await expect(listPublishingQueue()).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('nobody signed in is not_signed_in', async () => {
+      await startAt('meta_connected', null);
+      await expect(listPublishingQueue()).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+  });
+});
+
+describe('skipToResults (the demo toolbar)', () => {
+  describe('happy paths', () => {
+    it('a live campaign gets the story’s results, the same as recordResults', async () => {
+      await startAt('meta_connected', TANVIR);
+      const campaign = await publishCampaign({ runId: await runId() });
+      expect(await countCampaignsAwaitingResults()).toBe(1);
+      await skipToResults();
+      expect(await getCampaignMetrics(campaign.id)).toMatchObject({
+        spend: 2_845_000,
+        impressions: 182_400,
+        clicks: 3_720,
+        messages: 214,
+      });
+      expect((await getCurrentRun(KANCHAN))?.stage).toBe('results');
+      expect(await countCampaignsAwaitingResults()).toBe(0);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('needs no signed-in persona, like Reset demo', async () => {
+      await startAt('meta_connected', TANVIR);
+      await publishCampaign({ runId: await runId() });
+      await signOut();
+      await skipToResults();
+      expect(await countCampaignsAwaitingResults()).toBe(0);
+    });
+
+    it('Shapla Weaves’ live campaign already has its results, so nothing waits at start', async () => {
+      await startAt('start');
+      expect(await countCampaignsAwaitingResults()).toBe(0);
+    });
+  });
+
+  describe('error cases', () => {
+    it('nothing waiting is invalid_transition, and a second skip changes nothing', async () => {
+      await startAt('results_in', TANVIR);
+      const before = readState();
+      await expect(skipToResults()).rejects.toMatchObject({ code: 'invalid_transition' });
+      expect(readState()).toEqual(before);
     });
   });
 });

@@ -3,7 +3,7 @@
 import { Lightbulb, Repeat } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { CampaignStatusBadge } from '@/app/(client)/app/_components/campaign-status-badge';
+import { CampaignStatusBadge } from '@/app/_components/campaign-status-badge';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';

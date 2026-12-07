@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { RecordAccess } from '@/components/shell/record-access';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { StaffBriefReview } from './_components/staff-brief-review';
 
 export const generateMetadata = () => screenMetadata('adminBrief');

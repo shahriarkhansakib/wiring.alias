@@ -304,8 +304,6 @@
   },
   "screens": {
     "metaTitle": "{title} · Alias prototype",
-    "notBuiltTitle": "Not built yet",
-    "builtIn": "This screen is built in skeleton {skeleton}.",
     "titles": {
       "chat": "Chat with Alias",
       "appHome": "Home",
@@ -427,7 +425,11 @@
       "meta_connected": "Meta connected",
       "results_in": "Results in"
     },
-    "loading": "Loading…"
+    "loading": "Loading…",
+    "skip": "Skip to results",
+    "skipHint": "Jumps 14 days: live campaigns report their results.",
+    "skipDone": "14 days later: the results are in.",
+    "skipFailed": "The results could not come in. Try again."
   },
   "signIn": {
     "metaTitle": "Sign in · Alias prototype",
@@ -625,15 +627,15 @@
     "placement": "{placement, select, feed {Feed post · 1:1} story {Story · 9:16} other {Ad}}",
     "callToAction": "{action, select, send_message {Send message} order_now {Order now} learn_more {Learn more} other {Learn more}}"
   },
+  "campaignStatus": {
+    "live": "Live",
+    "paused": "Paused",
+    "ended": "Ended"
+  },
   "clientRun": {
     "waitingTitle": "The Alias team is preparing this",
     "noRunTitle": "Nothing here yet",
-    "goToChat": "Go to chat",
-    "campaignStatus": {
-      "live": "Live",
-      "paused": "Paused",
-      "ended": "Ended"
-    }
+    "goToChat": "Go to chat"
   },
   "clientBrief": {
     "loadError": "We couldn't load your brief.",
@@ -1033,5 +1035,87 @@
     "emptyTitle": "No staff yet",
     "emptyDescription": "Alias staff appear here.",
     "loadError": "We couldn't load the staff."
+  },
+  "adminStudio": {
+    "title": "Creative studio",
+    "intro": "Approved budget plans waiting for creatives.",
+    "queueLabel": "Plans waiting for creatives",
+    "emptyTitle": "No plans waiting for creatives",
+    "emptyDescription": "A plan appears here once the client approves it.",
+    "item": {
+      "needsCreatives": "Needs creatives",
+      "toReview": "Creatives to review",
+      "withClient": "With the client"
+    },
+    "itemLine": "Run {number} · {state}",
+    "planSummary": "Budget plan v{version} · {days, plural, one {# day} other {# days}} · {budget}",
+    "generate": "Generate creatives",
+    "generating": "Generating the creatives…",
+    "generateDescription": "The creative studio writes the copy and makes images for Feed and Stories.",
+    "generated": "Creatives v{version} are ready for your review.",
+    "generateError": "The creatives weren't generated. Please try again.",
+    "setTitle": "Creatives v{version}",
+    "creativesLabel": "Creatives v{version}",
+    "approve": "Approve → send to client",
+    "approveTitle": "Send these creatives to the client?",
+    "approveDescription": "{client} will see creatives v{version} and can approve them.",
+    "approveConfirm": "Approve and send",
+    "approved": "Creatives sent to the client.",
+    "approveError": "The creatives weren't sent. Please try again.",
+    "waitingClient": "Waiting for the client to approve the creatives.",
+    "loadError": "We couldn't load the studio."
+  },
+  "adminPublishing": {
+    "title": "Publishing queue",
+    "intro": "Runs whose creatives the client approved, ready for Meta.",
+    "queueLabel": "Runs to publish",
+    "emptyTitle": "Nothing to publish",
+    "emptyDescription": "A run appears here once the client approves its creatives.",
+    "item": {
+      "blocked": "Waiting for Meta",
+      "ready": "Ready to publish",
+      "published": "Published"
+    },
+    "itemLine": "Run {number} · {state}",
+    "creativesLine": "Creatives v{version} · {count, plural, one {# creative} other {# creatives}}",
+    "adAccount": "Ad account",
+    "page": "Facebook Page",
+    "blockedTitle": "Waiting for the client to connect Meta",
+    "blockedDescription": "Alias publishes on the client's own ad account. The client connects it from their settings.",
+    "publishDescription": "The campaign goes live on the client's ad account with the approved creatives.",
+    "publish": "Publish to Meta",
+    "publishing": "Publishing to Meta…",
+    "published": "The campaign is live on Meta.",
+    "publishError": "The campaign wasn't published. Please try again.",
+    "liveSince": "Live since {date}",
+    "openCampaign": "Open the campaign",
+    "loadError": "We couldn't load the publishing queue."
+  },
+  "adminCampaign": {
+    "loadError": "We couldn't load this campaign.",
+    "client": "Client",
+    "published": "Published",
+    "period": "Results period",
+    "periodValue": "{from} to {to}",
+    "running": "Still running",
+    "budget": "Budget",
+    "results": "Results",
+    "spend": "Spend",
+    "impressions": "Impressions",
+    "clicks": "Clicks",
+    "ctr": "Click-through rate (CTR)",
+    "cpc": "Cost per click (CPC)",
+    "messages": "Messages",
+    "notYet": "Not yet",
+    "noResultsTitle": "No results yet",
+    "noResults": "Results come in as the campaign runs.",
+    "analysis": "Insights agent: analysis",
+    "summary": "Summary (the client sees this)",
+    "findings": "Findings",
+    "recommendations": "Next-run recommendations",
+    "staffOnly": "Staff only",
+    "useForNextRun": "Use for next run",
+    "comingLater": "Coming later",
+    "openClient": "Open client"
   }
 }

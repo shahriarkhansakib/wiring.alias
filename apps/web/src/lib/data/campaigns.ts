@@ -1,9 +1,13 @@
 import type {
   Campaign,
   CampaignMetrics,
+  ClientOrganisation,
+  CreativeSet,
   DemoState,
   Insight,
   InsightSummary,
+  MetaConnection,
+  Run,
 } from '@alias/contracts';
 import { addMinutes } from '@/mocks/demo-clock';
 import {
@@ -13,12 +17,18 @@ import {
   knowledgeAfterResults,
   metricsContent,
 } from '@/mocks/scripted-outputs';
-import { requireOrganisationAccess, requireSignedIn, requireStaff } from './access';
+import {
+  canSeeOrganisation,
+  isStaff,
+  requireOrganisationAccess,
+  requireSignedIn,
+  requireStaff,
+} from './access';
 import { DemoError } from './errors';
 import { addKnowledgeFacts } from './knowledge';
-import { isMetaConnected } from './meta';
+import { isMetaConnected, metaConnectionOf } from './meta';
 import { copy, findById, nextId, tick } from './records';
-import { requireRunAccess, withRunStage } from './runs';
+import { currentRunOf, requireRunAccess, withRunStage } from './runs';
 import { simulateWork } from './simulate-work';
 import { commit, readState } from './store';
 import { latestOf } from './versions';
@@ -113,6 +123,31 @@ export function applyRecordResults(state: DemoState, input: { campaignId: string
   return addKnowledgeFacts(next, campaign.organisationId, knowledgeAfterResults);
 }
 
+/** Live campaigns still waiting for their results, in the order they were published. */
+function campaignsAwaitingResults(state: DemoState): Campaign[] {
+  return state.campaigns.filter(
+    (campaign) =>
+      campaign.status === 'live' &&
+      !state.campaignMetrics.some((metrics) => metrics.campaignId === campaign.id),
+  );
+}
+
+/**
+ * The demo toolbar's **Skip to results**: simulated time jumps to the end of every live campaign
+ * that has no results yet, and each one records its results (`applyRecordResults`). A demo tool
+ * like Reset demo (D10), so it needs no persona. Nothing waiting is `invalid_transition`.
+ */
+export function applySkipToResults(state: DemoState): DemoState {
+  const waiting = campaignsAwaitingResults(state);
+  if (waiting.length === 0) {
+    throw new DemoError('invalid_transition', 'No live campaign is waiting for its results.');
+  }
+  return waiting.reduce(
+    (next, campaign) => applyRecordResults(next, { campaignId: campaign.id }),
+    state,
+  );
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
 /** "Publishing…" with the shared delay, then the live campaign. Checks the rules before waiting. */
@@ -126,6 +161,11 @@ export async function publishCampaign(input: { runId: string }): Promise<Campaig
 /** Records the campaign's results (see `applyRecordResults`). */
 export async function recordResults(input: { campaignId: string }): Promise<void> {
   commit((state) => applyRecordResults(state, input));
+}
+
+/** Records the results of every live campaign still waiting for them (the demo toolbar). */
+export async function skipToResults(): Promise<void> {
+  commit(applySkipToResults);
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
@@ -185,6 +225,45 @@ export async function getInsightSummary(campaignId: string): Promise<InsightSumm
   if (!insight) return null;
   const { id, summary, createdAt } = insight;
   return { id, campaignId, summary, createdAt };
+}
+
+/** How many live campaigns are waiting for their results: the toolbar's Skip to results. */
+export async function countCampaignsAwaitingResults(): Promise<number> {
+  return campaignsAwaitingResults(readState()).length;
+}
+
+/** One run in the publishing queue: its client, approved creatives, Meta connection, campaign. */
+export type PublishingItem = {
+  run: Run;
+  organisation: ClientOrganisation;
+  creativeSet: CreativeSet;
+  metaConnection: MetaConnection;
+  campaign: Campaign | null;
+};
+
+/**
+ * The publishing queue (`/admin/publishing`): every current run of a client the staff member may
+ * see whose creatives the client approved, oldest run first. A run joins at the publishing stage
+ * (blocked until the client connects Meta, D9) and stays while its campaign is live, so the queue
+ * can link to it; it leaves when the results are in. Staff only.
+ */
+export async function listPublishingQueue(): Promise<PublishingItem[]> {
+  const state = readState();
+  const persona = requireSignedIn(state);
+  if (!isStaff(persona)) throw new DemoError('forbidden', 'Only Alias staff publish campaigns.');
+  const items: PublishingItem[] = [];
+  for (const organisation of state.organisations) {
+    if (!canSeeOrganisation(state, persona, organisation.id)) continue;
+    const run = currentRunOf(state, organisation.id);
+    if (run?.stage !== 'publishing' && run?.stage !== 'live') continue;
+    const creativeSet = latestOf(state.creativeSets, run.id);
+    if (creativeSet?.status !== 'approved') continue;
+    const metaConnection = metaConnectionOf(state, organisation.id);
+    const campaign = state.campaigns.find((candidate) => candidate.runId === run.id) ?? null;
+    items.push({ run, organisation, creativeSet, metaConnection, campaign });
+  }
+  items.sort((a, b) => Date.parse(a.run.startedAt) - Date.parse(b.run.startedAt));
+  return copy(items);
 }
 
 /** Shared by the checkpoint replay: the run's campaign id. */
