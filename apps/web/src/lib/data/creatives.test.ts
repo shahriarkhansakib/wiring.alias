@@ -1,8 +1,8 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { approveCreatives, generateCreatives, getCreativeSet } from './creatives';
+import { approveCreatives, generateCreatives, getCreativeSet, listStudioQueue } from './creatives';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
-import { FARZANA, startAt, TANVIR } from './test-support';
+import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -67,6 +67,52 @@ describe('creative sets', () => {
       ).rejects.toMatchObject({
         code: 'invalid_transition',
       });
+    });
+  });
+});
+
+describe('listStudioQueue (the creative studio)', () => {
+  describe('happy paths', () => {
+    it('an approved plan waits for creatives, then shows the set staff generated', async () => {
+      await startAt('plan_approved', TANVIR);
+      const [waiting] = await listStudioQueue();
+      expect(waiting).toMatchObject({
+        organisation: { id: KANCHAN },
+        plan: { status: 'approved' },
+        creativeSet: null,
+      });
+      await generateCreatives({ runId: await runId() });
+      const [generated] = await listStudioQueue();
+      expect(generated?.creativeSet).toMatchObject({ version: 1, status: 'staff_review' });
+      expect(generated?.creativeSet?.creatives).toHaveLength(4);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('is empty before any plan is approved, and again once the client approves the creatives', async () => {
+      await startAt('plan_in_client_review', TANVIR);
+      expect(await listStudioQueue()).toEqual([]);
+      await startAt('creatives_approved', TANVIR);
+      expect(await listStudioQueue()).toEqual([]);
+    });
+
+    it('keeps a set in client_review in the queue (waiting for the client)', async () => {
+      await startAt('creatives_in_client_review', NUSRAT);
+      const queue = await listStudioQueue();
+      expect(queue).toHaveLength(1);
+      expect(queue[0]?.creativeSet?.status).toBe('client_review');
+    });
+  });
+
+  describe('error cases', () => {
+    it('a client is forbidden', async () => {
+      await startAt('plan_approved', FARZANA);
+      await expect(listStudioQueue()).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('nobody signed in is not_signed_in', async () => {
+      await startAt('plan_approved', null);
+      await expect(listStudioQueue()).rejects.toMatchObject({ code: 'not_signed_in' });
     });
   });
 });
