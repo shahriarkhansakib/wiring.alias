@@ -2,7 +2,7 @@
 
 import { CircleCheck, Unplug } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { DetailField } from '@/app/(client)/app/_components/detail-field';
+import { DetailField } from '@/app/_components/detail-field';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';

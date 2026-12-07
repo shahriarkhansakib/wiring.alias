@@ -1,5 +1,5 @@
 import { getTranslations } from 'next-intl/server';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { ClientCreatives } from './_components/client-creatives';
 
 export const generateMetadata = () => screenMetadata('appCreatives');

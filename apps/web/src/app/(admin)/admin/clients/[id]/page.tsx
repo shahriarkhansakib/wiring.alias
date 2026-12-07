@@ -1,5 +1,5 @@
 import { RecordAccess } from '@/components/shell/record-access';
-import { screenMetadata } from '@/components/shell/screen-placeholder';
+import { screenMetadata } from '@/components/shell/screen-metadata';
 import { ClientDetail } from './_components/client-detail';
 
 export const generateMetadata = () => screenMetadata('adminClient');

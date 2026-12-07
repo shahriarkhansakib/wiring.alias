@@ -10,9 +10,9 @@ const STYLES = {
   ended: { variant: 'neutral', Icon: CircleCheck },
 } as const;
 
-/** A campaign's status on the client's screens (campaigns list and detail, history). */
+/** A campaign's status, on the client's screens and the admin campaign and publishing screens. */
 export function CampaignStatusBadge({ status }: { status: CampaignStatus }) {
-  const t = useTranslations('clientRun.campaignStatus');
+  const t = useTranslations('campaignStatus');
   const { variant, Icon } = STYLES[status];
   return (
     <Badge variant={variant}>

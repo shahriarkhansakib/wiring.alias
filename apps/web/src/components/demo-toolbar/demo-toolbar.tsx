@@ -10,6 +10,7 @@ import { Button } from '@/components/ui/button';
 import { endSessionNavigation } from '@/lib/session-navigation';
 import { cn } from '@/lib/utils';
 import { ResetDemoControl } from './reset-demo-control';
+import { SkipToResultsControl } from './skip-to-results-control';
 import { ViewAsSelect } from './view-as-select';
 
 /** Remembered per browser; only a convenience, so a storage failure just means "expanded". */
@@ -81,6 +82,7 @@ export function DemoToolbar() {
         >
           <ViewAsSelect />
           <ResetDemoControl />
+          <SkipToResultsControl />
           <DesignSystemLink />
           <ThemeToggle />
         </div>
