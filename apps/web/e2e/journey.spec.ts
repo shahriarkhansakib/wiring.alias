@@ -1,6 +1,6 @@
 import type { DemoState } from '@alias/contracts';
 import { expect, type Page, test } from '@playwright/test';
-import { applyApproveBrief, applyRequestBriefChanges } from '@/lib/data/briefs';
+import { applyApproveCreatives, applyGenerateCreatives } from '@/lib/data/creatives';
 import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
   DEMO_STORAGE_KEY,
@@ -13,28 +13,35 @@ import {
 
 // THE JOURNEY TEST: the main path through the app, one long test that grows with each skeleton
 // issue. B1 (#11) starts it: from `start` to brief v1 in `staff_review`. C (#13) continues it in a
-// staff tab: brief review (v1, then v2 after the client's change request) and the planner, up to
-// the plan in `client_review`. D extends it from there (the studio, publishing, results).
+// staff tab: brief review (v1, then v2 after the client's change request) and the planner. B2
+// (#12) makes the client's decisions real clicks: Request changes and Approve on the brief, the
+// plan and the creatives, and Connect Meta. D extends it from there (the studio, publishing,
+// results).
 
 /**
- * The client's decisions on the brief, until skeleton B2 builds `/app/brief`: applied in Node to
- * the saved demo with the data layer's own transitions, as Farzana, then saved back. Other tabs
- * pick the change up through the `storage` event; the writing tab doesn't get that event, so it
- * reloads, and its stale in-memory demo can never overwrite the change.
+ * Staff work skeleton D has no screens for yet (the creative studio): applied in Node to the saved
+ * demo with the data layer's own transitions, as Tanvir, then saved back. Other tabs pick the
+ * change up through the `storage` event; the writing tab doesn't get that event, so it reloads,
+ * and its stale in-memory demo can never overwrite the change.
  */
-async function asFarzanaInTheDataLayer(page: Page, change: (state: DemoState) => DemoState) {
+async function asTanvirInTheDataLayer(page: Page, change: (state: DemoState) => DemoState) {
   const saved: DemoState = await page.evaluate(
     (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
     DEMO_STORAGE_KEY,
   );
-  const next = applySignOut(
-    change(applySignIn(saved, { email: 'farzana@kanchanbakehouse.example' })),
-  );
+  const next = applySignOut(change(applySignIn(saved, { email: 'tanvir@alias.example' })));
   await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
     key: DEMO_STORAGE_KEY,
     value: JSON.stringify(next),
   });
   await page.reload();
+}
+
+/** The client approves the open brief, plan or creatives through its confirm dialog: then Home. */
+async function clientApprove(page: Page, button: string, confirm: string) {
+  await page.getByRole('button', { name: button, exact: true }).click();
+  await page.getByRole('dialog').getByRole('button', { name: confirm }).click();
+  await expect(page).toHaveURL('/app');
 }
 
 /** Approves the open brief or plan in the staff tab through its confirm dialog. */
@@ -58,7 +65,7 @@ async function answer(page: Page, reply: string) {
 }
 
 test.describe('happy paths', () => {
-  test('the journey: landing → intake → brief review (v1, change request, v2) → planner → plan in client review', async ({
+  test('the journey: landing → intake → brief (v1, change request, v2) → plan → creatives → Connect Meta', async ({
     page,
     context,
   }) => {
@@ -124,30 +131,62 @@ test.describe('happy paths', () => {
     await page.reload();
     await expect(page.getByRole('link', { name: 'Review your brief' })).toBeVisible();
 
-    // 6. Farzana requests changes (D6); brief v2 comes back to Tanvir with her comment.
-    const runId: string = run.id;
-    await asFarzanaInTheDataLayer(page, (state) =>
-      applyRequestBriefChanges(state, { runId, comment: 'Add cookie boxes for Eid gifts' }),
-    );
+    // 6. Farzana requests changes on /app/brief (D6); brief v2 comes back to Tanvir with her
+    //    comment, and her screen waits with v1 readable.
+    await page.getByRole('link', { name: 'Review your brief' }).click();
+    await page.getByRole('button', { name: 'Request changes' }).click();
+    await page
+      .getByRole('dialog')
+      .getByRole('textbox', { name: 'What would you like changed?' })
+      .fill('Add cookie boxes for Eid gifts');
+    await page.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+    await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
     await staff.goto('/admin');
     await staff.getByRole('link', { name: 'Review the next brief' }).click();
     await expect(staff.getByText('Version 2 of 2')).toBeVisible();
     await expect(staff.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
     await staffApprove(staff, 'Brief sent to the client.');
 
-    // 7. Farzana approves v2; the brief waits in the planner.
-    await asFarzanaInTheDataLayer(page, (state) =>
-      applyApproveBrief(state, { runId, side: 'client' }),
-    );
+    // 7. Farzana sees v2 (her tab updates by itself) and approves it; Home moves on.
+    await expect(page.getByText('Version 2 · Version 1: Changes requested')).toBeVisible();
+    await clientApprove(page, 'Approve', 'Approve brief');
+    await expect(
+      page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),
+    ).toBeVisible();
+
+    // 8. Tanvir generates the plan and sends it; Farzana approves it on /app/plan.
     await staff.goto('/admin/planner');
     await staff.getByRole('button', { name: 'Generate plan' }).click();
     await expect(staff.getByText('Budget plan v1')).toBeVisible();
     await staffApprove(staff, 'Plan sent to the client.');
+    await page.getByRole('link', { name: 'Review your budget plan' }).click();
+    await clientApprove(page, 'Approve', 'Approve plan');
 
-    // 8. Farzana's Home asks her to review the plan.
-    await page.reload();
-    await expect(page.getByRole('link', { name: 'Review your budget plan' })).toBeVisible();
+    const runId: string = run.id;
 
-    // Skeleton D continues here: Farzana approves the plan, Tanvir generates the creatives.
+    // 9. The creatives, until skeleton D builds the studio: generated and approved by Tanvir
+    //    through the data layer in Node. Farzana approves all of them on /app/creatives.
+    await asTanvirInTheDataLayer(page, (state) =>
+      applyApproveCreatives(applyGenerateCreatives(state, { runId }), { runId, side: 'staff' }),
+    );
+    await page.getByRole('link', { name: 'Review your creatives' }).click();
+    await expect(
+      page.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
+    ).toHaveCount(4);
+    await clientApprove(page, 'Approve all', 'Approve all');
+
+    // 10. Home asks her to connect Meta (D9); she connects the fake account in Settings.
+    await page.getByRole('link', { name: 'Connect Meta' }).click();
+    await expect(page).toHaveURL('/app/settings');
+    await page.getByRole('button', { name: 'Connect Meta' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Connect', exact: true }).click();
+    await expect(page.getByText('Kanchan Bake House Ads')).toBeVisible();
+    await page.goto('/app');
+    await expect(
+      page.getByRole('heading', { name: 'The Alias team is publishing your campaign' }),
+    ).toBeVisible();
+
+    // Skeleton D continues here: Tanvir publishes from the publishing queue.
   });
 });

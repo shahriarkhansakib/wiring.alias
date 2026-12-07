@@ -11,8 +11,8 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   `tooltip`.
 - The **Alias components**, hand-written, one file each: `approval-status-badge`, `chat-bubble`,
   `chat-composer`, `typing-indicator`, `stepper`, `money`, `empty-state`, `loading-state`,
-  `error-state`. They take
-  `@alias/contracts` types (`ApprovalStatus`, `MessageAuthor`, `BdtAmount`). The catalogue in
+  `error-state`, and (skeleton B2) `creative-preview` and `metric-tile`. They take
+  `@alias/contracts` types (`ApprovalStatus`, `MessageAuthor`, `BdtAmount`, `Creative`). The catalogue in
   `docs/design-system.md` says when to use each.
 - `theme-provider.tsx`: next-themes setup (`.dark` on `<html>`, system default, no flash).
 - `theme-toggle.tsx`: the Light / Dark / System radio group (icons only below `sm`).
@@ -24,10 +24,13 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
 - `demo-toolbar/` (D10): `DemoToolbar`, rendered by the root layout above every page, with
   `ViewAsSelect` (sign in as a persona and go to their home), `ResetDemoControl` (a checkpoint
   `Select` and a confirm `Dialog`), `DesignSystemLink` and `ThemeToggle`.
+- `CreativePreview` shows the local SVG through `next/image` with `unoptimized` (nothing to
+  optimise in an SVG illustration, Q4) and `fill` inside the frame's `aspect-square` /
+  `aspect-9/16` box. Its few fixed words (placement, call to action) come from `creativePreview`.
 - `shell/`: the app's frame. `ClientShell` (header, `WorkspaceSwitcher`, `PersonaMenu`, inline
   navigation from `md`, a `NavSheet` below) and `AdminShell` (sidebar from `lg`, a `NavSheet`
   below); `NavLink` (the current page); the guards `RoleGuard` and `RecordAccess`;
-  `ScreenPlaceholder` (a not-yet-built screen); `PageNotFound` and `HomeLink`.
+  `ScreenPlaceholder` (a not-yet-built screen: only skeleton D's are left); `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus

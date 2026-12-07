@@ -73,11 +73,14 @@ test.describe('happy paths', () => {
   }
 
   // The client's campaign exists only from `results_in`, so this one starts there.
-  test('/app/campaigns/[id] shows "Campaign" for the client’s own campaign', async ({ page }) => {
+  // Its heading is the campaign's name (skeleton B2).
+  test('/app/campaigns/[id] shows the client’s own campaign by name', async ({ page }) => {
     const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
     const campaignId = storyCampaignId(state);
     await page.goto(`/app/campaigns/${campaignId}`);
-    await expect(pageHeading(page, 'Campaign')).toBeVisible();
+    await expect(
+      pageHeading(page, 'Kanchan Bake House: custom cakes and Eid cookie boxes'),
+    ).toBeVisible();
     await expect(clientNav(page)).toBeVisible();
   });
 });

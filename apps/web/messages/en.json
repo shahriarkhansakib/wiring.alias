@@ -689,6 +689,7 @@
     "expected": "Expected results",
     "expectedValue": "{low}–{high} message conversations",
     "split": "Where your budget goes",
+    "splitTable": "Budget split by placement",
     "placement": "Placement",
     "amount": "Amount",
     "placements": {

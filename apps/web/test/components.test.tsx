@@ -1,10 +1,13 @@
+import type { Creative } from '@alias/contracts';
 import { NextIntlClientProvider } from 'next-intl';
 import type { ReactNode } from 'react';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
 import { ChatBubble } from '../src/components/chat-bubble';
+import { CreativePreview } from '../src/components/creative-preview';
 import { DesignSystemLink } from '../src/components/design-system-link';
+import { MetricTile } from '../src/components/metric-tile';
 import { Money } from '../src/components/money';
 
 // DesignSystemLink reads the current path with usePathname, which needs Next's router. Each test
@@ -147,6 +150,73 @@ describe('DesignSystemLink rendered to HTML', () => {
     ])('leaves aria-current out on %s', (_label, pathname) => {
       navigation.pathname = pathname;
       expect(render(<DesignSystemLink />)).not.toContain('aria-current');
+    });
+  });
+});
+
+const FEED: Creative = {
+  id: 'creative-feed',
+  placement: 'feed',
+  imageSrc: '/demo/kanchan-custom-cake-feed.svg',
+  imageAlt: 'A two-tier birthday cake',
+  primaryText: 'Custom cakes, baked fresh.',
+  headline: 'Order your cake',
+  callToAction: 'send_message',
+};
+
+describe('CreativePreview and MetricTile rendered to HTML', () => {
+  describe('happy paths', () => {
+    it('CreativePreview shows the image with its alt text, the copy and the call to action', () => {
+      const html = render(<CreativePreview creative={FEED} />);
+      expect(html).toContain('alt="A two-tier birthday cake"');
+      expect(html).toContain('/demo/kanchan-custom-cake-feed.svg');
+      expect(html).toContain('Custom cakes, baked fresh.');
+      expect(html).toContain('Order your cake');
+      expect(html).toContain('Send message');
+      expect(html).toContain('aspect-square');
+    });
+
+    it('MetricTile shows its label and a tabular-nums value', () => {
+      const html = render(<MetricTile label="Impressions" value="182,400" />);
+      expect(html).toContain('<dt class="text-xs text-muted-foreground">Impressions</dt>');
+      expect(html).toMatch(/<dd class="[^"]*tabular-nums[^"]*">182,400<\/dd>/);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('a Story creative uses the 9:16 frame', () => {
+      const html = render(
+        <CreativePreview creative={{ ...FEED, placement: 'story', callToAction: 'order_now' }} />,
+      );
+      expect(html).toContain('aspect-9/16');
+      expect(html).toContain('Story · 9:16');
+      expect(html).toContain('Order now');
+    });
+
+    it('MetricTile takes Money as its value', () => {
+      expect(render(<MetricTile label="Spend" value={<Money amount={2_845_000} />} />)).toContain(
+        '৳28,450.00',
+      );
+    });
+
+    it('long Bangla copy renders as text', () => {
+      const primaryText = 'ঈদের জন্য কুকি বক্স। '.repeat(20);
+      expect(render(<CreativePreview creative={{ ...FEED, primaryText }} />)).toContain(
+        primaryText.trim(),
+      );
+    });
+  });
+
+  describe('error cases', () => {
+    it('the call to action is a label, never a button or a link (a preview)', () => {
+      const html = render(<CreativePreview creative={FEED} />);
+      expect(html).not.toContain('<button');
+      expect(html).not.toContain('<a ');
+    });
+
+    it('copy with HTML renders as text, never as markup', () => {
+      const html = render(<CreativePreview creative={{ ...FEED, headline: '<b>Cake</b>' }} />);
+      expect(html).toContain('&lt;b&gt;Cake&lt;/b&gt;');
     });
   });
 });

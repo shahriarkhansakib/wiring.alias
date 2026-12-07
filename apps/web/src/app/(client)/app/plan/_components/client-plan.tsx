@@ -116,7 +116,7 @@ function PlanDetails({ plan }: { plan: BudgetPlan }) {
         <h2 id="plan-split" className="text-lg font-semibold">
           {t('split')}
         </h2>
-        <Table label={t('split')}>
+        <Table label={t('splitTable')}>
           <TableHeader>
             <TableRow>
               <TableHead>{t('placement')}</TableHead>
