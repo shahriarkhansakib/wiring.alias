@@ -6,18 +6,11 @@ import type messages from '../../../messages/en.json';
 
 /**
  * The skeleton issue that builds each screen still to come (docs/screen-map.md, "Skeleton issues
- * A–D"; B is split into B1, #11, which built `/`, `/chat`, `/app` and `/app/chat`, and B2, #12;
- * C, #13, built the admin dashboard, inbox, brief review, planner, clients and staff).
+ * A–D": B1, #11, and B2, #12, built the client area; C, #13, built the admin dashboard, inbox,
+ * brief review, planner, clients and staff). Only skeleton D's screens are still to come.
  * Until then the route shows only its title and this note.
  */
 const BUILT_IN = {
-  appBrief: 'B2',
-  appPlan: 'B2',
-  appCreatives: 'B2',
-  appCampaigns: 'B2',
-  appCampaign: 'B2',
-  appHistory: 'B2',
-  appSettings: 'B2',
   adminStudio: 'D',
   adminPublishing: 'D',
   adminCampaign: 'D',

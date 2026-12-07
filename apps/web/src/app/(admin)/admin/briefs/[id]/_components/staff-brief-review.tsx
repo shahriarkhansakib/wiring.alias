@@ -3,7 +3,7 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ApproveDialog } from '@/app/(admin)/admin/_components/approve-dialog';
+import { ApproveDialog } from '@/app/_components/approve-dialog';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';

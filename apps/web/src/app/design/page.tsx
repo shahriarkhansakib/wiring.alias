@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { getTranslations } from 'next-intl/server';
 import { BadgeSection } from './_components/badge-section';
 import { ButtonSection } from './_components/button-section';
+import { CampaignPartsSection } from './_components/campaign-parts-section';
 import { CardSection } from './_components/card-section';
 import { ChatComposerSection } from './_components/chat-composer-section';
 import { ChatSection } from './_components/chat-section';
@@ -50,6 +51,7 @@ export default async function DesignPage() {
       <ChatComposerSection />
       <StatusSection />
       <MoneySection />
+      <CampaignPartsSection />
       <StatesSection />
     </main>
   );

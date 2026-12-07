@@ -16,7 +16,7 @@ import {
 } from '@/components/ui/dialog';
 
 type ApproveDialogProps = {
-  /** The primary button's text ("Approve → send to client"). Every text arrives translated. */
+  /** The primary button's text ("Approve → send to client", "Approve"). Every text arrives translated. */
   label: string;
   title: string;
   description: string;
@@ -29,9 +29,9 @@ type ApproveDialogProps = {
 };
 
 /**
- * A staff approval (brief review, planner): the view's one primary button opens a confirm
- * `Dialog`; confirming runs `onApprove`, closes it and shows a toast. An admin-panel screen part,
- * not a catalogue component.
+ * An approval, by staff (brief review, planner) or the client (brief, plan, creatives): the view's
+ * one primary button opens a confirm `Dialog`; confirming runs `onApprove`, closes it and shows a
+ * toast. A screen part shared by both areas, not a catalogue component.
  */
 export function ApproveDialog({
   label,
@@ -42,7 +42,7 @@ export function ApproveDialog({
   errorMessage,
   onApprove,
 }: ApproveDialogProps) {
-  const t = useTranslations('adminLabels');
+  const t = useTranslations('approveDialog');
   const [open, setOpen] = useState(false);
   const [approving, setApproving] = useState(false);
 
@@ -71,7 +71,7 @@ export function ApproveDialog({
         </DialogHeader>
         <DialogFooter>
           <DialogClose asChild>
-            <Button variant="outline">{t('approveCancel')}</Button>
+            <Button variant="outline">{t('cancel')}</Button>
           </DialogClose>
           <Button loading={approving} onClick={approve}>
             {confirmLabel}

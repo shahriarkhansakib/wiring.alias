@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
-import { ApproveDialog } from '@/app/(admin)/admin/_components/approve-dialog';
+import { ApproveDialog } from '@/app/_components/approve-dialog';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';

@@ -236,6 +236,25 @@
       "disabledReason": "Take the conversation over to reply. The AI is answering it now.",
       "longTitle": "A long draft (Bangla and English)",
       "longDraft": "আমাদের বেকারি ধানমন্ডিতে। We bake custom cakes for birthdays and weddings, and cookie boxes for Eid gifts.\nWe deliver to Dhanmondi, Mohammadpur and Lalmatia, usually in the evening. Can you help us get more orders through Facebook and Instagram messages before Eid?"
+    },
+    "campaignParts": {
+      "title": "Creative preview and metric tile",
+      "howToUse": "CreativePreview takes a Creative and shows it in its Feed (1:1) or Story (9:16) frame, with the copy and the call to action as a label (a preview, nothing to click). MetricTile is one campaign number: the screen formats the value (a count, a percentage or Money) and passes a dash when it can't be worked out yet.",
+      "feed": {
+        "imageAlt": "A two-tier birthday cake with pink icing on a wooden table",
+        "primaryText": "Custom cakes for every celebration, baked fresh in Dhanmondi.",
+        "headline": "Order your custom cake"
+      },
+      "story": {
+        "imageAlt": "An open box of decorated Eid cookies with a ribbon",
+        "primaryText": "Eid cookie boxes, ready to gift.",
+        "headline": "Eid gift boxes"
+      },
+      "impressions": "Impressions",
+      "ctr": "CTR",
+      "spend": "Spend",
+      "cpc": "CPC (no clicks yet)",
+      "notYet": "—"
     }
   },
   "approvalStatus": {
@@ -598,6 +617,187 @@
     "loadError": "We couldn't load your conversation.",
     "sendError": "Your message wasn't sent. Please try again."
   },
+  "approveDialog": {
+    "cancel": "Cancel"
+  },
+  "creativePreview": {
+    "label": "{placement, select, feed {Feed} story {Story} other {Ad}} ad: {headline}",
+    "placement": "{placement, select, feed {Feed post · 1:1} story {Story · 9:16} other {Ad}}",
+    "callToAction": "{action, select, send_message {Send message} order_now {Order now} learn_more {Learn more} other {Learn more}}"
+  },
+  "clientRun": {
+    "waitingTitle": "The Alias team is preparing this",
+    "noRunTitle": "Nothing here yet",
+    "goToChat": "Go to chat",
+    "campaignStatus": {
+      "live": "Live",
+      "paused": "Paused",
+      "ended": "Ended"
+    }
+  },
+  "clientBrief": {
+    "loadError": "We couldn't load your brief.",
+    "noRun": "Your brief appears here once you have told Alias about your business in the chat.",
+    "waiting": "We check every brief before you see it. We will tell you in your chat when it is ready.",
+    "versionLine": "Version {version}",
+    "earlierVersionLine": "Version {version}: {status}",
+    "earlierVersions": "Earlier versions",
+    "versionTitle": "Version {version}",
+    "yourComment": "Your comment",
+    "fields": {
+      "offer": "Offer",
+      "goal": "Goal",
+      "areas": "Areas",
+      "ageRange": "Age range",
+      "ageValue": "{min} to {max}",
+      "interests": "Interests",
+      "noInterests": "None",
+      "budget": "Budget",
+      "duration": "Duration",
+      "durationValue": "{days, plural, one {# day} other {# days}}",
+      "tone": "Tone",
+      "keyMessage": "Key message"
+    },
+    "approve": "Approve",
+    "approveTitle": "Approve your brief?",
+    "approveDescription": "Alias will use version {version} to plan your budget. You can't change the brief after approving it.",
+    "approveConfirm": "Approve brief",
+    "approved": "Brief approved. Alias is planning your budget.",
+    "approveError": "Your approval wasn't saved. Please try again.",
+    "nextStep": "See your next step",
+    "requestChanges": {
+      "open": "Request changes",
+      "title": "Request changes",
+      "description": "Tell Alias what to change. A new version comes back to you after the Alias team checks it.",
+      "label": "What would you like changed?",
+      "placeholder": "For example: add cookie boxes for Eid gifts",
+      "required": "Write what you'd like changed before sending.",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "sent": "Your request was sent. Alias is updating your brief.",
+      "error": "Your request wasn't sent. Please try again."
+    }
+  },
+  "clientPlan": {
+    "loadError": "We couldn't load your budget plan.",
+    "noRun": "Your budget plan appears here once your brief is ready and approved.",
+    "waiting": "We are working out where your budget goes. We will tell you in your chat when it is ready.",
+    "versionLine": "Version {version}",
+    "total": "Total budget",
+    "duration": "Duration",
+    "durationValue": "{days, plural, one {# day} other {# days}}",
+    "expected": "Expected results",
+    "expectedValue": "{low}–{high} message conversations",
+    "split": "Where your budget goes",
+    "placement": "Placement",
+    "amount": "Amount",
+    "placements": {
+      "facebook_feed": "Facebook Feed",
+      "instagram_feed": "Instagram Feed",
+      "stories": "Stories (Facebook and Instagram)"
+    },
+    "research": "What we found",
+    "findings": "Findings",
+    "competitors": "Competitors",
+    "assumptions": "Assumptions",
+    "approve": "Approve",
+    "approveTitle": "Approve your budget plan?",
+    "approveDescription": "Alias will make your creatives from this plan. You can't change the plan after approving it.",
+    "approveConfirm": "Approve plan",
+    "approved": "Plan approved. Alias is making your creatives.",
+    "approveError": "Your approval wasn't saved. Please try again.",
+    "nextStep": "See your next step"
+  },
+  "clientCreatives": {
+    "loadError": "We couldn't load your creatives.",
+    "noRun": "Your creatives appear here once your budget plan is approved.",
+    "waiting": "We are making your ads and checking them. We will tell you in your chat when they are ready.",
+    "countLine": "{count, plural, one {# creative} other {# creatives}} · Version {version}",
+    "gridLabel": "Your creatives",
+    "approve": "Approve all",
+    "approveTitle": "Approve all your creatives?",
+    "approveDescription": "{count, plural, one {This creative} other {All # creatives}} will be published on your Meta ad account once it is connected.",
+    "approveConfirm": "Approve all",
+    "approved": "Creatives approved. Connect Meta so Alias can publish them.",
+    "approveError": "Your approval wasn't saved. Please try again.",
+    "nextStep": "See your next step"
+  },
+  "clientSettings": {
+    "loadError": "We couldn't load your settings.",
+    "metaTitle": "Meta ad account",
+    "connected": "Connected",
+    "notConnected": "Not connected",
+    "connectedDescription": "Alias publishes your campaigns on this ad account.",
+    "notConnectedDescription": "Connect the Meta ad account of {organisation}. Alias runs your ads on your own account, and can publish only once it is connected.",
+    "adAccount": "Ad account",
+    "adAccountId": "Ad account ID",
+    "page": "Facebook Page",
+    "connectedAt": "Connected on",
+    "profileTitle": "Your profile",
+    "profileDescription": "Your profile can't be edited in this prototype.",
+    "name": "Name",
+    "email": "Email",
+    "connect": {
+      "open": "Connect Meta",
+      "consentTitle": "Connect Meta",
+      "consentDescription": "Alias will manage ads on your ad account.",
+      "consentManage": "Alias creates, runs and pauses campaigns you have approved.",
+      "consentOwn": "The ads run on your own ad account, and Meta bills you directly.",
+      "consentSimulated": "This is a demo: nothing is sent to Meta.",
+      "cancel": "Cancel",
+      "continue": "Continue",
+      "accountTitle": "Choose your ad account",
+      "accountDescription": "Pick the ad account Alias should use.",
+      "accountLabel": "Ad account",
+      "accountOption": "{name} · Page: {page}",
+      "back": "Back",
+      "confirm": "Connect",
+      "connected": "Meta connected.",
+      "error": "Meta wasn't connected. Please try again."
+    }
+  },
+  "clientCampaigns": {
+    "loadError": "We couldn't load your campaigns.",
+    "emptyTitle": "No campaigns yet",
+    "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
+    "published": "Published {date}",
+    "budget": "Budget"
+  },
+  "clientCampaign": {
+    "loadError": "We couldn't load this campaign.",
+    "published": "Published",
+    "period": "Results period",
+    "periodValue": "{from} to {to}",
+    "running": "Still running",
+    "budget": "Budget",
+    "results": "Results",
+    "spend": "Spend",
+    "impressions": "Impressions",
+    "clicks": "Clicks",
+    "ctr": "Click-through rate (CTR)",
+    "cpc": "Cost per click (CPC)",
+    "messages": "Messages",
+    "notYet": "—",
+    "noResultsTitle": "No results yet",
+    "noResults": "Results come in as your campaign runs.",
+    "insight": "What Alias learned",
+    "chat": "Chat with Alias about these results"
+  },
+  "clientHistory": {
+    "loadError": "We couldn't load your history.",
+    "newChat": "Start a new chat",
+    "factsTitle": "What Alias knows about your business",
+    "noFactsTitle": "Nothing learned yet",
+    "noFacts": "What Alias learns from your chats, briefs and campaigns appears here.",
+    "source": "{source, select, chat {From your chat} brief {From your brief} campaign {From your campaign} other {From Alias}}",
+    "learned": "Learned {date}",
+    "runsTitle": "Your campaigns so far",
+    "noRunsTitle": "No campaigns yet",
+    "noRuns": "Each brief, plan and campaign you run with Alias appears here.",
+    "runTitle": "Run {number}",
+    "stage": "{stage, select, intake {Chat} brief {Brief} plan {Budget plan} creatives {Creatives} publishing {Publishing} live {Live} results {Results in} other {In progress}}",
+    "noCampaign": "Not published yet"
+  },
   "adminLabels": {
     "runStage": {
       "none": "No run yet",
@@ -630,8 +830,7 @@
     },
     "newVisitor": "New visitor",
     "unassigned": "Nobody assigned",
-    "allClients": "All clients",
-    "approveCancel": "Cancel"
+    "allClients": "All clients"
   },
   "adminDashboard": {
     "title": "Dashboard",
