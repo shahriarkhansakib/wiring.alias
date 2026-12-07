@@ -66,6 +66,20 @@ export async function connectMeta(input: { organisationId: string }): Promise<vo
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
 
+/** An ad account Meta offers in the (simulated) consent step, with the Page its ads run from. */
+export type MetaAdAccount = { adAccountName: string; adAccountId: string; pageName: string };
+
+/**
+ * The ad accounts the client can pick in the simulated consent step: the organisation's one fake
+ * account. Client members only, like `connectMeta`.
+ */
+export async function listMetaAdAccounts(organisationId: string): Promise<MetaAdAccount[]> {
+  const state = readState();
+  requireClientMember(state, organisationId);
+  const account = fakeAdAccounts[organisationId];
+  return account ? [copy(account)] : [];
+}
+
 export async function getMetaConnection(organisationId: string): Promise<MetaConnection> {
   const state = readState();
   requireOrganisationAccess(state, organisationId);

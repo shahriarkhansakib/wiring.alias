@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { connectMeta, getMetaConnection } from './meta';
+import { connectMeta, getMetaConnection, listMetaAdAccounts } from './meta';
 import { FARZANA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
@@ -57,6 +57,53 @@ describe('Meta connection', () => {
         code: 'forbidden',
       });
       await expect(getMetaConnection(KANCHAN)).rejects.toMatchObject({ code: 'forbidden' });
+    });
+  });
+});
+
+describe('listMetaAdAccounts (the simulated consent step)', () => {
+  describe('happy paths', () => {
+    it('offers the client the one fake ad account and its Page', async () => {
+      await startAt('creatives_approved', FARZANA);
+      expect(await listMetaAdAccounts(KANCHAN)).toEqual([
+        {
+          adAccountName: 'Kanchan Bake House Ads',
+          adAccountId: 'act_1000000001',
+          pageName: 'Kanchan Bake House',
+        },
+      ]);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('each workspace offers its own account', async () => {
+      await startAt('start', FARZANA);
+      const [account] = await listMetaAdAccounts('org-kanchan-catering');
+      expect(account?.adAccountName).toBe('Kanchan Catering Ads');
+    });
+
+    it('returns a copy: changing it changes nothing', async () => {
+      await startAt('start', FARZANA);
+      const [account] = await listMetaAdAccounts(KANCHAN);
+      if (account) account.adAccountName = 'Changed';
+      expect((await listMetaAdAccounts(KANCHAN))[0]?.adAccountName).toBe('Kanchan Bake House Ads');
+    });
+  });
+
+  describe('error cases', () => {
+    it('staff can’t list a client’s accounts (forbidden)', async () => {
+      await startAt('creatives_approved', TANVIR);
+      await expect(listMetaAdAccounts(KANCHAN)).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('another client can’t list them (forbidden)', async () => {
+      await startAt('creatives_approved', RASHED);
+      await expect(listMetaAdAccounts(KANCHAN)).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('an unknown organisation is not_found', async () => {
+      await startAt('start', FARZANA);
+      await expect(listMetaAdAccounts('org-nobody')).rejects.toMatchObject({ code: 'not_found' });
     });
   });
 });
