@@ -9,14 +9,12 @@ import {
   Send,
   UsersRound,
 } from 'lucide-react';
-import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
-import { type NavItem, NavLink } from './nav-link';
-import { NavSheet } from './nav-sheet';
-import { PersonaMenu } from './persona-menu';
+import { AppShell } from './app-shell';
+import type { NavItem } from './nav-link';
 
 type AdminNavEntry = Omit<NavItem, 'label'> & {
   key: 'dashboard' | 'inbox' | 'clients' | 'planner' | 'studio' | 'publishing' | 'staff';
@@ -36,8 +34,9 @@ const ADMIN_NAV: AdminNavEntry[] = [
 ];
 
 /**
- * The admin panel's frame (desktop-first): a sidebar from `lg` up, in a `Sheet` below it, and a
- * header with the persona menu.
+ * The admin panel's frame: `AppShell` at `admin` width (`max-w-6xl`), without the workspace
+ * switcher, showing inline tabs from `md` up (scrollable sideways on tablets) and filtering out
+ * `adminsOnly` items for operators.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
   const t = useTranslations('adminShell');
@@ -47,43 +46,18 @@ export function AdminShell({ children }: { children: ReactNode }) {
     ({ key, adminsOnly: _adminsOnly, ...item }) => ({ ...item, label: t(`nav.${key}`) }),
   );
 
-  const wordmark = (
-    <Link href="/admin" className="rounded-sm font-semibold tracking-tight">
-      {t('wordmark')}
-    </Link>
-  );
-
   return (
-    <div className="flex">
-      <aside className="hidden w-60 shrink-0 flex-col gap-4 border-r border-border px-3 py-4 lg:flex">
-        <div className="flex h-6 items-center px-3">{wordmark}</div>
-        <nav aria-label={t('navLabel')}>
-          <ul className="flex flex-col gap-1">
-            {items.map((item) => (
-              <li key={item.href}>
-                <NavLink item={item} layout="list" />
-              </li>
-            ))}
-          </ul>
-        </nav>
-      </aside>
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex h-14 items-center gap-2 border-b border-border px-4 lg:px-8">
-          <NavSheet
-            items={items}
-            title={t('menuTitle')}
-            description={t('menuDescription')}
-            openLabel={t('openMenu')}
-            navLabel={t('navLabel')}
-            className="-ml-2 lg:hidden"
-          />
-          <div className="lg:hidden">{wordmark}</div>
-          <div className="ml-auto">
-            <PersonaMenu />
-          </div>
-        </header>
-        <main className="w-full max-w-6xl px-4 py-8 lg:px-8">{children}</main>
-      </div>
-    </div>
+    <AppShell
+      width="admin"
+      homeHref="/admin"
+      wordmark={t('wordmark')}
+      navLabel={t('navLabel')}
+      menuTitle={t('menuTitle')}
+      menuDescription={t('menuDescription')}
+      openMenu={t('openMenu')}
+      items={items}
+    >
+      {children}
+    </AppShell>
   );
 }

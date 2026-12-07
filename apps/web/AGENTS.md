@@ -16,8 +16,8 @@ skeleton. The route groups in `src/app`:
 | Group | Routes | Frame |
 | --- | --- | --- |
 | `(marketing)` | `/`, `/chat`, `/sign-in` | The slim `SiteHeader` (wordmark, Sign in) |
-| `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` |
-| `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` |
+| `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` (wraps `AppShell`, D15) |
+| `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` (wraps `AppShell`, D15) |
 
 Outside the groups: `/design` (the internal style guide, `noindex`, with the slim header),
 `not-found.tsx` ("Page not found", **Go home** by persona) and `error.tsx` (`ErrorState`, retry).
