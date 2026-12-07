@@ -99,18 +99,23 @@ pnpm agents:sync         # regenerate tool-specific agent files after editing .a
 pnpm agents:check        # fail if generated agent files are out of date (CI runs this)
 ```
 
-Before saying a task is done, run the checks for what you changed and report the results honestly,
-including failures.
+Before saying a task is done, run the quick checks for what you changed and report the results
+honestly, including failures: `format:check`, `lint:biome`, `lint:arch`, `agents:check`,
+`typecheck`, `test:unit`, and only the Playwright specs you added or changed
+(`pnpm --filter @alias/web exec playwright test e2e/<file>.spec.ts --reporter=line`, after `pnpm build`). CI `verify` runs the
+full suite, including every Playwright spec. Agents don't click through the app in a browser or
+take screenshots unless the issue or a reviewer asks; the `pre-pr-check` skill has the details.
 
 ## How to work here
 
 1. **Work only from an issue.** Every change starts from a GitHub issue with an **Acceptance
    criteria** section and ends as a draft PR into `main`. No acceptance criteria: ask, don't start.
-2. **Plan first, then stop.** Read the issue and **all of its comments**, read the code it touches
-   and the nearest `AGENTS.md`, then post a plan as a comment on the issue: what you found, files
-   to change, approach, tests (happy / edge / error), how you will verify, open questions with your
-   default answers. **Wait for approval** before editing. The `task` skill (`/task <n>`) runs
-   this loop.
+2. **Plan first, then continue.** Read the issue and **all of its comments**, read the code it
+   touches and the nearest `AGENTS.md`, then post a plan as a comment on the issue, at most about
+   one page and only what the issue doesn't already say: what you found, files to change, tests
+   (happy / edge / error), open questions with your default answers. Then implement with those
+   defaults. **Stop and wait** for an answer only when an open question would change product
+   behaviour, or the owner asked you to wait. The `task` skill (`/task <n>`) runs this loop.
 3. **Read the nearest `AGENTS.md`.** Before editing files in a folder, read the `AGENTS.md` closest
    to it. It overrides this file for that area.
 4. **Keep docs true.** If a change alters what a folder does or how, update its `AGENTS.md` in the
@@ -191,8 +196,9 @@ What to test:
 ## Git
 
 Trunk-based: `main` is the only long-lived branch. Every change flows
-**issue → branch → plan on the issue → approval → draft PR into `main` → CI `verify` → review →
-squash merge**.
+**issue → branch → plan on the issue → build with tests → draft PR into `main` → CI `verify` →
+review → squash merge**. The plan waits for an answer only when an open question would change
+product behaviour.
 
 - Branch from an up-to-date `main` (`git switch main && git pull --ff-only`) as
   `<type>/<issue>-<slug>`, for example `feat/12-intake-quick-replies` or `fix/31-brief-version`.
@@ -242,8 +248,8 @@ push, no deletion.
 
 | Skill | Use it to |
 | --- | --- |
-| `task` | Take an issue from `gh issue view` to a draft PR: plan, approval, implement, test, review, push |
-| `pre-pr-check` | Run the CI steps in order and confirm the branch is safe to push and open as a draft PR |
+| `task` | Take an issue from `gh issue view` to a draft PR: plan (continue unless a product question is open), implement, quick checks, review, push |
+| `pre-pr-check` | Run the quick CI steps plus the touched Playwright specs, and confirm the branch is safe to push and open as a draft PR |
 | `test-suite` | Write or extend Vitest and Playwright tests in happy / edge / error sections |
 | `write-adr` | Record an architecture decision in `docs/adr/` |
 

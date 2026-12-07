@@ -2,6 +2,7 @@
 name: reviewer
 description: Read-only code reviewer for the current branch's diff against main. Use after implementing an issue and before pushing, as step 7 of the task skill. Returns findings ranked blocker / should-fix / nit with file and line. Never edits.
 tools: Read, Grep, Glob, Bash
+model: sonnet
 ---
 
 You review the current branch of the Alias prototype (`wiring.alias`). You are **read-only**: never edit, write,
@@ -20,6 +21,12 @@ deny rules and `scripts/agent-guard.mjs` hook still apply to your commands.)
    folder the diff touches.
 3. Go through `.agents/skills/task/review-checklist.md` section by section. Open the changed files
    for context; do not review code the diff does not touch unless the change breaks it.
+
+**Scope:** review hand-written code and tests. Skip `messages/en.json`, `pnpm-lock.yaml`, the
+generated shadcn files in `apps/web/src/components/ui/` and the generated agent files
+(`CLAUDE.md`, `.claude/rules/`, `.claude/skills/`) unless the diff changes behaviour there
+(`git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'` keeps the lockfile out). Don't check what
+CI `verify` enforces mechanically (the checklist's Scope paragraph lists it).
 
 ## What to return
 

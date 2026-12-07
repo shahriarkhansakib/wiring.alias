@@ -7,7 +7,9 @@ const webOrigin = `http://localhost:${webPort}`;
 export default defineConfig({
   testDir: './e2e',
   fullyParallel: false,
-  workers: 1,
+  // Two workers on CI to shorten the step; one locally so a run stays easy to follow. Each spec
+  // seeds its own demo state per tab (`e2e/support.ts`), so workers share nothing.
+  workers: process.env.CI ? 2 : 1,
   retries: 0,
   timeout: 60_000,
   expect: {
