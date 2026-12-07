@@ -1,0 +1,161 @@
+import { expect, type Page, test } from '@playwright/test';
+import {
+  adminNav,
+  expectNoAxeViolations,
+  ORGANISATIONS,
+  pageHeading,
+  prepareDemo,
+  seedCheckpoint,
+} from './support';
+
+// The admin dashboard, clients and staff screens (skeleton C), and the access rule across them
+// (D2): Tanvir never sees Shapla Weaves, Nusrat does.
+
+const card = (page: Page, title: string) =>
+  page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
+const clientsTable = (page: Page) => page.getByRole('region', { name: 'Clients' });
+
+test.describe('happy paths', () => {
+  test('dashboard: the five counts for Tanvir at brief_in_staff_review, and Open inbox', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
+    await page.goto('/admin');
+    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
+    await expect(card(page, 'Creatives to generate or review')).toContainText('Nothing waiting');
+    await expect(card(page, 'Campaigns ready to publish')).toContainText('Nothing waiting');
+    await card(page, 'Plans to generate or review').getByRole('link').click();
+    await expect(pageHeading(page, 'Budget planner')).toBeVisible();
+
+    await page.goto('/admin');
+    await page.getByRole('main').getByRole('link', { name: 'Open inbox' }).click();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
+  });
+
+  test('clients: the table for Tanvir, then a client’s tabs and Open conversation', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    await page.goto('/admin/clients');
+    const rows = clientsTable(page).getByRole('row');
+    await expect(rows).toHaveCount(3);
+    const bakeHouse = rows.filter({ hasText: 'Kanchan Bake House' });
+    await expect(bakeHouse).toContainText('Dhanmondi, Dhaka');
+    await expect(bakeHouse).toContainText('Results in');
+    await expect(bakeHouse).toContainText('Meta connected');
+    await expect(bakeHouse).toContainText('Tanvir Hasan');
+    await expect(rows.filter({ hasText: 'Kanchan Catering' })).toContainText('No run yet');
+
+    await bakeHouse.getByRole('link', { name: 'Kanchan Bake House' }).click();
+    await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
+    await expect(page.getByText('Run 1: Results in')).toBeVisible();
+    await page.getByRole('tab', { name: 'Knowledge base' }).click();
+    await expect(page.getByRole('tabpanel').getByRole('listitem').first()).toBeVisible();
+    await page.getByRole('tab', { name: 'Meta connection' }).click();
+    await expect(page.getByText('Kanchan Bake House Ads')).toBeVisible();
+
+    await page.getByRole('link', { name: 'Open conversation' }).click();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' })).toBeVisible();
+  });
+
+  test('staff (admins only): roles and assigned clients, and Open inbox', async ({ page }) => {
+    await prepareDemo(page, 'nusrat');
+    await page.goto('/admin/staff');
+    const table = page.getByRole('region', { name: 'Alias staff' });
+    await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
+      'Kanchan Bake House, Kanchan Catering',
+    );
+    await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
+      'Operator',
+    );
+    await expect(table.getByRole('row').filter({ hasText: 'Nusrat Jahan' })).toContainText(
+      'All clients',
+    );
+    await page.getByRole('main').getByRole('link', { name: 'Open inbox' }).click();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
+  });
+});
+
+test.describe('edge cases', () => {
+  test('dashboard at start: only Kanchan Catering’s chat waits; briefs link to the clients', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto('/admin');
+    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
+    await card(page, 'Briefs to review').getByRole('link', { name: 'Go to clients' }).click();
+    await expect(pageHeading(page, 'Clients')).toBeVisible();
+  });
+
+  test('a client with nothing learned yet: the knowledge empty state', async ({ page }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto(`/admin/clients/${ORGANISATIONS.kanchanCatering}`);
+    await page.getByRole('tab', { name: 'Knowledge base' }).click();
+    await expect(page.getByText('Nothing learned yet')).toBeVisible();
+    await page.getByRole('tab', { name: 'Meta connection' }).click();
+    await expect(page.getByText("The client hasn't connected")).toBeVisible();
+  });
+
+  const AXE_ROUTES = [
+    { path: '/admin', title: 'Dashboard', persona: 'tanvir' },
+    { path: '/admin/clients', title: 'Clients', persona: 'tanvir' },
+    {
+      path: `/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`,
+      title: 'Kanchan Bake House',
+      persona: 'tanvir',
+    },
+    { path: '/admin/staff', title: 'Staff', persona: 'nusrat' },
+  ] as const;
+  for (const theme of ['light', 'dark'] as const) {
+    test(`axe finds no WCAG 2.2 AA violations on the dashboard, clients and staff in the ${theme} theme`, async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: theme });
+      await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+      for (const route of AXE_ROUTES) {
+        await page.goto(route.path);
+        await expect(pageHeading(page, route.title)).toBeVisible();
+        await expect(page.getByRole('status')).toHaveCount(0);
+        await expectNoAxeViolations(page);
+      }
+    });
+  }
+});
+
+test.describe('error cases', () => {
+  // The dashboard counts' scoping to Shapla Weaves is checked in work-queue.test.ts (staffWorkOf),
+  // where a waiting chat can be added for it.
+  test('as Tanvir, Shapla Weaves is not in the client list, and its URL says "no access"', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    await page.goto('/admin/clients');
+    await expect(clientsTable(page).getByRole('row')).toHaveCount(3);
+    await expect(page.getByText('Shapla Weaves')).toHaveCount(0);
+    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
+    await expect(page.getByText("You don't have access to this client")).toBeVisible();
+  });
+
+  test('as Nusrat, Shapla Weaves is listed and opens', async ({ page }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+    await page.goto('/admin/clients');
+    const shapla = clientsTable(page).getByRole('row').filter({ hasText: 'Shapla Weaves' });
+    await expect(shapla).toContainText('Nobody assigned');
+    await shapla.getByRole('link').click();
+    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+  });
+
+  test('an operator on /admin/staff sees "This page is for admins", not the table', async ({
+    page,
+  }) => {
+    await prepareDemo(page, 'tanvir');
+    await page.goto('/admin/staff');
+    await expect(page.getByText('This page is for admins')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Alias staff' })).toHaveCount(0);
+    await expect(adminNav(page)).toBeVisible();
+  });
+});

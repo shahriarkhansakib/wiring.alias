@@ -25,8 +25,9 @@ access and approval rules enforced here, not only in the UI.
 | `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation` and the chat reads, including `getIntakeStatus()` (`asking` / `brief_ready`: when `/chat` shows the email step, the same rule `completeIntake` checks) and `getConversationStaff(id)` (`{ id, name }` of the staff in one conversation the persona may see, for the names on their bubbles; a client can't call `listStaff`). |
 | `progress.ts` | `getRunProgress(orgId)`: Home's Stepper step (D13) and its **one** next action, from the pure `progressOf(state, orgId)`, which `progress.test.ts` checks at every checkpoint. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`. |
-| `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`. |
-| `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads. |
+| `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`, `getAnsweredChangeRequest(briefId)` (the client's `changes_requested` record on the previous version, for staff brief review). |
+| `plans.ts`, `creatives.ts` | `generatePlan` / `generateCreatives`, `approvePlan` / `approveCreatives`, reads; `listPlannerQueue()` (staff: current runs at the `plan` stage with their brief and plan; a run leaves when the client approves the plan). |
+| `work-queue.ts` | `getStaffWork()`: the admin dashboard's five counts over the clients the staff member may see, from the pure `staffWorkOf(state, persona)` (chats waiting for staff; briefs in `staff_review`; plans to generate or review; creatives to generate or review; creatives approved with Meta connected and no campaign). |
 | `meta.ts` | `connectMeta`, `getMetaConnection`. |
 | `campaigns.ts` | `publishCampaign`, `recordResults`, campaign, metrics and insight reads (`getInsightSummary` for clients, D14). |
 | `organisations.ts`, `knowledge.ts` | `listClientsFor`, `getOrganisation`, `listStaff`; `listKnowledgeFacts`. |

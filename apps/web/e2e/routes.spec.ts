@@ -33,7 +33,8 @@ const ROUTES: RouteCase[] = [
   { path: '/admin/clients', title: 'Clients', persona: 'tanvir', shell: 'admin' },
   {
     path: `/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`,
-    title: 'Client',
+    // The client detail's heading is the client's name (skeleton C).
+    title: 'Kanchan Bake House',
     persona: 'tanvir',
     shell: 'admin',
   },
@@ -99,7 +100,7 @@ test.describe('edge cases', () => {
     await prepareDemo(page, 'tanvir');
     await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
     await expect(page.getByText("You don't have access to this client")).toBeVisible();
-    await expect(pageHeading(page, 'Client')).toHaveCount(0);
+    await expect(pageHeading(page, 'Shapla Weaves')).toHaveCount(0);
   });
 
   test('an operator gets "no access" on Shapla Weaves’ brief and campaign too', async ({
@@ -125,7 +126,7 @@ test.describe('edge cases', () => {
   test('the admin sees Shapla Weaves and the Staff item', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
-    await expect(pageHeading(page, 'Client')).toBeVisible();
+    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
   });
 });

@@ -597,5 +597,240 @@
     "emptyDescription": "When Alias starts a conversation with your business, you can read and reply to it here.",
     "loadError": "We couldn't load your conversation.",
     "sendError": "Your message wasn't sent. Please try again."
+  },
+  "adminLabels": {
+    "runStage": {
+      "none": "No run yet",
+      "intake": "Chat",
+      "brief": "Brief",
+      "plan": "Budget plan",
+      "creatives": "Creatives",
+      "publishing": "Publishing",
+      "live": "Live",
+      "results": "Results in"
+    },
+    "conversationState": {
+      "ai_handling": "AI answering",
+      "staff_handling": "Staff answering",
+      "waiting_for_staff": "Waiting for staff"
+    },
+    "metaStatus": {
+      "connected": "Meta connected",
+      "not_connected": "Meta not connected"
+    },
+    "placement": {
+      "facebook_feed": "Facebook Feed",
+      "instagram_feed": "Instagram Feed",
+      "stories": "Stories"
+    },
+    "role": {
+      "client": "Client",
+      "operator": "Operator",
+      "admin": "Admin"
+    },
+    "newVisitor": "New visitor",
+    "unassigned": "Nobody assigned",
+    "allClients": "All clients",
+    "approveCancel": "Cancel"
+  },
+  "adminDashboard": {
+    "title": "Dashboard",
+    "intro": "What is waiting for you across your clients.",
+    "openInbox": "Open inbox",
+    "cardsLabel": "Work waiting",
+    "cards": {
+      "chatsWaiting": {
+        "title": "Chats waiting for staff",
+        "link": "Go to the inbox"
+      },
+      "briefsToReview": {
+        "title": "Briefs to review",
+        "link": "Review the next brief",
+        "linkNone": "Go to clients"
+      },
+      "plansToWork": {
+        "title": "Plans to generate or review",
+        "link": "Go to the planner"
+      },
+      "creativesToWork": {
+        "title": "Creatives to generate or review",
+        "link": "Go to the studio"
+      },
+      "readyToPublish": {
+        "title": "Campaigns ready to publish",
+        "link": "Go to publishing"
+      }
+    },
+    "count": "{count, plural, =0 {Nothing waiting} one {# waiting} other {# waiting}}",
+    "loadError": "We couldn't load your work."
+  },
+  "adminInbox": {
+    "title": "Inbox",
+    "listLabel": "Conversations",
+    "emptyTitle": "No conversations yet",
+    "emptyDescription": "Conversations with your clients and new visitors will appear here.",
+    "logLabel": "Conversation with {name}",
+    "alias": "Alias",
+    "you": "You",
+    "staffFallback": "Alias team",
+    "switch": {
+      "you": "You are answering",
+      "other": "{name} is answering",
+      "ai": "AI is answering",
+      "waiting": "Waiting for you to answer"
+    },
+    "switchHelp": "Turn on to take over from the AI. Turn off to hand the conversation back.",
+    "takeOverDone": "You took over the conversation.",
+    "handBackDone": "The AI is answering again.",
+    "switchError": "That didn't work. Please try again.",
+    "composerLabel": "Reply to {name}",
+    "composerPlaceholder": "Write a reply…",
+    "composerDisabled": "Take over the conversation to reply.",
+    "composerDisabledOther": "{name} is answering this conversation.",
+    "sendError": "Your reply wasn't sent. Please try again.",
+    "sidePanel": "About this conversation",
+    "clientTitle": "Client",
+    "visitorDescription": "Not signed up yet. The brief is written when they give their email.",
+    "openClient": "Open client",
+    "briefTitle": "Current brief",
+    "noBrief": "No brief yet.",
+    "openBrief": "Open brief v{version}",
+    "loadError": "We couldn't load the inbox."
+  },
+  "adminBrief": {
+    "title": "Brief review",
+    "versionLine": "Version {version} of {count}",
+    "olderVersion": "This is an older version. The current one is version {version}.",
+    "openCurrent": "Open the current version",
+    "fields": {
+      "offer": "Offer",
+      "goal": "Goal",
+      "areas": "Areas",
+      "ageRange": "Age range",
+      "ageValue": "{min} to {max}",
+      "interests": "Interests",
+      "noInterests": "None",
+      "budget": "Budget",
+      "duration": "Duration",
+      "durationValue": "{days, plural, one {# day} other {# days}}",
+      "keyMessage": "Key message",
+      "tone": "Tone"
+    },
+    "changeRequestTitle": "The client asked for changes to version {version}",
+    "changeRequestBy": "{client} wrote:",
+    "openConversation": "Open the conversation",
+    "approve": "Approve → send to client",
+    "approveTitle": "Send this brief to the client?",
+    "approveDescription": "{client} will see version {version} and can approve it or request changes.",
+    "approveConfirm": "Approve and send",
+    "approved": "Brief sent to the client.",
+    "approveError": "The brief wasn't sent. Please try again.",
+    "waitingClient": "Waiting for the client's decision.",
+    "approvedByClient": "The client approved this brief.",
+    "closed": "The client requested changes; a newer version answers them.",
+    "loadError": "We couldn't load this brief."
+  },
+  "adminPlanner": {
+    "title": "Budget planner",
+    "intro": "Approved briefs waiting for a budget plan.",
+    "queueLabel": "Briefs waiting for a plan",
+    "emptyTitle": "No briefs waiting for a plan",
+    "emptyDescription": "A brief appears here once the client approves it.",
+    "item": {
+      "needsPlan": "Needs a plan",
+      "toReview": "Plan to review",
+      "withClient": "With the client"
+    },
+    "briefSummary": "Brief v{version} · {days, plural, one {# day} other {# days}} · {budget}",
+    "openBrief": "Open the brief",
+    "generate": "Generate plan",
+    "generating": "Generating the plan…",
+    "generateDescription": "The AG-4 planner researches the market and splits the budget across placements.",
+    "generated": "Plan v{version} is ready for your review.",
+    "generateError": "The plan wasn't generated. Please try again.",
+    "planTitle": "Budget plan v{version}",
+    "splitLabel": "Budget split by placement",
+    "placement": "Placement",
+    "amount": "Amount",
+    "research": "Research summary",
+    "findings": "Findings",
+    "competitors": "Competitors",
+    "assumptions": "Assumptions",
+    "approve": "Approve → send to client",
+    "approveTitle": "Send this plan to the client?",
+    "approveDescription": "{client} will see plan v{version} and can approve it.",
+    "approveConfirm": "Approve and send",
+    "approved": "Plan sent to the client.",
+    "approveError": "The plan wasn't sent. Please try again.",
+    "waitingClient": "Waiting for the client to approve the plan.",
+    "loadError": "We couldn't load the planner.",
+    "totalLine": "Total: {amount} · {days, plural, one {# day} other {# days}}",
+    "expectedLine": "Expected results: {low} to {high} message conversations",
+    "itemLine": "Run {number} · {state}"
+  },
+  "adminClients": {
+    "title": "Clients",
+    "tableLabel": "Clients",
+    "emptyTitle": "No clients yet",
+    "emptyDescription": "Clients assigned to you will appear here.",
+    "columns": {
+      "name": "Name",
+      "city": "City",
+      "stage": "Current run",
+      "meta": "Meta",
+      "staff": "Assigned staff"
+    },
+    "loadError": "We couldn't load the clients."
+  },
+  "adminClient": {
+    "openConversation": "Open conversation",
+    "tabsLabel": "Client details",
+    "tabs": {
+      "overview": "Overview",
+      "knowledge": "Knowledge base",
+      "meta": "Meta connection"
+    },
+    "currentRun": "Current run",
+    "runValue": "Run {number}: {stage}",
+    "noRun": "No run yet. It starts when the intake chat is finished.",
+    "brief": "Brief",
+    "noBrief": "No brief yet.",
+    "openBrief": "Open brief v{version}",
+    "campaigns": "Campaigns",
+    "noCampaigns": "No campaigns yet.",
+    "campaignStatus": {
+      "live": "Live",
+      "paused": "Paused",
+      "ended": "Ended"
+    },
+    "knowledgeEmptyTitle": "Nothing learned yet",
+    "knowledgeEmptyDescription": "Facts Alias learns in chats, briefs and campaigns appear here.",
+    "source": {
+      "chat": "From the chat",
+      "brief": "From the brief",
+      "campaign": "From a campaign"
+    },
+    "metaNotConnected": "The client hasn't connected their Meta ad account yet. They do it from their settings.",
+    "adAccount": "Ad account",
+    "page": "Facebook Page",
+    "connectedAt": "Connected",
+    "loadError": "We couldn't load this client.",
+    "subtitle": "{city} · {industry}",
+    "assignedLine": "Assigned staff: {names}",
+    "adAccountValue": "{name} ({id})"
+  },
+  "adminStaff": {
+    "title": "Staff",
+    "openInbox": "Open inbox",
+    "tableLabel": "Alias staff",
+    "columns": {
+      "name": "Name",
+      "role": "Role",
+      "clients": "Assigned clients"
+    },
+    "noClients": "None",
+    "emptyTitle": "No staff yet",
+    "emptyDescription": "Alias staff appear here.",
+    "loadError": "We couldn't load the staff."
   }
 }

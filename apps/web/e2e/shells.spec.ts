@@ -143,7 +143,7 @@ test.describe('edge cases', () => {
     await page.goto('/admin');
     await expect(pageHeading(page, 'Dashboard')).toBeVisible();
     await page.goto('/admin/clients/org-shapla-weaves');
-    await expect(pageHeading(page, 'Client')).toBeVisible();
+    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
     expect(problems).toEqual([]);
   });
 

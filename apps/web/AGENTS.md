@@ -6,8 +6,9 @@ The Next.js 16 app (App Router, `src/` folder, React 19, TypeScript strict). Rea
 ## What it does
 
 Every route of the screen map exists (skeleton A2). Skeleton B1 built `/` (the landing page),
-`/chat` (the intake), `/app` (Home) and `/app/chat`; screens not built yet show their title and
-"This screen is built in skeleton B2 / C / D". The route groups in `src/app`:
+`/chat` (the intake), `/app` (Home) and `/app/chat`; skeleton C built `/admin`, `/admin/inbox`,
+`/admin/briefs/[id]`, `/admin/planner`, `/admin/clients` and `[id]` and `/admin/staff`. Screens
+not built yet show their title and "This screen is built in skeleton B2 / D". The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
@@ -42,10 +43,39 @@ browser.
   one next-action card; the rules are in `src/lib/data/progress.ts`.
 - **`/app/chat`** (`_components/client-chat.tsx`): the selected workspace's conversation, the
   composer, and an empty state when the organisation has none.
-- `src/app/_components/conversation-log.tsx` is the message list both chats share (`role="log"`,
-  `ChatBubble viewer="client"`, the typing indicator). A screen part, not a catalogue component.
+- `src/app/_components/conversation-log.tsx` is the message list the chats share (`role="log"`,
+  `ChatBubble` with a `viewer` prop, `client` by default, the typing indicator). A screen part,
+  not a catalogue component.
 
-Planned (skeletons B2–D): the other screens, each replacing its placeholder.
+### The C screens (admin panel)
+
+Each page is a server component with the `<h1>` that renders one client component reading
+through `useDemoQuery`. Shared admin parts live in `src/app/(admin)/admin/_components/`
+(`ApproveDialog`: the primary approve button and its confirm `Dialog` and toasts;
+`assignedStaffNames`). Strings: one namespace per screen (`adminDashboard`, `adminInbox`,
+`adminBrief`, `adminPlanner`, `adminClients`, `adminClient`, `adminStaff`) plus `adminLabels`
+(run stage, conversation state, Meta status, placement, role).
+
+- **`/admin`** (`staff-dashboard.tsx`): **Open inbox** and five link cards from
+  `getStaffWork()` (the rules are in `src/lib/data/work-queue.ts`). Briefs have no list (D4): the
+  card opens the waiting brief whose run started first, or the clients list when none is.
+- **`/admin/inbox`** (`operator-inbox.tsx`): the selected conversation is in the URL
+  (`?conversation=<id>`, read by the page from `searchParams`), so a client's **Open
+  conversation** links to it; an unknown or forbidden id falls back to the first conversation
+  (waiting for staff first). The takeover `Switch` calls `takeOverConversation` /
+  `handBackConversation`; the composer is enabled only when this staff member is answering.
+- **`/admin/briefs/[id]`** (`staff-brief-review.tsx`, inside `RecordAccess`): fields, version,
+  status, the change request this version answers (`getAnsweredChangeRequest`), **Approve → send
+  to client** only on the latest version in `staff_review`; older versions link to the current one.
+- **`/admin/planner`** (`budget-planner.tsx`): `listPlannerQueue()`, the selected run in
+  `?run=<id>`; one primary per state: **Generate plan** (`loading`, "Generating the plan…"),
+  **Approve → send to client**, then "Waiting for the client".
+- **`/admin/clients`** and **`[id]`**: the `Table` (a named region), and the detail's `Tabs`
+  (Overview, Knowledge base, Meta connection) with **Open conversation**. The detail's `<h1>` is
+  the client's name.
+- **`/admin/staff`** (admins only, Q2): the staff `Table` and **Open inbox**.
+
+Planned (skeletons B2 and D): the other screens, each replacing its placeholder.
 
 ### Access in the browser
 
@@ -129,9 +159,15 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 { persona })` builds a checkpoint in Node with the data layer's own replay and writes it to
 `localStorage` before the page loads (once per tab, so a reload keeps the test's changes);
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
-transitions (a takeover before skeleton C has an inbox). Start new specs this way, not through
+transitions (a client decision before skeleton B2 builds `/app/brief`). Start new specs this way, not through
 the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
-journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C and D extend it.
+journey test**: B1 takes it from `start` to brief v1 in `staff_review`; C continues in a staff tab
+through brief review (v1, the client's change request, v2) and the planner to the plan in
+`client_review` (the client's brief decisions go through the data layer in Node until B2 builds
+`/app/brief`); D extends it. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
+rule), `admin-inbox.spec.ts` (takeover, reply and hand back seen from the visitor's and the
+client's tabs), `admin-brief.spec.ts` and `admin-planner.spec.ts` cover the C screens, with axe in
+both themes.
 `landing.spec.ts`, `intake-chat.spec.ts`, `client-home.spec.ts` and `client-chat.spec.ts` cover
 the B1 screens (each with 375px and axe in both themes). `routes.spec.ts` walks every route once as the
 persona who should see it, then the guards (signed out on every route, the wrong role once per

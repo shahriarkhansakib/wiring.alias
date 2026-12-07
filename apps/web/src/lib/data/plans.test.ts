@@ -1,5 +1,5 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { approvePlan, generatePlan, getPlan, getPlanVersions } from './plans';
+import { approvePlan, generatePlan, getPlan, getPlanVersions, listPlannerQueue } from './plans';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
 import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
@@ -77,6 +77,51 @@ describe('budget plans', () => {
       await expect(approvePlan({ runId: await runId(), side: 'staff' })).rejects.toMatchObject({
         code: 'not_found',
       });
+    });
+  });
+});
+
+describe('listPlannerQueue (the AG-4 planner)', () => {
+  describe('happy paths', () => {
+    it('an approved brief waits for a plan, then shows the plan staff generated', async () => {
+      await startAt('brief_approved', TANVIR);
+      const [waiting] = await listPlannerQueue();
+      expect(waiting).toMatchObject({
+        organisation: { id: KANCHAN },
+        brief: { status: 'approved' },
+        plan: null,
+      });
+      await generatePlan({ runId: await runId() });
+      const [generated] = await listPlannerQueue();
+      expect(generated?.plan).toMatchObject({ version: 1, status: 'staff_review' });
+    });
+  });
+
+  describe('edge cases', () => {
+    it('is empty before any brief is approved, and again once the client approves the plan', async () => {
+      await startAt('brief_in_client_review', TANVIR);
+      expect(await listPlannerQueue()).toEqual([]);
+      await startAt('plan_approved', TANVIR);
+      expect(await listPlannerQueue()).toEqual([]);
+    });
+
+    it('keeps a plan in client_review in the queue (waiting for the client)', async () => {
+      await startAt('plan_in_client_review', NUSRAT);
+      const queue = await listPlannerQueue();
+      expect(queue).toHaveLength(1);
+      expect(queue[0]?.plan?.status).toBe('client_review');
+    });
+  });
+
+  describe('error cases', () => {
+    it('a client is forbidden', async () => {
+      await startAt('brief_approved', FARZANA);
+      await expect(listPlannerQueue()).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('nobody signed in is not_signed_in', async () => {
+      await startAt('brief_approved', null);
+      await expect(listPlannerQueue()).rejects.toMatchObject({ code: 'not_signed_in' });
     });
   });
 });

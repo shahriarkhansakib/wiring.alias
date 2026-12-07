@@ -1,11 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import {
   approveBrief,
+  getAnsweredChangeRequest,
   getBrief,
   getBriefById,
   getBriefVersions,
   requestBriefChanges,
 } from './briefs';
+import { buildCheckpoint } from './checkpoints';
 import { listKnowledgeFacts } from './knowledge';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
@@ -161,6 +163,54 @@ describe('briefs', () => {
       await startAt('brief_in_client_review');
       await expect(approveBrief({ runId: 'run-2', side: 'client' })).rejects.toMatchObject({
         code: 'not_signed_in',
+      });
+    });
+  });
+});
+
+describe('getAnsweredChangeRequest (the comment a version answers, D6)', () => {
+  async function versionIds(): Promise<string[]> {
+    return (await getBriefVersions(await runId())).map((brief) => brief.id);
+  }
+
+  describe('happy paths', () => {
+    it("brief v2 answers the client's change request, with its comment", async () => {
+      await startAt('brief_in_client_review', FARZANA);
+      await requestBriefChanges({
+        runId: await runId(),
+        comment: 'Add cookie boxes for Eid gifts',
+      });
+      await signIn({ email: TANVIR });
+      const [, v2] = await versionIds();
+      expect(await getAnsweredChangeRequest(v2 ?? '')).toMatchObject({
+        by: 'persona-farzana',
+        side: 'client',
+        decision: 'changes_requested',
+        comment: 'Add cookie boxes for Eid gifts',
+      });
+    });
+  });
+
+  describe('edge cases', () => {
+    it('brief v1 answers no change request', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const [v1] = await versionIds();
+      expect(await getAnsweredChangeRequest(v1 ?? '')).toBeNull();
+    });
+
+    it('an unknown brief id reads as null', async () => {
+      await startAt('brief_approved', NUSRAT);
+      expect(await getAnsweredChangeRequest('brief-unknown')).toBeNull();
+    });
+  });
+
+  describe('error cases', () => {
+    it("another client's brief is forbidden", async () => {
+      await startAt('brief_approved', RASHED);
+      const briefs = buildCheckpoint('brief_approved').briefs;
+      const kanchanBrief = briefs.find((brief) => brief.businessName === 'Kanchan Bake House');
+      await expect(getAnsweredChangeRequest(kanchanBrief?.id ?? '')).rejects.toMatchObject({
+        code: 'forbidden',
       });
     });
   });
