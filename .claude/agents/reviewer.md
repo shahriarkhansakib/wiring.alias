@@ -26,7 +26,7 @@ deny rules and `scripts/agent-guard.mjs` hook still apply to your commands.)
 generated shadcn files in `apps/web/src/components/ui/` and the generated agent files
 (`CLAUDE.md`, `.claude/rules/`, `.claude/skills/`) unless the diff changes behaviour there
 (`git diff origin/main...HEAD -- . ':!pnpm-lock.yaml'` keeps the lockfile out). Don't check what
-CI `verify` enforces mechanically: formatting, lint, types and architecture boundaries.
+CI `verify` enforces mechanically (the checklist's Scope paragraph lists it).
 
 ## What to return
 

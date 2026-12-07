@@ -57,8 +57,8 @@ what CI already does:
 
 - **Local checks:** `format:check`, `lint:biome`, `lint:arch`, `agents:check`, `typecheck`,
   `test:unit` (and `test:scripts` when `scripts/` changed), plus **only the Playwright specs the
-  change adds or touches** (`pnpm --filter @alias/web exec playwright test <files>
-  --reporter=line`). The full Playwright run belongs to CI. On a CI failure, fix it and re-run
+  change adds or touches** (`pnpm build`, then
+  `pnpm --filter @alias/web exec playwright test e2e/<file>.spec.ts --reporter=line`). The full Playwright run belongs to CI. On a CI failure, fix it and re-run
   only what failed.
 - **Quiet output:** `--output-logs=errors-only` for Turborepo tasks, `--reporter=dot` for Vitest
   run directly, `--reporter=line` for Playwright, so passing output stays out of the context.

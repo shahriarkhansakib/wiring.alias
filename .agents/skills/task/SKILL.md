@@ -77,9 +77,12 @@ pnpm agents:check
 pnpm typecheck --output-logs=errors-only
 pnpm test:unit --output-logs=errors-only
 pnpm test:scripts --reporter=dot          # when scripts/ changed
-pnpm build --output-logs=errors-only      # only before the Playwright specs below
-pnpm --filter @alias/web exec playwright test <spec files you added or changed> --reporter=line
+pnpm build --output-logs=errors-only      # needed before the specs: they run against `next start`
+pnpm --filter @alias/web exec playwright test e2e/client-brief.spec.ts --reporter=line
 ```
+
+The spec paths are relative to `apps/web` (`e2e/<file>.spec.ts`): `--filter` runs the command
+there.
 
 Run **only the Playwright specs the change adds or touches**. The full Playwright suite (and the
 full build) belongs to **CI**, which runs everything on every push. When CI fails, fix the cause
@@ -109,13 +112,15 @@ gh pr create --draft --base main --title "<type>(<scope>): <what>" --body-file <
 The body follows `.github/pull_request_template.md`, with `Closes #<n>`. Keep it short and don't
 restate the plan:
 
-- **Summary:** 5–10 lines on what changed and why, then **Read these closely:** the hand-written
-  logic files (not generated files, the lockfile or `messages/en.json`).
-- **How to test:** the Vercel preview link and a short click path.
-- **Checks:** the local results in one line, for example
-  `format, lint, lint:arch, agents:check, typecheck, unit (212), e2e: client-brief.spec.ts: pass`.
-- Tick the definition-of-done boxes you actually met. Never tick "I can explain every line":
-  that box belongs to the human reviewer.
+- **Summary:** 5–10 lines on what changed and why, then a **Read these closely:** line listing the
+  hand-written logic files (not generated files, the lockfile or `messages/en.json`).
+- **How to test:** the Vercel preview link and a short click path, then a **Checks:** line with
+  the local results, for example
+  `Checks: format, lint, lint:arch, agents:check, typecheck, unit, e2e client-brief.spec.ts: pass`.
+- **Screenshots:** delete the section unless the issue or a reviewer asked for screenshots.
+- Tick only the definition-of-done boxes you actually met. Leave "checked in the Vercel preview"
+  for the human who checks it, and never tick "I can explain every line": both belong to the
+  human reviewer.
 
 ## 9. Report
 

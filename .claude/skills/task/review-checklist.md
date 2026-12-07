@@ -40,8 +40,8 @@ generated agent files in sync (`pnpm agents:check`) and hard-coded colours
 
 ## UI (once the design system exists)
 
-- Design tokens only: no hard-coded sizes or shadows in screens (colour literals are caught by
-  a test). Light and dark themes both work.
+- Design tokens only: no hard-coded sizes or shadows in screens (colour literals and arbitrary
+  size and shadow utilities are caught by a test). Light and dark themes both work.
 - Every user-facing string comes from `messages/en.json`; layouts leave room for longer text.
 - Every interactive element is keyboard-reachable, has an accessible name and a visible focus
   state; text contrast meets WCAG 2.2 AA. Client screens work at 375px wide.

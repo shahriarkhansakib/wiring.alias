@@ -64,5 +64,7 @@ Error cases to consider:
 - No real network, no real dates where they matter (pass the date in), no random data without a
   fixed seed.
 - Test names read as sentences: `it('rejects a fraction of a poisha')`.
-- Run the suite you changed (`pnpm test:unit`, `pnpm test:scripts` or `pnpm test:e2e`) and report
-  the real result.
+- Run the suite you changed (`pnpm test:unit`, `pnpm test:scripts`, or for Playwright only the
+  specs you added or changed: `pnpm build`, then
+  `pnpm --filter @alias/web exec playwright test e2e/<file>.spec.ts --reporter=line`) and report
+  the real result. CI runs every spec.

@@ -63,11 +63,11 @@ The prototype has no backend, database, Docker or env files: there is nothing el
    when an open question would change product behaviour.
 4. **Build.** Commit as often as you like on the branch. Add tests in happy / edge / error
    sections. Update the `AGENTS.md` of every folder whose behaviour you change.
-5. **Check.** `pnpm check`, `pnpm lint:arch`, `pnpm typecheck`, `pnpm test:unit`, and the
-   Playwright specs you added or changed (the `pre-pr-check` skill lists the steps). CI `verify`
-   runs the full suite, every Playwright spec included. The pre-commit
-   and pre-push hooks run part of this; never skip them with `--no-verify`. If a hook fails, fix
-   the cause.
+5. **Check.** `pnpm check`, `pnpm lint:arch`, `pnpm agents:check`, `pnpm typecheck`,
+   `pnpm test:unit`, and the Playwright specs you added or changed (the `pre-pr-check` skill
+   lists the steps). CI `verify` runs the full suite, every Playwright spec included. The
+   pre-commit and pre-push hooks run part of this; never skip them with `--no-verify`. If a hook
+   fails, fix the cause.
 6. **PR.** Push the branch and open a **draft** PR into `main`. Fill in the template, including
    `Closes #<issue>`, and say what changed and **why** in your own words.
 7. **Review and merge.** CI `verify` must be green. Sakib normally reviews, marks the PR ready and

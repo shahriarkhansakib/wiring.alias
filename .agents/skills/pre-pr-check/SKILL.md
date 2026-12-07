@@ -25,9 +25,9 @@ cause and re-run locally only what failed. The flags print failures only.
 | 6 | Test repository scripts | `pnpm test:scripts --reporter=dot` (when `scripts/` changed) |
 | 7 | Typecheck | `pnpm typecheck --output-logs=errors-only` |
 | 8 | Run unit tests | `pnpm test:unit --output-logs=errors-only` |
-| 9 | Build packages and apps | `pnpm build --output-logs=errors-only` (only when you run specs in step 11) |
+| 9 | Build packages and apps | `pnpm build --output-logs=errors-only` (needed before step 11) |
 | 10 | Install Playwright Chromium | `pnpm --filter @alias/web exec playwright install chromium` (once per machine) |
-| 11 | Run Playwright E2E tests | `pnpm --filter @alias/web exec playwright test <added or changed spec files> --reporter=line` |
+| 11 | Run Playwright E2E tests | `pnpm --filter @alias/web exec playwright test e2e/<file>.spec.ts --reporter=line` (added or changed specs only; paths relative to `apps/web`) |
 
 Skip steps 9 to 11 when no spec was added or changed. `pnpm dev:doctor` checks Node, pnpm, the
 installed dependencies and the git hooks if a step fails for a setup reason.
@@ -52,8 +52,8 @@ gh pr create --draft --base main --title "<type>(<scope>): <what>" --body-file <
 ```
 
 `<pr.md>` follows `.github/pull_request_template.md`, contains `Closes #<issue>` and has the short
-shape the `task` skill describes (step 8): summary, read these closely, preview link, checks. Report the
-PR URL, the check results from step 1 in one line, and anything left open.
+shape the `task` skill describes (step 8): summary, read these closely, preview link, checks.
+Report the PR URL, the check results from step 1 in one line, and anything left open.
 
 Never push to `main`, never force-push, never rebase, amend or reset pushed commits, never skip
 hooks (`--no-verify`), never mark the PR ready for review, and never merge. If a hook fails,

@@ -246,10 +246,10 @@ console errors in the production build, external requests and axe WCAG 2.2 AA sc
 themes, also with a Dialog and a Sheet open). React's development-only warnings don't show in a production build, so check the
 console under `pnpm dev` by hand when you change the theme setup.
 `pnpm test:e2e` builds the app (through Turborepo) and runs them against `next start` on port 3100,
-so they do not clash with `pnpm dev` on 3000. CI runs them with **two workers** (`workers: process.env.CI ? 2 : 1`):
-files are spread over the workers, tests in one file still run in order, and every spec seeds its
-own state per tab, so none depends on another. Locally it stays one worker. If CI starts to flake,
-go back to one worker and say why here. Install the browser once with
+so they do not clash with `pnpm dev` on 3000. CI runs them with **two workers**
+(`workers: process.env.CI ? 2 : 1`): files are spread over the workers, tests in one file still
+run in order, and every spec seeds its own state per tab, so none depends on another. Locally it
+stays one worker. If CI starts to flake, go back to one worker and say why here. Install the browser once with
 `pnpm --filter @alias/web exec playwright install chromium`.
 
 ## Why

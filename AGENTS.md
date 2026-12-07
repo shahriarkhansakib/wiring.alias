@@ -102,7 +102,7 @@ pnpm agents:check        # fail if generated agent files are out of date (CI run
 Before saying a task is done, run the quick checks for what you changed and report the results
 honestly, including failures: `format:check`, `lint:biome`, `lint:arch`, `agents:check`,
 `typecheck`, `test:unit`, and only the Playwright specs you added or changed
-(`pnpm --filter @alias/web exec playwright test <files> --reporter=line`). CI `verify` runs the
+(`pnpm --filter @alias/web exec playwright test e2e/<file>.spec.ts --reporter=line`, after `pnpm build`). CI `verify` runs the
 full suite, including every Playwright spec. Agents don't click through the app in a browser or
 take screenshots unless the issue or a reviewer asks; the `pre-pr-check` skill has the details.
 
@@ -248,8 +248,8 @@ push, no deletion.
 
 | Skill | Use it to |
 | --- | --- |
-| `task` | Take an issue from `gh issue view` to a draft PR: plan, approval, implement, test, review, push |
-| `pre-pr-check` | Run the CI steps in order and confirm the branch is safe to push and open as a draft PR |
+| `task` | Take an issue from `gh issue view` to a draft PR: plan (continue unless a product question is open), implement, quick checks, review, push |
+| `pre-pr-check` | Run the quick CI steps plus the touched Playwright specs, and confirm the branch is safe to push and open as a draft PR |
 | `test-suite` | Write or extend Vitest and Playwright tests in happy / edge / error sections |
 | `write-adr` | Record an architecture decision in `docs/adr/` |
 
