@@ -195,16 +195,18 @@ test.describe('edge cases', () => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
     await page.goto('/app/brief');
 
+    const triggerZ = await openTrigger(page).evaluate((el) => Number(getComputedStyle(el).zIndex));
     await openTrigger(page).click();
     const floating = chatDialog(page);
     await expect(floating).toBeVisible();
+    const floatingZ = await floating.evaluate((el) => Number(getComputedStyle(el).zIndex));
 
     await page.getByRole('button', { name: 'Approve' }).click();
     const approveModal = page.getByRole('dialog', { name: 'Approve your brief?' });
     await expect(approveModal).toBeVisible();
 
-    const floatingZ = await floating.evaluate((el) => Number(getComputedStyle(el).zIndex));
     const modalZ = await approveModal.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    expect(triggerZ).toBe(40);
     expect(floatingZ).toBe(40);
     expect(modalZ).toBeGreaterThan(floatingZ);
   });
