@@ -123,7 +123,7 @@ export async function expectNoAxeViolations(page: Page) {
 export const pageHeading = (page: Page, name: string) =>
   page.getByRole('heading', { level: 1, name, exact: true });
 
-/** The shells' navigation landmarks (from `md` / `lg` up, so at the default desktop width). */
+/** The shells' navigation landmarks (from `md` up, so at the default desktop width). */
 export const clientNav = (page: Page) => page.getByRole('navigation', { name: 'Client area' });
 export const adminNav = (page: Page) => page.getByRole('navigation', { name: 'Admin panel' });
 

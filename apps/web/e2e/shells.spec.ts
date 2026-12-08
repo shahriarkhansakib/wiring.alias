@@ -7,11 +7,13 @@ import {
   horizontalOverflow,
   pageHeading,
   prepareDemo,
+  seedCheckpoint,
   WCAG_22_AA,
 } from './support';
 
-// The client shell (mobile-first) and the admin shell (desktop-first): navigation, the current
-// page, the workspace switcher, the persona menu, small screens, axe and hydration.
+// The unified top-bar + horizontal tab shell (D15) for both client (`/app/*`, max-w-5xl) and
+// admin (`/admin/*`, max-w-6xl): navigation, current page, workspace switcher, persona menu,
+// mobile Sheet (< md), tablet inline tabs (768px), queue layout (lg+), axe and hydration.
 
 const CLIENT_PATHS = [
   '/app',
@@ -24,10 +26,24 @@ const CLIENT_PATHS = [
   '/app/settings',
 ];
 
+const ADMIN_PATHS = [
+  '/admin',
+  '/admin/inbox',
+  '/admin/clients',
+  '/admin/planner',
+  '/admin/studio',
+  '/admin/publishing',
+  '/admin/staff',
+];
+
 test.describe('happy paths', () => {
   test('the client navigation moves between pages and marks the current one', async ({ page }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app');
+    await expect(page.getByRole('button', { name: 'Workspace: Kanchan Bake House' })).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Account menu for Farzana Akter' }),
+    ).toBeVisible();
     await clientNav(page).getByRole('link', { name: 'Brief' }).click();
     await expect(page).toHaveURL('/app/brief');
     await expect(pageHeading(page, 'Your brief')).toBeVisible();
@@ -58,15 +74,54 @@ test.describe('happy paths', () => {
     await expect(page.getByRole('button', { name: 'Workspace: Kanchan Catering' })).toBeVisible();
   });
 
-  test('the admin sidebar moves between sections and marks the current one', async ({ page }) => {
+  test('the admin top tabs move between sections, omit the workspace switcher, and show Staff only to admins', async ({
+    page,
+    context,
+  }) => {
     await prepareDemo(page, 'tanvir');
     await page.goto('/admin');
+    await expect(page.getByRole('button', { name: /^Workspace:/ })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Account menu for Tanvir Hasan' })).toBeVisible();
+    await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
+
     await adminNav(page).getByRole('link', { name: 'Planner' }).click();
     await expect(pageHeading(page, 'Budget planner')).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Planner' })).toHaveAttribute(
       'aria-current',
       'page',
     );
+    await expect(adminNav(page).getByRole('link', { name: 'Dashboard' })).not.toHaveAttribute(
+      'aria-current',
+    );
+
+    const admin = await context.newPage();
+    await prepareDemo(admin, 'nusrat');
+    await admin.goto('/admin');
+    await expect(adminNav(admin).getByRole('link', { name: 'Staff' })).toBeVisible();
+  });
+
+  test('queue screens show their own left list column on lg+ without a second global sidebar', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_approved', { persona: 'tanvir' });
+    await page.goto('/admin');
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+
+    await page.goto('/admin/clients');
+    await expect(page.getByRole('complementary')).toHaveCount(0);
+
+    await page.goto('/admin/planner');
+    const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
+    const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
+    await expect(queue).toBeVisible();
+    await expect(detail).toBeVisible();
+    const queueBox = await queue.boundingBox();
+    const detailBox = await detail.boundingBox();
+    expect(queueBox).not.toBeNull();
+    expect(detailBox).not.toBeNull();
+    if (queueBox && detailBox) {
+      expect(queueBox.x + queueBox.width).toBeLessThan(detailBox.x);
+    }
   });
 
   test('Sign out in the persona menu signs out and leads to /sign-in', async ({ page }) => {
@@ -80,7 +135,9 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
-  test('a section stays current on its detail page (/admin/clients/[id])', async ({ page }) => {
+  test('a section stays current on its detail page, while /admin matches exact only', async ({
+    page,
+  }) => {
     await prepareDemo(page, 'tanvir');
     await page.goto('/admin/clients/org-kanchan-bake-house');
     await expect(adminNav(page).getByRole('link', { name: 'Clients' })).toHaveAttribute(
@@ -111,16 +168,45 @@ test.describe('edge cases', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test('below lg the admin sidebar moves into a Sheet', async ({ page }) => {
-    await page.setViewportSize({ width: 900, height: 800 });
-    await prepareDemo(page, 'nusrat');
-    await page.goto('/admin');
+  test('at 375px the admin navigation opens in a Sheet and no admin route scrolls sideways', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+    for (const path of ADMIN_PATHS) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
+      expect(await horizontalOverflow(page), path).toBeLessThanOrEqual(0);
+    }
+
     await expect(adminNav(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const sheet = page.getByRole('dialog', { name: 'Admin navigation' });
     await expect(sheet.getByRole('link', { name: 'Staff' })).toBeVisible();
     await sheet.getByRole('link', { name: 'Inbox' }).click();
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
+    await expect(sheet).toBeHidden();
+  });
+
+  test('at 768px (md) admin tabs show inline with no page overflow and queue sidebars stack above content', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 768, height: 800 });
+    await seedCheckpoint(page, 'brief_approved', { persona: 'nusrat' });
+    await page.goto('/admin/planner');
+    await expect(adminNav(page)).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+    const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
+    const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
+    const queueBox = await queue.boundingBox();
+    const detailBox = await detail.boundingBox();
+    expect(queueBox).not.toBeNull();
+    expect(detailBox).not.toBeNull();
+    if (queueBox && detailBox) {
+      expect(queueBox.y + queueBox.height).toBeLessThan(detailBox.y);
+    }
   });
 
   test('the client shell and /sign-in hydrate with no console errors or warnings', async ({
@@ -147,16 +233,15 @@ test.describe('edge cases', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Tab goes from the demo toolbar into the admin sidebar', async ({ page }) => {
+  test('Tab goes from the demo toolbar into the admin header and tabs', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(adminNav(page)).toBeVisible();
     await page.getByRole('button', { name: 'Hide demo tools' }).focus();
     await page.keyboard.press('Tab');
-    // The sidebar's wordmark, then its first item (the header's wordmark is hidden from lg up).
-    await expect(
-      page.getByRole('complementary').getByRole('link', { name: 'Alias' }),
-    ).toBeFocused();
+    await expect(page.getByRole('banner').getByRole('link', { name: 'Alias' })).toBeFocused();
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Account menu for Nusrat Jahan' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(adminNav(page).getByRole('link', { name: 'Dashboard' })).toBeFocused();
   });

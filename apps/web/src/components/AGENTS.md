@@ -27,10 +27,12 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
 - `CreativePreview` shows the local SVG through `next/image` with `unoptimized` (nothing to
   optimise in an SVG illustration, Q4) and `fill` inside the frame's `aspect-square` /
   `aspect-9/16` box. Its few fixed words (placement, call to action) come from `creativePreview`.
-- `shell/`: the app's frame. `ClientShell` (header, `WorkspaceSwitcher`, `PersonaMenu`, inline
-  navigation from `md`, a `NavSheet` below) and `AdminShell` (sidebar from `lg`, a `NavSheet`
-  below); `NavLink` (the current page); the guards `RoleGuard` and `RecordAccess`;
-  `screenMetadata` (a page's tab title); `PageNotFound` and `HomeLink`.
+- `shell/`: the app's frame. `AppShell` (header with wordmark, optional `headerSlot`,
+  `PersonaMenu`; inline tab navigation from `md` with `overflow-x-auto`, `NavSheet` below `md`;
+  `width` `client` `max-w-5xl` or `admin` `max-w-6xl`), wrapped by `ClientShell` (with
+  `WorkspaceSwitcher`) and `AdminShell` (no `WorkspaceSwitcher`; admin tabs show inline from `md`
+  and may scroll sideways on tablets); `NavLink` (the current page); the guards `RoleGuard` and
+  `RecordAccess`; `screenMetadata` (a page's tab title); `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus
@@ -81,8 +83,8 @@ they are not on `/design`; the e2e specs cover them instead. They read the data 
 
 ### Navigation
 
-The current page has `aria-current="page"`, an **amber indicator** (an underline in the client's
-inline nav, a bar on the left in the sidebar and the Sheets) and `font-medium`, with the text on
+The current page has `aria-current="page"`, an **amber indicator** (an underline in both shells'
+inline nav, a bar on the left in the mobile Sheets) and `font-medium`, with the text on
 the neutral `foreground` token: amber marks the selected item, but amber text on the light
 background would fail contrast. A section (`/app/campaigns`) stays current on its detail pages; a
 home (`/app`, `/admin`) only on itself.

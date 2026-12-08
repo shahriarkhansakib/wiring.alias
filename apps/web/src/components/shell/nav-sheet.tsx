@@ -20,7 +20,7 @@ type NavSheetProps = {
   description: string;
   openLabel: string;
   navLabel: string;
-  /** Hides the trigger where the shell shows its navigation inline (`md:hidden`, `lg:hidden`). */
+  /** Hides the trigger where the shell shows its navigation inline (`md:hidden`). */
   className?: string;
 };
 

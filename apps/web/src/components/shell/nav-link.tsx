@@ -20,9 +20,9 @@ export function isCurrentPath(pathname: string, { href, exact }: Pick<NavItem, '
 }
 
 const LAYOUTS = {
-  // The client area's inline navigation (from `md` up): an underline marks the current page.
+  // Both shells' inline navigation (from `md` up): an underline marks the current page.
   tab: 'border-b-2 px-3 py-2',
-  // The admin sidebar and the navigation Sheets: a bar on the left marks the current page.
+  // The mobile navigation Sheets: a bar on the left marks the current page.
   list: 'rounded-r-md border-l-2 px-3 py-2 hover:bg-accent aria-[current=page]:bg-accent',
 } as const;
 
