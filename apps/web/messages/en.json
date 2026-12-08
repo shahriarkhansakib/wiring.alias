@@ -353,12 +353,14 @@
   "clientShell": {
     "wordmark": "Alias",
     "navLabel": "Client area",
+    "campaignNavLabel": "Campaign sections",
     "menuTitle": "Navigation",
     "menuDescription": "The pages of your workspace",
     "openMenu": "Open navigation",
     "nav": {
       "home": "Home",
       "chat": "Chat",
+      "campaign": "Campaign",
       "brief": "Brief",
       "plan": "Plan",
       "creatives": "Creatives",
@@ -366,6 +368,14 @@
       "history": "History",
       "settings": "Settings"
     }
+  },
+  "floatingChat": {
+    "open": "Open chat with Alias",
+    "close": "Close chat",
+    "title": "Chat with Alias",
+    "expand": "Open full chat",
+    "moveLeft": "Move to the left",
+    "moveRight": "Move to the right"
   },
   "adminShell": {
     "wordmark": "Alias",

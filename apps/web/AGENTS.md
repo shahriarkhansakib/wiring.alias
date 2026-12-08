@@ -44,8 +44,13 @@ browser.
   when `getIntakeStatus()` says `brief_ready`.
 - **`/app`** (`_components/home-overview.tsx`) turns `getRunProgress` into the Stepper and the
   one next-action card; the rules are in `src/lib/data/progress.ts`.
-- **`/app/chat`** (`_components/client-chat.tsx`): the selected workspace's conversation, the
-  composer, and an empty state when the organisation has none.
+- **`/app/chat`** (`_components/client-chat.tsx`): renders `ClientChatThread` (shared with
+  `FloatingChat` via `useClientChat` in `src/app/(client)/app/_components/`): the selected
+  workspace's conversation, the composer, and an empty state when the organisation has none.
+- **Floating chat** (`src/app/(client)/app/_components/floating-chat.tsx`, mounted inside
+  `RoleGuard` in `(client)/layout.tsx`): movable round button (`z-40`, hidden on `/app/chat`,
+  position helpers in `src/lib/floating-position.ts`) that opens a non-modal mini chat dialog
+  reusing `ClientChatThread`.
 - `src/app/_components/conversation-log.tsx` is the message list the chats share (`role="log"`,
   `ChatBubble` with a `viewer` prop, `client` by default, the typing indicator). A screen part,
   not a catalogue component.
@@ -204,7 +209,8 @@ text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test
 `react-dom/server` (no DOM) to check `Money`, `ChatBubble`, `CreativePreview`, `MetricTile` and
 `DesignSystemLink`
 (`next/navigation` mocked). `src/lib/navigation-helpers.test.ts` covers the shells' pure helpers
-(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move); `src/lib/campaign-rates.test.ts`
+(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move); `src/lib/floating-position.test.ts`
+covers floating chat clamping, drag detection and safe storage; `src/lib/campaign-rates.test.ts`
 the derived CTR and CPC.
 
 Playwright tests live in `e2e/`, in happy / edge / error sections. `support.ts` holds the shared
