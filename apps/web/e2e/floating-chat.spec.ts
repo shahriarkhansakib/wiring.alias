@@ -1,7 +1,6 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
-  clientNav,
   horizontalOverflow,
   pageHeading,
   prepareDemo,
@@ -11,11 +10,9 @@ import {
 
 const openTrigger = (page: Page) => page.getByRole('button', { name: 'Open chat with Alias' });
 const chatDialog = (page: Page) => page.getByRole('dialog', { name: 'Chat with Alias' });
-const openInboxTrigger = (page: Page) => page.getByRole('button', { name: 'Open inbox' });
-const inboxDialog = (page: Page) => page.getByRole('dialog', { name: 'Inbox' });
 
 test.describe('happy paths', () => {
-  test('opens the mini chat on /app/plan, sends a message, and syncs with /app/chat', async ({
+  test('opens the mini chat on /app/plan, sends a message, and Open full chat goes to /app/chat', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
@@ -32,7 +29,7 @@ test.describe('happy paths', () => {
     await expect(dialog.getByText('Can we check the Eid timing?')).toBeVisible();
     await expect(dialog.getByRole('log')).toContainText('Alias');
 
-    await clientNav(page).getByRole('link', { name: 'Chat' }).click();
+    await dialog.getByRole('link', { name: 'Open full chat' }).click();
     await expect(page).toHaveURL('/app/chat');
     await expect(pageHeading(page, 'Chat')).toBeVisible();
     await expect(page.getByText('Can we check the Eid timing?')).toBeVisible();
@@ -53,28 +50,41 @@ test.describe('happy paths', () => {
     await expect(openTrigger(page)).toBeFocused();
   });
 
-  test('operator opens the floating inbox on /admin, takes over and replies', async ({ page }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    await page.goto('/admin');
+  test('Move to the left and Move to the right reposition the floating chat without dragging', async ({
+    page,
+  }) => {
+    await prepareDemo(page, 'farzana');
+    await page.goto('/app');
 
-    await openInboxTrigger(page).click();
-    const dialog = inboxDialog(page);
+    await openTrigger(page).click();
+    const dialog = chatDialog(page);
     await expect(dialog).toBeVisible();
 
-    await dialog.getByRole('switch').click();
-    const composer = dialog.getByRole('textbox');
-    await composer.fill('Checking your brief right now.');
-    await dialog.getByRole('button', { name: 'Send' }).click();
+    await dialog.getByRole('button', { name: 'Move to the left' }).click();
+    const leftDialogBox = await dialog.boundingBox();
+    expect(leftDialogBox).not.toBeNull();
+    if (leftDialogBox) expect(leftDialogBox.x).toBeLessThan(100);
 
-    await expect(dialog.getByText('Checking your brief right now.')).toBeVisible();
+    await dialog.getByRole('button', { name: 'Close chat' }).click();
+    const leftTriggerBox = await openTrigger(page).boundingBox();
+    expect(leftTriggerBox).not.toBeNull();
+    if (leftTriggerBox) expect(leftTriggerBox.x).toBeLessThan(100);
+
+    await openTrigger(page).click();
+    await dialog.getByRole('button', { name: 'Move to the right' }).click();
+    const rightDialogBox = await dialog.boundingBox();
+    expect(rightDialogBox).not.toBeNull();
+    if (rightDialogBox) expect(rightDialogBox.x).toBeGreaterThan(500);
+
+    await dialog.getByRole('button', { name: 'Close chat' }).click();
+    const rightTriggerBox = await openTrigger(page).boundingBox();
+    expect(rightTriggerBox).not.toBeNull();
+    if (rightTriggerBox) expect(rightTriggerBox.x).toBeGreaterThan(800);
   });
 });
 
 test.describe('edge cases', () => {
-  test('button is hidden on /app/chat, hidden on /admin/inbox, and absent on /', async ({
-    page,
-    context,
-  }) => {
+  test('button is hidden on /app/chat and absent on /admin and /', async ({ page, context }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app/chat');
     await expect(pageHeading(page, 'Chat')).toBeVisible();
@@ -82,31 +92,16 @@ test.describe('edge cases', () => {
 
     await page.goto('/');
     await expect(openTrigger(page)).toHaveCount(0);
-    await expect(openInboxTrigger(page)).toHaveCount(0);
 
     const staffPage = await context.newPage();
-    await prepareDemo(staffPage, 'nusrat');
+    await prepareDemo(staffPage, 'tanvir');
+    await staffPage.goto('/admin');
+    await expect(pageHeading(staffPage, 'Dashboard')).toBeVisible();
+    await expect(openTrigger(staffPage)).toHaveCount(0);
+
     await staffPage.goto('/admin/inbox');
     await expect(pageHeading(staffPage, 'Inbox')).toBeVisible();
-    await expect(openInboxTrigger(staffPage)).toHaveCount(0);
-  });
-
-  test('admin switches between conversations in the floating inbox on /admin/clients', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'nusrat' });
-    await page.goto('/admin/clients');
-
-    await openInboxTrigger(page).click();
-    const dialog = inboxDialog(page);
-    await expect(dialog).toBeVisible();
-    await dialog.getByRole('combobox', { name: 'Select conversation' }).click();
-    await expect(page.getByRole('option', { name: 'Kanchan Bake House' })).toBeVisible();
-    await expect(page.getByRole('option', { name: 'Kanchan Catering' })).toBeVisible();
-    await page.getByRole('option', { name: 'Kanchan Bake House' }).click();
-    await expect(
-      dialog.getByRole('log', { name: 'Conversation with Kanchan Bake House' }),
-    ).toBeVisible();
+    await expect(openTrigger(staffPage)).toHaveCount(0);
   });
 
   test('dragging moves the button, does not open the panel, and persists after reload', async ({
@@ -164,6 +159,56 @@ test.describe('edge cases', () => {
     await expect(openTrigger(page)).toBeFocused();
   });
 
+  test('a long conversation at results_in actually scrolls inside the floating dialog', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
+    await page.goto('/app');
+
+    await openTrigger(page).click();
+    const dialog = chatDialog(page);
+    await expect(dialog).toBeVisible();
+
+    const scrollRegion = dialog.locator('[tabindex="0"]');
+    await expect(scrollRegion).toBeVisible();
+    const metrics = await scrollRegion.evaluate((el) => {
+      const before = el.scrollTop;
+      el.scrollTop = 0;
+      const atTop = el.scrollTop;
+      el.scrollTop = el.scrollHeight;
+      const atBottom = el.scrollTop;
+      return {
+        scrollHeight: el.scrollHeight,
+        clientHeight: el.clientHeight,
+        before,
+        atTop,
+        atBottom,
+      };
+    });
+    expect(metrics.scrollHeight).toBeGreaterThan(metrics.clientHeight);
+    expect(metrics.atBottom).toBeGreaterThan(metrics.atTop);
+  });
+
+  test('ApproveDialog (z-50) layers above the floating chat panel and trigger (z-40)', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
+    await page.goto('/app/brief');
+
+    await openTrigger(page).click();
+    const floating = chatDialog(page);
+    await expect(floating).toBeVisible();
+
+    await page.getByRole('button', { name: 'Approve' }).click();
+    const approveModal = page.getByRole('dialog', { name: 'Approve your brief?' });
+    await expect(approveModal).toBeVisible();
+
+    const floatingZ = await floating.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    const modalZ = await approveModal.evaluate((el) => Number(getComputedStyle(el).zIndex));
+    expect(floatingZ).toBe(40);
+    expect(modalZ).toBeGreaterThan(floatingZ);
+  });
+
   test('at 375px the open panel fits the screen with no horizontal overflow', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
@@ -175,11 +220,11 @@ test.describe('edge cases', () => {
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`axe finds no WCAG 2.2 AA violations with the floating chat open in ${theme}`, async ({
+    test(`axe finds no WCAG 2.2 AA violations on a long conversation in ${theme}`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: theme });
-      await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
+      await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
       await page.goto('/app');
 
       await openTrigger(page).click();

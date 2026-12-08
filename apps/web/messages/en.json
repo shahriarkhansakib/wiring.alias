@@ -365,6 +365,7 @@
       "plan": "Plan",
       "creatives": "Creatives",
       "campaigns": "Campaigns",
+      "history": "History",
       "settings": "Settings"
     }
   },
@@ -372,9 +373,9 @@
     "open": "Open chat with Alias",
     "close": "Close chat",
     "title": "Chat with Alias",
-    "openInbox": "Open inbox",
-    "closeInbox": "Close inbox",
-    "selectConversation": "Select conversation"
+    "expand": "Open full chat",
+    "moveLeft": "Move to the left",
+    "moveRight": "Move to the right"
   },
   "adminShell": {
     "wordmark": "Alias",
@@ -546,7 +547,6 @@
   "clientHome": {
     "title": "Home",
     "progressLabel": "Your campaign's progress",
-    "progressSummary": "Step {current} of {total} · {label}",
     "nextStep": "Next step",
     "steps": {
       "chat": "Chat",
@@ -774,7 +774,6 @@
     "loadError": "We couldn't load your campaigns.",
     "emptyTitle": "No campaigns yet",
     "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
-    "emptyAction": "See your next step",
     "published": "Published {date}",
     "budget": "Budget"
   },

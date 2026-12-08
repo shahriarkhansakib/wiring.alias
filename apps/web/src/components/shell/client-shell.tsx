@@ -1,6 +1,7 @@
 'use client';
 
 import {
+  BookOpen,
   FileText,
   House,
   Images,
@@ -23,6 +24,7 @@ export const CAMPAIGN_PREFIXES = [
   '/app/brief',
   '/app/plan',
   '/app/creatives',
+  '/app/history',
 ] as const;
 
 /** The Campaign section's pages, shown in `CampaignNav` and grouped under Campaign in `NavSheet`. */
@@ -31,6 +33,7 @@ const CAMPAIGN_NAV = [
   { href: '/app/brief', key: 'brief', icon: FileText },
   { href: '/app/plan', key: 'plan', icon: PiggyBank },
   { href: '/app/creatives', key: 'creatives', icon: Images },
+  { href: '/app/history', key: 'history', icon: BookOpen },
 ] as const;
 
 /** The client area's four top-level pages (D16). */

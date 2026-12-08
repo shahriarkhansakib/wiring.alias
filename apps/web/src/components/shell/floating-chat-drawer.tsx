@@ -1,6 +1,7 @@
 'use client';
 
-import { MessageCircle, X } from 'lucide-react';
+import { ArrowLeftToLine, ArrowRightToLine, Maximize2, MessageCircle, X } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   type KeyboardEvent,
@@ -13,8 +14,10 @@ import {
   useState,
 } from 'react';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import {
   clampPosition,
+  EDGE_MARGIN_PX,
   isDrag,
   type Point,
   readSavedPosition,
@@ -44,7 +47,7 @@ function safeLocalStorage(): Storage | undefined {
 }
 
 type FloatingChatDrawerProps = {
-  /** Route where the full chat/inbox is already open (e.g. `/app/chat` or `/admin/inbox`). */
+  /** Route where the full chat is already open (e.g. `/app/chat`). */
   hideOnPath: string;
   /** Translated dialog heading. */
   title: string;
@@ -52,20 +55,30 @@ type FloatingChatDrawerProps = {
   openLabel: string;
   /** Accessible label for closing the dialog. */
   closeLabel: string;
+  /** Optional link to the full chat page, shown in the header. */
+  expandHref?: string;
+  /** Accessible / visible label for the full-chat link. */
+  expandLabel?: string;
+  /** Single-pointer movement labels (WCAG 2.2 SC 2.5.7). */
+  moveLeftLabel: string;
+  moveRightLabel: string;
   /** Optional element inside the dialog to receive focus when it opens (falls back to Close). */
   focusTargetRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
 };
 
 /**
- * Shared movable floating trigger and non-modal dialog used by both the client floating chat and
- * the admin/operator floating inbox.
+ * Movable floating trigger and non-modal dialog for the client area (`/app/*`).
  */
 export function FloatingChatDrawer({
   hideOnPath,
   title,
   openLabel,
   closeLabel,
+  expandHref,
+  expandLabel,
+  moveLeftLabel,
+  moveRightLabel,
   focusTargetRef,
   children,
 }: FloatingChatDrawerProps) {
@@ -191,6 +204,20 @@ export function FloatingChatDrawer({
     setOpen(true);
   }
 
+  function moveToCorner(side: 'left' | 'right') {
+    const box = viewport ?? { width: window.innerWidth, height: window.innerHeight };
+    const next = clampPosition(
+      {
+        x: side === 'left' ? EDGE_MARGIN_PX : box.width - BUTTON_SIZE - EDGE_MARGIN_PX,
+        y: box.height - BUTTON_SIZE - EDGE_MARGIN_PX,
+      },
+      box,
+      BUTTON_DIMENSIONS,
+    );
+    setSaved(next);
+    savePosition(safeLocalStorage(), next);
+  }
+
   function handleDialogKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key !== 'Escape') return;
     event.stopPropagation();
@@ -213,28 +240,53 @@ export function FloatingChatDrawer({
             onLeft ? 'sm:left-6' : 'sm:right-6',
           )}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
-            <div className="flex min-w-0 items-center gap-2.5">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-4 py-3">
+            <div className="flex min-w-0 items-center gap-2">
               <span
                 aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-foreground"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-foreground"
               >
-                <MessageCircle className="size-4" />
+                <MessageCircle className="size-3.5" />
               </span>
               <h2 id={titleId} className="truncate text-sm font-semibold">
                 {title}
               </h2>
             </div>
-            <Button
-              ref={closeRef}
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              onClick={closePanel}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={onLeft ? moveRightLabel : moveLeftLabel}
+                onClick={() => moveToCorner(onLeft ? 'right' : 'left')}
+              >
+                {onLeft ? (
+                  <ArrowRightToLine aria-hidden="true" className="size-4" />
+                ) : (
+                  <ArrowLeftToLine aria-hidden="true" className="size-4" />
+                )}
+              </Button>
+              {expandHref && expandLabel ? (
+                <Link
+                  href={expandHref}
+                  onClick={() => setOpen(false)}
+                  className={buttonVariants({ variant: 'ghost', size: 'sm' })}
+                >
+                  <Maximize2 aria-hidden="true" className="size-3.5" />
+                  {expandLabel}
+                </Link>
+              ) : null}
+              <Button
+                ref={closeRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={closeLabel}
+                onClick={closePanel}
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
           </div>
           <div className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3">{children}</div>
         </div>

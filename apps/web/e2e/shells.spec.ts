@@ -63,12 +63,14 @@ test.describe('happy paths', () => {
       'Brief',
       'Plan',
       'Creatives',
+      'History',
     ]);
 
     for (const [label, path, heading] of [
       ['Brief', '/app/brief', 'Your brief'],
       ['Plan', '/app/plan', 'Budget plan'],
       ['Creatives', '/app/creatives', 'Creatives'],
+      ['History', '/app/history', 'Knowledge and history'],
     ] as const) {
       await campaignNav(page).getByRole('link', { name: label }).click();
       await expect(page).toHaveURL(path);
@@ -220,9 +222,12 @@ test.describe('edge cases', () => {
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const sheet = page.getByRole('dialog', { name: 'Navigation' });
     await expect(sheet.getByText('Campaign', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Campaigns' })).toBeVisible();
     await expect(sheet.getByRole('link', { name: 'Brief' })).toBeVisible();
-    await sheet.getByRole('link', { name: 'Creatives' }).click();
-    await expect(page).toHaveURL('/app/creatives');
+    await expect(sheet.getByRole('link', { name: 'Plan' })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Creatives' })).toBeVisible();
+    await sheet.getByRole('link', { name: 'History' }).click();
+    await expect(page).toHaveURL('/app/history');
     await expect(sheet).toBeHidden();
     await expect(campaignNav(page)).toBeVisible();
   });

@@ -40,6 +40,7 @@ describe('happy paths', () => {
     expect(isCurrentPath('/app/brief', campaign)).toBe(true);
     expect(isCurrentPath('/app/plan', campaign)).toBe(true);
     expect(isCurrentPath('/app/creatives', campaign)).toBe(true);
+    expect(isCurrentPath('/app/history', campaign)).toBe(true);
     expect(isCurrentPath('/app/campaigns/campaign-1', campaign)).toBe(true);
   });
 

@@ -1,17 +1,5 @@
 'use client';
 
-import {
-  ArrowRight,
-  FileText,
-  Hourglass,
-  Images,
-  type LucideIcon,
-  Megaphone,
-  MessagesSquare,
-  PiggyBank,
-  PlugZap,
-  TrendingUp,
-} from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
@@ -19,7 +7,7 @@ import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { type Step, Stepper } from '@/components/stepper';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import {
   getRunProgress,
   type NextAction,
@@ -99,22 +87,6 @@ function withLink(key: ActionWithLink, href: string): NextActionView {
   return { key, link: { key, href }, chatLink: false };
 }
 
-/** The icon in the Next step card, by what the client is asked to do (decorative). */
-const ACTION_ICON: Record<NextActionView['key'], LucideIcon> = {
-  chat: MessagesSquare,
-  noConversation: MessagesSquare,
-  preparingBrief: Hourglass,
-  preparingPlan: Hourglass,
-  preparingCreatives: Hourglass,
-  publishing: Hourglass,
-  reviewBrief: FileText,
-  reviewPlan: PiggyBank,
-  reviewCreatives: Images,
-  connectMeta: PlugZap,
-  live: Megaphone,
-  results: TrendingUp,
-};
-
 function viewOf(action: NextAction): NextActionView {
   switch (action.kind) {
     case 'chat':
@@ -158,27 +130,13 @@ export function HomeOverview() {
     state: states[index] ?? 'upcoming',
   }));
   const view = viewOf(nextAction);
-  const ActionIcon = ACTION_ICON[view.key];
-  const currentNumber = PROGRESS_STEPS.indexOf(step) + 1;
 
   return (
-    <div className="flex flex-col gap-6">
-      <section
-        aria-labelledby="progress-title"
-        className="flex flex-col gap-6 rounded-xl border border-border bg-card p-5 shadow-sm sm:p-6"
-      >
-        <div className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-          <h2 id="progress-title" className="text-sm font-semibold text-card-foreground">
-            {t('progressLabel')}
-          </h2>
-          <p className="text-xs text-muted-foreground tabular-nums">
-            {t('progressSummary', {
-              current: currentNumber,
-              total: PROGRESS_STEPS.length,
-              label: t(`steps.${STEP_LABEL[step]}`),
-            })}
-          </p>
-        </div>
+    <div className="flex flex-col gap-8">
+      <section aria-labelledby="progress-title" className="flex flex-col gap-4">
+        <h2 id="progress-title" className="sr-only">
+          {t('progressLabel')}
+        </h2>
         <Stepper steps={steps} />
       </section>
 
@@ -186,48 +144,32 @@ export function HomeOverview() {
         <h2 id="next-step-title" className="text-sm font-medium text-muted-foreground">
           {t('nextStep')}
         </h2>
-        <Card className="py-0">
-          <div className="flex flex-col gap-5 p-5 sm:flex-row sm:items-center sm:justify-between sm:gap-8 sm:p-6">
-            <div className="flex min-w-0 gap-4">
-              <span
-                aria-hidden="true"
-                className="flex size-10 shrink-0 items-center justify-center rounded-lg border border-border bg-muted text-foreground"
-              >
-                <ActionIcon className="size-5" />
-              </span>
-              <div className="flex min-w-0 flex-col gap-1.5">
-                <div className="flex flex-wrap items-center gap-2">
-                  <h3 className="text-lg leading-snug font-semibold text-card-foreground">
-                    {t(`actions.${view.key}.title`)}
-                  </h3>
-                  {nextAction.kind === 'review' ? (
-                    <ApprovalStatusBadge status={nextAction.status} />
-                  ) : null}
-                </div>
-                <p className="max-w-prose text-sm text-muted-foreground">
-                  {t(`actions.${view.key}.description`)}
-                </p>
-              </div>
+        <Card>
+          <CardHeader>
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <CardTitle>
+                <h3>{t(`actions.${view.key}.title`)}</h3>
+              </CardTitle>
+              {nextAction.kind === 'review' ? (
+                <ApprovalStatusBadge status={nextAction.status} />
+              ) : null}
             </div>
-            {view.link || view.chatLink ? (
-              <div className="flex shrink-0 flex-wrap gap-3 sm:justify-end">
-                {view.link ? (
-                  <Link href={view.link.href} className={buttonVariants({ size: 'lg' })}>
-                    {t(`actions.${view.link.key}.link`)}
-                    <ArrowRight aria-hidden="true" />
-                  </Link>
-                ) : null}
-                {view.chatLink ? (
-                  <Link
-                    href="/app/chat"
-                    className={buttonVariants({ variant: 'outline', size: 'lg' })}
-                  >
-                    {t('actions.chat.link')}
-                  </Link>
-                ) : null}
-              </div>
-            ) : null}
-          </div>
+            <CardDescription>{t(`actions.${view.key}.description`)}</CardDescription>
+          </CardHeader>
+          {view.link || view.chatLink ? (
+            <CardContent className="flex flex-wrap gap-3">
+              {view.link ? (
+                <Link href={view.link.href} className={buttonVariants()}>
+                  {t(`actions.${view.link.key}.link`)}
+                </Link>
+              ) : null}
+              {view.chatLink ? (
+                <Link href="/app/chat" className={buttonVariants({ variant: 'outline' })}>
+                  {t('actions.chat.link')}
+                </Link>
+              ) : null}
+            </CardContent>
+          ) : null}
         </Card>
       </section>
     </div>

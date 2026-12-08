@@ -45,11 +45,9 @@ function parseSentAt(sentAt: string): Date | null {
 }
 
 /**
- * One chat message. `system` messages ("Afridi took over the conversation") are a centred event
- * pill between two hairlines, not a bubble. The other side's messages have an avatar and a bordered
- * card bubble; my side's messages sit at the end on a filled bubble with no avatar. `ai` and
- * `staff` look different (a bot avatar and an "AI" tag, or a person avatar and the staff member's
- * name), because the operator inbox depends on telling them apart.
+ * One chat message. `system` messages ("Afridi took over the conversation") are a centred, muted
+ * line, not a bubble. `ai` and `staff` look different (a bot icon and an "AI" tag, or a person
+ * icon and the staff member's name), because the operator inbox depends on telling them apart.
  *
  * The time is formatted with next-intl in the Asia/Dhaka time zone (src/i18n/request.ts), so the
  * server and the browser print the same text. Works in server and client components.
@@ -70,67 +68,46 @@ export function ChatBubble({
 
   if (author === 'system') {
     return (
-      <div data-author="system" className="flex items-center gap-3 py-1">
-        <span aria-hidden="true" className="h-px flex-1 bg-border" />
-        <p className="max-w-[80%] rounded-full bg-muted px-3 py-1 text-center text-xs wrap-anywhere text-muted-foreground">
-          {text}
-          {time ? (
-            <>
-              <span aria-hidden="true"> · </span>
-              {time}
-            </>
-          ) : null}
-        </p>
-        <span aria-hidden="true" className="h-px flex-1 bg-border" />
-      </div>
+      <p
+        data-author="system"
+        className="mx-auto max-w-prose px-4 text-center text-xs wrap-anywhere text-muted-foreground"
+      >
+        {text}
+        {time ? (
+          <>
+            <span aria-hidden="true"> · </span>
+            {time}
+          </>
+        ) : null}
+      </p>
     );
   }
 
   const ownSide = isOwnSide(author, viewer);
-  const AvatarIcon = author === 'ai' ? Bot : UserRound;
 
   return (
     <div
       data-author={author}
       data-side={ownSide ? 'end' : 'start'}
-      className={cn('flex min-w-0 gap-2.5', ownSide ? 'flex-row-reverse' : 'flex-row')}
+      className={cn('flex min-w-0 flex-col gap-1', ownSide ? 'items-end' : 'items-start')}
     >
-      {ownSide ? null : (
-        <span
-          aria-hidden="true"
-          className={cn(
-            'mt-5 flex size-7 shrink-0 items-center justify-center rounded-full border border-border',
-            author === 'ai' ? 'bg-muted text-foreground' : 'bg-card text-muted-foreground',
-          )}
-        >
-          <AvatarIcon className="size-3.5" />
-        </span>
-      )}
-      <div
-        className={cn('flex min-w-0 flex-1 flex-col gap-1', ownSide ? 'items-end' : 'items-start')}
+      <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+        {author === 'ai' ? <Bot aria-hidden="true" className="size-3.5" /> : null}
+        {author === 'staff' ? <UserRound aria-hidden="true" className="size-3.5" /> : null}
+        <span className="font-medium text-foreground">{authorName}</span>
+        {author === 'ai' ? (
+          <span className="rounded-sm border px-1 font-medium">{t('ai')}</span>
+        ) : null}
+        {time}
+      </p>
+      <p
+        className={cn(
+          'max-w-[85%] rounded-xl px-3 py-2 text-base whitespace-pre-wrap wrap-anywhere sm:max-w-md',
+          ownSide ? 'bg-muted text-foreground' : 'border bg-card text-card-foreground',
+        )}
       >
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {/* On my side there is no avatar, so the header keeps the AI / staff icon (staff view). */}
-          {ownSide && author !== 'client' ? (
-            <AvatarIcon aria-hidden="true" className="size-3.5" />
-          ) : null}
-          <span className="font-medium text-foreground">{authorName}</span>
-          {author === 'ai' ? (
-            <span className="rounded-sm border border-border px-1 font-medium">{t('ai')}</span>
-          ) : null}
-          {time}
-        </p>
-        <p
-          className={cn(
-            'max-w-[85%] px-3.5 py-2.5 text-base leading-relaxed whitespace-pre-wrap wrap-anywhere sm:max-w-md',
-            ownSide
-              ? 'rounded-2xl rounded-tr-md bg-secondary text-secondary-foreground'
-              : 'rounded-2xl rounded-tl-md border border-border bg-card text-card-foreground',
-          )}
-        >
-          {text}
-        </p>
-      </div>
+        {text}
+      </p>
     </div>
   );
 }

@@ -50,22 +50,21 @@ test.describe('happy paths', () => {
     await replyBox(page).press('Enter');
     await expect(staffLog(page).locator('[data-author="staff"]')).toContainText('Happy to help');
 
-    // The visitor's tab (the same browser, its own session: signed out) shows the staff reply
-    // without internal takeover/handoff notices.
+    // The visitor's tab (the same browser, its own session: signed out) shows both.
     const visitor = await context.newPage();
     await prepareDemo(visitor);
     await visitor.goto('/chat');
+    await expect(clientLog(visitor).getByText(TOOK_OVER)).toBeVisible();
     await expect(clientLog(visitor).locator('[data-author="staff"]')).toContainText(
       'Happy to help',
     );
-    await expect(clientLog(visitor).locator('[data-author="system"]')).toHaveCount(0);
 
     // Hand back: the AI answers the visitor again.
     await takeoverSwitch(page).click();
     await expect(takeoverSwitch(page)).not.toBeChecked();
     await expect(staffLog(page).getByText(HANDED_BACK)).toBeVisible();
     await expect(replyBox(page)).toBeDisabled();
-    await expect(clientLog(visitor).locator('[data-author="system"]')).toHaveCount(0);
+    await expect(clientLog(visitor).getByText(HANDED_BACK)).toBeVisible();
     const aiBefore = await clientLog(visitor).locator('[data-author="ai"]').count();
     await visitor.getByRole('textbox', { name: 'Message Alias' }).fill('Dhanmondi and Lalmatia');
     await visitor.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
@@ -89,10 +88,10 @@ test.describe('happy paths', () => {
     await replyBox(page).fill('Your brief is with me now, Farzana.');
     await page.getByRole('button', { name: 'Send' }).click();
 
+    await expect(clientLog(farzana).getByText(TOOK_OVER)).toBeVisible();
     await expect(clientLog(farzana).locator('[data-author="staff"]')).toContainText(
       'Your brief is with me now',
     );
-    await expect(clientLog(farzana).locator('[data-author="system"]')).toHaveCount(0);
   });
 
   test('the side panel links to the client and the draft brief', async ({ page }) => {

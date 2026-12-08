@@ -121,7 +121,7 @@ test.describe('edge cases', () => {
 
   // AC 3: until skeleton C builds the inbox, the takeover goes through the data layer's own
   // transition, applied to the checkpoint in Node.
-  test('after Tanvir takes over at intake_in_progress, system notices stay hidden and the AI stays silent', async ({
+  test('after Tanvir takes over at intake_in_progress, the system message shows and the AI stays silent', async ({
     page,
   }) => {
     const checkpoint = buildCheckpoint('intake_in_progress');
@@ -132,8 +132,9 @@ test.describe('edge cases', () => {
     await seedDemo(page, applySignOut(state));
 
     await page.goto('/chat');
-    await expect(log(page).getByRole('listitem').first()).toBeVisible();
-    await expect(log(page).locator('[data-author="system"]')).toHaveCount(0);
+    await expect(
+      log(page).getByText('Tanvir Hasan from Alias took over the conversation'),
+    ).toBeVisible();
     // The AI's last question is no longer the last message, so no quick replies are offered.
     await expect(page.getByRole('list', { name: 'Suggested answers' })).toHaveCount(0);
     const aiBefore = await aiMessages(page).count();

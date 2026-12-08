@@ -31,14 +31,11 @@ export function ConversationLog({
   viewer = 'client',
 }: ConversationLogProps) {
   const endRef = useRef<HTMLDivElement>(null);
-  // Staff see handoff/takeover system events; clients only see actual conversation messages.
-  const visibleMessages =
-    viewer === 'client' ? messages.filter((message) => message.author !== 'system') : messages;
 
   // Keep the newest message in view as the conversation grows.
   useEffect(() => {
-    if (visibleMessages.length > 0 || typing) endRef.current?.scrollIntoView({ block: 'nearest' });
-  }, [visibleMessages.length, typing]);
+    if (messages.length > 0 || typing) endRef.current?.scrollIntoView({ block: 'nearest' });
+  }, [messages.length, typing]);
 
   function nameOf(message: Message): string {
     if (message.author === 'client') return names.client;
@@ -53,7 +50,7 @@ export function ConversationLog({
           leave the <li>s outside any list. `role="log"` is polite by itself. */}
       <div role="log" aria-label={label}>
         <ol className="flex flex-col gap-4">
-          {visibleMessages.map((message) => (
+          {messages.map((message) => (
             <li key={message.id}>
               <ChatBubble
                 author={message.author}

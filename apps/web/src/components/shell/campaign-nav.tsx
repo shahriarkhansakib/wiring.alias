@@ -12,8 +12,8 @@ type CampaignNavProps = {
 
 /**
  * Navigation for the Campaign workflow routes (`/app/campaigns` and `[id]`, `/app/brief`,
- * `/app/plan`, `/app/creatives`): a horizontal scrollable strip below `md`, and from `md` up a
- * sticky left column with a small section heading.
+ * `/app/plan`, `/app/creatives`, `/app/history`): a horizontal scrollable strip below `md`, and
+ * from `md` up a sticky left column with a small section heading.
  */
 export function CampaignNav({ items, label, heading }: CampaignNavProps) {
   return (

@@ -7,67 +7,46 @@ export type StepState = 'complete' | 'current' | 'upcoming';
 export type Step = { label: string; state: StepState };
 
 /**
- * The client's journey progress as an ordered list of connected steps: a vertical timeline below
- * `sm`, a horizontal track with the labels under the markers from `sm` up.
- *
- * - Complete: a filled neutral marker with a check, and a solid connector to the next step.
- * - Current: an amber-ringed marker (amber marks the selected item) and `aria-current="step"`.
- * - Upcoming: an outlined marker with the step number and muted text.
- *
- * Complete steps also say "completed" to screen readers, so the state never relies on colour.
+ * The client's journey progress as an ordered list: vertical below `sm`, horizontal from `sm` up.
+ * The current step has `aria-current="step"`; complete steps show a check and say "completed" to
+ * screen readers, so the state never relies on colour.
  */
 export function Stepper({ steps }: { steps: Step[] }) {
   const t = useTranslations('stepper');
 
   return (
-    <ol className="flex flex-col sm:flex-row">
-      {steps.map(({ label, state }, index) => {
-        const isLast = index === steps.length - 1;
-        return (
-          <li
-            // Steps never reorder, and two steps may share a label, so the position is the key.
-            // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list of steps.
-            key={index}
-            data-state={state}
-            aria-current={state === 'current' ? 'step' : undefined}
-            className="relative flex min-w-0 gap-3 pb-6 last:pb-0 sm:flex-1 sm:flex-col sm:items-center sm:gap-2 sm:pb-0 sm:text-center"
-          >
-            {isLast ? null : (
-              <span
-                aria-hidden="true"
-                className={cn(
-                  // Vertical connector below the marker (mobile), horizontal to the next marker (sm+).
-                  'absolute top-8 bottom-0 left-3.5 w-px sm:top-3.5 sm:bottom-auto sm:left-1/2 sm:h-px sm:w-full',
-                  state === 'complete' ? 'bg-foreground' : 'bg-border',
-                )}
-              />
+    <ol className="flex flex-col gap-3 sm:flex-row sm:gap-4">
+      {steps.map(({ label, state }, index) => (
+        <li
+          // Steps never reorder, and two steps may share a label, so the position is the key.
+          // biome-ignore lint/suspicious/noArrayIndexKey: a fixed, ordered list of steps.
+          key={index}
+          data-state={state}
+          aria-current={state === 'current' ? 'step' : undefined}
+          className="flex min-w-0 items-center gap-2 sm:flex-1"
+        >
+          <span
+            aria-hidden="true"
+            className={cn(
+              'flex size-6 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums',
+              state === 'complete' && 'border-transparent bg-success text-success-foreground',
+              state === 'current' && 'border-foreground bg-foreground text-background',
+              state === 'upcoming' && 'border-input text-muted-foreground',
             )}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors',
-                state === 'complete' && 'border-foreground bg-foreground text-background',
-                state === 'current' &&
-                  'border-2 border-primary bg-background text-foreground ring-4 ring-primary/15',
-                state === 'upcoming' && 'border-input bg-background text-muted-foreground',
-              )}
-            >
-              {state === 'complete' ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
-            </span>
-            <span
-              className={cn(
-                'pt-1 text-sm leading-snug sm:max-w-28 sm:pt-0 sm:text-xs',
-                state === 'upcoming' && 'text-muted-foreground',
-                state === 'complete' && 'text-foreground',
-                state === 'current' && 'font-semibold text-foreground',
-              )}
-            >
-              {label}
-              {state === 'complete' ? <span className="sr-only"> {t('completed')}</span> : null}
-            </span>
-          </li>
-        );
-      })}
+          >
+            {state === 'complete' ? <Check className="size-3.5" /> : index + 1}
+          </span>
+          <span
+            className={cn(
+              'text-sm',
+              state === 'upcoming' ? 'text-muted-foreground' : 'font-medium text-foreground',
+            )}
+          >
+            {label}
+            {state === 'complete' ? <span className="sr-only"> {t('completed')}</span> : null}
+          </span>
+        </li>
+      ))}
     </ol>
   );
 }

@@ -1,6 +1,6 @@
 'use client';
 
-import { ArrowUp } from 'lucide-react';
+import { SendHorizontal } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, type KeyboardEvent, type RefObject, useId, useRef, useState } from 'react';
 import { Button } from '@/components/ui/button';
@@ -97,7 +97,7 @@ export function ChatComposer({
       <Label htmlFor={fieldId} className="sr-only">
         {label}
       </Label>
-      <div className="flex items-end gap-2 rounded-3xl border border-input bg-card py-1.5 pr-1.5 pl-4 shadow-sm transition-colors focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[textarea:disabled]:bg-muted has-[textarea:disabled]:opacity-60">
+      <div className="flex items-end gap-2">
         <Textarea
           ref={fieldRef}
           id={fieldId}
@@ -108,18 +108,16 @@ export function ChatComposer({
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
-          className="max-h-40 min-h-9 resize-none border-0 bg-transparent px-0 py-1.5 focus-visible:outline-0 disabled:bg-transparent disabled:opacity-100"
+          className="max-h-40 min-h-10"
         />
         <Button
           type="submit"
-          size="icon"
           loading={sending}
           disabled={!canSend && !sending}
           aria-describedby={disabled ? reasonId : undefined}
-          className="size-9 shrink-0 rounded-full"
         >
-          <ArrowUp aria-hidden="true" className="size-4" />
-          <span className="sr-only">{t('send')}</span>
+          <SendHorizontal aria-hidden="true" />
+          {t('send')}
         </Button>
       </div>
       {disabled ? (
