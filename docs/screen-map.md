@@ -526,6 +526,7 @@ flowchart LR
   history["/app/history"]
   settings["/app/settings"]
   switcher["Workspace switcher"]
+  float["Floating chat"]
 
   home --- chat
   home --- campaigns
@@ -535,6 +536,7 @@ flowchart LR
   campaigns --- creatives
   campaigns --- history
   switcher -->|"change organisation"| home
+  float -.->|"Open full chat"| chat
   home -.->|"next action"| brief
   brief -.->|"Approve"| home
   plan -.->|"Approve"| home
