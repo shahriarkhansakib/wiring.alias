@@ -107,9 +107,9 @@ Route group `(marketing)`. No sign-in needed. Mobile-first.
   signs the visitor in as the demo client owner (see [personas](#demo-personas-and-data-story)),
   the conversation joins Kanchan Bake House, and the page goes to `/app/chat` (D7). This differs
   from `/sign-in` on purpose: here the visitor is creating an account, so every email is accepted.
-- **Later:** canned answers to free text; resuming a conversation after a reload; a staff
-  takeover visible to the client (a `system` message "Tanvir from Alias joined"); validation
-  message for a malformed email.
+- **Later:** canned answers to free text; resuming a conversation after a reload; validation
+  message for a malformed email. (Internal staff takeover/handoff `system` messages are shown only
+  in the staff inbox, never to clients.)
 
 #### `/sign-in`: Fake sign-in
 

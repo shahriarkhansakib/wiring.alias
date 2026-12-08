@@ -1,6 +1,7 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
 import {
+  clientNav,
   horizontalOverflow,
   pageHeading,
   prepareDemo,
@@ -12,7 +13,7 @@ const openTrigger = (page: Page) => page.getByRole('button', { name: 'Open chat 
 const chatDialog = (page: Page) => page.getByRole('dialog', { name: 'Chat with Alias' });
 
 test.describe('happy paths', () => {
-  test('opens the mini chat on /app/plan, sends a message, and Open full chat goes to /app/chat', async ({
+  test('opens the mini chat on /app/plan, sends a message, and syncs with /app/chat', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
@@ -21,6 +22,9 @@ test.describe('happy paths', () => {
     await openTrigger(page).click();
     const dialog = chatDialog(page);
     await expect(dialog).toBeVisible();
+    // Minimal header: no move-left/right or Open full chat controls.
+    await expect(dialog.getByRole('link', { name: 'Open full chat' })).toHaveCount(0);
+    await expect(dialog.getByRole('button', { name: /Move to the/ })).toHaveCount(0);
 
     const composer = dialog.getByRole('textbox', { name: 'Message Alias' });
     await composer.fill('Can we check the Eid timing?');
@@ -29,7 +33,7 @@ test.describe('happy paths', () => {
     await expect(dialog.getByText('Can we check the Eid timing?')).toBeVisible();
     await expect(dialog.getByRole('log')).toContainText('Alias');
 
-    await dialog.getByRole('link', { name: 'Open full chat' }).click();
+    await clientNav(page).getByRole('link', { name: 'Chat' }).click();
     await expect(page).toHaveURL('/app/chat');
     await expect(pageHeading(page, 'Chat')).toBeVisible();
     await expect(page.getByText('Can we check the Eid timing?')).toBeVisible();
@@ -48,38 +52,6 @@ test.describe('happy paths', () => {
     await chatDialog(page).getByRole('button', { name: 'Close chat' }).click();
     await expect(chatDialog(page)).toHaveCount(0);
     await expect(openTrigger(page)).toBeFocused();
-  });
-
-  test('Move to the left and Move to the right reposition the floating chat without dragging', async ({
-    page,
-  }) => {
-    await prepareDemo(page, 'farzana');
-    await page.goto('/app');
-
-    await openTrigger(page).click();
-    const dialog = chatDialog(page);
-    await expect(dialog).toBeVisible();
-
-    await dialog.getByRole('button', { name: 'Move to the left' }).click();
-    const leftDialogBox = await dialog.boundingBox();
-    expect(leftDialogBox).not.toBeNull();
-    if (leftDialogBox) expect(leftDialogBox.x).toBeLessThan(100);
-
-    await dialog.getByRole('button', { name: 'Close chat' }).click();
-    const leftTriggerBox = await openTrigger(page).boundingBox();
-    expect(leftTriggerBox).not.toBeNull();
-    if (leftTriggerBox) expect(leftTriggerBox.x).toBeLessThan(100);
-
-    await openTrigger(page).click();
-    await dialog.getByRole('button', { name: 'Move to the right' }).click();
-    const rightDialogBox = await dialog.boundingBox();
-    expect(rightDialogBox).not.toBeNull();
-    if (rightDialogBox) expect(rightDialogBox.x).toBeGreaterThan(500);
-
-    await dialog.getByRole('button', { name: 'Close chat' }).click();
-    const rightTriggerBox = await openTrigger(page).boundingBox();
-    expect(rightTriggerBox).not.toBeNull();
-    if (rightTriggerBox) expect(rightTriggerBox.x).toBeGreaterThan(800);
   });
 });
 

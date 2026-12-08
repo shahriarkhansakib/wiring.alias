@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Money } from '@/components/money';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { listCampaigns } from '@/lib/data/campaigns';
 import { getSession } from '@/lib/data/session';
@@ -34,7 +35,18 @@ export function ClientCampaigns() {
   if (campaigns.status === 'loading' || campaigns.data === null) return <LoadingState />;
 
   if (campaigns.data.length === 0) {
-    return <EmptyState icon={Megaphone} title={t('emptyTitle')} description={t('empty')} />;
+    return (
+      <EmptyState
+        icon={Megaphone}
+        title={t('emptyTitle')}
+        description={t('empty')}
+        action={
+          <Link href="/app" className={buttonVariants()}>
+            {t('emptyAction')}
+          </Link>
+        }
+      />
+    );
   }
 
   return (

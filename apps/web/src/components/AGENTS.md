@@ -34,9 +34,9 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   `AdminShell` (no `WorkspaceSwitcher`; admin tabs show inline from `md` and may scroll sideways on
   tablets); `NavLink` (the current page, with `matchPrefixes` and `section` layout); `NavSheet`
   (supports nested `children` groups); `FloatingChatDrawer` (movable `z-40` trigger and non-modal
-  dialog with pointer drag, viewport clamping, single-pointer left/right move controls, `Open full
-  chat` link, and `Escape` / focus return); the guards `RoleGuard` and `RecordAccess`;
-  `screenMetadata` (a page's tab title); `PageNotFound` and `HomeLink`.
+  dialog with pointer drag, viewport clamping, minimal title + Close header, and `Escape` / focus
+  return); the guards `RoleGuard` and `RecordAccess`; `screenMetadata` (a page's tab title);
+  `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus

@@ -19,10 +19,6 @@ export function FloatingChat() {
       title={t('title')}
       openLabel={t('open')}
       closeLabel={t('close')}
-      expandHref="/app/chat"
-      expandLabel={t('expand')}
-      moveLeftLabel={t('moveLeft')}
-      moveRightLabel={t('moveRight')}
       focusTargetRef={composerFieldRef}
     >
       <ClientChatThread
