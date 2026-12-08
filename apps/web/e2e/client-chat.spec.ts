@@ -81,12 +81,11 @@ test.describe('edge cases', () => {
       value: JSON.stringify(applySignOut(state)),
     });
 
-    await expect(
-      log(page).getByText('Tanvir Hasan from Alias took over the conversation'),
-    ).toBeVisible();
     const staffMessage = log(page).locator('[data-author="staff"]');
     await expect(staffMessage).toContainText('Tanvir Hasan');
     await expect(staffMessage).toContainText('I am checking your brief now.');
+    // System handoff/takeover notices stay hidden on the client side.
+    await expect(log(page).locator('[data-author="system"]')).toHaveCount(0);
 
     await composer(page).fill('Thank you!');
     await composer(page).press('Enter');

@@ -2,6 +2,7 @@ import AxeBuilder from '@axe-core/playwright';
 import { expect, test } from '@playwright/test';
 import {
   adminNav,
+  campaignNav,
   clientNav,
   collectConsoleProblems,
   horizontalOverflow,
@@ -37,23 +38,53 @@ const ADMIN_PATHS = [
 ];
 
 test.describe('happy paths', () => {
-  test('the client navigation moves between pages and marks the current one', async ({ page }) => {
+  test('the client top bar has four items and Campaign opens the Campaign sections sidebar', async ({
+    page,
+  }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app');
     await expect(page.getByRole('button', { name: 'Workspace: Kanchan Bake House' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Account menu for Farzana Akter' }),
     ).toBeVisible();
-    await clientNav(page).getByRole('link', { name: 'Brief' }).click();
-    await expect(page).toHaveURL('/app/brief');
-    await expect(pageHeading(page, 'Your brief')).toBeVisible();
-    await expect(clientNav(page).getByRole('link', { name: 'Brief' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(clientNav(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
-      'aria-current',
-    );
+    await expect(clientNav(page).getByRole('link')).toHaveText([
+      'Home',
+      'Chat',
+      'Campaign',
+      'Settings',
+    ]);
+    await expect(campaignNav(page)).toHaveCount(0);
+
+    await clientNav(page).getByRole('link', { name: 'Campaign' }).click();
+    await expect(page).toHaveURL('/app/campaigns');
+    await expect(pageHeading(page, 'Campaigns')).toBeVisible();
+    await expect(campaignNav(page).getByRole('link')).toHaveText([
+      'Campaigns',
+      'Brief',
+      'Plan',
+      'Creatives',
+    ]);
+
+    for (const [label, path, heading] of [
+      ['Brief', '/app/brief', 'Your brief'],
+      ['Plan', '/app/plan', 'Budget plan'],
+      ['Creatives', '/app/creatives', 'Creatives'],
+    ] as const) {
+      await campaignNav(page).getByRole('link', { name: label }).click();
+      await expect(page).toHaveURL(path);
+      await expect(pageHeading(page, heading)).toBeVisible();
+      await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(campaignNav(page).getByRole('link', { name: label })).toHaveAttribute(
+        'aria-current',
+        'page',
+      );
+      await expect(clientNav(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+        'aria-current',
+      );
+    }
   });
 
   test("the workspace switcher lists Farzana's two organisations and switches", async ({
@@ -135,6 +166,31 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
+  test('on a campaign detail page, Campaign (top bar) and Campaigns (sidebar) are both current', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
+    await page.goto('/app/campaigns');
+    await page.getByRole('heading', { level: 2 }).getByRole('link').first().click();
+    await expect(page).toHaveURL(/\/app\/campaigns\/.+/);
+    await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(campaignNav(page).getByRole('link', { name: 'Campaigns' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+  });
+
+  test('Campaign sections nav does not appear on Home, Chat or Settings', async ({ page }) => {
+    await prepareDemo(page, 'farzana');
+    for (const path of ['/app', '/app/chat', '/app/settings']) {
+      await page.goto(path);
+      await expect(campaignNav(page)).toHaveCount(0);
+    }
+  });
+
   test('a section stays current on its detail page, while /admin matches exact only', async ({
     page,
   }) => {
@@ -163,9 +219,12 @@ test.describe('edge cases', () => {
     await expect(clientNav(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const sheet = page.getByRole('dialog', { name: 'Navigation' });
-    await sheet.getByRole('link', { name: 'History' }).click();
-    await expect(page).toHaveURL('/app/history');
+    await expect(sheet.getByText('Campaign', { exact: true })).toBeVisible();
+    await expect(sheet.getByRole('link', { name: 'Brief' })).toBeVisible();
+    await sheet.getByRole('link', { name: 'Creatives' }).click();
+    await expect(page).toHaveURL('/app/creatives');
     await expect(sheet).toBeHidden();
+    await expect(campaignNav(page)).toBeVisible();
   });
 
   test('at 375px the admin navigation opens in a Sheet and no admin route scrolls sideways', async ({
@@ -249,6 +308,7 @@ test.describe('edge cases', () => {
   for (const theme of ['light', 'dark'] as const) {
     for (const [persona, path, title] of [
       ['farzana', '/app', 'Home'],
+      ['farzana', '/app/brief', 'Your brief'],
       ['nusrat', '/admin', 'Dashboard'],
     ] as const) {
       test(`axe finds no WCAG 2.2 AA violations on ${path} in the ${theme} theme`, async ({

@@ -30,9 +30,11 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
 - `shell/`: the app's frame. `AppShell` (header with wordmark, optional `headerSlot`,
   `PersonaMenu`; inline tab navigation from `md` with `overflow-x-auto`, `NavSheet` below `md`;
   `width` `client` `max-w-5xl` or `admin` `max-w-6xl`), wrapped by `ClientShell` (with
-  `WorkspaceSwitcher`) and `AdminShell` (no `WorkspaceSwitcher`; admin tabs show inline from `md`
-  and may scroll sideways on tablets); `NavLink` (the current page); the guards `RoleGuard` and
-  `RecordAccess`; `screenMetadata` (a page's tab title); `PageNotFound` and `HomeLink`.
+  `WorkspaceSwitcher`, four top-level tabs and `CampaignNav` on Campaign routes, D16) and
+  `AdminShell` (no `WorkspaceSwitcher`; admin tabs show inline from `md` and may scroll sideways on
+  tablets); `NavLink` (the current page, with `matchPrefixes` and `section` layout); `NavSheet`
+  (supports nested `children` groups); the guards `RoleGuard` and `RecordAccess`; `screenMetadata`
+  (a page's tab title); `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
 composition), keeps the text when `onSend` throws (the screen shows the error) and returns focus
@@ -84,10 +86,13 @@ they are not on `/design`; the e2e specs cover them instead. They read the data 
 ### Navigation
 
 The current page has `aria-current="page"`, an **amber indicator** (an underline in both shells'
-inline nav, a bar on the left in the mobile Sheets) and `font-medium`, with the text on
-the neutral `foreground` token: amber marks the selected item, but amber text on the light
-background would fail contrast. A section (`/app/campaigns`) stays current on its detail pages; a
-home (`/app`, `/admin`) only on itself.
+inline nav, a bar on the left in the mobile Sheets and in `CampaignNav` from `md` up) and
+`font-medium`, with the text on the neutral `foreground` token: amber marks the selected item, but
+amber text on the light background would fail contrast. A section (`/app/campaigns`) stays current
+on its detail pages; a home (`/app`, `/admin`) only on itself. In the client area, the top bar's
+**Campaign** item uses `matchPrefixes` so it stays current on all Campaign routes in its own
+landmark while `CampaignNav` marks the active sub-page in its separate "Campaign sections" landmark;
+in the mobile `NavSheet`, Campaign is a group heading so only one link is marked current.
 
 ## Rules
 

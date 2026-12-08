@@ -125,6 +125,8 @@ export const pageHeading = (page: Page, name: string) =>
 
 /** The shells' navigation landmarks (from `md` up, so at the default desktop width). */
 export const clientNav = (page: Page) => page.getByRole('navigation', { name: 'Client area' });
+export const campaignNav = (page: Page) =>
+  page.getByRole('navigation', { name: 'Campaign sections' });
 export const adminNav = (page: Page) => page.getByRole('navigation', { name: 'Admin panel' });
 
 /** How far the page scrolls sideways (0 or less means no horizontal scroll). */

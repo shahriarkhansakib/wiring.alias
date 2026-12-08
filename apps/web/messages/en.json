@@ -353,19 +353,28 @@
   "clientShell": {
     "wordmark": "Alias",
     "navLabel": "Client area",
+    "campaignNavLabel": "Campaign sections",
     "menuTitle": "Navigation",
     "menuDescription": "The pages of your workspace",
     "openMenu": "Open navigation",
     "nav": {
       "home": "Home",
       "chat": "Chat",
+      "campaign": "Campaign",
       "brief": "Brief",
       "plan": "Plan",
       "creatives": "Creatives",
       "campaigns": "Campaigns",
-      "history": "History",
       "settings": "Settings"
     }
+  },
+  "floatingChat": {
+    "open": "Open chat with Alias",
+    "close": "Close chat",
+    "title": "Chat with Alias",
+    "openInbox": "Open inbox",
+    "closeInbox": "Close inbox",
+    "selectConversation": "Select conversation"
   },
   "adminShell": {
     "wordmark": "Alias",
@@ -537,6 +546,7 @@
   "clientHome": {
     "title": "Home",
     "progressLabel": "Your campaign's progress",
+    "progressSummary": "Step {current} of {total} · {label}",
     "nextStep": "Next step",
     "steps": {
       "chat": "Chat",
@@ -764,6 +774,7 @@
     "loadError": "We couldn't load your campaigns.",
     "emptyTitle": "No campaigns yet",
     "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
+    "emptyAction": "See your next step",
     "published": "Published {date}",
     "budget": "Budget"
   },

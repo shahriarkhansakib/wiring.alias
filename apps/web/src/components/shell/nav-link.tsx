@@ -12,11 +12,20 @@ export type NavItem = {
   icon: LucideIcon;
   /** Current only on exactly this path (a home such as `/app`), not on the pages below it. */
   exact?: boolean;
+  /** Additional route prefixes that mark this item as current (e.g. Campaign in the client top bar). */
+  matchPrefixes?: readonly string[];
+  /** Nested links shown as a group in the mobile `NavSheet`; ignored by inline top tabs. */
+  children?: readonly NavItem[];
 };
 
 /** `/app/campaigns` stays current on `/app/campaigns/[id]`; a home only on itself. */
-export function isCurrentPath(pathname: string, { href, exact }: Pick<NavItem, 'href' | 'exact'>) {
-  return exact ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+export function isCurrentPath(
+  pathname: string,
+  { href, exact, matchPrefixes }: Pick<NavItem, 'href' | 'exact' | 'matchPrefixes'>,
+) {
+  const matches = (prefix: string) => pathname === prefix || pathname.startsWith(`${prefix}/`);
+  if (matchPrefixes?.length) return matchPrefixes.some(matches);
+  return exact ? pathname === href : matches(href);
 }
 
 const LAYOUTS = {
@@ -24,6 +33,9 @@ const LAYOUTS = {
   tab: 'border-b-2 px-3 py-2',
   // The mobile navigation Sheets: a bar on the left marks the current page.
   list: 'rounded-r-md border-l-2 px-3 py-2 hover:bg-accent aria-[current=page]:bg-accent',
+  // Section navigation (Campaign): an underline strip below `md`, a left-barred list from `md` up.
+  section:
+    'border-b-2 px-3 py-2 md:rounded-r-md md:border-b-0 md:border-l-2 md:py-2 md:hover:bg-accent md:aria-[current=page]:bg-accent',
 } as const;
 
 /**
