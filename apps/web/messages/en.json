@@ -1072,7 +1072,26 @@
     "approved": "Creatives sent to the client.",
     "approveError": "The creatives weren't sent. Please try again.",
     "waitingClient": "Waiting for the client to approve the creatives.",
-    "loadError": "We couldn't load the studio."
+    "loadError": "We couldn't load the studio.",
+    "editButton": "Edit copy & style",
+    "editTitle": "Edit creative copy and style",
+    "editDescription": "Update the copy and layout for this {placement, select, feed {Feed} story {Story} other {Ad}} creative before sending it to the client.",
+    "headlineLabel": "Headline",
+    "primaryTextLabel": "Primary text",
+    "callToActionLabel": "Call to action",
+    "textAlignLabel": "Text alignment",
+    "textAlign": {
+      "left": "Left",
+      "center": "Center",
+      "right": "Right"
+    },
+    "scrimLabel": "Readability scrim",
+    "scrimDescription": "Add a subtle bottom gradient over the image.",
+    "blankError": "Headline and primary text cannot be blank.",
+    "saveError": "We couldn't save your changes. Please try again.",
+    "saved": "Creative updated.",
+    "cancel": "Cancel",
+    "save": "Save changes"
   },
   "adminPublishing": {
     "title": "Publishing queue",

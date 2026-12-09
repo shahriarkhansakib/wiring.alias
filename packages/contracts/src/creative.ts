@@ -13,6 +13,12 @@ export const CallToActionSchema = z
   .describe('Meta call-to-action button');
 export type CallToAction = z.infer<typeof CallToActionSchema>;
 
+/** Horizontal alignment for the ad copy block. */
+export const CreativeTextAlignSchema = z
+  .enum(['left', 'center', 'right'])
+  .describe('Horizontal alignment of the creative copy');
+export type CreativeTextAlign = z.infer<typeof CreativeTextAlignSchema>;
+
 /**
  * One ad: an image and its copy. Images are local SVG illustrations (Q4), served from
  * `apps/web/public/demo/`, so `imageSrc` is a root-relative path.
@@ -28,5 +34,9 @@ export const CreativeSchema = z.object({
   primaryText: NonBlankTextSchema.describe('The text above the image'),
   headline: NonBlankTextSchema,
   callToAction: CallToActionSchema,
+  textAlign: CreativeTextAlignSchema.optional().describe(
+    'Optional copy alignment; defaults to left',
+  ),
+  scrim: z.boolean().optional().describe('Whether to show a bottom gradient scrim over the image'),
 });
 export type Creative = z.infer<typeof CreativeSchema>;
