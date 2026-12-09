@@ -19,7 +19,7 @@ export function CampaignNav({ items, label, heading }: CampaignNavProps) {
   return (
     <nav
       aria-label={label}
-      className="border-b border-border md:sticky md:top-6 md:w-52 md:shrink-0 md:self-start md:border-b-0"
+      className="border-b border-border md:sticky md:top-28 md:w-52 md:shrink-0 md:self-start md:border-b-0"
     >
       <p
         aria-hidden="true"

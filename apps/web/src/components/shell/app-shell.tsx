@@ -48,7 +48,7 @@ export function AppShell({
 
   return (
     <>
-      <header className="border-b border-border">
+      <header className="sticky top-0 z-20 border-b border-border bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/80">
         <div className={cn('mx-auto flex h-14 items-center gap-2 px-4', maxWidth)}>
           <NavSheet
             items={items}
@@ -61,6 +61,11 @@ export function AppShell({
           <Link href={homeHref} className="rounded-sm font-semibold tracking-tight">
             {wordmark}
           </Link>
+          {headerSlot ? (
+            <span aria-hidden="true" className="text-muted-foreground/50 select-none">
+              /
+            </span>
+          ) : null}
           <div className="flex min-w-0 flex-1 items-center">{headerSlot}</div>
           <PersonaMenu />
         </div>

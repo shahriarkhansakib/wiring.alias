@@ -51,12 +51,19 @@ export function ClientBrief() {
   const current = waiting ? null : latest;
   // Newest first.
   const earlier = (waiting ? versions : versions.slice(0, -1)).slice().reverse();
+  const answeredComment =
+    current && current.version > 1
+      ? (earlier[0]?.approvals.findLast((record) => record.decision === 'changes_requested')
+          ?.comment ?? null)
+      : null;
 
   return (
     <div className="flex flex-col gap-6">
       {current ? (
         <CurrentBrief
           brief={current}
+          answeredComment={answeredComment}
+          answeredLabel={t('updatedFromNote')}
           versionLine={earlier.reduce(
             (line, brief) =>
               t('versionLineMore', {
@@ -112,10 +119,14 @@ export function ClientBrief() {
 function CurrentBrief({
   brief,
   versionLine,
+  answeredComment,
+  answeredLabel,
   actions,
 }: {
   brief: Brief;
   versionLine: string;
+  answeredComment: string | null;
+  answeredLabel: string;
   actions: ReactNode;
 }) {
   return (
@@ -124,12 +135,26 @@ function CurrentBrief({
         <ApprovalStatusBadge status={brief.status} />
         <p className="text-sm text-muted-foreground">{versionLine}</p>
       </div>
+      {answeredComment ? (
+        <div className="rounded-lg border border-border bg-muted/40 px-4 py-3 text-sm">
+          <p className="font-medium text-foreground">{answeredLabel}</p>
+          <p className="text-muted-foreground">{answeredComment}</p>
+        </div>
+      ) : null}
       <Card>
         <CardContent>
           <BriefFields brief={brief} />
         </CardContent>
       </Card>
-      <div className="flex flex-wrap items-center gap-3">{actions}</div>
+      <div
+        className={
+          brief.status === 'client_review'
+            ? 'sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur'
+            : 'flex flex-wrap items-center gap-3'
+        }
+      >
+        {actions}
+      </div>
     </>
   );
 }

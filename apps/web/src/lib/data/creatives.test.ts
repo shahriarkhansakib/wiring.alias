@@ -1,6 +1,13 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { buildCheckpoint } from './checkpoints';
-import { approveCreatives, generateCreatives, getCreativeSet, listStudioQueue } from './creatives';
+import {
+  approveCreatives,
+  generateCreatives,
+  getCreativeSet,
+  listStudioQueue,
+  regenerateCreative,
+  updateCreative,
+} from './creatives';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
 import { FARZANA, NUSRAT, startAt, startWith, TANVIR, withRunsAt } from './test-support';
@@ -126,6 +133,223 @@ describe('listStudioQueue (the creative studio)', () => {
     it('nobody signed in is not_signed_in', async () => {
       await startAt('plan_approved', null);
       await expect(listStudioQueue()).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+  });
+});
+
+describe('updateCreative', () => {
+  describe('happy paths', () => {
+    it('staff updates copy and style while in staff_review and client sees it after approval', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const firstId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await updateCreative({
+        runId: id,
+        creativeId: firstId,
+        headline: 'Fresh cakes daily',
+        primaryText: 'Handcrafted in Dhanmondi for every celebration.',
+        callToAction: 'order_now',
+        textAlign: 'center',
+        scrim: true,
+      });
+
+      const updated = (await getCreativeSet(id))?.creatives[0];
+      expect(updated).toMatchObject({
+        id: firstId,
+        headline: 'Fresh cakes daily',
+        primaryText: 'Handcrafted in Dhanmondi for every celebration.',
+        callToAction: 'order_now',
+        textAlign: 'center',
+        scrim: true,
+      });
+
+      await approveCreatives({ runId: id, side: 'staff' });
+      await signIn({ email: FARZANA });
+      const clientView = (await getCreativeSet(id))?.creatives[0];
+      expect(clientView?.headline).toBe('Fresh cakes daily');
+      expect(clientView?.textAlign).toBe('center');
+      expect(clientView?.scrim).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('accepts long Bangla/Unicode copy and trims surrounding whitespace', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const firstId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await updateCreative({
+        runId: id,
+        creativeId: firstId,
+        headline: '  জন্মদিনের স্পেশাল কেক  ',
+        primaryText: 'ধানমন্ডি ও বনানীতে দ্রুত ডেলিভারি। আপনার পছন্দের ফ্লেভার বেছে নিন।',
+        callToAction: 'learn_more',
+        textAlign: 'right',
+        scrim: false,
+      });
+
+      const updated = (await getCreativeSet(id))?.creatives[0];
+      expect(updated?.headline).toBe('জন্মদিনের স্পেশাল কেক');
+      expect(updated?.textAlign).toBe('right');
+      expect(updated?.scrim).toBe(false);
+    });
+  });
+
+  describe('error cases', () => {
+    it('rejects a client with forbidden', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const firstId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await signIn({ email: FARZANA });
+      await expect(
+        updateCreative({
+          runId: id,
+          creativeId: firstId,
+          headline: 'Client edit',
+          primaryText: 'Should fail',
+          callToAction: 'order_now',
+        }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('rejects edits after staff_review (client_review or approved) with invalid_transition', async () => {
+      await startAt('creatives_in_client_review', TANVIR);
+      const id = await runId();
+      const firstId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await expect(
+        updateCreative({
+          runId: id,
+          creativeId: firstId,
+          headline: 'Too late',
+          primaryText: 'Already sent',
+          callToAction: 'order_now',
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_transition' });
+    });
+
+    it('rejects blank headline or primaryText with invalid_input', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const firstId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await expect(
+        updateCreative({
+          runId: id,
+          creativeId: firstId,
+          headline: '   ',
+          primaryText: 'Valid text',
+          callToAction: 'order_now',
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+    });
+
+    it('rejects an unknown creativeId with not_found', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+
+      await expect(
+        updateCreative({
+          runId: id,
+          creativeId: 'creative-does-not-exist',
+          headline: 'Valid',
+          primaryText: 'Valid',
+          callToAction: 'order_now',
+        }),
+      ).rejects.toMatchObject({ code: 'not_found' });
+    });
+  });
+});
+
+describe('regenerateCreative', () => {
+  describe('happy paths', () => {
+    it('staff regenerates one creative in staff_review without changing the others', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const before = await getCreativeSet(id);
+      const firstBefore = before?.creatives[0];
+      const secondBefore = before?.creatives[1];
+      expect(firstBefore).toBeDefined();
+
+      await regenerateCreative({
+        runId: id,
+        creativeId: firstBefore?.id ?? '',
+        feedback: 'Highlight Eid cookie boxes instead',
+      });
+
+      const after = await getCreativeSet(id);
+      expect(after?.creatives[0]?.id).toBe(firstBefore?.id);
+      expect(after?.creatives[0]?.headline).not.toBe(firstBefore?.headline);
+      expect(after?.creatives[1]).toEqual(secondBefore);
+
+      await approveCreatives({ runId: id, side: 'staff' });
+      await signIn({ email: FARZANA });
+      expect((await getCreativeSet(id))?.creatives[0]?.headline).toBe(
+        after?.creatives[0]?.headline,
+      );
+    });
+  });
+
+  describe('edge cases', () => {
+    it('cycles deterministically through variants and accepts Bangla feedback', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+      const headlines: string[] = [];
+
+      for (let i = 0; i < 3; i += 1) {
+        await regenerateCreative({
+          runId: id,
+          creativeId,
+          feedback: 'বাংলা ফিডব্যাক: আরও সুন্দর শিরোনাম দিন',
+        });
+        headlines.push((await getCreativeSet(id))?.creatives[0]?.headline ?? '');
+      }
+
+      expect(new Set(headlines).size).toBe(3);
+    });
+  });
+
+  describe('error cases', () => {
+    it('rejects a client with forbidden', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await signIn({ email: FARZANA });
+      await expect(regenerateCreative({ runId: id, creativeId })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('rejects regeneration after staff_review with invalid_transition', async () => {
+      await startAt('creatives_in_client_review', TANVIR);
+      const id = await runId();
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await expect(regenerateCreative({ runId: id, creativeId })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('rejects an unknown creativeId with not_found', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+
+      await expect(
+        regenerateCreative({ runId: id, creativeId: 'creative-missing' }),
+      ).rejects.toMatchObject({ code: 'not_found' });
     });
   });
 });

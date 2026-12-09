@@ -27,7 +27,7 @@ const ROUTES: RouteCase[] = [
   { path: '/app/creatives', title: 'Creatives', persona: 'farzana', shell: 'client' },
   { path: '/app/campaigns', title: 'Campaigns', persona: 'farzana', shell: 'client' },
   { path: '/app/history', title: 'Knowledge and history', persona: 'farzana', shell: 'client' },
-  { path: '/app/settings', title: 'Settings', persona: 'farzana', shell: 'client' },
+  { path: '/app/settings', title: 'Meta ad account', persona: 'farzana', shell: 'client' },
   { path: '/admin', title: 'Dashboard', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/inbox', title: 'Inbox', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/clients', title: 'Clients', persona: 'tanvir', shell: 'admin' },

@@ -354,6 +354,7 @@
     "wordmark": "Alias",
     "navLabel": "Client area",
     "campaignNavLabel": "Campaign sections",
+    "runContext": "Run {number} · {name}",
     "menuTitle": "Navigation",
     "menuDescription": "The pages of your workspace",
     "openMenu": "Open navigation",
@@ -395,11 +396,23 @@
     "label": "Your workspaces",
     "loading": "Loading your workspaces…",
     "loadError": "Workspaces could not load. Try again",
-    "switchFailed": "The workspace could not be switched. Try again."
+    "switched": "Switched to {name}",
+    "switchFailed": "The workspace could not be switched. Try again.",
+    "stages": {
+      "notStarted": "Not started",
+      "chat": "Chat",
+      "brief": "Brief",
+      "plan": "Budget plan",
+      "creatives": "Creatives",
+      "connectMeta": "Connect Meta",
+      "live": "Live",
+      "results": "Results in"
+    }
   },
   "personaMenu": {
     "trigger": "Account menu for {name}",
     "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
+    "settings": "Settings",
     "signOut": "Sign out",
     "signOutFailed": "Sign-out failed. Try again."
   },
@@ -454,7 +467,10 @@
     "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}"
   },
   "chatComposer": {
-    "send": "Send"
+    "send": "Send",
+    "attach": "Attach an image",
+    "attached": "Attached: {name}",
+    "removeAttachment": "Remove attachment"
   },
   "landing": {
     "metaTitle": "Alias: more customers from your Meta ads",
@@ -612,6 +628,28 @@
         "link": "See your results"
       }
     },
+    "snapshot": {
+      "title": "Run {number} summary",
+      "budget": "Budget",
+      "duration": "Duration",
+      "durationValue": "{days, plural, one {# day} other {# days}}",
+      "notSet": "Not set yet",
+      "meta": "Meta account",
+      "metaConnected": "Connected",
+      "metaNotConnected": "Not connected"
+    },
+    "activity": {
+      "title": "Recent activity",
+      "empty": "Your approvals and campaign milestones appear here.",
+      "items": {
+        "brief_approved": "Brief approved",
+        "plan_approved": "Budget plan approved",
+        "creatives_approved": "Creatives approved",
+        "meta_connected": "Meta ad account connected",
+        "campaign_published": "Campaign published on Meta",
+        "results_recorded": "Campaign results recorded"
+      }
+    },
     "loadError": "We couldn't load your progress."
   },
   "clientChat": {
@@ -623,7 +661,20 @@
     "composerLabel": "Message Alias",
     "composerPlaceholder": "Write a message…",
     "emptyTitle": "Your conversation with Alias will appear here",
-    "emptyDescription": "When Alias starts a conversation with your business, you can read and reply to it here.",
+    "emptyDescription": "Start a conversation to tell Alias what you want to promote.",
+    "startChat": "Start a chat",
+    "startError": "We couldn't start the chat. Please try again.",
+    "handler": {
+      "ai": "Alias AI is assisting this chat",
+      "staff": "{name} from Alias is replying",
+      "waiting": "Waiting for the Alias team to reply"
+    },
+    "quickPromptsLabel": "Quick prompts",
+    "quickPrompts": {
+      "status": "How is my campaign doing?",
+      "budget": "Can we adjust my budget?",
+      "creatives": "I have new product photos to share"
+    },
     "loadError": "We couldn't load your conversation.",
     "sendError": "Your message wasn't sent. Please try again."
   },
@@ -633,6 +684,7 @@
   "creativePreview": {
     "label": "{placement, select, feed {Feed} story {Story} other {Ad}} ad: {headline}",
     "placement": "{placement, select, feed {Feed post · 1:1} story {Story · 9:16} other {Ad}}",
+    "sponsored": "Sponsored",
     "callToAction": "{action, select, send_message {Send message} order_now {Order now} learn_more {Learn more} other {Learn more}}"
   },
   "campaignStatus": {
@@ -643,12 +695,15 @@
   "clientRun": {
     "waitingTitle": "The Alias team is preparing this",
     "noRunTitle": "Nothing here yet",
-    "goToChat": "Go to chat"
+    "goToChat": "Go to chat",
+    "backHome": "Back to Home",
+    "askInChat": "Ask Alias in chat"
   },
   "clientBrief": {
     "loadError": "We couldn't load your brief.",
     "noRun": "Your brief appears here once you have told Alias about your business in the chat.",
     "waiting": "We check every brief before you see it. We will tell you in your chat when it is ready.",
+    "updatedFromNote": "Updated based on your previous note",
     "versionLine": "Version {version}",
     "versionLineMore": "{line} · Version {version}: {status, select, changes_requested {changes requested} approved {approved} client_review {in review} staff_review {with the Alias team} other {earlier}}",
     "earlierVersions": "Earlier versions",
@@ -701,6 +756,7 @@
     "split": "Where your budget goes",
     "splitTable": "Budget split by placement",
     "placement": "Placement",
+    "share": "Share",
     "amount": "Amount",
     "placements": {
       "facebook_feed": "Facebook Feed",
@@ -717,7 +773,19 @@
     "approveConfirm": "Approve plan",
     "approved": "Plan approved. Alias is making your creatives.",
     "approveError": "Your approval wasn't saved. Please try again.",
-    "nextStep": "See your next step"
+    "nextStep": "See your next step",
+    "requestChanges": {
+      "open": "Request changes",
+      "title": "Request changes to your budget plan",
+      "description": "Tell Alias what to adjust. A revised plan comes back to you after the Alias team checks it.",
+      "label": "What would you like changed?",
+      "placeholder": "For example: put more budget into Instagram Stories",
+      "required": "Write what you'd like changed before sending.",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "sent": "Your request was sent. Alias is updating your budget plan.",
+      "error": "Your request wasn't sent. Please try again."
+    }
   },
   "clientCreatives": {
     "loadError": "We couldn't load your creatives.",
@@ -725,16 +793,44 @@
     "waiting": "We are making your ads and checking them. We will tell you in your chat when they are ready.",
     "countLine": "{count, plural, one {# creative} other {# creatives}} · Version {version}",
     "gridLabel": "Your creatives",
+    "filterLabel": "Filter creatives by placement",
+    "filters": {
+      "all": "All",
+      "feed": "Feed",
+      "story": "Story"
+    },
+    "enlarge": "Preview",
+    "requestOne": "Comment",
     "approve": "Approve all",
     "approveTitle": "Approve all your creatives?",
     "approveDescription": "{count, plural, one {This creative} other {All # creatives}} will be published on your Meta ad account once it is connected.",
     "approveConfirm": "Approve all",
     "approved": "Creatives approved. Connect Meta so Alias can publish them.",
     "approveError": "Your approval wasn't saved. Please try again.",
-    "nextStep": "See your next step"
+    "nextStep": "See your next step",
+    "requestChanges": {
+      "open": "Request changes",
+      "title": "Request changes to your creatives",
+      "description": "Tell Alias what to update. Revised creatives come back to you after the Alias team checks them.",
+      "label": "What would you like changed?",
+      "placeholder": "For example: mention free delivery in Dhanmondi",
+      "required": "Write what you'd like changed before sending.",
+      "cancel": "Cancel",
+      "send": "Send request",
+      "sent": "Your request was sent. Alias is updating your creatives.",
+      "error": "Your request wasn't sent. Please try again."
+    }
   },
   "clientSettings": {
     "loadError": "We couldn't load your settings.",
+    "navLabel": "Settings sections",
+    "navHeading": "Settings",
+    "nav": {
+      "meta": "Meta ad account",
+      "business": "Business details",
+      "appearance": "Appearance",
+      "profile": "Your profile"
+    },
     "metaTitle": "Meta ad account",
     "connected": "Connected",
     "notConnected": "Not connected",
@@ -744,10 +840,58 @@
     "adAccountId": "Ad account ID",
     "page": "Facebook Page",
     "connectedAt": "Connected on",
+    "disconnect": "Disconnect Meta",
+    "disconnectTitle": "Disconnect Meta ad account?",
+    "disconnectDescription": "Alias won't be able to publish new campaigns until you reconnect your Meta ad account.",
+    "disconnectConfirm": "Disconnect",
+    "cancel": "Cancel",
+    "disconnected": "Meta ad account disconnected.",
+    "disconnectError": "Could not disconnect Meta. Please try again.",
+    "businessTitle": "Business details",
+    "businessDescription": "Keep your workspace details up to date for Alias.",
+    "businessName": "Business name",
+    "businessCity": "City",
+    "businessIndustry": "Industry",
+    "saveBusiness": "Save changes",
+    "businessSaved": "Business details saved.",
+    "businessSaveError": "Could not save business details. Please try again.",
+    "appearanceTitle": "Appearance",
+    "appearanceDescription": "Choose how Alias looks on this device.",
+    "appearance": {
+      "light": {
+        "label": "Light",
+        "description": "Bright surfaces with soft shadows"
+      },
+      "dark": {
+        "label": "Dark",
+        "description": "Low-glare dark surfaces"
+      },
+      "system": {
+        "label": "System",
+        "description": "Matches your device theme"
+      }
+    },
     "profileTitle": "Your profile",
-    "profileDescription": "Your profile can't be edited in this prototype.",
-    "name": "Name",
+    "profileDescription": "Manage your personal details and notification preferences.",
+    "name": "Full name",
     "email": "Email",
+    "profile": {
+      "roleBadge": "Client",
+      "workspacesCount": "{count, plural, one {# workspace} other {# workspaces}}",
+      "phone": "Phone number",
+      "jobTitle": "Role at business",
+      "location": "Location",
+      "timezone": "Timezone",
+      "timezoneValue": "Asia/Dhaka (BST, UTC+6)",
+      "bio": "About you",
+      "notificationsTitle": "Notifications",
+      "notifyReview": "Notify me when a brief, plan, or creative is ready for review",
+      "notifyWeekly": "Send weekly campaign performance summaries",
+      "save": "Save profile",
+      "reset": "Reset",
+      "saved": "Profile updated.",
+      "saveError": "Could not update your profile. Please try again."
+    },
     "connect": {
       "open": "Connect Meta",
       "consentTitle": "Connect Meta",
@@ -774,22 +918,39 @@
     "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
     "emptyAction": "See your next step",
     "published": "Published {date}",
-    "budget": "Budget"
+    "budget": "Budget",
+    "spend": "Spend",
+    "messages": "Messages"
   },
   "clientCampaign": {
     "loadError": "We couldn't load this campaign.",
+    "backToCampaigns": "Back to campaigns",
     "published": "Published",
     "period": "Results period",
     "periodValue": "{from} to {to}",
     "running": "Still running",
     "budget": "Budget",
+    "spendProgress": "Budget used",
     "results": "Results",
     "spend": "Spend",
     "impressions": "Impressions",
     "clicks": "Clicks",
     "ctr": "Click-through rate (CTR)",
+    "ctrHint": "Percentage of people who saw your ad and clicked on it.",
     "cpc": "Cost per click (CPC)",
+    "cpcHint": "Average amount spent each time someone clicked your ad.",
     "messages": "Messages",
+    "dailyTrend": "Daily messages trend (14 days)",
+    "dailyTrendLabel": "Daily messages across 14 days, {messages} total messages",
+    "dayTooltip": "Day {day}: {messages} messages",
+    "pauseCampaign": "Pause campaign",
+    "resumeCampaign": "Resume campaign",
+    "pausedToast": "Campaign paused.",
+    "resumedToast": "Campaign resumed.",
+    "pauseError": "Could not update campaign status. Please try again.",
+    "startNextRun": "Start next campaign",
+    "nextRunStarted": "Started a new campaign run. Tell Alias what you want to promote next.",
+    "nextRunError": "Could not start the next campaign. Please try again.",
     "notYet": "Not yet",
     "noResultsTitle": "No results yet",
     "noResults": "Results come in as your campaign runs.",
@@ -802,6 +963,18 @@
     "factsTitle": "What Alias knows about your business",
     "noFactsTitle": "Nothing learned yet",
     "noFacts": "What Alias learns from your chats, briefs and campaigns appears here.",
+    "addFactLabel": "Add a business fact",
+    "addFactPlaceholder": "Add a fact for Alias (e.g. Open 10 am – 10 pm daily)",
+    "addFact": "Add fact",
+    "editFact": "Edit fact",
+    "editFactLabel": "Edit business fact",
+    "deleteFact": "Delete fact",
+    "save": "Save",
+    "cancel": "Cancel",
+    "factAdded": "Fact added.",
+    "factUpdated": "Fact updated.",
+    "factDeleted": "Fact removed.",
+    "factError": "Could not update facts. Please try again.",
     "source": "{source, select, chat {From your chat} brief {From your brief} campaign {From your campaign} other {From Alias}}",
     "learned": "Learned {date}",
     "runsTitle": "Your runs",
@@ -809,6 +982,13 @@
     "noRuns": "Each brief, plan and campaign you run with Alias appears here.",
     "runTitle": "Run {number}",
     "stage": "{stage, select, intake {Chat} brief {Brief} plan {Budget plan} creatives {Creatives} publishing {Publishing} live {Live} results {Results in} other {In progress}}",
+    "showDetails": "Details",
+    "hideDetails": "Hide",
+    "runBrief": "Offer",
+    "runBudget": "Budget",
+    "runCreatives": "Creatives",
+    "creativesCount": "{count, plural, one {# creative} other {# creatives}}",
+    "notAvailable": "Not ready yet",
     "noCampaign": "Not published yet"
   },
   "adminLabels": {
@@ -966,6 +1146,7 @@
     "planTitle": "Budget plan v{version}",
     "splitLabel": "Budget split by placement",
     "placement": "Placement",
+    "share": "Share",
     "amount": "Amount",
     "research": "Research summary",
     "findings": "Findings",
@@ -1075,7 +1256,35 @@
     "approved": "Creatives sent to the client.",
     "approveError": "The creatives weren't sent. Please try again.",
     "waitingClient": "Waiting for the client to approve the creatives.",
-    "loadError": "We couldn't load the studio."
+    "loadError": "We couldn't load the studio.",
+    "editButton": "Edit copy & style",
+    "editTitle": "Edit creative copy and style",
+    "editDescription": "Update the copy and layout for this {placement, select, feed {Feed} story {Story} other {Ad}} creative before sending it to the client.",
+    "headlineLabel": "Headline",
+    "primaryTextLabel": "Primary text",
+    "callToActionLabel": "Call to action",
+    "textAlignLabel": "Text alignment",
+    "textAlign": {
+      "left": "Left",
+      "center": "Center",
+      "right": "Right"
+    },
+    "scrimLabel": "Readability scrim",
+    "scrimDescription": "Add a subtle bottom gradient over the image.",
+    "blankError": "Headline and primary text cannot be blank.",
+    "saveError": "We couldn't save your changes. Please try again.",
+    "saved": "Creative updated.",
+    "cancel": "Cancel",
+    "save": "Save changes",
+    "regenerateButton": "Regenerate",
+    "regenerateTitle": "Regenerate this creative",
+    "regenerateDescription": "Generate a new {placement, select, feed {Feed} story {Story} other {Ad}} creative variant without changing the other creatives.",
+    "feedbackLabel": "Feedback (optional)",
+    "feedbackPlaceholder": "e.g. Make the headline shorter or highlight Eid delivery",
+    "regenerating": "Regenerating…",
+    "regenerated": "Creative regenerated.",
+    "regenerateError": "The creative wasn't regenerated. Please try again.",
+    "regenerateConfirm": "Regenerate creative"
   },
   "adminPublishing": {
     "title": "Publishing queue",

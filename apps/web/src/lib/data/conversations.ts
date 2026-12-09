@@ -12,6 +12,7 @@ import { STORY_ORGANISATION_ID } from '@/mocks/story-script';
 import {
   canSeeOrganisation,
   isStaff,
+  requireClientMember,
   requireOrganisationAccess,
   requireSignedIn,
   requireStaff,
@@ -295,11 +296,46 @@ export function applyHandBackConversation(
   );
 }
 
+/** A signed-in client starts a conversation for a workspace that has none yet. */
+export function applyStartClientConversation(
+  state: DemoState,
+  input: { organisationId: string },
+): DemoState {
+  requireClientMember(state, input.organisationId);
+  if (state.conversations.some((c) => c.organisationId === input.organisationId)) {
+    throw new DemoError(
+      'invalid_transition',
+      'This workspace already has a conversation with Alias.',
+    );
+  }
+  const organisation = findById(state.organisations, input.organisationId, 'organisation');
+  const conversation: Conversation = {
+    id: nextId('conversation', state.conversations),
+    organisationId: organisation.id,
+    runId: null,
+    state: 'ai_handling',
+    assignedStaffId: null,
+  };
+  const withConversation = { ...state, conversations: [...state.conversations, conversation] };
+  return addMessage(withConversation, conversation.id, {
+    author: 'ai',
+    text: `Hi! Tell me what you want to promote for ${organisation.name} and I will help put together your campaign brief.`,
+  });
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
 export async function startIntake(): Promise<Conversation> {
   const next = commit(applyStartIntake);
   return copy(findIntake(next) as Conversation);
+}
+
+export async function startClientConversation(input: {
+  organisationId: string;
+}): Promise<Conversation> {
+  const next = commit((state) => applyStartClientConversation(state, input));
+  const created = next.conversations.find((c) => c.organisationId === input.organisationId);
+  return copy(created as Conversation);
 }
 
 /**

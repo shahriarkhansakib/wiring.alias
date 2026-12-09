@@ -12,7 +12,23 @@ import { buttonVariants } from '@/components/ui/button-variants';
  */
 export function WaitingState({ description }: { description: string }) {
   const t = useTranslations('clientRun');
-  return <EmptyState icon={Hourglass} title={t('waitingTitle')} description={description} />;
+  return (
+    <EmptyState
+      icon={Hourglass}
+      title={t('waitingTitle')}
+      description={description}
+      action={
+        <div className="flex flex-wrap justify-center gap-2">
+          <Link href="/app" className={buttonVariants({ variant: 'outline' })}>
+            {t('backHome')}
+          </Link>
+          <Link href="/app/chat" className={buttonVariants({ variant: 'outline' })}>
+            {t('askInChat')}
+          </Link>
+        </div>
+      }
+    />
+  );
 }
 
 /**

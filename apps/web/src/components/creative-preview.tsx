@@ -10,6 +10,12 @@ const FRAME = {
   story: 'aspect-9/16',
 } as const satisfies Record<Creative['placement'], string>;
 
+const TEXT_ALIGN = {
+  left: 'text-left',
+  center: 'text-center',
+  right: 'text-right',
+} as const satisfies Record<NonNullable<Creative['textAlign']>, string>;
+
 /**
  * One ad as it will appear on Meta: the primary text, the image in its Feed (1:1) or Story (9:16)
  * frame, the headline, and the call to action. The call to action is a plain label, not a button:
@@ -18,20 +24,32 @@ const FRAME = {
  */
 export function CreativePreview({
   creative,
+  pageName,
   className,
 }: {
   creative: Creative;
+  /** Optional Facebook Page / business name for a realistic Sponsored ad header. */
+  pageName?: string;
   className?: string;
 }) {
   const t = useTranslations('creativePreview');
+  const textAlign = creative.textAlign ?? 'left';
 
   return (
     <Card
       className={cn('gap-3 pt-0', className)}
       data-placement={creative.placement}
+      data-text-align={textAlign}
+      data-scrim={creative.scrim ? 'true' : 'false'}
       aria-label={t('label', { placement: creative.placement, headline: creative.headline })}
       role="group"
     >
+      {pageName ? (
+        <div className="flex items-center justify-between gap-2 border-b border-border px-4 pt-3 pb-2.5 text-xs">
+          <span className="truncate font-medium text-card-foreground">{pageName}</span>
+          <span className="shrink-0 text-muted-foreground">{t('sponsored')}</span>
+        </div>
+      ) : null}
       <div className={cn('relative w-full overflow-hidden bg-muted', FRAME[creative.placement])}>
         {/* Local SVG illustrations (Q4): nothing to optimise, so Next serves them as they are. */}
         <Image
@@ -41,8 +59,14 @@ export function CreativePreview({
           unoptimized
           className="object-cover"
         />
+        {creative.scrim ? (
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-background/80 via-background/30 to-transparent"
+          />
+        ) : null}
       </div>
-      <CardContent className="flex flex-col gap-2">
+      <CardContent className={cn('flex flex-col gap-2', TEXT_ALIGN[textAlign])}>
         <p className="text-xs font-medium text-muted-foreground">
           {t('placement', { placement: creative.placement })}
         </p>

@@ -20,6 +20,11 @@ describe('CreativeSchema', () => {
     it('accepts a Story creative', () => {
       expect(CreativeSchema.safeParse({ ...creative, placement: 'story' }).success).toBe(true);
     });
+
+    it('accepts optional textAlign and scrim style fields', () => {
+      const styled = { ...creative, textAlign: 'center' as const, scrim: true };
+      expect(CreativeSchema.parse(styled)).toEqual(styled);
+    });
   });
 
   describe('edge cases', () => {
@@ -30,6 +35,14 @@ describe('CreativeSchema', () => {
     it('accepts Bangla copy', () => {
       const bangla = { ...creative, headline: 'আপনার কেক অর্ডার করুন' };
       expect(CreativeSchema.safeParse(bangla).success).toBe(true);
+    });
+
+    it('accepts every textAlign option with scrim false', () => {
+      for (const textAlign of ['left', 'center', 'right'] as const) {
+        expect(CreativeSchema.safeParse({ ...creative, textAlign, scrim: false }).success).toBe(
+          true,
+        );
+      }
     });
   });
 
@@ -42,6 +55,8 @@ describe('CreativeSchema', () => {
       ['an empty alt text', { ...creative, imageAlt: '' }],
       ['a video placement', { ...creative, placement: 'reel' }],
       ['an unknown call to action', { ...creative, callToAction: 'buy' }],
+      ['an invalid textAlign', { ...creative, textAlign: 'justify' }],
+      ['a non-boolean scrim', { ...creative, scrim: 'yes' }],
     ])('rejects %s', (_label, value) => {
       expect(CreativeSchema.safeParse(value).success).toBe(false);
     });

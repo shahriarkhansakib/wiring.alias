@@ -31,13 +31,44 @@ export function ConversationLog({
   viewer = 'client',
 }: ConversationLogProps) {
   const endRef = useRef<HTMLDivElement>(null);
+  const initialCountRef = useRef<number | null>(null);
   // Staff see handoff/takeover system events; clients only see actual conversation messages.
   const visibleMessages =
     viewer === 'client' ? messages.filter((message) => message.author !== 'system') : messages;
 
-  // Keep the newest message in view as the conversation grows.
+  // Keep the newest message in view without yanking the outer page scroll on initial navigation.
   useEffect(() => {
-    if (visibleMessages.length > 0 || typing) endRef.current?.scrollIntoView({ block: 'nearest' });
+    const end = endRef.current;
+    if (!end) return;
+    if (initialCountRef.current === null) {
+      initialCountRef.current = visibleMessages.length;
+      // Inside a dedicated scroll container (e.g., floating chat or inbox), jump to the bottom
+      // of that container only — never scroll the outer window.
+      let parent = end.parentElement;
+      while (parent) {
+        const overflowY = getComputedStyle(parent).overflowY;
+        if (overflowY === 'auto' || overflowY === 'scroll') {
+          parent.scrollTop = parent.scrollHeight;
+          return;
+        }
+        parent = parent.parentElement;
+      }
+      return;
+    }
+
+    if (visibleMessages.length > initialCountRef.current || typing) {
+      initialCountRef.current = visibleMessages.length;
+      let parent = end.parentElement;
+      while (parent) {
+        const overflowY = getComputedStyle(parent).overflowY;
+        if (overflowY === 'auto' || overflowY === 'scroll') {
+          parent.scrollTop = parent.scrollHeight;
+          return;
+        }
+        parent = parent.parentElement;
+      }
+      end.scrollIntoView({ block: 'nearest', behavior: 'smooth' });
+    }
   }, [visibleMessages.length, typing]);
 
   function nameOf(message: Message): string {

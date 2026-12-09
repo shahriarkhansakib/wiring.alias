@@ -1,8 +1,8 @@
 import type { DemoState, Persona } from '@alias/contracts';
 import { VIEW_AS_PERSONA_IDS } from '@/mocks/personas';
-import { requireOrganisationAccess, sessionPersona } from './access';
+import { requireOrganisationAccess, requireSignedIn, sessionPersona } from './access';
 import { DemoError } from './errors';
-import { copy } from './records';
+import { copy, replaceById } from './records';
 import { sessionFor } from './session-rules';
 import { commit, readState } from './store';
 
@@ -50,6 +50,28 @@ export async function signOut(): Promise<void> {
 /** The workspace switcher: pick one of the signed-in persona's organisations. */
 export async function selectOrganisation(input: { organisationId: string }): Promise<void> {
   commit((state) => applySelectOrganisation(state, input));
+}
+
+/** Updates the signed-in persona's name and email in the demo store. */
+export function applyUpdateProfile(
+  state: DemoState,
+  input: { name: string; email: string },
+): DemoState {
+  const persona = requireSignedIn(state);
+  const name = input.name.trim();
+  const email = input.email.trim();
+  if (!name || !email) {
+    throw new DemoError('invalid_input', 'Name and email are required.');
+  }
+  const updated: Persona = { ...persona, name, email };
+  return {
+    ...state,
+    personas: replaceById(state.personas, updated),
+  };
+}
+
+export async function updateProfile(input: { name: string; email: string }): Promise<void> {
+  commit((state) => applyUpdateProfile(state, input));
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
