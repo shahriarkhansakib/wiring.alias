@@ -120,8 +120,9 @@ The same pattern, with the namespaces `adminStudio`, `adminPublishing` and `admi
 
 - **`/admin/studio`** (`creative-studio.tsx`): `listStudioQueue()`, the selected run in
   `?run=<id>`; one primary per state: **Generate creatives** (`loading`, "Generating the
-  creatives…"), then the `CreativePreview` grid (with secondary **Edit copy & style** per card
-  in `staff_review`) and **Approve → send to client**, then "Waiting for the client".
+  creatives…"), then the `CreativePreview` grid (with secondary **Edit copy & style** and
+  **Regenerate** per card in `staff_review`) and **Approve → send to client**, then "Waiting for
+  the client".
 - **`/admin/publishing`** (`publishing-queue.tsx`): `listPublishingQueue()`, each row with its
   Meta status `Badge` and no buttons. For the selected run: not connected → the blocked
   `EmptyState` ("Waiting for the client to connect Meta") and no publish button (D9); connected →

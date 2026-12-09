@@ -1272,7 +1272,16 @@
     "saveError": "We couldn't save your changes. Please try again.",
     "saved": "Creative updated.",
     "cancel": "Cancel",
-    "save": "Save changes"
+    "save": "Save changes",
+    "regenerateButton": "Regenerate",
+    "regenerateTitle": "Regenerate this creative",
+    "regenerateDescription": "Generate a new {placement, select, feed {Feed} story {Story} other {Ad}} creative variant without changing the other creatives.",
+    "feedbackLabel": "Feedback (optional)",
+    "feedbackPlaceholder": "e.g. Make the headline shorter or highlight Eid delivery",
+    "regenerating": "Regenerating…",
+    "regenerated": "Creative regenerated.",
+    "regenerateError": "The creative wasn't regenerated. Please try again.",
+    "regenerateConfirm": "Regenerate creative"
   },
   "adminPublishing": {
     "title": "Publishing queue",
