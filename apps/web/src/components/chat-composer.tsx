@@ -144,6 +144,7 @@ export function ChatComposer({
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              aria-hidden="true"
               onChange={handleFileChange}
               className="sr-only"
               tabIndex={-1}

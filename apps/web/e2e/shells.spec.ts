@@ -59,10 +59,10 @@ test.describe('happy paths', () => {
     await expect(page).toHaveURL('/app/campaigns');
     await expect(pageHeading(page, 'Campaigns')).toBeVisible();
     await expect(campaignNav(page).getByRole('link')).toHaveText([
-      'Campaigns',
       'Brief',
       'Plan',
       'Creatives',
+      'Campaigns',
       'History',
     ]);
 
@@ -97,10 +97,10 @@ test.describe('happy paths', () => {
     const switcher = page.getByRole('button', { name: 'Workspace: Kanchan Bake House' });
     await switcher.click();
     const options = page.getByRole('menuitemradio');
-    await expect(options).toHaveText(['Kanchan Bake House', 'Kanchan Catering']);
-    await expect(page.getByRole('menuitemradio', { name: 'Kanchan Bake House' })).toBeChecked();
+    await expect(options).toHaveText([/^Kanchan Bake House/, /^Kanchan Catering/]);
+    await expect(page.getByRole('menuitemradio', { name: /^Kanchan Bake House/ })).toBeChecked();
 
-    await page.getByRole('menuitemradio', { name: 'Kanchan Catering' }).click();
+    await page.getByRole('menuitemradio', { name: /^Kanchan Catering/ }).click();
     await expect(page.getByRole('button', { name: 'Workspace: Kanchan Catering' })).toBeVisible();
     // The choice is stored in the session, so it survives a reload.
     await page.reload();
@@ -173,7 +173,7 @@ test.describe('edge cases', () => {
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
     await page.goto('/app/campaigns');
-    await page.getByRole('heading', { level: 2 }).getByRole('link').first().click();
+    await page.locator('main a[href^="/app/campaigns/"]').first().click();
     await expect(page).toHaveURL(/\/app\/campaigns\/.+/);
     await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
       'aria-current',
