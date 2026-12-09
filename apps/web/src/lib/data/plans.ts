@@ -8,7 +8,7 @@ import type {
 } from '@alias/contracts';
 import { planContent } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
-import { approveOnSide } from './approval';
+import { approveOnSide, clientRequestChanges } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
@@ -64,6 +64,31 @@ export function applyApprovePlan(
   return approved.status === 'approved' ? withRunStage(next, run, 'creatives') : next;
 }
 
+/**
+ * The client requests changes on the budget plan: closes the current version as
+ * `changes_requested` with the comment and creates the next version in `staff_review` (D8).
+ */
+export function applyRequestPlanChanges(
+  state: DemoState,
+  input: { runId: string; comment: string },
+): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  const persona = requireSide(state, 'client', run.organisationId);
+  const plan = latestOf(state.budgetPlans, run.id);
+  if (!plan) throw new DemoError('not_found', `Run "${run.id}" has no budget plan yet.`);
+  const { state: ticked, now } = tick(state);
+  const closed = clientRequestChanges(plan, persona.id, input.comment, now, 'the budget plan');
+  const nextVersion: BudgetPlan = {
+    ...plan,
+    ...structuredClone(planContent),
+    id: nextId('budget-plan', ticked.budgetPlans),
+    version: plan.version + 1,
+    status: 'staff_review',
+    approvals: [],
+  };
+  return { ...ticked, budgetPlans: [...replaceById(ticked.budgetPlans, closed), nextVersion] };
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
 /** "Generating…" with the shared delay, then the plan. Checks the rules before waiting. */
@@ -75,6 +100,10 @@ export async function generatePlan(input: { runId: string }): Promise<void> {
 
 export async function approvePlan(input: { runId: string; side: ApprovalSide }): Promise<void> {
   commit((state) => applyApprovePlan(state, input));
+}
+
+export async function requestPlanChanges(input: { runId: string; comment: string }): Promise<void> {
+  commit((state) => applyRequestPlanChanges(state, input));
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────

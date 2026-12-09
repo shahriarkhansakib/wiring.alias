@@ -8,7 +8,7 @@ import type {
 } from '@alias/contracts';
 import { creativeContents } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
-import { approveOnSide } from './approval';
+import { approveOnSide, clientRequestChanges } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
@@ -71,6 +71,38 @@ export function applyApproveCreatives(
   return approved.status === 'approved' ? withRunStage(next, run, 'publishing') : next;
 }
 
+/**
+ * The client requests changes on the creative set: closes the current version as
+ * `changes_requested` with the comment and creates the next version in `staff_review` (D8).
+ */
+export function applyRequestCreativeChanges(
+  state: DemoState,
+  input: { runId: string; comment: string },
+): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  const persona = requireSide(state, 'client', run.organisationId);
+  const set = latestOf(state.creativeSets, run.id);
+  if (!set) throw new DemoError('not_found', `Run "${run.id}" has no creatives yet.`);
+  const { state: ticked, now } = tick(state);
+  const closed = clientRequestChanges(set, persona.id, input.comment, now, 'the creative set');
+  const nextSetId = nextId('creative-set', ticked.creativeSets);
+  const nextVersion: CreativeSet = {
+    id: nextSetId,
+    runId: run.id,
+    version: set.version + 1,
+    status: 'staff_review',
+    approvals: [],
+    creatives: creativeContents.map((content, index) => ({
+      id: `${nextSetId}-creative-${index + 1}`,
+      ...structuredClone(content),
+    })),
+  };
+  return {
+    ...ticked,
+    creativeSets: [...replaceById(ticked.creativeSets, closed), nextVersion],
+  };
+}
+
 // ── Actions ─────────────────────────────────────────────────────────────────────────────────
 
 /** "Generating…" with the shared delay, then the set. Checks the rules before waiting. */
@@ -87,6 +119,13 @@ export async function approveCreatives(input: {
   commit((state) => applyApproveCreatives(state, input));
 }
 
+export async function requestCreativeChanges(input: {
+  runId: string;
+  comment: string;
+}): Promise<void> {
+  commit((state) => applyRequestCreativeChanges(state, input));
+}
+
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
 
 /** The run's current creative set as the signed-in persona may see it (Q1), or `null`. */
@@ -94,6 +133,13 @@ export async function getCreativeSet(runId: string): Promise<CreativeSet | null>
   const state = readState();
   requireRunAccess(state, runId);
   return copy(visibleVersions(state, state.creativeSets, runId).at(-1) ?? null);
+}
+
+/** Every version of the run's creative set the signed-in persona may see, oldest first. */
+export async function getCreativeSetVersions(runId: string): Promise<CreativeSet[]> {
+  const state = readState();
+  requireRunAccess(state, runId);
+  return copy(visibleVersions(state, state.creativeSets, runId));
 }
 
 /** One run in the creative studio's queue: its client, its approved plan and its set, if any. */

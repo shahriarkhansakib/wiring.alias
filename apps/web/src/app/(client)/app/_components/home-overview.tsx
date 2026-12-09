@@ -2,6 +2,7 @@
 
 import {
   ArrowRight,
+  CircleCheck,
   FileText,
   Hourglass,
   Images,
@@ -13,15 +14,17 @@ import {
   TrendingUp,
 } from 'lucide-react';
 import Link from 'next/link';
-import { useTranslations } from 'next-intl';
+import { useFormatter, useTranslations } from 'next-intl';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
+import { Money } from '@/components/money';
 import { type Step, Stepper } from '@/components/stepper';
+import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { Card } from '@/components/ui/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import {
-  getRunProgress,
+  getHomeOverview,
   type NextAction,
   PROGRESS_STEPS,
   type ProgressStep,
@@ -29,11 +32,29 @@ import {
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 
-/** Home's progress for the selected workspace (`null` until the session has one). */
+/** Home's overview for the selected workspace (`null` until the session has one). */
 async function readHome() {
   const { selectedOrganisationId } = await getSession();
   if (!selectedOrganisationId) return null;
-  return getRunProgress(selectedOrganisationId);
+  return getHomeOverview(selectedOrganisationId);
+}
+
+function stepHref(step: ProgressStep, campaignId: string | null): string {
+  switch (step) {
+    case 'chat':
+      return '/app/chat';
+    case 'brief':
+      return '/app/brief';
+    case 'plan':
+      return '/app/plan';
+    case 'creatives':
+      return '/app/creatives';
+    case 'connect_meta':
+      return '/app/settings';
+    case 'live':
+    case 'results':
+      return campaignId ? `/app/campaigns/${campaignId}` : '/app/campaigns';
+  }
 }
 
 /** The Stepper's label keys (D13), by step. */
@@ -142,6 +163,7 @@ function viewOf(action: NextAction): NextActionView {
  */
 export function HomeOverview() {
   const t = useTranslations('clientHome');
+  const format = useFormatter();
   const home = useDemoQuery(readHome, []);
 
   if (home.status === 'error') {
@@ -151,11 +173,13 @@ export function HomeOverview() {
   // organisation), so this is only the moment before the session is read.
   if (home.status === 'loading' || home.data === null) return <LoadingState />;
 
-  const { step, nextAction } = home.data;
+  const { progress, snapshot, activity } = home.data;
+  const { step, nextAction } = progress;
   const states = stepStates(step);
   const steps: Step[] = PROGRESS_STEPS.map((id, index) => ({
     label: t(`steps.${STEP_LABEL[id]}`),
     state: states[index] ?? 'upcoming',
+    href: stepHref(id, snapshot?.campaignId ?? null),
   }));
   const view = viewOf(nextAction);
   const ActionIcon = ACTION_ICON[view.key];
@@ -230,6 +254,106 @@ export function HomeOverview() {
           </div>
         </Card>
       </section>
+
+      {snapshot ? (
+        <div className="grid gap-6 md:grid-cols-2">
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 className="text-base">{t('snapshot.title', { number: snapshot.runNumber })}</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-4">
+              <dl className="grid grid-cols-2 gap-3 text-sm">
+                <div>
+                  <dt className="text-muted-foreground">{t('snapshot.budget')}</dt>
+                  <dd className="font-medium">
+                    {snapshot.budget !== null ? (
+                      <Money amount={snapshot.budget} />
+                    ) : (
+                      t('snapshot.notSet')
+                    )}
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">{t('snapshot.duration')}</dt>
+                  <dd className="font-medium">
+                    {snapshot.durationDays !== null
+                      ? t('snapshot.durationValue', { days: snapshot.durationDays })
+                      : t('snapshot.notSet')}
+                  </dd>
+                </div>
+                <div className="col-span-2 flex items-center justify-between gap-2 pt-1">
+                  <dt className="text-muted-foreground">{t('snapshot.meta')}</dt>
+                  <dd>
+                    <Badge variant={snapshot.metaConnected ? 'success' : 'neutral'}>
+                      {snapshot.metaConnected
+                        ? t('snapshot.metaConnected')
+                        : t('snapshot.metaNotConnected')}
+                    </Badge>
+                  </dd>
+                </div>
+              </dl>
+              <div className="flex flex-wrap gap-2 border-t border-border pt-3">
+                {snapshot.briefApproved ? (
+                  <Link
+                    href="/app/brief"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    <CircleCheck aria-hidden="true" className="size-3.5" />
+                    {t('steps.brief')}
+                  </Link>
+                ) : null}
+                {snapshot.planApproved ? (
+                  <Link
+                    href="/app/plan"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    <CircleCheck aria-hidden="true" className="size-3.5" />
+                    {t('steps.plan')}
+                  </Link>
+                ) : null}
+                {snapshot.creativesApproved ? (
+                  <Link
+                    href="/app/creatives"
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    <CircleCheck aria-hidden="true" className="size-3.5" />
+                    {t('steps.creatives')}
+                  </Link>
+                ) : null}
+              </div>
+            </CardContent>
+          </Card>
+
+          <Card>
+            <CardHeader>
+              <CardTitle>
+                <h2 className="text-base">{t('activity.title')}</h2>
+              </CardTitle>
+            </CardHeader>
+            <CardContent>
+              {activity.length === 0 ? (
+                <p className="text-sm text-muted-foreground">{t('activity.empty')}</p>
+              ) : (
+                <ul className="flex flex-col divide-y text-sm">
+                  {activity.map((item) => (
+                    <li
+                      key={`${item.kind}-${item.at}`}
+                      className="flex items-center justify-between gap-3 py-2.5 first:pt-0 last:pb-0"
+                    >
+                      <span>{t(`activity.items.${item.kind}`)}</span>
+                      <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
+                        {format.dateTime(new Date(item.at), { dateStyle: 'medium' })}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </CardContent>
+          </Card>
+        </div>
+      ) : null}
     </div>
   );
 }

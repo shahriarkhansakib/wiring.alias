@@ -7,6 +7,7 @@ import { useTranslations } from 'next-intl';
 import { ApproveDialog } from '@/app/_components/approve-dialog';
 import { DetailField } from '@/app/_components/detail-field';
 import { readCurrentRun } from '@/app/(client)/app/_components/current-run';
+import { RequestOutputChangesDialog } from '@/app/(client)/app/_components/request-output-changes-dialog';
 import { NoRunState, WaitingState } from '@/app/(client)/app/_components/run-states';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { ErrorState } from '@/components/error-state';
@@ -22,21 +23,21 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { approvePlan, getPlan } from '@/lib/data/plans';
+import { approvePlan, getPlanVersions, requestPlanChanges } from '@/lib/data/plans';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 
-/** The current run and its plan as the client may see it (Q1: `null` until staff approve it). */
+/** The current run and its visible plan versions (Q1: staff-approved only). */
 async function readClientPlan() {
   const current = await readCurrentRun();
   if (!current) return null;
-  if (!current.run) return { runId: null, plan: null };
-  return { runId: current.run.id, plan: await getPlan(current.run.id) };
+  if (!current.run) return { runId: null, versions: [] as BudgetPlan[] };
+  return { runId: current.run.id, versions: await getPlanVersions(current.run.id) };
 }
 
 /**
  * The client's budget plan (`/app/plan`): the waiting state (Q1) until staff approve it, then
- * the total, duration, split, expected results and research summary, with **Approve** (then
- * Home). Approve-only in the skeleton (D6). Once approved, read-only with a link to the next step.
+ * the total, duration, split with percentage bars, expected results and research summary, with
+ * **Approve** and **Request changes**.
  */
 export function ClientPlan() {
   const t = useTranslations('clientPlan');
@@ -48,8 +49,13 @@ export function ClientPlan() {
   }
   if (screen.status === 'loading' || screen.data === null) return <LoadingState />;
 
-  const { runId, plan } = screen.data;
+  const { runId, versions } = screen.data;
   if (!runId) return <NoRunState description={t('noRun')} />;
+
+  const latest = versions.at(-1);
+  const waiting = !latest || latest.status === 'changes_requested';
+  const plan = waiting ? null : latest;
+
   if (!plan) return <WaitingState description={t('waiting')} />;
 
   return (
@@ -61,20 +67,43 @@ export function ClientPlan() {
         </p>
       </div>
       <PlanDetails plan={plan} />
-      <div className="flex flex-wrap items-center gap-3">
+      <div
+        className={
+          plan.status === 'client_review'
+            ? 'sticky bottom-4 z-10 flex flex-wrap items-center gap-3 rounded-xl border border-border bg-card/95 p-4 shadow-sm backdrop-blur'
+            : 'flex flex-wrap items-center gap-3'
+        }
+      >
         {plan.status === 'client_review' ? (
-          <ApproveDialog
-            label={t('approve')}
-            title={t('approveTitle')}
-            description={t('approveDescription')}
-            confirmLabel={t('approveConfirm')}
-            doneMessage={t('approved')}
-            errorMessage={t('approveError')}
-            onApprove={async () => {
-              await approvePlan({ runId, side: 'client' });
-              router.push('/app');
-            }}
-          />
+          <>
+            <ApproveDialog
+              label={t('approve')}
+              title={t('approveTitle')}
+              description={t('approveDescription')}
+              confirmLabel={t('approveConfirm')}
+              doneMessage={t('approved')}
+              errorMessage={t('approveError')}
+              onApprove={async () => {
+                await approvePlan({ runId, side: 'client' });
+                router.push('/app');
+              }}
+            />
+            <RequestOutputChangesDialog
+              openLabel={t('requestChanges.open')}
+              title={t('requestChanges.title')}
+              description={t('requestChanges.description')}
+              fieldLabel={t('requestChanges.label')}
+              placeholder={t('requestChanges.placeholder')}
+              requiredMessage={t('requestChanges.required')}
+              cancelLabel={t('requestChanges.cancel')}
+              sendLabel={t('requestChanges.send')}
+              sentMessage={t('requestChanges.sent')}
+              errorMessage={t('requestChanges.error')}
+              onSubmit={async (comment) => {
+                await requestPlanChanges({ runId, comment });
+              }}
+            />
+          </>
         ) : (
           <Link href="/app" className={buttonVariants()}>
             {t('nextStep')}
@@ -120,18 +149,33 @@ function PlanDetails({ plan }: { plan: BudgetPlan }) {
           <TableHeader>
             <TableRow>
               <TableHead>{t('placement')}</TableHead>
+              <TableHead>{t('share')}</TableHead>
               <TableHead className="text-right">{t('amount')}</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
-            {plan.allocations.map((line) => (
-              <TableRow key={line.placement}>
-                <TableCell>{t(`placements.${line.placement}`)}</TableCell>
-                <TableCell className="text-right">
-                  <Money amount={line.amount} />
-                </TableCell>
-              </TableRow>
-            ))}
+            {plan.allocations.map((line) => {
+              const percent = plan.total > 0 ? Math.round((line.amount / plan.total) * 100) : 0;
+              return (
+                <TableRow key={line.placement}>
+                  <TableCell>{t(`placements.${line.placement}`)}</TableCell>
+                  <TableCell>
+                    <div className="flex items-center gap-3">
+                      <div className="h-2 w-24 overflow-hidden rounded-full bg-muted">
+                        <div
+                          className="h-full rounded-full bg-primary"
+                          style={{ width: `${percent}%` }}
+                        />
+                      </div>
+                      <span className="text-xs text-muted-foreground tabular-nums">{percent}%</span>
+                    </div>
+                  </TableCell>
+                  <TableCell className="text-right">
+                    <Money amount={line.amount} />
+                  </TableCell>
+                </TableRow>
+              );
+            })}
           </TableBody>
         </Table>
       </section>
