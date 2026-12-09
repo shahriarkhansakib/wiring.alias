@@ -5,6 +5,7 @@ import {
   generateCreatives,
   getCreativeSet,
   listStudioQueue,
+  regenerateCreative,
   updateCreative,
 } from './creatives';
 import { getCurrentRun } from './runs';
@@ -262,6 +263,92 @@ describe('updateCreative', () => {
           primaryText: 'Valid',
           callToAction: 'order_now',
         }),
+      ).rejects.toMatchObject({ code: 'not_found' });
+    });
+  });
+});
+
+describe('regenerateCreative', () => {
+  describe('happy paths', () => {
+    it('staff regenerates one creative in staff_review without changing the others', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const before = await getCreativeSet(id);
+      const firstBefore = before?.creatives[0];
+      const secondBefore = before?.creatives[1];
+      expect(firstBefore).toBeDefined();
+
+      await regenerateCreative({
+        runId: id,
+        creativeId: firstBefore?.id ?? '',
+        feedback: 'Highlight Eid cookie boxes instead',
+      });
+
+      const after = await getCreativeSet(id);
+      expect(after?.creatives[0]?.id).toBe(firstBefore?.id);
+      expect(after?.creatives[0]?.headline).not.toBe(firstBefore?.headline);
+      expect(after?.creatives[1]).toEqual(secondBefore);
+
+      await approveCreatives({ runId: id, side: 'staff' });
+      await signIn({ email: FARZANA });
+      expect((await getCreativeSet(id))?.creatives[0]?.headline).toBe(
+        after?.creatives[0]?.headline,
+      );
+    });
+  });
+
+  describe('edge cases', () => {
+    it('cycles deterministically through variants and accepts Bangla feedback', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+      const headlines: string[] = [];
+
+      for (let i = 0; i < 3; i += 1) {
+        await regenerateCreative({
+          runId: id,
+          creativeId,
+          feedback: 'বাংলা ফিডব্যাক: আরও সুন্দর শিরোনাম দিন',
+        });
+        headlines.push((await getCreativeSet(id))?.creatives[0]?.headline ?? '');
+      }
+
+      expect(new Set(headlines).size).toBe(3);
+    });
+  });
+
+  describe('error cases', () => {
+    it('rejects a client with forbidden', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await signIn({ email: FARZANA });
+      await expect(regenerateCreative({ runId: id, creativeId })).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+
+    it('rejects regeneration after staff_review with invalid_transition', async () => {
+      await startAt('creatives_in_client_review', TANVIR);
+      const id = await runId();
+      const creativeId = (await getCreativeSet(id))?.creatives[0]?.id ?? '';
+
+      await expect(regenerateCreative({ runId: id, creativeId })).rejects.toMatchObject({
+        code: 'invalid_transition',
+      });
+    });
+
+    it('rejects an unknown creativeId with not_found', async () => {
+      await startAt('plan_approved', TANVIR);
+      const id = await runId();
+      await generateCreatives({ runId: id });
+
+      await expect(
+        regenerateCreative({ runId: id, creativeId: 'creative-missing' }),
       ).rejects.toMatchObject({ code: 'not_found' });
     });
   });

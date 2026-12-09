@@ -3,6 +3,7 @@ import type {
   BudgetPlan,
   CampaignMetrics,
   Creative,
+  CreativePlacement,
   Insight,
   KnowledgeFact,
 } from '@alias/contracts';
@@ -119,6 +120,38 @@ export const creativeContents: CreativeContent[] = [
     callToAction: 'send_message',
   },
 ];
+
+/**
+ * Deterministic alternate creative variants per placement, cycled through when staff regenerate
+ * a single creative in `/admin/studio`.
+ */
+export const creativeVariants: Record<CreativePlacement, CreativeContent[]> = {
+  feed: [
+    ...creativeContents.filter((creative) => creative.placement === 'feed'),
+    {
+      placement: 'feed',
+      imageSrc: '/demo/kanchan-custom-cake-feed.svg',
+      imageAlt: 'Illustration of a two-tier pink birthday cake with the words "Custom cakes".',
+      primaryText:
+        'Same-week custom birthday cakes from our home kitchen. Pick your flavours and message us to book.',
+      headline: 'Book your custom cake today',
+      callToAction: 'order_now',
+    },
+  ],
+  story: [
+    ...creativeContents.filter((creative) => creative.placement === 'story'),
+    {
+      placement: 'story',
+      imageSrc: '/demo/kanchan-cookie-box-story.svg',
+      imageAlt:
+        'Tall illustration of a stack of cookie gift boxes with the words "Eid cookie box".',
+      primaryText:
+        'Freshly baked Eid cookie gift boxes, ready for evening delivery across Dhanmondi.',
+      headline: 'Order Eid gift boxes',
+      callToAction: 'order_now',
+    },
+  ],
+};
 
 /** The campaign's name on Meta. */
 export const campaignName = 'Kanchan Bake House: custom cakes and Eid cookie boxes';

@@ -23,6 +23,7 @@ import {
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
 import { EditCreativeDialog } from './edit-creative-dialog';
+import { RegenerateCreativeDialog } from './regenerate-creative-dialog';
 
 /**
  * Where a queue item is: no creatives yet, a set for staff to review, or with the client. A queue
@@ -51,7 +52,12 @@ function CreativeGrid({ runId, creativeSet }: { runId: string; creativeSet: Crea
         {creativeSet.creatives.map((creative) => (
           <li key={creative.id} className="flex flex-col gap-2">
             <CreativePreview creative={creative} />
-            {canEdit ? <EditCreativeDialog runId={runId} creative={creative} /> : null}
+            {canEdit ? (
+              <div className="flex flex-col gap-2">
+                <EditCreativeDialog runId={runId} creative={creative} />
+                <RegenerateCreativeDialog runId={runId} creative={creative} />
+              </div>
+            ) : null}
           </li>
         ))}
       </ul>

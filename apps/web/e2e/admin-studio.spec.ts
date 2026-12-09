@@ -35,6 +35,14 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Creative updated.')).toBeVisible();
     await expect(creatives(page).getByText('Fresh cakes daily')).toBeVisible();
 
+    // Regenerate the second creative with optional feedback.
+    await page.getByRole('button', { name: 'Regenerate' }).nth(1).click();
+    const regenDialog = page.getByRole('dialog');
+    await regenDialog.getByLabel('Feedback (optional)').fill('Show custom cake instead');
+    await regenDialog.getByRole('button', { name: 'Regenerate creative' }).click();
+    await expect(page.getByText('Creative regenerated.')).toBeVisible();
+    await expect(creatives(page).getByText('Book your custom cake today')).toBeVisible();
+
     await page.getByRole('button', { name: 'Approve → send to client' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
     await expect(page.getByText('Creatives sent to the client.')).toBeVisible();
@@ -42,6 +50,7 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Waiting for the client to approve the creatives.')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve → send to client' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
 
     // The client sees them in client_review, including the edited copy.
     const farzana = await context.newPage();
@@ -119,5 +128,6 @@ test.describe('error cases', () => {
     await page.goto('/admin/studio');
     await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
   });
 });

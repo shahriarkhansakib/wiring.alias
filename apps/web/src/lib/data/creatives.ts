@@ -9,7 +9,7 @@ import {
   type DemoState,
   type Run,
 } from '@alias/contracts';
-import { creativeContents } from '@/mocks/scripted-outputs';
+import { creativeContents, creativeVariants } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
 import { approveOnSide, clientRequestChanges } from './approval';
 import { DemoError } from './errors';
@@ -110,6 +110,51 @@ export function applyUpdateCreative(state: DemoState, input: UpdateCreativeInput
   return { ...state, creativeSets: replaceById(state.creativeSets, nextSet) };
 }
 
+/** Staff regenerate one creative while its set is in `staff_review`, cycling scripted variants. */
+export function applyRegenerateCreative(
+  state: DemoState,
+  input: { runId: string; creativeId: string; feedback?: string },
+): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  requireStaff(state, run.organisationId);
+  const set = latestOf(state.creativeSets, run.id);
+  if (!set) throw new DemoError('not_found', `Run "${run.id}" has no creatives yet.`);
+  if (set.status !== 'staff_review') {
+    throw new DemoError(
+      'invalid_transition',
+      'Creatives can only be regenerated while in staff review.',
+    );
+  }
+  const index = set.creatives.findIndex((creative) => creative.id === input.creativeId);
+  if (index === -1) {
+    throw new DemoError('not_found', `Creative "${input.creativeId}" was not found.`);
+  }
+  const current = set.creatives[index];
+  if (!current) {
+    throw new DemoError('not_found', `Creative "${input.creativeId}" was not found.`);
+  }
+  const variants = creativeVariants[current.placement];
+  const currentVariantIndex = variants.findIndex(
+    (variant) =>
+      variant.imageSrc === current.imageSrc &&
+      variant.headline === current.headline &&
+      variant.primaryText === current.primaryText &&
+      variant.callToAction === current.callToAction,
+  );
+  const nextVariant = variants[(currentVariantIndex + 1) % variants.length];
+  if (!nextVariant) {
+    throw new DemoError('not_found', `No variant available for "${current.placement}".`);
+  }
+  const { state: ticked } = tick(state);
+  const nextCreatives = set.creatives.map((creative, i) =>
+    i === index ? { id: creative.id, ...structuredClone(nextVariant) } : creative,
+  );
+  return {
+    ...ticked,
+    creativeSets: replaceById(ticked.creativeSets, { ...set, creatives: nextCreatives }),
+  };
+}
+
 /**
  * Approves the set on one side. The client's approval moves the run on to publishing, where Home
  * asks the client to connect Meta (D9).
@@ -178,6 +223,17 @@ export async function approveCreatives(input: {
 
 export async function updateCreative(input: UpdateCreativeInput): Promise<void> {
   commit((state) => applyUpdateCreative(state, input));
+}
+
+/** "Regenerating…" with the shared delay, then swaps in the next scripted variant. */
+export async function regenerateCreative(input: {
+  runId: string;
+  creativeId: string;
+  feedback?: string;
+}): Promise<void> {
+  applyRegenerateCreative(readState(), input);
+  await simulateWork('generate');
+  commit((state) => applyRegenerateCreative(state, input));
 }
 
 export async function requestCreativeChanges(input: {
