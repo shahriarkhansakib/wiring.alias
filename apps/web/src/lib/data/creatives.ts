@@ -1,10 +1,13 @@
-import type {
-  ApprovalSide,
-  BudgetPlan,
-  ClientOrganisation,
-  CreativeSet,
-  DemoState,
-  Run,
+import {
+  type ApprovalSide,
+  type BudgetPlan,
+  type CallToAction,
+  type ClientOrganisation,
+  CreativeSchema,
+  type CreativeSet,
+  type CreativeTextAlign,
+  type DemoState,
+  type Run,
 } from '@alias/contracts';
 import { creativeContents } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
@@ -51,6 +54,60 @@ export function applyGenerateCreatives(state: DemoState, input: { runId: string 
     })),
   };
   return { ...ticked, creativeSets: [...ticked.creativeSets, set] };
+}
+
+/** Staff edit a creative's copy and style while its set is in `staff_review`. */
+export type UpdateCreativeInput = {
+  runId: string;
+  creativeId: string;
+  primaryText: string;
+  headline: string;
+  callToAction: CallToAction;
+  textAlign?: CreativeTextAlign;
+  scrim?: boolean;
+};
+
+const CreativePatchSchema = CreativeSchema.pick({
+  primaryText: true,
+  headline: true,
+  callToAction: true,
+  textAlign: true,
+  scrim: true,
+});
+
+export function applyUpdateCreative(state: DemoState, input: UpdateCreativeInput): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  requireStaff(state, run.organisationId);
+  const set = latestOf(state.creativeSets, run.id);
+  if (!set) throw new DemoError('not_found', `Run "${run.id}" has no creatives yet.`);
+  if (set.status !== 'staff_review') {
+    throw new DemoError(
+      'invalid_transition',
+      'Creatives can only be edited while in staff review.',
+    );
+  }
+  const index = set.creatives.findIndex((creative) => creative.id === input.creativeId);
+  if (index === -1) {
+    throw new DemoError('not_found', `Creative "${input.creativeId}" was not found.`);
+  }
+  const parsed = CreativePatchSchema.safeParse({
+    primaryText: input.primaryText.trim(),
+    headline: input.headline.trim(),
+    callToAction: input.callToAction,
+    textAlign: input.textAlign,
+    scrim: input.scrim,
+  });
+  if (!parsed.success) {
+    throw new DemoError(
+      'invalid_input',
+      parsed.error.issues[0]?.message ?? 'Invalid creative copy or style.',
+    );
+  }
+  const nextCreatives = set.creatives.map((creative, i) =>
+    i === index ? { ...creative, ...parsed.data } : creative,
+  );
+  const nextSet: CreativeSet = { ...set, creatives: nextCreatives };
+  return { ...state, creativeSets: replaceById(state.creativeSets, nextSet) };
 }
 
 /**
@@ -117,6 +174,10 @@ export async function approveCreatives(input: {
   side: ApprovalSide;
 }): Promise<void> {
   commit((state) => applyApproveCreatives(state, input));
+}
+
+export async function updateCreative(input: UpdateCreativeInput): Promise<void> {
+  commit((state) => applyUpdateCreative(state, input));
 }
 
 export async function requestCreativeChanges(input: {

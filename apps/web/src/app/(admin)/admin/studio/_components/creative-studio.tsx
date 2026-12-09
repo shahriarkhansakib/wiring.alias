@@ -22,6 +22,7 @@ import {
 } from '@/lib/data/creatives';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
+import { EditCreativeDialog } from './edit-creative-dialog';
 
 /**
  * Where a queue item is: no creatives yet, a set for staff to review, or with the client. A queue
@@ -34,8 +35,9 @@ function itemStateKey(creativeSet: CreativeSet | null) {
 }
 
 /** The set's version, status and its creatives as they will appear on Meta (Feed and Story). */
-function CreativeGrid({ creativeSet }: { creativeSet: CreativeSet }) {
+function CreativeGrid({ runId, creativeSet }: { runId: string; creativeSet: CreativeSet }) {
   const t = useTranslations('adminStudio');
+  const canEdit = creativeSet.status === 'staff_review';
   return (
     <div className="flex flex-col gap-4">
       <div className="flex flex-wrap items-center gap-3">
@@ -47,8 +49,9 @@ function CreativeGrid({ creativeSet }: { creativeSet: CreativeSet }) {
         className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
       >
         {creativeSet.creatives.map((creative) => (
-          <li key={creative.id}>
+          <li key={creative.id} className="flex flex-col gap-2">
             <CreativePreview creative={creative} />
+            {canEdit ? <EditCreativeDialog runId={runId} creative={creative} /> : null}
           </li>
         ))}
       </ul>
@@ -106,7 +109,7 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
   } else {
     body = (
       <div className="flex flex-col gap-6">
-        <CreativeGrid creativeSet={selected.creativeSet} />
+        <CreativeGrid runId={selected.run.id} creativeSet={selected.creativeSet} />
         {selected.creativeSet.status === 'staff_review' ? (
           <div>
             <ApproveDialog
