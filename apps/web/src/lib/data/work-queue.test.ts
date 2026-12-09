@@ -42,6 +42,30 @@ describe('getStaffWork (the admin dashboard counts)', () => {
       await startAt('meta_connected', TANVIR);
       expect(await getStaffWork()).toMatchObject({ creativesToWork: 0, readyToPublish: 1 });
     });
+
+    it('scope "mine" filters an admin’s counts to only clients assigned to them', () => {
+      const state = buildCheckpoint('brief_in_staff_review');
+      const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
+      if (!nusrat) throw new Error('no persona-nusrat');
+      const withNusratAssigned = {
+        ...state,
+        organisations: state.organisations.map((org) =>
+          org.id === KANCHAN
+            ? { ...org, assignedStaffIds: [...org.assignedStaffIds, 'persona-nusrat'] }
+            : org,
+        ),
+      };
+      // All clients: Kanchan Catering (chat waiting) + Kanchan Bake House (brief in staff_review)
+      expect(staffWorkOf(withNusratAssigned, nusrat, { scope: 'all' })).toMatchObject({
+        chatsWaiting: 1,
+        briefsToReview: 1,
+      });
+      // My clients: only Kanchan Bake House is assigned to Nusrat
+      expect(staffWorkOf(withNusratAssigned, nusrat, { scope: 'mine' })).toMatchObject({
+        chatsWaiting: 0,
+        briefsToReview: 1,
+      });
+    });
   });
 
   describe('edge cases', () => {
@@ -99,6 +123,15 @@ describe('getStaffWork (the admin dashboard counts)', () => {
       expect(staffWorkOf(withShaplaWaiting, persona('persona-tanvir')).chatsWaiting).toBe(1);
       expect(staffWorkOf(withShaplaWaiting, persona('persona-nusrat')).chatsWaiting).toBe(2);
     });
+
+    it('admin with no assigned clients gets zero counts under scope "mine"', async () => {
+      await startAt('brief_in_staff_review', NUSRAT);
+      expect(await getStaffWork({ scope: 'all' })).toMatchObject({
+        chatsWaiting: 1,
+        briefsToReview: 1,
+      });
+      expect(await getStaffWork({ scope: 'mine' })).toEqual(NONE);
+    });
   });
 
   describe('error cases', () => {
@@ -110,6 +143,13 @@ describe('getStaffWork (the admin dashboard counts)', () => {
     it('nobody signed in is not_signed_in', async () => {
       await startAt('start', null);
       await expect(getStaffWork()).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+
+    it('rejects an unknown scope value with invalid_input', async () => {
+      await startAt('start', NUSRAT);
+      await expect(getStaffWork({ scope: 'invalid' as unknown as 'all' })).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
     });
   });
 });
