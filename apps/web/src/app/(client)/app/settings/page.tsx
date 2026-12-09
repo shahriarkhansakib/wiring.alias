@@ -8,10 +8,5 @@ export const generateMetadata = () => screenMetadata('appSettings');
 export default async function ClientSettingsPage() {
   const t = await getTranslations('screens.titles');
 
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('appSettings')}</h1>
-      <ClientSettings />
-    </div>
-  );
+  return <ClientSettings title={t('appSettings')} />;
 }

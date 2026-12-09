@@ -1,7 +1,8 @@
 import type { DemoState, Run, RunStage } from '@alias/contracts';
-import { requireOrganisationAccess } from './access';
-import { copy, findById, replaceById } from './records';
-import { readState } from './store';
+import { requireClientMember, requireOrganisationAccess } from './access';
+import { DemoError } from './errors';
+import { copy, findById, nextId, replaceById, tick } from './records';
+import { commit, readState } from './store';
 
 /**
  * Runs: one cycle of brief → plan → creatives → campaign → insights for one client (D3). The
@@ -51,4 +52,29 @@ export async function listRuns(organisationId: string): Promise<Run[]> {
   const state = readState();
   requireOrganisationAccess(state, organisationId);
   return copy(runsOf(state, organisationId));
+}
+
+/** Starts the next campaign run (`intake`) once the current run has finished (`results`). */
+export function applyStartNextRun(state: DemoState, input: { organisationId: string }): DemoState {
+  requireClientMember(state, input.organisationId);
+  const current = currentRunOf(state, input.organisationId);
+  if (current?.stage !== 'results') {
+    throw new DemoError(
+      'invalid_transition',
+      'A new campaign run can start only after the current run has results.',
+    );
+  }
+  const { state: ticked, now } = tick(state);
+  const nextRun: Run = {
+    id: nextId('run', ticked.runs),
+    organisationId: input.organisationId,
+    number: current.number + 1,
+    stage: 'intake',
+    startedAt: now,
+  };
+  return { ...ticked, runs: [...ticked.runs, nextRun] };
+}
+
+export async function startNextRun(input: { organisationId: string }): Promise<void> {
+  commit((state) => applyStartNextRun(state, input));
 }

@@ -26,10 +26,10 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'creatives_approved', { persona: 'farzana' });
     await page.goto('/app/settings');
-    await expect(pageHeading(page, 'Settings')).toBeVisible();
-    await expect(metaCard(page).getByText('Not connected')).toBeVisible();
+    await expect(pageHeading(page, 'Meta ad account')).toBeVisible();
+    await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Connect Meta' }).click();
+    await page.getByRole('button', { name: 'Connect Meta', exact: true }).click();
     await dialog(page).getByRole('button', { name: 'Continue' }).click();
     await expect(dialog(page).getByRole('combobox', { name: 'Ad account' })).toHaveText(
       'Kanchan Bake House Ads · Page: Kanchan Bake House',
@@ -37,11 +37,11 @@ test.describe('happy paths', () => {
     await dialog(page).getByRole('button', { name: 'Connect', exact: true }).click();
     await expect(page.getByText('Meta connected.')).toBeVisible();
 
-    await expect(metaCard(page).getByText('Connected', { exact: true })).toBeVisible();
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
     await expect(metaCard(page).getByText('Kanchan Bake House Ads')).toBeVisible();
     await expect(metaCard(page).getByText('act_1000000001')).toBeVisible();
     await expect(metaCard(page).getByText('Kanchan Bake House', { exact: true })).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Connect Meta' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Connect Meta', exact: true })).toHaveCount(0);
 
     await page.goto('/app');
     await expect(
@@ -49,13 +49,14 @@ test.describe('happy paths', () => {
     ).toBeVisible();
   });
 
-  test('the profile is shown, read-only', async ({ page }) => {
+  test('the profile section shows Farzana’s details and can be edited', async ({ page }) => {
     await seedCheckpoint(page, 'start', { persona: 'farzana' });
     await page.goto('/app/settings');
+    await page.getByRole('button', { name: 'Your profile' }).click();
+    await expect(pageHeading(page, 'Your profile')).toBeVisible();
     const profile = page.getByRole('region', { name: 'Your profile' });
-    await expect(profile.getByText('Farzana Akter')).toBeVisible();
-    await expect(profile.getByText('farzana@kanchanbakehouse.example')).toBeVisible();
-    await expect(profile.getByRole('textbox')).toHaveCount(0);
+    await expect(profile.getByLabel('Full name')).toHaveValue('Farzana Akter');
+    await expect(profile.getByLabel('Email')).toHaveValue('farzana@kanchanbakehouse.example');
   });
 });
 
@@ -66,7 +67,7 @@ test.describe('edge cases', () => {
     await seedCheckpoint(page, 'meta_connected', { persona: 'farzana' });
     await page.goto('/app/settings');
     await expect(metaCard(page).getByText('Kanchan Bake House Ads')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Connect Meta' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Connect Meta', exact: true })).toHaveCount(0);
   });
 
   test('Kanchan Catering connects its own account, before any run (D9)', async ({ page }) => {
@@ -120,7 +121,7 @@ test.describe('error cases', () => {
     await page.getByRole('button', { name: 'Connect Meta' }).click();
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog(page)).toHaveCount(0);
-    await expect(metaCard(page).getByText('Not connected')).toBeVisible();
+    await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
     await page.goto('/app');
     await expect(page.getByRole('heading', { name: 'Connect your Meta ad account' })).toBeVisible();
   });

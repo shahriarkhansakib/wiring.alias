@@ -1,8 +1,16 @@
 'use client';
 
-import { ArrowUp } from 'lucide-react';
+import { ArrowUp, Paperclip, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, type KeyboardEvent, type RefObject, useId, useRef, useState } from 'react';
+import {
+  type ChangeEvent,
+  type FormEvent,
+  type KeyboardEvent,
+  type RefObject,
+  useId,
+  useRef,
+  useState,
+} from 'react';
 import { Button } from '@/components/ui/button';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
@@ -26,6 +34,8 @@ type ChatComposerProps = {
    * button that had focus).
    */
   fieldRef?: RefObject<HTMLTextAreaElement | null>;
+  /** Shows a simulated image/file attachment button for client chats. */
+  allowAttachments?: boolean;
   className?: string;
 };
 
@@ -45,30 +55,46 @@ export function ChatComposer({
   disabledReason,
   defaultValue = '',
   fieldRef: givenFieldRef,
+  allowAttachments = false,
   className,
 }: ChatComposerProps) {
   const t = useTranslations('chatComposer');
   const fieldId = useId();
   const reasonId = useId();
   const ownFieldRef = useRef<HTMLTextAreaElement>(null);
+  const fileInputRef = useRef<HTMLInputElement>(null);
   const fieldRef = givenFieldRef ?? ownFieldRef;
   const [text, setText] = useState(defaultValue);
+  const [attachment, setAttachment] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   // State updates are not visible until the next render, so a ref stops a double send at once.
   const sendingRef = useRef(false);
 
   const disabled = disabledReason !== undefined;
   const message = text.trim();
-  const canSend = !disabled && message.length > 0;
+  const payload = attachment
+    ? message.length > 0
+      ? `${message}\n[${t('attached', { name: attachment })}]`
+      : `[${t('attached', { name: attachment })}]`
+    : message;
+  const canSend = !disabled && payload.length > 0;
+
+  function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    if (file) setAttachment(file.name);
+    event.target.value = '';
+  }
 
   async function send() {
     if (!canSend || sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
+    const sentText = message;
     try {
-      await onSend(message);
+      await onSend(payload);
       // `onSend` can take a while (the AI "typing"). Clear only what was sent, never a new draft.
-      setText((current) => (current.trim() === message ? '' : current));
+      setText((current) => (current.trim() === sentText ? '' : current));
+      setAttachment(null);
     } catch {
       // Keep the text: the screen shows what went wrong.
     } finally {
@@ -97,7 +123,45 @@ export function ChatComposer({
       <Label htmlFor={fieldId} className="sr-only">
         {label}
       </Label>
+      {attachment ? (
+        <div className="flex items-center gap-2 self-start rounded-full border border-border bg-muted px-3 py-1 text-xs text-foreground">
+          <Paperclip aria-hidden="true" className="size-3.5 text-muted-foreground" />
+          <span className="max-w-48 truncate">{attachment}</span>
+          <button
+            type="button"
+            onClick={() => setAttachment(null)}
+            aria-label={t('removeAttachment')}
+            className="rounded-full p-0.5 text-muted-foreground hover:text-foreground"
+          >
+            <X aria-hidden="true" className="size-3" />
+          </button>
+        </div>
+      ) : null}
       <div className="flex items-end gap-2 rounded-3xl border border-input bg-card py-1.5 pr-1.5 pl-4 shadow-sm transition-colors focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[textarea:disabled]:bg-muted has-[textarea:disabled]:opacity-60">
+        {allowAttachments ? (
+          <>
+            <input
+              ref={fileInputRef}
+              type="file"
+              accept="image/*"
+              aria-hidden="true"
+              onChange={handleFileChange}
+              className="sr-only"
+              tabIndex={-1}
+            />
+            <Button
+              type="button"
+              variant="ghost"
+              size="icon"
+              disabled={disabled}
+              aria-label={t('attach')}
+              onClick={() => fileInputRef.current?.click()}
+              className="-ml-2 size-9 shrink-0 rounded-full text-muted-foreground hover:text-foreground"
+            >
+              <Paperclip aria-hidden="true" className="size-4" />
+            </Button>
+          </>
+        ) : null}
         <Textarea
           ref={fieldRef}
           id={fieldId}

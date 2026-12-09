@@ -1,8 +1,8 @@
-import type { ApprovalStatus, DemoState } from '@alias/contracts';
-import { requireOrganisationAccess } from './access';
+import type { ApprovalStatus, BdtAmount, ClientOrganisation, DemoState } from '@alias/contracts';
+import { canSeeOrganisation, requireOrganisationAccess, requireSignedIn } from './access';
 import { DemoError } from './errors';
-import { isMetaConnected } from './meta';
-import { copy } from './records';
+import { isMetaConnected, metaConnectionOf } from './meta';
+import { copy, findById } from './records';
 import { currentRunOf } from './runs';
 import { readState } from './store';
 import { latestOf } from './versions';
@@ -114,4 +114,161 @@ export async function getRunProgress(organisationId: string): Promise<RunProgres
   const state = readState();
   requireOrganisationAccess(state, organisationId);
   return copy(progressOf(state, organisationId));
+}
+
+export type StepIndicator = 'attention' | 'complete' | 'waiting';
+
+export type ClientShellStatus = {
+  organisationName: string;
+  runNumber: number | null;
+  progress: RunProgress;
+  hasCampaign: boolean;
+  hasStaffReply: boolean;
+  campaignSteps: Record<'brief' | 'plan' | 'creatives' | 'campaigns', StepIndicator>;
+};
+
+function outputIndicator(latest: { status: ApprovalStatus } | null): StepIndicator {
+  if (latest?.status === 'approved') return 'complete';
+  if (latest?.status === 'client_review') return 'attention';
+  return 'waiting';
+}
+
+/** Shell status for the selected workspace: badges, sidebar indicators, and active run context. */
+export async function getClientShellStatus(organisationId: string): Promise<ClientShellStatus> {
+  const state = readState();
+  requireOrganisationAccess(state, organisationId);
+  const organisation = findById(state.organisations, organisationId, 'organisation');
+  const run = currentRunOf(state, organisationId);
+  const progress = progressOf(state, organisationId);
+  const hasCampaign = state.campaigns.some((c) => c.organisationId === organisationId);
+  const conversation = state.conversations.find((c) => c.organisationId === organisationId);
+  const latestNonSystem = conversation
+    ? state.messages
+        .filter((m) => m.conversationId === conversation.id && m.author !== 'system')
+        .at(-1)
+    : undefined;
+
+  return copy({
+    organisationName: organisation.name,
+    runNumber: run?.number ?? null,
+    progress,
+    hasCampaign,
+    hasStaffReply: latestNonSystem?.author === 'staff',
+    campaignSteps: {
+      brief: run ? outputIndicator(latestOf(state.briefs, run.id)) : 'waiting',
+      plan: run ? outputIndicator(latestOf(state.budgetPlans, run.id)) : 'waiting',
+      creatives: run ? outputIndicator(latestOf(state.creativeSets, run.id)) : 'waiting',
+      campaigns: hasCampaign ? 'complete' : 'waiting',
+    },
+  });
+}
+
+export type WorkspaceSummary = {
+  organisation: ClientOrganisation;
+  hasRun: boolean;
+  step: ProgressStep;
+};
+
+/** Every client workspace visible to the signed-in user along with its current run step. */
+export async function listWorkspaceSummaries(): Promise<WorkspaceSummary[]> {
+  const state = readState();
+  const persona = requireSignedIn(state);
+  const visible = state.organisations.filter((org) => canSeeOrganisation(state, persona, org.id));
+  return copy(
+    visible.map((organisation) => {
+      const progress = progressOf(state, organisation.id);
+      return {
+        organisation,
+        hasRun: progress.runId !== null,
+        step: progress.step,
+      };
+    }),
+  );
+}
+
+export type HomeActivityKind =
+  | 'brief_approved'
+  | 'plan_approved'
+  | 'creatives_approved'
+  | 'meta_connected'
+  | 'campaign_published'
+  | 'results_recorded';
+
+export type HomeActivityItem = {
+  kind: HomeActivityKind;
+  at: string;
+};
+
+export type HomeRunSnapshot = {
+  runNumber: number;
+  budget: BdtAmount | null;
+  durationDays: number | null;
+  metaConnected: boolean;
+  briefApproved: boolean;
+  planApproved: boolean;
+  creativesApproved: boolean;
+  campaignId: string | null;
+};
+
+export type HomeOverviewData = {
+  progress: RunProgress;
+  snapshot: HomeRunSnapshot | null;
+  activity: HomeActivityItem[];
+};
+
+/** Full client Home data: progress, optional current run snapshot, and recent activity. */
+export async function getHomeOverview(organisationId: string): Promise<HomeOverviewData> {
+  const state = readState();
+  requireOrganisationAccess(state, organisationId);
+  const progress = progressOf(state, organisationId);
+  const run = currentRunOf(state, organisationId);
+  if (!run) {
+    return copy({ progress, snapshot: null, activity: [] });
+  }
+
+  const brief = latestOf(state.briefs, run.id);
+  const plan = latestOf(state.budgetPlans, run.id);
+  const creatives = latestOf(state.creativeSets, run.id);
+  const campaign = state.campaigns.find((c) => c.runId === run.id) ?? null;
+  const insight = campaign
+    ? (state.insights.find((i) => i.campaignId === campaign.id) ?? null)
+    : null;
+  const meta = metaConnectionOf(state, organisationId);
+
+  const activity: HomeActivityItem[] = [];
+  const clientApprovalAt = (
+    approvals: { side: string; decision: string; at: string }[] | undefined,
+  ) => approvals?.filter((a) => a.side === 'client' && a.decision === 'approved').at(-1)?.at;
+
+  const briefAt = clientApprovalAt(brief?.approvals);
+  if (briefAt) activity.push({ kind: 'brief_approved', at: briefAt });
+  const planAt = clientApprovalAt(plan?.approvals);
+  if (planAt) activity.push({ kind: 'plan_approved', at: planAt });
+  const creativesAt = clientApprovalAt(creatives?.approvals);
+  if (creativesAt) activity.push({ kind: 'creatives_approved', at: creativesAt });
+  if (meta.status === 'connected') {
+    activity.push({ kind: 'meta_connected', at: meta.connectedAt });
+  }
+  if (campaign) {
+    activity.push({ kind: 'campaign_published', at: campaign.publishedAt });
+  }
+  if (insight) {
+    activity.push({ kind: 'results_recorded', at: insight.createdAt });
+  }
+  activity.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
+
+  return copy({
+    progress,
+    snapshot: {
+      runNumber: run.number,
+      budget: plan?.total ?? brief?.budget ?? null,
+      durationDays: plan?.durationDays ?? brief?.durationDays ?? null,
+      metaConnected: meta.status === 'connected',
+      briefApproved: brief?.status === 'approved',
+      planApproved: plan?.status === 'approved',
+      creativesApproved: creatives?.status === 'approved',
+      campaignId: campaign?.id ?? null,
+    },
+    activity: activity.slice(0, 4),
+  });
 }

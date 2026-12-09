@@ -182,7 +182,7 @@ test.describe('happy paths', () => {
 
     //    Home asks Farzana to connect Meta (D9); she connects the fake account in Settings.
     await asFarzana(page);
-    await page.getByRole('link', { name: 'Connect Meta' }).click();
+    await page.getByRole('link', { name: 'Connect Meta' }).last().click();
     await expect(page).toHaveURL('/app/settings');
     await page.getByRole('button', { name: 'Connect Meta' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();

@@ -1,6 +1,6 @@
 'use client';
 
-import type { LucideIcon } from 'lucide-react';
+import { Check, type LucideIcon } from 'lucide-react';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { cn } from '@/lib/utils';
@@ -16,6 +16,8 @@ export type NavItem = {
   matchPrefixes?: readonly string[];
   /** Nested links shown as a group in the mobile `NavSheet`; ignored by inline top tabs. */
   children?: readonly NavItem[];
+  /** Optional status cue: an amber dot when action is needed, or a subtle check when complete. */
+  indicator?: 'attention' | 'complete' | 'waiting';
 };
 
 /** `/app/campaigns` stays current on `/app/campaigns/[id]`; a home only on itself. */
@@ -53,7 +55,7 @@ export function NavLink({
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
-  const { href, label, icon: Icon } = item;
+  const { href, label, icon: Icon, indicator } = item;
 
   return (
     <Link
@@ -67,7 +69,13 @@ export function NavLink({
       )}
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
-      {label}
+      <span className="flex-1">{label}</span>
+      {indicator === 'attention' ? (
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
+      ) : null}
+      {indicator === 'complete' && layout !== 'tab' ? (
+        <Check aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
+      ) : null}
     </Link>
   );
 }
