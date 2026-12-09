@@ -1,10 +1,11 @@
 import { Check } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 export type StepState = 'complete' | 'current' | 'upcoming';
-/** One step: its label (already translated by the screen) and where the journey is. */
-export type Step = { label: string; state: StepState };
+/** One step: its label (already translated by the screen), state, and optional link destination. */
+export type Step = { label: string; state: StepState; href?: string };
 
 /**
  * The client's journey progress as an ordered list of connected steps: a vertical timeline below
@@ -21,8 +22,39 @@ export function Stepper({ steps }: { steps: Step[] }) {
 
   return (
     <ol className="flex flex-col sm:flex-row">
-      {steps.map(({ label, state }, index) => {
+      {steps.map(({ label, state, href }, index) => {
         const isLast = index === steps.length - 1;
+        const clickable = Boolean(href) && state !== 'upcoming';
+        const markerAndLabel = (
+          <>
+            <span
+              aria-hidden="true"
+              className={cn(
+                'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors',
+                state === 'complete' && 'border-foreground bg-foreground text-background',
+                state === 'current' &&
+                  'border-2 border-primary bg-background text-foreground ring-4 ring-primary/15',
+                state === 'upcoming' && 'border-input bg-background text-muted-foreground',
+                clickable && 'group-hover:border-primary',
+              )}
+            >
+              {state === 'complete' ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
+            </span>
+            <span
+              className={cn(
+                'pt-1 text-sm leading-snug sm:max-w-28 sm:pt-0 sm:text-xs',
+                state === 'upcoming' && 'text-muted-foreground',
+                state === 'complete' && 'text-foreground',
+                state === 'current' && 'font-semibold text-foreground',
+                clickable && 'group-hover:underline group-hover:underline-offset-4',
+              )}
+            >
+              {label}
+              {state === 'complete' ? <span className="sr-only"> {t('completed')}</span> : null}
+            </span>
+          </>
+        );
+
         return (
           <li
             // Steps never reorder, and two steps may share a label, so the position is the key.
@@ -42,29 +74,16 @@ export function Stepper({ steps }: { steps: Step[] }) {
                 )}
               />
             )}
-            <span
-              aria-hidden="true"
-              className={cn(
-                'relative z-10 flex size-7 shrink-0 items-center justify-center rounded-full border text-xs font-medium tabular-nums transition-colors',
-                state === 'complete' && 'border-foreground bg-foreground text-background',
-                state === 'current' &&
-                  'border-2 border-primary bg-background text-foreground ring-4 ring-primary/15',
-                state === 'upcoming' && 'border-input bg-background text-muted-foreground',
-              )}
-            >
-              {state === 'complete' ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
-            </span>
-            <span
-              className={cn(
-                'pt-1 text-sm leading-snug sm:max-w-28 sm:pt-0 sm:text-xs',
-                state === 'upcoming' && 'text-muted-foreground',
-                state === 'complete' && 'text-foreground',
-                state === 'current' && 'font-semibold text-foreground',
-              )}
-            >
-              {label}
-              {state === 'complete' ? <span className="sr-only"> {t('completed')}</span> : null}
-            </span>
+            {clickable && href ? (
+              <Link
+                href={href}
+                className="group flex min-w-0 items-start gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-col sm:items-center sm:gap-2"
+              >
+                {markerAndLabel}
+              </Link>
+            ) : (
+              markerAndLabel
+            )}
           </li>
         );
       })}

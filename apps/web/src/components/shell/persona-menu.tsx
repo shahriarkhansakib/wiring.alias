@@ -1,6 +1,7 @@
 'use client';
 
-import { LogOut } from 'lucide-react';
+import { LogOut, Settings } from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
@@ -40,12 +41,23 @@ export function PersonaMenu() {
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
+      <DropdownMenuContent align="end" className="min-w-56">
         <DropdownMenuLabel className="flex flex-col gap-0.5">
           <span className="text-sm text-foreground">{persona.name}</span>
-          <span>{t('role', { role: persona.role })}</span>
+          <span className="text-xs font-normal text-muted-foreground">{persona.email}</span>
+          <span className="text-xs font-normal text-muted-foreground">
+            {t('role', { role: persona.role })}
+          </span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        {persona.role === 'client' ? (
+          <DropdownMenuItem asChild>
+            <Link href="/app/settings">
+              <Settings aria-hidden="true" />
+              {t('settings')}
+            </Link>
+          </DropdownMenuItem>
+        ) : null}
         <DropdownMenuItem
           onSelect={() => {
             signOut().catch(() => toast.error(t('signOutFailed')));

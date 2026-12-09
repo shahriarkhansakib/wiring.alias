@@ -74,6 +74,36 @@ export async function connectMeta(input: {
   commit((state) => applyConnectMeta(state, input));
 }
 
+/** Disconnects the organisation's Meta ad account (client members only). */
+export function applyDisconnectMeta(
+  state: DemoState,
+  input: { organisationId: string },
+): DemoState {
+  requireClientMember(state, input.organisationId);
+  if (!isMetaConnected(state, input.organisationId)) {
+    throw new DemoError('invalid_transition', 'Meta is not connected for this organisation.');
+  }
+  const disconnected: MetaConnection = {
+    organisationId: input.organisationId,
+    status: 'not_connected',
+    adAccountName: null,
+    adAccountId: null,
+    pageName: null,
+    connectedAt: null,
+    connectedBy: null,
+  };
+  return {
+    ...state,
+    metaConnections: state.metaConnections.map((c) =>
+      c.organisationId === input.organisationId ? disconnected : c,
+    ),
+  };
+}
+
+export async function disconnectMeta(input: { organisationId: string }): Promise<void> {
+  commit((state) => applyDisconnectMeta(state, input));
+}
+
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
 
 /** An ad account Meta offers in the (simulated) consent step, with the Page its ads run from. */

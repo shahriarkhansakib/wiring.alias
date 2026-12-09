@@ -27,7 +27,7 @@ import {
 import { DemoError } from './errors';
 import { addKnowledgeFacts } from './knowledge';
 import { isMetaConnected, metaConnectionOf } from './meta';
-import { copy, findById, nextId, tick } from './records';
+import { copy, findById, nextId, replaceById, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
 import { simulateWork } from './simulate-work';
 import { commit, readState } from './store';
@@ -166,6 +166,55 @@ export async function recordResults(input: { campaignId: string }): Promise<void
 /** Records the results of every live campaign still waiting for them (the demo toolbar). */
 export async function skipToResults(): Promise<void> {
   commit(applySkipToResults);
+}
+
+/** Pauses a live campaign or resumes a paused one (before results are recorded). */
+export function applyToggleCampaignPause(
+  state: DemoState,
+  input: { campaignId: string },
+): DemoState {
+  const campaign = requireCampaignAccess(state, input.campaignId);
+  if (campaign.status === 'ended') {
+    throw new DemoError('invalid_transition', 'An ended campaign cannot be paused or resumed.');
+  }
+  const hasMetrics = state.campaignMetrics.some((m) => m.campaignId === campaign.id);
+  if (hasMetrics) {
+    throw new DemoError(
+      'invalid_transition',
+      'A campaign whose results are already in cannot be paused or resumed.',
+    );
+  }
+  const nextStatus = campaign.status === 'live' ? 'paused' : 'live';
+  return {
+    ...state,
+    campaigns: replaceById(state.campaigns, { ...campaign, status: nextStatus }),
+  };
+}
+
+export async function toggleCampaignPause(input: { campaignId: string }): Promise<void> {
+  commit((state) => applyToggleCampaignPause(state, input));
+}
+
+export type CampaignListItem = {
+  campaign: Campaign;
+  metrics: CampaignMetrics | null;
+};
+
+/** The organisation's campaigns with optional headline metrics, newest first. */
+export async function listCampaignsWithMetrics(
+  organisationId: string,
+): Promise<CampaignListItem[]> {
+  const state = readState();
+  requireOrganisationAccess(state, organisationId);
+  return copy(
+    state.campaigns
+      .filter((campaign) => campaign.organisationId === organisationId)
+      .sort((a, b) => Date.parse(b.publishedAt) - Date.parse(a.publishedAt))
+      .map((campaign) => ({
+        campaign,
+        metrics: state.campaignMetrics.find((m) => m.campaignId === campaign.id) ?? null,
+      })),
+  );
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────

@@ -1,8 +1,14 @@
-import type { ClientOrganisation, Persona } from '@alias/contracts';
-import { canSeeOrganisation, isStaff, requireOrganisationAccess, requireSignedIn } from './access';
+import type { ClientOrganisation, DemoState, Persona } from '@alias/contracts';
+import {
+  canSeeOrganisation,
+  isStaff,
+  requireClientMember,
+  requireOrganisationAccess,
+  requireSignedIn,
+} from './access';
 import { DemoError } from './errors';
-import { copy, findById } from './records';
-import { readState } from './store';
+import { copy, findById, replaceById } from './records';
+import { commit, readState } from './store';
 
 /**
  * Client organisations and staff, scoped by the access rules (D2): clients see their
@@ -37,4 +43,32 @@ export async function listStaff(): Promise<Persona[]> {
   const persona = requireSignedIn(state);
   if (!isStaff(persona)) throw new DemoError('forbidden', 'Only Alias staff can list the staff.');
   return copy(state.personas.filter(isStaff));
+}
+
+/** Updates a workspace's business details (client members only). */
+export function applyUpdateOrganisation(
+  state: DemoState,
+  input: { organisationId: string; name: string; city: string; industry: string },
+): DemoState {
+  requireClientMember(state, input.organisationId);
+  const organisation = findById(state.organisations, input.organisationId, 'organisation');
+  const name = input.name.trim();
+  const city = input.city.trim();
+  const industry = input.industry.trim();
+  if (!name || !city || !industry) {
+    throw new DemoError('invalid_input', 'Business name, city, and industry are required.');
+  }
+  return {
+    ...state,
+    organisations: replaceById(state.organisations, { ...organisation, name, city, industry }),
+  };
+}
+
+export async function updateOrganisation(input: {
+  organisationId: string;
+  name: string;
+  city: string;
+  industry: string;
+}): Promise<void> {
+  commit((state) => applyUpdateOrganisation(state, input));
 }

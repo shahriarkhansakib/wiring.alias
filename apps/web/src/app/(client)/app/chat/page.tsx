@@ -12,9 +12,8 @@ export default async function ClientChatPage() {
   const t = await getTranslations('clientChat');
 
   return (
-    <div className="mx-auto flex w-full max-w-2xl flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-      <ClientChat />
+    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
+      <ClientChat title={t('title')} />
     </div>
   );
 }
