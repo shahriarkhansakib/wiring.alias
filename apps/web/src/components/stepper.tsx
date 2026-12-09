@@ -54,7 +54,6 @@ export function Stepper({ steps }: { steps: Step[] }) {
             </span>
           </>
         );
-
         return (
           <li
             // Steps never reorder, and two steps may share a label, so the position is the key.
