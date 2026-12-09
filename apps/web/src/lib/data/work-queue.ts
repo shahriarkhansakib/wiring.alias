@@ -13,6 +13,13 @@ import { latestOf } from './versions';
  * tested on every checkpoint.
  */
 
+export type StaffWorkScope = 'all' | 'mine';
+
+export type StaffWorkOptions = {
+  /** `'all'` (default) counts every visible client; `'mine'` counts only assigned clients. */
+  scope?: StaffWorkScope;
+};
+
 export type StaffWork = {
   /**
    * Conversations in `waiting_for_staff` of the staff member's clients. A visitor's intake has no
@@ -35,9 +42,26 @@ export type StaffWork = {
 };
 
 /** The staff member's work across their clients. Pure: checks no access (see `getStaffWork`). */
-export function staffWorkOf(state: DemoState, persona: Persona): StaffWork {
-  const visible = (organisationId: string | null) =>
-    organisationId !== null && canSeeOrganisation(state, persona, organisationId);
+export function staffWorkOf(
+  state: DemoState,
+  persona: Persona,
+  options?: StaffWorkOptions,
+): StaffWork {
+  const scope = options?.scope ?? 'all';
+  if (scope !== 'all' && scope !== 'mine') {
+    throw new DemoError('invalid_input', `Unknown work-queue scope "${String(scope)}".`);
+  }
+
+  const visible = (organisationId: string | null) => {
+    if (organisationId === null || !canSeeOrganisation(state, persona, organisationId)) {
+      return false;
+    }
+    if (scope === 'mine') {
+      const organisation = state.organisations.find((candidate) => candidate.id === organisationId);
+      return organisation?.assignedStaffIds.includes(persona.id) ?? false;
+    }
+    return true;
+  };
 
   const work: StaffWork = {
     chatsWaiting: state.conversations.filter(
@@ -86,9 +110,9 @@ export function staffWorkOf(state: DemoState, persona: Persona): StaffWork {
 }
 
 /** The dashboard's counts for the signed-in staff member. Clients get `forbidden`. */
-export async function getStaffWork(): Promise<StaffWork> {
+export async function getStaffWork(options?: StaffWorkOptions): Promise<StaffWork> {
   const state = readState();
   const persona = requireSignedIn(state);
   if (!isStaff(persona)) throw new DemoError('forbidden', 'Only Alias staff have a work queue.');
-  return copy(staffWorkOf(state, persona));
+  return copy(staffWorkOf(state, persona, options));
 }

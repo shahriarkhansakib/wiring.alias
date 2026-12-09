@@ -1029,6 +1029,9 @@
     "title": "Dashboard",
     "intro": "What is waiting for you across your clients.",
     "openInbox": "Open inbox",
+    "filterLabel": "Filter dashboard clients",
+    "filterAll": "All clients",
+    "filterMine": "My clients",
     "cardsLabel": "Work waiting",
     "cards": {
       "chatsWaiting": {

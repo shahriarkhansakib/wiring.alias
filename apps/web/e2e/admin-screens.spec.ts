@@ -34,6 +34,38 @@ test.describe('happy paths', () => {
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
+  test('dashboard: admin can toggle All clients and My clients; operator sees no filter', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'nusrat' });
+    await page.goto('/admin');
+    const filter = page.getByRole('group', { name: 'Filter dashboard clients' });
+    await expect(filter).toBeVisible();
+    await expect(filter.getByRole('button', { name: 'All clients' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+
+    await filter.getByRole('button', { name: 'My clients' }).click();
+    await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
+      'aria-pressed',
+      'true',
+    );
+    await expect(card(page, 'Chats waiting for staff')).toContainText('Nothing waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
+    await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText('Go to clients');
+
+    await filter.getByRole('button', { name: 'All clients' }).click();
+    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+
+    await prepareDemo(page, 'tanvir');
+    await page.goto('/admin');
+    await expect(page.getByRole('group', { name: 'Filter dashboard clients' })).toHaveCount(0);
+  });
+
   test('clients: the table for Tanvir, then a client’s tabs and Open conversation', async ({
     page,
   }) => {
