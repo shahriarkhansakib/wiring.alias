@@ -1,8 +1,4 @@
-import {
-  type MetaPlatform,
-  type PublishedPost,
-  PublishedPostSchema,
-} from '@alias/contracts';
+import { type MetaPlatform, type PublishedPost, PublishedPostSchema } from '@alias/contracts';
 import { canSeeOrganisation, requireSignedIn } from './access';
 import { DemoError } from './errors';
 import { nextId, tick } from './records';
@@ -18,10 +14,7 @@ export interface PublishPostInput {
 }
 
 /** Pure transition: validates input, checks campaign access, and appends a simulated Meta post. */
-export function applyPublishPost(
-  state: ReturnType<typeof readState>,
-  input: PublishPostInput,
-) {
+export function applyPublishPost(state: ReturnType<typeof readState>, input: PublishPostInput) {
   const persona = requireSignedIn(state);
   const campaign = state.campaigns.find((c) => c.id === input.campaignId);
   if (!campaign) {

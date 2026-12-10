@@ -45,18 +45,12 @@ describe('PublishedPostSchema', () => {
 
   describe('error cases', () => {
     it('rejects unsupported platforms outside Meta MVP', () => {
-      expect(() =>
-        PublishedPostSchema.parse({ ...validPost, platform: 'tiktok' }),
-      ).toThrow();
+      expect(() => PublishedPostSchema.parse({ ...validPost, platform: 'tiktok' })).toThrow();
     });
 
     it('rejects blank content or invalid status', () => {
-      expect(() =>
-        PublishedPostSchema.parse({ ...validPost, content: '   ' }),
-      ).toThrow();
-      expect(() =>
-        PublishedPostSchema.parse({ ...validPost, status: 'draft' }),
-      ).toThrow();
+      expect(() => PublishedPostSchema.parse({ ...validPost, content: '   ' })).toThrow();
+      expect(() => PublishedPostSchema.parse({ ...validPost, status: 'draft' })).toThrow();
     });
   });
 });
