@@ -127,8 +127,16 @@ export function PublishedPostsPanel() {
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">
                   <div className="flex items-center gap-2">
-                    <Badge variant="outline">{post.platform}</Badge>
-                    <Badge variant={post.status === 'published' ? 'default' : 'secondary'}>
+                    <Badge variant="neutral">{post.platform}</Badge>
+                    <Badge
+                      variant={
+                        post.status === 'published'
+                          ? 'success'
+                          : post.status === 'failed'
+                            ? 'destructive'
+                            : 'info'
+                      }
+                    >
                       {post.status}
                     </Badge>
                   </div>
