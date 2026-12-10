@@ -1182,11 +1182,16 @@
       "city": "City",
       "stage": "Current run",
       "meta": "Meta",
-      "staff": "Assigned staff"
+      "staff": "Assigned staff",
+      "actions": "Actions"
     },
+    "inspect": "Inspect",
+    "inspectClient": "Inspect {name}",
     "loadError": "We couldn't load the clients."
   },
   "adminClient": {
+    "backToClients": "Back to clients",
+    "runBadge": "Run {number} · {stage}",
     "openConversation": "Open conversation",
     "tabsLabel": "Client details",
     "tabs": {
@@ -1197,6 +1202,28 @@
     "currentRun": "Current run",
     "runValue": "Run {number}: {stage}",
     "noRun": "No run yet. It starts when the intake chat is finished.",
+    "lifecycleTitle": "Overview & Lifecycle",
+    "lifecycleEmptyTitle": "No run yet",
+    "lifecycleStatus": {
+      "done": "Done",
+      "current": "Current",
+      "pending": "Pending"
+    },
+    "lifecycleNotes": {
+      "intakeDone": "Intake completed ({state})",
+      "intakeCurrent": "In progress ({state})",
+      "intakeStarted": "Intake started",
+      "outputVersion": "v{version} · {status}",
+      "noBrief": "No brief yet",
+      "noPlan": "No plan yet",
+      "noCreatives": "No creatives yet",
+      "campaignPublished": "Campaign published ({meta})",
+      "campaignPending": "Pending ({meta})",
+      "campaignLive": "{name} ({status})",
+      "notLive": "Not live yet",
+      "resultsDone": "Metrics & insights recorded",
+      "resultsPending": "Pending"
+    },
     "brief": "Brief",
     "noBrief": "No brief yet.",
     "openBrief": "Open brief v{version}",

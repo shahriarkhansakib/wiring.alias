@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2 } from 'lucide-react';
+import { ArrowRight, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { assignedStaffNames } from '@/app/(admin)/admin/_components/staff-names';
@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button-variants';
 import {
   Table,
   TableBody,
@@ -20,6 +21,7 @@ import { getMetaConnection } from '@/lib/data/meta';
 import { listClientsFor, listStaff } from '@/lib/data/organisations';
 import { getCurrentRun } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { cn } from '@/lib/utils';
 
 /** Each visible client with its current run, Meta connection and assigned staff. */
 async function readClients() {
@@ -65,6 +67,7 @@ export function ClientList() {
           <TableHead>{t('columns.stage')}</TableHead>
           <TableHead>{t('columns.meta')}</TableHead>
           <TableHead>{t('columns.staff')}</TableHead>
+          <TableHead className="text-right">{t('columns.actions')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -87,6 +90,16 @@ export function ClientList() {
             </TableCell>
             <TableCell>
               {client.staffNames.length > 0 ? client.staffNames.join(', ') : labels('unassigned')}
+            </TableCell>
+            <TableCell className="text-right">
+              <Link
+                href={`/admin/clients/${client.organisation.id}`}
+                aria-label={t('inspectClient', { name: client.organisation.name })}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
+              >
+                <span>{t('inspect')}</span>
+                <ArrowRight aria-hidden="true" />
+              </Link>
             </TableCell>
           </TableRow>
         ))}
