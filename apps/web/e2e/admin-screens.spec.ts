@@ -16,6 +16,7 @@ const card = (page: Page, title: string) =>
 const statsSection = (page: Page) => page.getByRole('region', { name: 'Agency overview' });
 const statTile = (page: Page, label: string) =>
   statsSection(page).getByRole('listitem').filter({ hasText: label });
+const statValue = (page: Page, label: string) => statTile(page, label).getByRole('definition');
 const clientsTable = (page: Page) => page.getByRole('region', { name: 'Clients' });
 
 test.describe('happy paths', () => {
@@ -48,25 +49,25 @@ test.describe('happy paths', () => {
     );
     await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
-    await expect(statTile(page, 'Total Clients')).toContainText('3');
-    await expect(statTile(page, 'Active Conversations')).toContainText('2');
+    await expect(statValue(page, 'Total Clients')).toHaveText('3');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
 
     await filter.getByRole('button', { name: 'My clients' }).click();
     await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await expect(statTile(page, 'Total Clients')).toContainText('0');
-    await expect(statTile(page, 'Total Campaigns')).toContainText('0');
-    await expect(statTile(page, 'Active Conversations')).toContainText('0');
-    await expect(statTile(page, 'Completed Research')).toContainText('0');
-    await expect(statTile(page, 'Completed Briefs')).toContainText('0');
+    await expect(statValue(page, 'Total Clients')).toHaveText('0');
+    await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('0');
+    await expect(statValue(page, 'Completed Research')).toHaveText('0');
+    await expect(statValue(page, 'Completed Briefs')).toHaveText('0');
     await expect(card(page, 'Chats waiting for staff')).toContainText('Nothing waiting');
     await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
     await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText('Go to clients');
 
     await filter.getByRole('button', { name: 'All clients' }).click();
-    await expect(statTile(page, 'Total Clients')).toContainText('3');
+    await expect(statValue(page, 'Total Clients')).toHaveText('3');
     await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
   });
@@ -76,12 +77,12 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(statTile(page, 'Total Clients')).toContainText('2');
+    await expect(statValue(page, 'Total Clients')).toHaveText('2');
     await expect(page.getByRole('group', { name: 'Filter dashboard clients' })).toHaveCount(0);
-    await expect(statTile(page, 'Total Campaigns')).toContainText('0');
-    await expect(statTile(page, 'Active Conversations')).toContainText('1');
-    await expect(statTile(page, 'Completed Research')).toContainText('0');
-    await expect(statTile(page, 'Completed Briefs')).toContainText('0');
+    await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('1');
+    await expect(statValue(page, 'Completed Research')).toHaveText('0');
+    await expect(statValue(page, 'Completed Briefs')).toHaveText('0');
   });
 
   test('dashboard at start: stat cards show 3, 1, 1, 1, 1 for Nusrat above work cards', async ({
@@ -89,11 +90,11 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'nusrat' });
     await page.goto('/admin');
-    await expect(statTile(page, 'Total Clients')).toContainText('3');
-    await expect(statTile(page, 'Total Campaigns')).toContainText('1');
-    await expect(statTile(page, 'Active Conversations')).toContainText('1');
-    await expect(statTile(page, 'Completed Research')).toContainText('1');
-    await expect(statTile(page, 'Completed Briefs')).toContainText('1');
+    await expect(statValue(page, 'Total Clients')).toHaveText('3');
+    await expect(statValue(page, 'Total Campaigns')).toHaveText('1');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('1');
+    await expect(statValue(page, 'Completed Research')).toHaveText('1');
+    await expect(statValue(page, 'Completed Briefs')).toHaveText('1');
   });
 
   test('clients: the table for Tanvir, then a client’s tabs and Open conversation', async ({
