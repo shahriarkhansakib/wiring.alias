@@ -86,11 +86,21 @@ test.describe('edge cases', () => {
     await expect(creatives(page).getByRole('listitem')).toHaveCount(4, { timeout: 10_000 });
   });
 
-  test('no approved plan yet: the empty state', async ({ page }) => {
+  test('no approved plan yet: the 6 stages stay visible and advancing is blocked', async ({
+    page,
+  }) => {
     await seedCheckpoint(page, 'plan_in_client_review', { persona: 'tanvir' });
     await page.goto('/admin/studio');
     await expect(pageHeading(page, 'Creative studio')).toBeVisible();
+    await expect(
+      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
+    ).toHaveCount(6);
+    await expect(
+      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button').first(),
+    ).toBeDisabled();
     await expect(page.getByText('No plans waiting for creatives')).toBeVisible();
+    await expect(page.getByRole('button', { name: 'Skip to Final Ad' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
   });
 
   test('cancelling edit copy & style leaves the creative unchanged', async ({ page }) => {

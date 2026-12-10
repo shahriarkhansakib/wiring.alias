@@ -95,7 +95,20 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
   if (queue.status === 'error')
     return <ErrorState message={t('loadError')} onRetry={queue.retry} />;
   if (queue.data.length === 0) {
-    return <EmptyState icon={Images} title={t('emptyTitle')} description={t('emptyDescription')} />;
+    return (
+      <div className="flex flex-col gap-6">
+        <p className="text-muted-foreground">{t('intro')}</p>
+        <StudioStages
+          activeStage="brief"
+          completedStages={new Set()}
+          skippedStages={new Set()}
+          hasCreativeSet={false}
+          disabled
+          onSelectStage={() => {}}
+        />
+        <EmptyState icon={Images} title={t('emptyTitle')} description={t('emptyDescription')} />
+      </div>
+    );
   }
 
   const items = queue.data;

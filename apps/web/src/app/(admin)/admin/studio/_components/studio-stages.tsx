@@ -52,6 +52,7 @@ type StudioStagesProps = {
   completedStages: ReadonlySet<StudioStageId>;
   skippedStages: ReadonlySet<StudioStageId>;
   hasCreativeSet: boolean;
+  disabled?: boolean;
   onSelectStage: (stage: StudioStageId) => void;
 };
 
@@ -64,6 +65,7 @@ export function StudioStages({
   completedStages,
   skippedStages,
   hasCreativeSet,
+  disabled = false,
   onSelectStage,
 }: StudioStagesProps) {
   const t = useTranslations('adminStudio.stages');
@@ -84,10 +86,11 @@ export function StudioStages({
             <li key={stage}>
               <button
                 type="button"
+                disabled={disabled}
                 aria-current={isSelected ? 'step' : undefined}
                 onClick={() => onSelectStage(stage)}
                 className={cn(
-                  'flex h-full w-full flex-col items-start gap-2 rounded-xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/60',
+                  'flex h-full w-full flex-col items-start gap-2 rounded-xl border bg-card px-4 py-3 text-left transition-colors hover:bg-muted/60 disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:bg-card',
                   isSelected && 'border-primary bg-muted/50',
                 )}
               >
