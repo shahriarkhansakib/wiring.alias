@@ -17,6 +17,12 @@ test.describe('happy paths', () => {
     await expect(queue(page).getByRole('link')).toContainText(['Kanchan Bake House']);
     await expect(queue(page).getByRole('link')).toContainText(['Needs creatives']);
 
+    // 6-stage pipeline cards are shown; Skip to Final Ad jumps straight to Generate creatives.
+    await expect(
+      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
+    ).toHaveCount(6);
+    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
+
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
     await expect(creatives(page).locator('[data-placement="feed"]')).toHaveCount(2);
@@ -74,6 +80,7 @@ test.describe('edge cases', () => {
       (globalThis as { __ALIAS_DEMO_NO_DELAYS__?: boolean }).__ALIAS_DEMO_NO_DELAYS__ = false;
     });
     await page.goto('/admin/studio');
+    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await expect(page.getByRole('button', { name: 'Generating the creatives…' })).toBeVisible();
     await expect(creatives(page).getByRole('listitem')).toHaveCount(4, { timeout: 10_000 });
@@ -89,12 +96,24 @@ test.describe('edge cases', () => {
   test('cancelling edit copy & style leaves the creative unchanged', async ({ page }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/studio');
+    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
     const editDialog = page.getByRole('dialog');
     await editDialog.getByLabel('Headline').fill('Unsaved headline');
     await editDialog.getByRole('button', { name: 'Cancel' }).click();
     await expect(creatives(page).getByText('Unsaved headline')).toHaveCount(0);
+  });
+
+  test('staff can step through Background, Product, Composite, and Final Ad in order', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
+    await page.goto('/admin/studio');
+    await page.getByRole('button', { name: 'Continue to 4. Product' }).click();
+    await page.getByRole('button', { name: 'Continue to 5. Composite' }).click();
+    await page.getByRole('button', { name: 'Continue to 6. Final Ad' }).click();
+    await expect(page.getByRole('button', { name: 'Generate creatives' })).toBeVisible();
   });
 
   test('once the client approved the creatives, the run leaves the queue', async ({ page }) => {
