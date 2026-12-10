@@ -282,9 +282,10 @@ Shell components: shared top-bar and horizontal tab shell (`AppShell`, **new (A)
 | ----------------- | -------------- |
 | Operators, admins | **Open inbox** |
 
-- **Main content:** counts of what needs action, each a link card: chats waiting for staff, briefs
-  to review, plans to generate or review, creatives to generate or review, campaigns ready to
-  publish.
+- **Main content:** five agency overview stat cards (Total Clients, Total Campaigns, Active
+  Conversations, Completed Research, Completed Briefs), plus counts of what needs action, each a
+  link card: chats waiting for staff, briefs to review, plans to generate or review, creatives to
+  generate or review, campaigns ready to publish.
 - **Components:** `Card`, `Badge`, `Button` (as a link).
 - **Reads:** `Conversation`, `Brief`, `BudgetPlan`, `CreativeSet`, `Run`, `MetaConnection`.
 - **Skeleton now (C):** the five counts (scoped to the persona's clients), each linking to where
