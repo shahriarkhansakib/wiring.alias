@@ -115,10 +115,11 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
 The same pattern, with the namespaces `adminStudio`, `adminPublishing` and `adminCampaign`.
 
 - **`/admin/studio`** (`creative-studio.tsx`): `listStudioQueue()`, the selected run in
-  `?run=<id>`; one primary per state: **Generate creatives** (`loading`, "Generating the
-  creatives…"), then the `CreativePreview` grid (with secondary **Edit copy & style** and
-  **Regenerate** per card in `staff_review`) and **Approve → send to client**, then "Waiting for
-  the client".
+  `?run=<id>`, and the 6-stage pipeline cards (`studio-stages.tsx`: Brief, Strategy, Background,
+  Product, Composite, Final Ad) with **Skip to Final Ad**; one primary per state:
+  **Generate creatives** (`loading`, "Generating the creatives…"), then the `CreativePreview` grid
+  (with secondary **Edit copy & style** and **Regenerate** per card in `staff_review`) and
+  **Approve → send to client**, then "Waiting for the client".
 - **`/admin/publishing`** (`publishing-queue.tsx`): `listPublishingQueue()`, each row with its
   Meta status `Badge` and no buttons. For the selected run: not connected → the blocked
   `EmptyState` ("Waiting for the client to connect Meta") and no publish button (D9); connected →

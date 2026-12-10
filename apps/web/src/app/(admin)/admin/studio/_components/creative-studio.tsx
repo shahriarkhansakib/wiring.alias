@@ -24,6 +24,12 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
 import { EditCreativeDialog } from './edit-creative-dialog';
 import { RegenerateCreativeDialog } from './regenerate-creative-dialog';
+import {
+  STUDIO_STAGE_ORDER,
+  type StudioStageId,
+  StudioStagePanel,
+  StudioStages,
+} from './studio-stages';
 
 /**
  * Where a queue item is: no creatives yet, a set for staff to review, or with the client. A queue
@@ -74,6 +80,16 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
   const t = useTranslations('adminStudio');
   const queue = useDemoQuery(listStudioQueue, []);
   const [generatingRunId, setGeneratingRunId] = useState<string | null>(null);
+  const [stageByRun, setStageByRun] = useState<
+    Record<
+      string,
+      {
+        active: StudioStageId;
+        completed: StudioStageId[];
+        skipped: StudioStageId[];
+      }
+    >
+  >({});
 
   if (queue.status === 'loading') return <LoadingState />;
   if (queue.status === 'error')
@@ -87,6 +103,58 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
     items.find((item) => item.run.id === selectedRunId) ?? items[0];
   if (!selected) return null;
   const isGenerating = generatingRunId === selected.run.id;
+  const hasCreativeSet = Boolean(selected.creativeSet);
+  const runStageState = stageByRun[selected.run.id] ?? {
+    active: hasCreativeSet ? 'final_ad' : 'background',
+    completed: hasCreativeSet
+      ? ['brief', 'strategy', 'background', 'product', 'composite']
+      : ['brief', 'strategy'],
+    skipped: [],
+  };
+  const activeStage: StudioStageId = runStageState.active;
+  const completedStages = new Set<StudioStageId>(runStageState.completed);
+  const skippedStages = new Set<StudioStageId>(runStageState.skipped);
+
+  function selectStage(stage: StudioStageId) {
+    if (!selected) return;
+    setStageByRun((prev) => ({
+      ...prev,
+      [selected.run.id]: { ...runStageState, active: stage },
+    }));
+  }
+
+  function advanceFromStage(from: StudioStageId, nextStage: StudioStageId) {
+    if (!selected) return;
+    const completed = new Set<StudioStageId>(runStageState.completed);
+    completed.add(from);
+    setStageByRun((prev) => ({
+      ...prev,
+      [selected.run.id]: {
+        active: nextStage,
+        completed: [...completed],
+        skipped: runStageState.skipped.filter((stage) => stage !== from),
+      },
+    }));
+  }
+
+  function skipToFinalAd() {
+    if (!selected) return;
+    const completed = new Set<StudioStageId>(runStageState.completed);
+    const skipped = new Set<StudioStageId>(runStageState.skipped);
+    for (const stage of STUDIO_STAGE_ORDER) {
+      if (stage !== 'final_ad' && !completed.has(stage)) {
+        skipped.add(stage);
+      }
+    }
+    setStageByRun((prev) => ({
+      ...prev,
+      [selected.run.id]: {
+        active: 'final_ad',
+        completed: [...completed],
+        skipped: [...skipped],
+      },
+    }));
+  }
 
   async function generate(runId: string) {
     setGeneratingRunId(runId);
@@ -102,7 +170,19 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
   }
 
   let body: ReactNode;
-  if (!selected.creativeSet) {
+  if (activeStage !== 'final_ad') {
+    body = (
+      <StudioStagePanel
+        stage={activeStage}
+        planVersion={selected.plan.version}
+        planDays={selected.plan.durationDays}
+        planTotal={selected.plan.total}
+        hasCreativeSet={hasCreativeSet}
+        onContinue={(nextStage) => advanceFromStage(activeStage, nextStage)}
+        onSkipToFinalAd={skipToFinalAd}
+      />
+    );
+  } else if (!selected.creativeSet) {
     body = (
       <div className="flex flex-col items-start gap-4">
         <p className="text-sm text-muted-foreground">{t('generateDescription')}</p>
@@ -183,7 +263,16 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
               })}
             </CardDescription>
           </CardHeader>
-          <CardContent>{body}</CardContent>
+          <CardContent className="flex flex-col gap-6">
+            <StudioStages
+              activeStage={activeStage}
+              completedStages={completedStages}
+              skippedStages={skippedStages}
+              hasCreativeSet={hasCreativeSet}
+              onSelectStage={selectStage}
+            />
+            {body}
+          </CardContent>
         </Card>
       </div>
     </div>

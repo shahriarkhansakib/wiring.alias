@@ -1319,7 +1319,43 @@
     "regenerating": "Regenerating…",
     "regenerated": "Creative regenerated.",
     "regenerateError": "The creative wasn't regenerated. Please try again.",
-    "regenerateConfirm": "Regenerate creative"
+    "regenerateConfirm": "Regenerate creative",
+    "stages": {
+      "navLabel": "Creative studio stages",
+      "skipToFinalAd": "Skip to Final Ad",
+      "goToFinalAd": "Go to Final Ad",
+      "continueTo": "Continue to {stage}",
+      "status": {
+        "done": "Done",
+        "current": "Current",
+        "skipped": "Skipped",
+        "pending": "Pending"
+      },
+      "brief": {
+        "title": "1. Brief",
+        "summary": "Approved client brief is locked for this run and ready for creative direction."
+      },
+      "strategy": {
+        "title": "2. Strategy",
+        "summary": "Approved budget plan v{version} ({days} days, {budget}) guides Feed and Story formats."
+      },
+      "background": {
+        "title": "3. Background",
+        "summary": "Prepare clean Meta Feed (1:1) and Story (9:16) scene backgrounds with safe text margins."
+      },
+      "product": {
+        "title": "4. Product",
+        "summary": "Stage the client product cutout and verify framing for Feed and Story placements."
+      },
+      "composite": {
+        "title": "5. Composite",
+        "summary": "Place the product cutout onto the selected backgrounds with balanced shadow and contrast."
+      },
+      "final_ad": {
+        "title": "6. Final Ad",
+        "summary": "Generate, refine copy and style, and approve the final Meta creatives."
+      }
+    }
   },
   "adminPublishing": {
     "title": "Publishing queue",
