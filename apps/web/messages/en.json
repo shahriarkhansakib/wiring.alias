@@ -1323,6 +1323,32 @@
   },
   "adminPublishing": {
     "title": "Publishing queue",
+    "nav": {
+      "queue": "Publishing Queue",
+      "posts": "Published Posts",
+      "analytics": "Analytics Overview"
+    },
+    "posts": {
+      "title": "Published & scheduled Meta posts",
+      "description": "Manage simulated Facebook and Instagram posts for active campaigns.",
+      "emptyTitle": "No Meta posts yet",
+      "emptyDescription": "Publish or schedule your first Meta post using the form.",
+      "formTitle": "Publish or schedule Meta post",
+      "campaignLabel": "Campaign ID",
+      "platformLabel": "Platform",
+      "contentLabel": "Post copy",
+      "contentPlaceholder": "Write your Facebook or Instagram post copy...",
+      "scheduleLabel": "Schedule time (optional)",
+      "submit": "Publish post",
+      "submitting": "Publishing...",
+      "publishSuccess": "Meta post saved",
+      "publishError": "Could not publish post. Check your inputs.",
+      "validationError": "Post copy and campaign ID are required."
+    },
+    "analyticsPlaceholder": {
+      "title": "Analytics Overview",
+      "description": "Campaign engagement, impressions, and post timelines will appear here."
+    },
     "intro": "Runs whose creatives the client approved, ready for Meta.",
     "queueLabel": "Runs to publish",
     "emptyTitle": "Nothing to publish",

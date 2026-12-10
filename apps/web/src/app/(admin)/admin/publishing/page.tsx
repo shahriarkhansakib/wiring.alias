@@ -1,6 +1,6 @@
 import { getTranslations } from 'next-intl/server';
 import { screenMetadata } from '@/components/shell/screen-metadata';
-import { PublishingQueue } from './_components/publishing-queue';
+import { PublishingWorkspace } from './_components/publishing-workspace';
 
 export const generateMetadata = () => screenMetadata('adminPublishing');
 
@@ -13,7 +13,7 @@ export default async function AdminPublishingPage({
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-      <PublishingQueue selectedRunId={typeof run === 'string' ? run : null} />
+      <PublishingWorkspace selectedRunId={typeof run === 'string' ? run : null} />
     </div>
   );
 }
