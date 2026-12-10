@@ -161,6 +161,7 @@ test.describe('happy paths', () => {
     // 5. Tanvir generates and approves the creatives in the studio; Farzana approves all of them.
     await asTanvir(page);
     await openAdmin(page, 'Studio', 'Creative studio');
+    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await expect(
       page.getByRole('list', { name: 'Creatives v1' }).getByRole('listitem'),
