@@ -117,10 +117,10 @@ export function PublishedPostsPanel() {
 
       {posts.status === 'loading' && <LoadingState />}
       {posts.status === 'error' && <ErrorState message={t('publishError')} onRetry={posts.retry} />}
-      {posts.status === 'ready' && posts.data.length === 0 && (
+      {posts.status === 'success' && posts.data.length === 0 && (
         <EmptyState icon={FileText} title={t('emptyTitle')} description={t('emptyDescription')} />
       )}
-      {posts.status === 'ready' && posts.data.length > 0 && (
+      {posts.status === 'success' && posts.data.length > 0 && (
         <div className="flex flex-col gap-3">
           {posts.data.map((post) => (
             <Card key={post.id}>
