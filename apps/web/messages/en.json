@@ -1032,6 +1032,14 @@
     "filterLabel": "Filter dashboard clients",
     "filterAll": "All clients",
     "filterMine": "My clients",
+    "statsLabel": "Agency overview",
+    "stats": {
+      "totalClients": "Total Clients",
+      "totalCampaigns": "Total Campaigns",
+      "activeConversations": "Active Conversations",
+      "completedResearch": "Completed Research",
+      "completedBriefs": "Completed Briefs"
+    },
     "cardsLabel": "Work waiting",
     "cards": {
       "chatsWaiting": {

@@ -3,8 +3,9 @@ import { getBrief, getBriefVersions, requestBriefChanges } from './briefs';
 import { buildCheckpoint } from './checkpoints';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
+import * as store from './store';
 import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
-import { getStaffWork, staffWorkOf } from './work-queue';
+import { dashboardStatsOf, getDashboardStats, getStaffWork, staffWorkOf } from './work-queue';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -148,6 +149,153 @@ describe('getStaffWork (the admin dashboard counts)', () => {
     it('rejects an unknown scope value with invalid_input', async () => {
       await startAt('start', NUSRAT);
       await expect(getStaffWork({ scope: 'invalid' as unknown as 'all' })).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+    });
+  });
+});
+
+describe('getDashboardStats (the admin dashboard overview stats)', () => {
+  describe('happy paths', () => {
+    it('at start, returns all-client counts for Nusrat and assigned-client counts for Tanvir', async () => {
+      await startAt('start', NUSRAT);
+      expect(await getDashboardStats()).toEqual({
+        totalClients: 3,
+        totalCampaigns: 1,
+        activeConversations: 1,
+        completedResearch: 1,
+        completedBriefs: 1,
+      });
+
+      await startAt('start', TANVIR);
+      expect(await getDashboardStats()).toEqual({
+        totalClients: 2,
+        totalCampaigns: 0,
+        activeConversations: 1,
+        completedResearch: 0,
+        completedBriefs: 0,
+      });
+    });
+
+    it('at results_in, counts both completed runs for Nusrat under scope "all"', async () => {
+      await startAt('results_in', NUSRAT);
+      expect(await getDashboardStats({ scope: 'all' })).toEqual({
+        totalClients: 3,
+        totalCampaigns: 2,
+        activeConversations: 2,
+        completedResearch: 2,
+        completedBriefs: 2,
+      });
+    });
+
+    it('when Nusrat is assigned to one organisation, scope "mine" returns that org’s non-zero counts', () => {
+      const state = buildCheckpoint('start');
+      const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
+      if (!nusrat) throw new Error('no persona-nusrat');
+      const withNusratAssigned = {
+        ...state,
+        organisations: state.organisations.map((org) =>
+          org.id === 'org-shapla-weaves'
+            ? { ...org, assignedStaffIds: [...org.assignedStaffIds, 'persona-nusrat'] }
+            : org,
+        ),
+      };
+      expect(dashboardStatsOf(withNusratAssigned, nusrat, { scope: 'mine' })).toEqual({
+        totalClients: 1,
+        totalCampaigns: 1,
+        activeConversations: 0,
+        completedResearch: 1,
+        completedBriefs: 1,
+      });
+    });
+  });
+
+  describe('edge cases', () => {
+    it('Nusrat with zero assigned clients gets all zeros under scope "mine"', async () => {
+      await startAt('start', NUSRAT);
+      expect(await getDashboardStats({ scope: 'mine' })).toEqual({
+        totalClients: 0,
+        totalCampaigns: 0,
+        activeConversations: 0,
+        completedResearch: 0,
+        completedBriefs: 0,
+      });
+    });
+
+    it('at intake_in_progress, visitor intake counts under scope "all" and is excluded under "mine" and for Tanvir', async () => {
+      await startAt('intake_in_progress', NUSRAT);
+      expect(await getDashboardStats({ scope: 'all' })).toMatchObject({
+        activeConversations: 2,
+      });
+      expect(await getDashboardStats({ scope: 'mine' })).toMatchObject({
+        activeConversations: 0,
+      });
+
+      await startAt('intake_in_progress', TANVIR);
+      expect(await getDashboardStats()).toMatchObject({
+        activeConversations: 1,
+      });
+    });
+
+    it('a client with two runs still counts the earlier completed run in completedResearch and completedBriefs', () => {
+      const state = buildCheckpoint('results_in');
+      const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
+      if (!nusrat) throw new Error('no persona-nusrat');
+      const withSecondRun = {
+        ...state,
+        runs: [
+          ...state.runs,
+          {
+            id: 'run-kanchan-2',
+            organisationId: KANCHAN,
+            number: 2,
+            stage: 'brief' as const,
+            startedAt: '2026-11-20T10:00:00+06:00',
+          },
+        ],
+      };
+      expect(dashboardStatsOf(withSecondRun, nusrat, { scope: 'all' })).toMatchObject({
+        completedResearch: 2,
+        completedBriefs: 2,
+      });
+    });
+
+    it('briefs not approved and runs without a budget plan are not counted', async () => {
+      await startAt('brief_in_staff_review', NUSRAT);
+      expect(await getDashboardStats({ scope: 'all' })).toMatchObject({
+        completedResearch: 1,
+        completedBriefs: 1,
+      });
+    });
+  });
+
+  describe('error cases', () => {
+    it('surfaces a readState failure and succeeds on a subsequent retry', async () => {
+      await startAt('start', NUSRAT);
+      const original = store.readState;
+      const spy = vi.spyOn(store, 'readState').mockImplementationOnce(() => {
+        throw new Error('storage read failed');
+      });
+      await expect(getDashboardStats()).rejects.toThrow('storage read failed');
+      spy.mockImplementation(() => original());
+      expect(await getDashboardStats()).toMatchObject({ totalClients: 3 });
+    });
+
+    it('a client is forbidden', async () => {
+      await startAt('start', FARZANA);
+      await expect(getDashboardStats()).rejects.toMatchObject({ code: 'forbidden' });
+    });
+
+    it('nobody signed in is not_signed_in', async () => {
+      await startAt('start', null);
+      await expect(getDashboardStats()).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+
+    it('rejects an unknown scope value with invalid_input', async () => {
+      await startAt('start', NUSRAT);
+      await expect(
+        getDashboardStats({ scope: 'invalid' as unknown as 'all' }),
+      ).rejects.toMatchObject({
         code: 'invalid_input',
       });
     });

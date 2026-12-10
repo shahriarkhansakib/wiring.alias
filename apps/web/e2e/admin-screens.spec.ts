@@ -13,6 +13,9 @@ import {
 
 const card = (page: Page, title: string) =>
   page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
+const statsSection = (page: Page) => page.getByRole('region', { name: 'Agency overview' });
+const statTile = (page: Page, label: string) =>
+  statsSection(page).getByRole('listitem').filter({ hasText: label });
 const clientsTable = (page: Page) => page.getByRole('region', { name: 'Clients' });
 
 test.describe('happy paths', () => {
@@ -34,9 +37,7 @@ test.describe('happy paths', () => {
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
-  test('dashboard: admin can toggle All clients and My clients; operator sees no filter', async ({
-    page,
-  }) => {
+  test('dashboard: admin can toggle All clients and My clients', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'nusrat' });
     await page.goto('/admin');
     const filter = page.getByRole('group', { name: 'Filter dashboard clients' });
@@ -47,23 +48,52 @@ test.describe('happy paths', () => {
     );
     await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(statTile(page, 'Total Clients')).toContainText('3');
+    await expect(statTile(page, 'Active Conversations')).toContainText('2');
 
     await filter.getByRole('button', { name: 'My clients' }).click();
     await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
+    await expect(statTile(page, 'Total Clients')).toContainText('0');
+    await expect(statTile(page, 'Total Campaigns')).toContainText('0');
+    await expect(statTile(page, 'Active Conversations')).toContainText('0');
+    await expect(statTile(page, 'Completed Research')).toContainText('0');
+    await expect(statTile(page, 'Completed Briefs')).toContainText('0');
     await expect(card(page, 'Chats waiting for staff')).toContainText('Nothing waiting');
     await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
     await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText('Go to clients');
 
     await filter.getByRole('button', { name: 'All clients' }).click();
+    await expect(statTile(page, 'Total Clients')).toContainText('3');
     await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+  });
 
-    await prepareDemo(page, 'tanvir');
+  test('dashboard at start: operator Tanvir sees no filter and only his assigned clients counts', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto('/admin');
+    await expect(statTile(page, 'Total Clients')).toContainText('2');
     await expect(page.getByRole('group', { name: 'Filter dashboard clients' })).toHaveCount(0);
+    await expect(statTile(page, 'Total Campaigns')).toContainText('0');
+    await expect(statTile(page, 'Active Conversations')).toContainText('1');
+    await expect(statTile(page, 'Completed Research')).toContainText('0');
+    await expect(statTile(page, 'Completed Briefs')).toContainText('0');
+  });
+
+  test('dashboard at start: stat cards show 3, 1, 1, 1, 1 for Nusrat above work cards', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin');
+    await expect(statTile(page, 'Total Clients')).toContainText('3');
+    await expect(statTile(page, 'Total Campaigns')).toContainText('1');
+    await expect(statTile(page, 'Active Conversations')).toContainText('1');
+    await expect(statTile(page, 'Completed Research')).toContainText('1');
+    await expect(statTile(page, 'Completed Briefs')).toContainText('1');
   });
 
   test('clients: the table for Tanvir, then a client’s tabs and Open conversation', async ({
@@ -130,6 +160,17 @@ test.describe('edge cases', () => {
     await expect(page.getByText('Nothing learned yet')).toBeVisible();
     await page.getByRole('tab', { name: 'Meta connection' }).click();
     await expect(page.getByText("The client hasn't connected")).toBeVisible();
+  });
+
+  test('dashboard has no horizontal scroll at 375px', async ({ page }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin');
+    await expect(statTile(page, 'Total Clients')).toBeVisible();
+    const overflows = await page.evaluate(
+      () => document.documentElement.scrollWidth > window.innerWidth,
+    );
+    expect(overflows).toBe(false);
   });
 
   const AXE_ROUTES = [

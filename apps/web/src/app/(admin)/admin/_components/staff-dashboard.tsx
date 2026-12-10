@@ -1,5 +1,6 @@
 'use client';
 
+import { FileCheck2, FolderKanban, MessageSquare, Search, Users } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
@@ -11,7 +12,24 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
-import { getStaffWork, type StaffWork, type StaffWorkScope } from '@/lib/data/work-queue';
+import {
+  type DashboardStats,
+  getDashboardStats,
+  getStaffWork,
+  type StaffWork,
+  type StaffWorkScope,
+} from '@/lib/data/work-queue';
+
+const STAT_CARDS: {
+  key: keyof DashboardStats;
+  icon: typeof Users;
+}[] = [
+  { key: 'totalClients', icon: Users },
+  { key: 'totalCampaigns', icon: FolderKanban },
+  { key: 'activeConversations', icon: MessageSquare },
+  { key: 'completedResearch', icon: Search },
+  { key: 'completedBriefs', icon: FileCheck2 },
+];
 
 type CardKey =
   | 'chatsWaiting'
@@ -42,14 +60,17 @@ function cardsOf(work: StaffWork): { key: CardKey; href: string; linkKey: 'link'
 export function StaffDashboard() {
   const t = useTranslations('adminDashboard');
   const [scope, setScope] = useState<StaffWorkScope>('all');
-  const result = useDemoQuery(() => Promise.all([getStaffWork({ scope }), getSession()]), [scope]);
+  const result = useDemoQuery(
+    () => Promise.all([getStaffWork({ scope }), getDashboardStats({ scope }), getSession()]),
+    [scope],
+  );
 
   if (result.status === 'loading') return <LoadingState />;
   if (result.status === 'error') {
     return <ErrorState message={t('loadError')} onRetry={result.retry} />;
   }
 
-  const [work, session] = result.data;
+  const [work, stats, session] = result.data;
   const isAdmin = session.persona?.role === 'admin';
 
   return (
@@ -84,6 +105,26 @@ export function StaffDashboard() {
           </Link>
         </div>
       </div>
+      <section aria-labelledby="stats-title">
+        <h2 id="stats-title" className="sr-only">
+          {t('statsLabel')}
+        </h2>
+        <ul className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
+          {STAT_CARDS.map(({ key, icon: Icon }) => (
+            <li key={key}>
+              <Card size="sm" className="h-full px-3">
+                <dl className="flex flex-col gap-1">
+                  <dt className="flex items-center justify-between gap-2 text-xs text-muted-foreground">
+                    <span>{t(`stats.${key}`)}</span>
+                    <Icon aria-hidden="true" className="size-4 shrink-0 text-muted-foreground" />
+                  </dt>
+                  <dd className="text-xl font-semibold tabular-nums">{stats[key]}</dd>
+                </dl>
+              </Card>
+            </li>
+          ))}
+        </ul>
+      </section>
       <section aria-labelledby="work-title">
         <h2 id="work-title" className="sr-only">
           {t('cardsLabel')}

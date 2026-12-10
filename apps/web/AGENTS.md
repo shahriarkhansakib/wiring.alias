@@ -95,7 +95,7 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
 `adminBrief`, `adminPlanner`, `adminClients`, `adminClient`, `adminStaff`) plus `adminLabels`
 (run stage, conversation state, Meta status, placement, role).
 
-- **`/admin`** (`staff-dashboard.tsx`): **Open inbox**, an admin-only **All clients** / **My clients** filter (`getStaffWork({ scope })`), and five link cards from `getStaffWork()` (the rules are in `src/lib/data/work-queue.ts`). Briefs have no list (D4): the card opens the waiting brief whose run started first, or the clients list when none is.
+- **`/admin`** (`staff-dashboard.tsx`): **Open inbox**, an admin-only **All clients** / **My clients** filter (`scope`), five agency overview stat cards from `getDashboardStats({ scope })`, and five link cards from `getStaffWork({ scope })` (the rules are in `src/lib/data/work-queue.ts`). Briefs have no list (D4): the card opens the waiting brief whose run started first, or the clients list when none is.
 - **`/admin/inbox`** (`operator-inbox.tsx`): the selected conversation is in the URL
   (`?conversation=<id>`, read by the page from `searchParams`), so a client's **Open
   conversation** links to it; an unknown or forbidden id falls back to the first conversation
