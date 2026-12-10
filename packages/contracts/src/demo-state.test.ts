@@ -18,6 +18,7 @@ const emptyState = {
   insights: [],
   knowledgeFacts: [],
   metaConnections: [],
+  publishedPosts: [],
 };
 
 const farzana = {

@@ -1,16 +1,16 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { getPublishedPost, getPublishedPosts, publishPost } from './publishing';
-import { startAt } from './test-support';
+import { NUSRAT, startAt } from './test-support';
 
 describe('publishing data-access', () => {
-  beforeEach(() => {
-    startAt('start', 'sakib@alias.agency');
+  beforeEach(async () => {
+    await startAt('start', NUSRAT);
   });
 
   describe('happy paths', () => {
     it('publishes a Meta post and reads it back by id and in the list', async () => {
       const created = await publishPost({
-        campaignId: 'camp-shapla',
+        campaignId: 'campaign-shapla-1',
         platform: 'facebook',
         content: 'New festive arrivals are live now!',
         imageUrl: '/images/festive.png',
@@ -22,13 +22,13 @@ describe('publishing data-access', () => {
       const fetched = await getPublishedPost(created.id);
       expect(fetched).toEqual(created);
 
-      const list = await getPublishedPosts('camp-shapla');
+      const list = await getPublishedPosts('campaign-shapla-1');
       expect(list.some((p) => p.id === created.id)).toBe(true);
     });
 
     it('schedules a post when scheduledAt is provided', async () => {
       const scheduled = await publishPost({
-        campaignId: 'camp-shapla',
+        campaignId: 'campaign-shapla-1',
         platform: 'instagram',
         content: 'Scheduled drop for tomorrow.',
         scheduledAt: '2026-05-01T10:00:00.000Z',
@@ -49,12 +49,12 @@ describe('publishing data-access', () => {
     it('handles long Unicode content and repeated publishes', async () => {
       const unicodeContent = 'নতুন ঈদ কালেকশন! '.repeat(20).trim();
       const first = await publishPost({
-        campaignId: 'camp-shapla',
+        campaignId: 'campaign-shapla-1',
         platform: 'facebook',
         content: unicodeContent,
       });
       const second = await publishPost({
-        campaignId: 'camp-shapla',
+        campaignId: 'campaign-shapla-1',
         platform: 'facebook',
         content: unicodeContent,
       });
@@ -82,7 +82,7 @@ describe('publishing data-access', () => {
     it('throws when content is blank', async () => {
       await expect(
         publishPost({
-          campaignId: 'camp-shapla',
+          campaignId: 'campaign-shapla-1',
           platform: 'facebook',
           content: '   ',
         }),
