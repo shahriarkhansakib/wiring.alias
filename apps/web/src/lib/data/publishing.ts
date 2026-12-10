@@ -15,19 +15,19 @@ export interface PublishPostInput {
 
 /** Pure transition: validates input, checks campaign access, and appends a simulated Meta post. */
 export function applyPublishPost(state: ReturnType<typeof readState>, input: PublishPostInput) {
-  requireSignedIn(state);
+  const persona = requireSignedIn(state);
   const campaign = state.campaigns.find((c) => c.id === input.campaignId);
   if (!campaign) {
     throw new DemoError('not_found', `Campaign not found: ${input.campaignId}`);
   }
-  if (!canSeeOrganisation(state, campaign.organisationId)) {
+  if (!canSeeOrganisation(state, persona, campaign.organisationId)) {
     throw new DemoError('forbidden', 'You do not have access to this campaign');
   }
 
   const { state: next, now } = tick(state);
   const isScheduled = Boolean(input.scheduledAt);
   const candidate: PublishedPost = PublishedPostSchema.parse({
-    id: nextId('post', next),
+    id: nextId('post', next.publishedPosts),
     campaignId: campaign.id,
     organisationId: campaign.organisationId,
     platform: input.platform,
@@ -64,11 +64,11 @@ export async function publishPost(input: PublishPostInput): Promise<PublishedPos
 /** List all published/scheduled Meta posts visible to the signed-in persona. */
 export async function getPublishedPosts(campaignId?: string): Promise<PublishedPost[]> {
   const state = readState();
-  requireSignedIn(state);
+  const persona = requireSignedIn(state);
   return structuredClone(
     state.publishedPosts.filter(
       (post) =>
-        canSeeOrganisation(state, post.organisationId) &&
+        canSeeOrganisation(state, persona, post.organisationId) &&
         (!campaignId || post.campaignId === campaignId),
     ),
   );
@@ -77,10 +77,10 @@ export async function getPublishedPosts(campaignId?: string): Promise<PublishedP
 /** Read a single published/scheduled Meta post by id, or null if not found. */
 export async function getPublishedPost(id: string): Promise<PublishedPost | null> {
   const state = readState();
-  requireSignedIn(state);
+  const persona = requireSignedIn(state);
   const post = state.publishedPosts.find((p) => p.id === id);
   if (!post) return null;
-  if (!canSeeOrganisation(state, post.organisationId)) {
+  if (!canSeeOrganisation(state, persona, post.organisationId)) {
     throw new DemoError('forbidden', 'You do not have access to this post');
   }
   return structuredClone(post);
