@@ -18,6 +18,9 @@ const statTile = (page: Page, label: string) =>
   statsSection(page).getByRole('listitem').filter({ hasText: label });
 const statValue = (page: Page, label: string) => statTile(page, label).getByRole('definition');
 const clientsTable = (page: Page) => page.getByRole('region', { name: 'Clients' });
+const lifecycleSection = (page: Page) => page.getByRole('region', { name: 'Overview & Lifecycle' });
+const lifecycleStageCard = (page: Page, stageLabel: string) =>
+  lifecycleSection(page).getByRole('listitem').filter({ hasText: stageLabel });
 
 test.describe('happy paths', () => {
   test('dashboard: the five counts for Tanvir at brief_in_staff_review, and Open inbox', async ({
@@ -111,7 +114,7 @@ test.describe('happy paths', () => {
     await expect(bakeHouse).toContainText('Tanvir Hasan');
     await expect(rows.filter({ hasText: 'Kanchan Catering' })).toContainText('No run yet');
 
-    await bakeHouse.getByRole('link', { name: 'Kanchan Bake House' }).click();
+    await bakeHouse.getByRole('link', { name: 'Kanchan Bake House', exact: true }).click();
     await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
     await expect(page.getByText('Run 1: Results in')).toBeVisible();
     await page.getByRole('tab', { name: 'Knowledge base' }).click();
@@ -122,6 +125,55 @@ test.describe('happy paths', () => {
     await page.getByRole('link', { name: 'Open conversation' }).click();
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' })).toBeVisible();
+  });
+
+  test('clients inspect: Nusrat inspects Shapla Weaves at start and returns via Back to clients', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/clients');
+    const inspectLink = page.getByRole('link', { name: 'Inspect Shapla Weaves', exact: true });
+    await expect(inspectLink).toBeVisible();
+    await inspectLink.click();
+
+    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+    await expect(page.getByText('Run 1 · Results in')).toHaveText('Run 1 · Results in');
+    for (const stage of [
+      'Chat',
+      'Brief',
+      'Budget plan',
+      'Creatives',
+      'Publishing',
+      'Live',
+      'Results in',
+    ]) {
+      await expect(lifecycleStageCard(page, stage).getByText('Done', { exact: true })).toHaveText(
+        'Done',
+      );
+    }
+
+    await page.getByRole('link', { name: 'Back to clients' }).click();
+    await expect(pageHeading(page, 'Clients')).toBeVisible();
+  });
+
+  test('clients inspect: Tanvir inspects Kanchan Bake House at results_in', async ({ page }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    await page.goto('/admin/clients');
+    await page.getByRole('link', { name: 'Inspect Kanchan Bake House', exact: true }).click();
+    await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
+    for (const stage of [
+      'Chat',
+      'Brief',
+      'Budget plan',
+      'Creatives',
+      'Publishing',
+      'Live',
+      'Results in',
+    ]) {
+      await expect(lifecycleStageCard(page, stage).getByText('Done', { exact: true })).toHaveText(
+        'Done',
+      );
+    }
   });
 
   test('staff (admins only): roles and assigned clients, and Open inbox', async ({ page }) => {
@@ -174,6 +226,35 @@ test.describe('edge cases', () => {
     expect(overflows).toBe(false);
   });
 
+  test('clients inspect: client with no run shows No run yet empty state', async ({ page }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto('/admin/clients');
+    await page.getByRole('link', { name: 'Inspect Kanchan Catering', exact: true }).click();
+    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
+    await expect(page.getByRole('tabpanel').getByText('No run yet', { exact: true })).toHaveText(
+      'No run yet',
+    );
+    await expect(lifecycleSection(page)).toHaveCount(0);
+  });
+
+  test('clients and client detail have no page-level horizontal scroll at 375px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/clients');
+    await expect(clientsTable(page)).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+    ).toBe(false);
+
+    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
+    await expect(lifecycleSection(page)).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+    ).toBe(false);
+  });
+
   const AXE_ROUTES = [
     { path: '/admin', title: 'Dashboard', persona: 'tanvir' },
     { path: '/admin/clients', title: 'Clients', persona: 'tanvir' },
@@ -219,8 +300,14 @@ test.describe('error cases', () => {
     await page.goto('/admin/clients');
     const shapla = clientsTable(page).getByRole('row').filter({ hasText: 'Shapla Weaves' });
     await expect(shapla).toContainText('Nobody assigned');
-    await shapla.getByRole('link').click();
+    await shapla.getByRole('link', { name: 'Shapla Weaves', exact: true }).click();
     await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+  });
+
+  test('unknown client id shows Page not found', async ({ page }) => {
+    await prepareDemo(page, 'nusrat');
+    await page.goto('/admin/clients/org-unknown');
+    await expect(pageHeading(page, 'Page not found')).toHaveText('Page not found');
   });
 
   test('an operator on /admin/staff sees "This page is for admins", not the table', async ({

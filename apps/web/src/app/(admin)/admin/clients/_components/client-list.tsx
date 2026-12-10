@@ -8,6 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Badge } from '@/components/ui/badge';
+import { buttonVariants } from '@/components/ui/button-variants';
 import {
   Table,
   TableBody,
@@ -65,6 +66,7 @@ export function ClientList() {
           <TableHead>{t('columns.stage')}</TableHead>
           <TableHead>{t('columns.meta')}</TableHead>
           <TableHead>{t('columns.staff')}</TableHead>
+          <TableHead className="text-right">{t('columns.actions')}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -87,6 +89,15 @@ export function ClientList() {
             </TableCell>
             <TableCell>
               {client.staffNames.length > 0 ? client.staffNames.join(', ') : labels('unassigned')}
+            </TableCell>
+            <TableCell className="text-right">
+              <Link
+                href={`/admin/clients/${client.organisation.id}`}
+                aria-label={t('inspectClient', { name: client.organisation.name })}
+                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+              >
+                {t('inspect')}
+              </Link>
             </TableCell>
           </TableRow>
         ))}
