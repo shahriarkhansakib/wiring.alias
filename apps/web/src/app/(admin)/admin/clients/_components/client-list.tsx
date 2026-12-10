@@ -1,6 +1,6 @@
 'use client';
 
-import { Building2 } from 'lucide-react';
+import { ArrowRight, Building2 } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { assignedStaffNames } from '@/app/(admin)/admin/_components/staff-names';
@@ -21,6 +21,7 @@ import { getMetaConnection } from '@/lib/data/meta';
 import { listClientsFor, listStaff } from '@/lib/data/organisations';
 import { getCurrentRun } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { cn } from '@/lib/utils';
 
 /** Each visible client with its current run, Meta connection and assigned staff. */
 async function readClients() {
@@ -94,9 +95,10 @@ export function ClientList() {
               <Link
                 href={`/admin/clients/${client.organisation.id}`}
                 aria-label={t('inspectClient', { name: client.organisation.name })}
-                className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}
               >
-                {t('inspect')}
+                <span>{t('inspect')}</span>
+                <ArrowRight aria-hidden="true" />
               </Link>
             </TableCell>
           </TableRow>
