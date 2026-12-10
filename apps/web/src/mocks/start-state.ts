@@ -52,5 +52,16 @@ export function createStartState(): DemoState {
       notConnected(ORG_KANCHAN_CATERING),
       shaplaMetaConnection,
     ],
+    publishedPosts: [
+      {
+        id: 'post-shapla-1',
+        campaignId: shaplaCampaign.id,
+        organisationId: shaplaCampaign.organisationId,
+        platform: 'facebook',
+        content: 'Handcrafted jamdani & terracotta collection — now open for pre-order.',
+        status: 'published',
+        publishedAt: shaplaCampaign.publishedAt,
+      },
+    ],
   } satisfies DemoState);
 }
