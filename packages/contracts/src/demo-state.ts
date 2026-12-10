@@ -12,6 +12,7 @@ import { KnowledgeFactSchema } from './knowledge-fact.js';
 import { MessageSchema } from './message.js';
 import { MetaConnectionSchema } from './meta-connection.js';
 import { PersonaSchema } from './persona.js';
+import { PublishedPostSchema } from './published-post.js';
 import { RunSchema } from './run.js';
 
 /**
@@ -53,5 +54,6 @@ export const DemoStateSchema = z.object({
   insights: z.array(InsightSchema),
   knowledgeFacts: z.array(KnowledgeFactSchema),
   metaConnections: z.array(MetaConnectionSchema),
+  publishedPosts: z.array(PublishedPostSchema),
 });
 export type DemoState = z.infer<typeof DemoStateSchema>;
