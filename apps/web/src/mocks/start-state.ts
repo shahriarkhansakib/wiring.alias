@@ -2,6 +2,7 @@ import { DEMO_STATE_SCHEMA_VERSION, type DemoState } from '@alias/contracts';
 import { BASE_TIME } from './demo-clock';
 import { kanchanCateringConversation, kanchanCateringMessages } from './kanchan-catering';
 import {
+  emptyClientFacts,
   notConnected,
   ORG_KANCHAN_BAKE_HOUSE,
   ORG_KANCHAN_CATERING,
@@ -11,9 +12,12 @@ import { personas } from './personas';
 import {
   shaplaBrief,
   shaplaCampaign,
+  shaplaClientFacts,
+  shaplaConversation,
   shaplaCreativeSet,
   shaplaInsight,
   shaplaKnowledgeFacts,
+  shaplaMessages,
   shaplaMetaConnection,
   shaplaMetrics,
   shaplaPlan,
@@ -38,8 +42,8 @@ export function createStartState(): DemoState {
     personas,
     organisations,
     runs: [shaplaRun],
-    conversations: [kanchanCateringConversation],
-    messages: kanchanCateringMessages,
+    conversations: [kanchanCateringConversation, shaplaConversation],
+    messages: [...kanchanCateringMessages, ...shaplaMessages],
     briefs: [shaplaBrief],
     budgetPlans: [shaplaPlan],
     creativeSets: [shaplaCreativeSet],
@@ -62,6 +66,17 @@ export function createStartState(): DemoState {
         status: 'published',
         publishedAt: shaplaCampaign.publishedAt,
       },
+    ],
+    clientFacts: [
+      emptyClientFacts(ORG_KANCHAN_BAKE_HOUSE, {
+        companyName: 'Kanchan Bake House',
+        businessLocation: 'Dhanmondi, Dhaka',
+      }),
+      emptyClientFacts(ORG_KANCHAN_CATERING, {
+        companyName: 'Kanchan Catering',
+        businessLocation: 'Dhaka',
+      }),
+      shaplaClientFacts,
     ],
   } satisfies DemoState);
 }

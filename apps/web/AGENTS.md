@@ -107,7 +107,7 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
 - **`/admin/planner`** (`budget-planner.tsx`): `listPlannerQueue()`, the selected run in
   `?run=<id>`; one primary per state: **Generate plan** (`loading`, "Generating the plan…"),
   **Approve → send to client**, then "Waiting for the client".
-- **`/admin/clients`** and **`[id]`**: the `Table` (a named region) with an **Inspect** action link per row (`Inspect <Client Name>`), and the detail's header (**Back to clients** link, `<h1>` client's name, current run `Badge`, **Open conversation**) and `Tabs` (Overview with summary cards plus **Overview & Lifecycle** 7-stage cards or `"No run yet"` empty state, Knowledge base, Meta connection).
+- **`/admin/clients`** and **`[id]`**: the `Table` (a named region) with an **Inspect** action link per row (`Inspect <Client Name>`), and the detail's header (**Back to clients** link, `<h1>` client's name, current run `Badge`, **Open conversation**) and `Tabs` (Overview with summary cards plus **Overview & Lifecycle** 7-stage cards or `"No run yet"` empty state, **Client facts** read-only 8-section / 39-field intake facts with **Ask in chat** when missing, Knowledge base, Meta connection).
 - **`/admin/staff`** (admins only, Q2): the staff `Table` and **Open inbox**.
 
 ### The D screens (admin panel)
