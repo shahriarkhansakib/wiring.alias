@@ -162,7 +162,7 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
       expect(await getDashboardStats()).toEqual({
         totalClients: 3,
         totalCampaigns: 1,
-        activeConversations: 1,
+        activeConversations: 2,
         completedResearch: 1,
         completedBriefs: 1,
       });
@@ -182,7 +182,7 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
       expect(await getDashboardStats({ scope: 'all' })).toEqual({
         totalClients: 3,
         totalCampaigns: 2,
-        activeConversations: 2,
+        activeConversations: 3,
         completedResearch: 2,
         completedBriefs: 2,
       });
@@ -203,7 +203,7 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
       expect(dashboardStatsOf(withNusratAssigned, nusrat, { scope: 'mine' })).toEqual({
         totalClients: 1,
         totalCampaigns: 1,
-        activeConversations: 0,
+        activeConversations: 1,
         completedResearch: 1,
         completedBriefs: 1,
       });
@@ -225,7 +225,7 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
     it('at intake_in_progress, visitor intake counts under scope "all" and is excluded under "mine" and for Tanvir', async () => {
       await startAt('intake_in_progress', NUSRAT);
       expect(await getDashboardStats({ scope: 'all' })).toMatchObject({
-        activeConversations: 2,
+        activeConversations: 3,
       });
       expect(await getDashboardStats({ scope: 'mine' })).toMatchObject({
         activeConversations: 0,

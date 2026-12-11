@@ -5,9 +5,11 @@ import type {
   Campaign,
   CampaignMetrics,
   ClientFacts,
+  Conversation,
   CreativeSet,
   Insight,
   KnowledgeFact,
+  Message,
   MetaConnection,
   Run,
 } from '@alias/contracts';
@@ -38,6 +40,37 @@ export const shaplaRun: Run = {
   stage: 'results',
   startedAt: daysFromBase(-40),
 };
+
+export const SHAPLA_CONVERSATION = 'conversation-shapla';
+
+export const shaplaConversation: Conversation = {
+  id: SHAPLA_CONVERSATION,
+  organisationId: ORG_SHAPLA_WEAVES,
+  runId: RUN,
+  state: 'ai_handling',
+  assignedStaffId: null,
+};
+
+export const shaplaMessages: Message[] = [
+  {
+    id: 'message-shapla-1',
+    conversationId: SHAPLA_CONVERSATION,
+    author: 'client',
+    staffId: null,
+    text: 'Hello! We weave handloom cotton sarees and scarves in Sylhet and want more message orders from Dhaka.',
+    sentAt: daysFromBase(-40),
+    quickReplies: [],
+  },
+  {
+    id: 'message-shapla-2',
+    conversationId: SHAPLA_CONVERSATION,
+    author: 'ai',
+    staffId: null,
+    text: 'Welcome to Alias! Your campaign brief and results for Shapla Weaves are all set.',
+    sentAt: daysFromBase(-40),
+    quickReplies: [],
+  },
+];
 
 export const shaplaBrief: Brief = {
   id: 'brief-shapla-1-v1',

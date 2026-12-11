@@ -95,7 +95,6 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
     staff,
   } = client.data;
   const staffNames = assignedStaffNames(organisation.assignedStaffIds, staff);
-  const inboxHref = conversation ? `/admin/inbox?conversation=${conversation.id}` : '/admin/inbox';
 
   function stageNote(item: LifecycleStage): string {
     switch (item.stage) {
@@ -177,9 +176,11 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
             })}
           </p>
         </div>
-        <Link href={inboxHref} className={buttonVariants()}>
-          {t('openConversation')}
-        </Link>
+        {conversation ? (
+          <Link href={`/admin/inbox?conversation=${conversation.id}`} className={buttonVariants()}>
+            {t('openConversation')}
+          </Link>
+        ) : null}
       </div>
 
       <Tabs defaultValue="overview">
