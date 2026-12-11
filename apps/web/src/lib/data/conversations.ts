@@ -7,7 +7,11 @@ import {
   intakeQuestions,
 } from '@/mocks/intake-script';
 import { DEMO_CLIENT_OWNER_ID } from '@/mocks/personas';
-import { briefV1, knowledgeAfterIntake } from '@/mocks/scripted-outputs';
+import {
+  briefV1,
+  kanchanBakeHouseFactsAfterIntake,
+  knowledgeAfterIntake,
+} from '@/mocks/scripted-outputs';
 import { STORY_ORGANISATION_ID } from '@/mocks/story-script';
 import {
   canSeeOrganisation,
@@ -244,6 +248,13 @@ export function applyCompleteIntake(state: DemoState, input: { email: string }):
       organisationId: organisation.id,
       runId,
     }),
+    clientFacts: ticked.clientFacts.some((fact) => fact.organisationId === organisation.id)
+      ? ticked.clientFacts.map((fact) =>
+          fact.organisationId === organisation.id
+            ? structuredClone(kanchanBakeHouseFactsAfterIntake)
+            : fact,
+        )
+      : [...ticked.clientFacts, structuredClone(kanchanBakeHouseFactsAfterIntake)],
     session: sessionFor(ticked, owner, organisation.id),
   };
   next = addMessage(next, intake.id, { author: 'ai', text: intakeCompleteText });

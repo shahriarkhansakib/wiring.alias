@@ -366,3 +366,43 @@ describe('intake status and conversation staff (B1 reads)', () => {
     });
   });
 });
+
+describe('getOrganisationConversation (client-specific inbox resolution)', () => {
+  const CATERING = 'org-kanchan-catering';
+  const SHAPLA = 'org-shapla-weaves';
+
+  describe('happy paths', () => {
+    it('returns the matching conversation for Kanchan Catering, Shapla Weaves, and Kanchan Bake House', async () => {
+      await startAt('start', NUSRAT);
+      const catering = await getOrganisationConversation(CATERING);
+      expect(catering?.id).toBe(CATERING_CONVERSATION);
+      expect(catering?.organisationId).toBe(CATERING);
+
+      const shapla = await getOrganisationConversation(SHAPLA);
+      expect(shapla?.id).toBe('conversation-shapla');
+      expect(shapla?.organisationId).toBe(SHAPLA);
+
+      await startAt('brief_in_staff_review', TANVIR);
+      const bakeHouse = await getOrganisationConversation(KANCHAN);
+      expect(bakeHouse).not.toBeNull();
+      expect(bakeHouse?.organisationId).toBe(KANCHAN);
+      expect(bakeHouse?.id).not.toBe(CATERING_CONVERSATION);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns null instead of falling back to another client when a client has no conversation yet', async () => {
+      await startAt('start', NUSRAT);
+      expect(await getOrganisationConversation(KANCHAN)).toBeNull();
+    });
+  });
+
+  describe('error cases', () => {
+    it('throws forbidden when an operator requests an unassigned client conversation', async () => {
+      await startAt('start', TANVIR);
+      await expect(getOrganisationConversation(SHAPLA)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+    });
+  });
+});

@@ -4,14 +4,17 @@ import type {
   BudgetPlan,
   Campaign,
   CampaignMetrics,
+  ClientFacts,
+  Conversation,
   CreativeSet,
   Insight,
   KnowledgeFact,
+  Message,
   MetaConnection,
   Run,
 } from '@alias/contracts';
 import { daysFromBase } from './demo-clock';
-import { fakeAdAccounts, ORG_SHAPLA_WEAVES } from './organisations';
+import { emptyClientFacts, fakeAdAccounts, ORG_SHAPLA_WEAVES } from './organisations';
 
 /**
  * Shapla Weaves (Sylhet): run 1 finished, with a live campaign, its metrics and insights, and Meta
@@ -37,6 +40,37 @@ export const shaplaRun: Run = {
   stage: 'results',
   startedAt: daysFromBase(-40),
 };
+
+export const SHAPLA_CONVERSATION = 'conversation-shapla';
+
+export const shaplaConversation: Conversation = {
+  id: SHAPLA_CONVERSATION,
+  organisationId: ORG_SHAPLA_WEAVES,
+  runId: RUN,
+  state: 'ai_handling',
+  assignedStaffId: null,
+};
+
+export const shaplaMessages: Message[] = [
+  {
+    id: 'message-shapla-1',
+    conversationId: SHAPLA_CONVERSATION,
+    author: 'client',
+    staffId: null,
+    text: 'Hello! We weave handloom cotton sarees and scarves in Sylhet and want more message orders from Dhaka.',
+    sentAt: daysFromBase(-40),
+    quickReplies: [],
+  },
+  {
+    id: 'message-shapla-2',
+    conversationId: SHAPLA_CONVERSATION,
+    author: 'ai',
+    staffId: null,
+    text: 'Welcome to Alias! Your campaign brief and results for Shapla Weaves are all set.',
+    sentAt: daysFromBase(-40),
+    quickReplies: [],
+  },
+];
 
 export const shaplaBrief: Brief = {
   id: 'brief-shapla-1-v1',
@@ -172,3 +206,19 @@ export const shaplaMetaConnection: MetaConnection = {
   connectedAt: daysFromBase(-34),
   connectedBy: RASHED,
 };
+
+export const shaplaClientFacts: ClientFacts = emptyClientFacts(ORG_SHAPLA_WEAVES, {
+  companyName: 'Shapla Weaves',
+  industry: 'Handloom sarees and scarves',
+  businessLocation: 'Sylhet',
+  description: shaplaBrief.offer,
+  primaryObjective: shaplaBrief.goal,
+  ageRange: `${shaplaBrief.audience.ageRange.min}–${shaplaBrief.audience.ageRange.max}`,
+  location: shaplaBrief.audience.areas.join(', '),
+  totalBudget: shaplaBrief.budget,
+  currency: 'BDT',
+  targetDuration: `${shaplaBrief.durationDays} days`,
+  brandVoice: shaplaBrief.tone,
+  brandPositioning: shaplaBrief.keyMessage,
+  preferredPlatforms: ['Facebook', 'Instagram'],
+});

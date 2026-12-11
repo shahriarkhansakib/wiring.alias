@@ -15,28 +15,43 @@ import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getBrief } from '@/lib/data/briefs';
 import { listCampaigns } from '@/lib/data/campaigns';
+import { getClientFacts } from '@/lib/data/client-facts';
 import { getOrganisationConversation } from '@/lib/data/conversations';
 import { listKnowledgeFacts } from '@/lib/data/knowledge';
 import { getMetaConnection } from '@/lib/data/meta';
 import { getOrganisation, listStaff } from '@/lib/data/organisations';
 import { getCurrentRun, getRunLifecycle, type LifecycleStage } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { ClientFactsTab } from './client-facts-tab';
 
 async function readClient(organisationId: string) {
   const organisation = await getOrganisation(organisationId);
   // `RecordAccess` already showed "not found"; this is only the moment after a reset.
   if (!organisation) return null;
-  const [run, lifecycle, conversation, campaigns, facts, meta, staff] = await Promise.all([
-    getCurrentRun(organisationId),
-    getRunLifecycle(organisationId),
-    getOrganisationConversation(organisationId),
-    listCampaigns(organisationId),
-    listKnowledgeFacts(organisationId),
-    getMetaConnection(organisationId),
-    listStaff(),
-  ]);
+  const [run, lifecycle, conversation, campaigns, facts, clientFacts, meta, staff] =
+    await Promise.all([
+      getCurrentRun(organisationId),
+      getRunLifecycle(organisationId),
+      getOrganisationConversation(organisationId),
+      listCampaigns(organisationId),
+      listKnowledgeFacts(organisationId),
+      getClientFacts(organisationId),
+      getMetaConnection(organisationId),
+      listStaff(),
+    ]);
   const brief = run ? await getBrief(run.id) : null;
-  return { organisation, run, lifecycle, brief, conversation, campaigns, facts, meta, staff };
+  return {
+    organisation,
+    run,
+    lifecycle,
+    brief,
+    conversation,
+    campaigns,
+    facts,
+    clientFacts,
+    meta,
+    staff,
+  };
 }
 
 function Section({ title, children }: { title: string; children: ReactNode }) {
@@ -67,10 +82,19 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
   if (client.status === 'error')
     return <ErrorState message={t('loadError')} onRetry={client.retry} />;
 
-  const { organisation, run, lifecycle, brief, conversation, campaigns, facts, meta, staff } =
-    client.data;
+  const {
+    organisation,
+    run,
+    lifecycle,
+    brief,
+    conversation,
+    campaigns,
+    facts,
+    clientFacts,
+    meta,
+    staff,
+  } = client.data;
   const staffNames = assignedStaffNames(organisation.assignedStaffIds, staff);
-  const inboxHref = conversation ? `/admin/inbox?conversation=${conversation.id}` : '/admin/inbox';
 
   function stageNote(item: LifecycleStage): string {
     switch (item.stage) {
@@ -152,14 +176,17 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
             })}
           </p>
         </div>
-        <Link href={inboxHref} className={buttonVariants()}>
-          {t('openConversation')}
-        </Link>
+        {conversation ? (
+          <Link href={`/admin/inbox?conversation=${conversation.id}`} className={buttonVariants()}>
+            {t('openConversation')}
+          </Link>
+        ) : null}
       </div>
 
       <Tabs defaultValue="overview">
-        <TabsList aria-label={t('tabsLabel')}>
+        <TabsList aria-label={t('tabsLabel')} className="max-w-full justify-start overflow-x-auto">
           <TabsTrigger value="overview">{t('tabs.overview')}</TabsTrigger>
+          <TabsTrigger value="facts">{t('tabs.facts')}</TabsTrigger>
           <TabsTrigger value="knowledge">{t('tabs.knowledge')}</TabsTrigger>
           <TabsTrigger value="meta">{t('tabs.meta')}</TabsTrigger>
         </TabsList>
@@ -262,6 +289,10 @@ export function ClientDetail({ organisationId }: { organisationId: string }) {
           ) : (
             <EmptyState icon={Clock} title={t('lifecycleEmptyTitle')} description={t('noRun')} />
           )}
+        </TabsContent>
+
+        <TabsContent value="facts">
+          <ClientFactsTab clientFacts={clientFacts} conversationId={conversation?.id ?? null} />
         </TabsContent>
 
         <TabsContent value="knowledge">

@@ -25,7 +25,7 @@ describe('getRunLifecycle (client run lifecycle overview)', () => {
       expect(shapla).not.toBeNull();
       expect(shapla?.run.number).toBe(1);
       expect(shapla?.stages).toEqual([
-        { stage: 'intake', status: 'done', conversationState: null },
+        { stage: 'intake', status: 'done', conversationState: 'ai_handling' },
         { stage: 'brief', status: 'done', version: 1, approvalStatus: 'approved' },
         { stage: 'plan', status: 'done', version: 1, approvalStatus: 'approved' },
         { stage: 'creatives', status: 'done', version: 1, approvalStatus: 'approved' },

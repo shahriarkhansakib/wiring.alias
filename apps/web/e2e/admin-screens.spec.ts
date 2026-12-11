@@ -53,7 +53,7 @@ test.describe('happy paths', () => {
     await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
     await expect(statValue(page, 'Total Clients')).toHaveText('3');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('3');
 
     await filter.getByRole('button', { name: 'My clients' }).click();
     await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
@@ -95,7 +95,7 @@ test.describe('happy paths', () => {
     await page.goto('/admin');
     await expect(statValue(page, 'Total Clients')).toHaveText('3');
     await expect(statValue(page, 'Total Campaigns')).toHaveText('1');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('1');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
     await expect(statValue(page, 'Completed Research')).toHaveText('1');
     await expect(statValue(page, 'Completed Briefs')).toHaveText('1');
   });
@@ -123,8 +123,29 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Kanchan Bake House Ads')).toBeVisible();
 
     await page.getByRole('link', { name: 'Open conversation' }).click();
+    await expect(page).toHaveURL(/\/admin\/inbox\?conversation=/);
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
     await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' })).toBeVisible();
+  });
+
+  test('open conversation: Kanchan Catering and Shapla Weaves each open their own conversation in Inbox', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/clients');
+
+    await page.getByRole('link', { name: 'Inspect Kanchan Catering', exact: true }).click();
+    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
+    await page.getByRole('link', { name: 'Open conversation' }).click();
+    await expect(page).toHaveURL(/\/admin\/inbox\?conversation=conversation-kanchan-catering/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Catering' })).toBeVisible();
+
+    await page.goto('/admin/clients');
+    await page.getByRole('link', { name: 'Inspect Shapla Weaves', exact: true }).click();
+    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+    await page.getByRole('link', { name: 'Open conversation' }).click();
+    await expect(page).toHaveURL(/\/admin\/inbox\?conversation=conversation-shapla/);
+    await expect(page.getByRole('heading', { level: 2, name: 'Shapla Weaves' })).toBeVisible();
   });
 
   test('clients inspect: Nusrat inspects Shapla Weaves at start and returns via Back to clients', async ({
@@ -237,6 +258,98 @@ test.describe('edge cases', () => {
     await expect(lifecycleSection(page)).toHaveCount(0);
   });
 
+  test('client facts: Nusrat sees Shapla Weaves facts (13/39), 8 sections, Business Profile 3/5 provided, and no Ask in chat', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
+    await page.getByRole('tab', { name: 'Client facts' }).click();
+
+    const panel = page.getByRole('tabpanel', { name: 'Client facts' });
+    await expect(panel.getByText('13 of 39 provided')).toHaveText('13 of 39 provided');
+    await expect(panel.getByText('26 facts missing')).toHaveText('26 facts missing');
+    await expect(panel.getByRole('link', { name: 'Ask in chat' })).toHaveAttribute(
+      'href',
+      '/admin/inbox?conversation=conversation-shapla',
+    );
+
+    for (const heading of [
+      'Business Profile',
+      'Product & Offering',
+      'Campaign Objectives',
+      'Client-Stated Audience',
+      'Budget Allocation',
+      'Execution Timeline',
+      'Brand Identity',
+      'Marketing Preferences',
+    ]) {
+      await expect(panel.getByRole('heading', { name: heading })).toHaveText(heading);
+    }
+
+    const businessCard = panel.locator('[data-slot="card"]').filter({
+      has: page.getByRole('heading', { name: 'Business Profile' }),
+    });
+    await expect(businessCard.getByText('3/5 provided')).toHaveText('3/5 provided');
+
+    const companyRow = businessCard.locator('dl > div').filter({
+      has: page.locator('dt', { hasText: 'Company Name' }),
+    });
+    await expect(companyRow.locator('dd')).toHaveText('Shapla Weaves');
+    await expect(companyRow.locator('[data-slot="badge"]')).toHaveText('Client provided');
+
+    const websiteRow = businessCard.locator('dl > div').filter({
+      has: page.locator('dt', { hasText: 'Website' }),
+    });
+    await expect(websiteRow.locator('dd')).toHaveText('Not provided');
+    await expect(websiteRow.locator('[data-slot="badge"]')).toHaveText('Missing');
+
+    const budgetRow = panel.locator('dl > div').filter({
+      has: page.locator('dt', { hasText: 'Budget Amount' }),
+    });
+    await expect(budgetRow.locator('dd')).toHaveText('৳40,000.00');
+    await expect(budgetRow.locator('[data-slot="badge"]')).toHaveText('Client provided');
+  });
+
+  test('client facts: Tanvir sees Kanchan Catering at start (2/39) and Ask in chat opens inbox', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto(`/admin/clients/${ORGANISATIONS.kanchanCatering}`);
+    await page.getByRole('tab', { name: 'Client facts' }).click();
+
+    const panel = page.getByRole('tabpanel', { name: 'Client facts' });
+    await expect(panel.getByText('2 of 39 provided')).toHaveText('2 of 39 provided');
+    await expect(panel.getByText('37 facts missing')).toHaveText('37 facts missing');
+
+    const currencyRow = panel.locator('dl > div').filter({
+      has: page.locator('dt', { hasText: 'Currency' }),
+    });
+    await expect(currencyRow.locator('dd')).toHaveText('Not provided');
+    await expect(currencyRow.locator('[data-slot="badge"]')).toHaveText('Missing');
+
+    await panel.getByRole('link', { name: 'Ask in chat' }).click();
+    await expect(page).toHaveURL(/\/admin\/inbox\?conversation=/);
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
+  });
+
+  test('client facts: Tanvir sees Kanchan Bake House at results_in (13/39) matching briefV1', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    await page.goto(`/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`);
+    await page.getByRole('tab', { name: 'Client facts' }).click();
+
+    const panel = page.getByRole('tabpanel', { name: 'Client facts' });
+    await expect(panel.getByText('13 of 39 provided')).toHaveText('13 of 39 provided');
+    await expect(panel.getByText('26 facts missing')).toHaveText('26 facts missing');
+
+    const budgetRow = panel.locator('dl > div').filter({
+      has: page.locator('dt', { hasText: 'Budget Amount' }),
+    });
+    await expect(budgetRow.locator('dd')).toHaveText('৳30,000.00');
+    await expect(panel.getByRole('link', { name: 'Ask in chat' })).toBeVisible();
+  });
+
   test('clients and client detail have no page-level horizontal scroll at 375px', async ({
     page,
   }) => {
@@ -250,6 +363,12 @@ test.describe('edge cases', () => {
 
     await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
     await expect(lifecycleSection(page)).toBeVisible();
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
+    ).toBe(false);
+
+    await page.getByRole('tab', { name: 'Client facts' }).click();
+    await expect(page.getByRole('tabpanel', { name: 'Client facts' })).toBeVisible();
     expect(
       await page.evaluate(() => document.documentElement.scrollWidth > window.innerWidth),
     ).toBe(false);
@@ -277,6 +396,10 @@ test.describe('edge cases', () => {
         await expect(page.getByRole('status')).toHaveCount(0);
         await expectNoAxeViolations(page);
       }
+      await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
+      await page.getByRole('tab', { name: 'Client facts' }).click();
+      await expect(page.getByRole('tabpanel', { name: 'Client facts' })).toBeVisible();
+      await expectNoAxeViolations(page);
     });
   }
 });
