@@ -138,10 +138,12 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'brief_approved', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(adminNav(page)).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(1);
 
     await page.goto('/admin/clients');
-    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(adminNav(page)).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(1);
 
     await page.goto('/admin/planner');
     const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
