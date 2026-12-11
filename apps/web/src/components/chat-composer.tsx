@@ -137,7 +137,7 @@ export function ChatComposer({
           </button>
         </div>
       ) : null}
-      <div className="flex items-end gap-2 rounded-3xl border border-input bg-card py-1.5 pr-1.5 pl-4 shadow-sm transition-colors focus-within:border-ring focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-ring has-[textarea:disabled]:bg-muted has-[textarea:disabled]:opacity-60">
+      <div className="flex items-end gap-2 rounded-3xl border border-input bg-card py-1.5 pr-1.5 pl-4 shadow-sm transition-all focus-within:border-ring focus-within:ring-2 focus-within:ring-ring/25 has-[textarea:disabled]:bg-muted has-[textarea:disabled]:opacity-60">
         {allowAttachments ? (
           <>
             <input

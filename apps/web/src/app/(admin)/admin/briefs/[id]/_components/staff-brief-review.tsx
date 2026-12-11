@@ -3,18 +3,20 @@
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { ApproveDialog } from '@/app/_components/approve-dialog';
+import { StaffReviewActions } from '@/app/(admin)/admin/_components/staff-review-actions';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Money } from '@/components/money';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { isStaffInternallyApproved } from '@/lib/data/approval';
 import {
   approveBrief,
   getAnsweredChangeRequest,
   getBriefById,
   getBriefVersions,
+  internalApproveBrief,
 } from '@/lib/data/briefs';
 import { getOrganisationConversation } from '@/lib/data/conversations';
 import { getOrganisation } from '@/lib/data/organisations';
@@ -91,14 +93,14 @@ export function StaffBriefReview({ briefId }: { briefId: string }) {
     );
   } else if (brief.status === 'staff_review') {
     decision = (
-      <ApproveDialog
-        label={t('approve')}
-        title={t('approveTitle')}
-        description={t('approveDescription', { client: clientName, version: brief.version })}
-        confirmLabel={t('approveConfirm')}
-        doneMessage={t('approved')}
-        errorMessage={t('approveError')}
-        onApprove={() => approveBrief({ runId: run.id, side: 'staff' })}
+      <StaffReviewActions
+        internallyApproved={isStaffInternallyApproved(brief)}
+        sendTitle={t('approveTitle')}
+        sendDescription={t('approveDescription', { client: clientName, version: brief.version })}
+        sentMessage={t('approved')}
+        sendErrorMessage={t('approveError')}
+        onInternalApprove={() => internalApproveBrief({ runId: run.id })}
+        onSendToClient={() => approveBrief({ runId: run.id, side: 'staff' })}
       />
     );
   } else if (brief.status === 'client_review') {

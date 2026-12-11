@@ -297,15 +297,19 @@ test.describe('edge cases', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Tab goes from the demo toolbar into the admin header and tabs', async ({ page }) => {
+  test('Tab goes from the demo toolbar into the admin sidebar and nav', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(adminNav(page)).toBeVisible();
     await page.getByRole('button', { name: 'Hide demo tools' }).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Alias' })).toBeFocused();
+    await expect(
+      page.getByRole('complementary').getByRole('link', { name: 'Alias' }),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Account menu for Nusrat Jahan' })).toBeFocused();
+    await expect(
+      page.getByRole('complementary').getByRole('button', { name: 'Admin' }),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(adminNav(page).getByRole('link', { name: 'Dashboard' })).toBeFocused();
   });
