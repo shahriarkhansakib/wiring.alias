@@ -323,6 +323,7 @@
       "adminPlanner": "Budget planner",
       "adminStudio": "Creative studio",
       "adminPublishing": "Publishing queue",
+      "adminCampaignWorkspace": "Campaign",
       "adminCampaign": "Campaign and insights",
       "adminStaff": "Staff"
     }
@@ -373,6 +374,7 @@
   "floatingChat": {
     "open": "Open chat with Alias",
     "close": "Close chat",
+    "expand": "Open full chat",
     "title": "Chat with Alias"
   },
   "adminShell": {
@@ -381,14 +383,77 @@
     "menuTitle": "Admin navigation",
     "menuDescription": "The sections of the admin panel",
     "openMenu": "Open navigation",
+    "groups": {
+      "navigation": "Navigation",
+      "marketing": "Marketing",
+      "team": "Team"
+    },
     "nav": {
       "dashboard": "Dashboard",
       "inbox": "Inbox",
       "clients": "Clients",
+      "campaign": "Campaign",
       "planner": "Planner",
       "studio": "Studio",
       "publishing": "Publishing",
       "staff": "Staff"
+    }
+  },
+  "staffReviewActions": {
+    "approve": "Approve",
+    "approvedLabel": "Approved",
+    "approvedToast": "Approved internally. Click Send to client when ready.",
+    "approveError": "Could not save approval. Please try again.",
+    "sendToClient": "Send to client",
+    "sendConfirm": "Send to client"
+  },
+  "adminCampaignWorkspace": {
+    "loadError": "We couldn't load the campaign workspace.",
+    "emptyTitle": "No clients assigned",
+    "emptyDescription": "Once a client is assigned to you, their campaign progress appears here.",
+    "selectClient": "Select client",
+    "runBadge": "Run {number}",
+    "openClient": "Open client",
+    "progressTitle": "Campaign progress",
+    "progressSummary": "{client} · {step}",
+    "steps": {
+      "chat": "Chat",
+      "brief": "Brief",
+      "budget": "Budget",
+      "creatives": "Creatives",
+      "live": "Live"
+    },
+    "briefHeading": "Brief v{version}",
+    "openFullBrief": "Open full brief",
+    "noBriefTitle": "No brief yet",
+    "noBriefDescription": "This client has not completed intake yet. Check the inbox to follow up.",
+    "goToInbox": "Open inbox",
+    "noBudgetTitle": "No budget plan yet",
+    "noBudgetDescription": "Approve the client's brief first, then generate the budget plan here.",
+    "budgetApproved": "Budget plan approved by the client.",
+    "noCreativesTitle": "No creatives yet",
+    "noCreativesDescription": "Approve the client's budget plan first, then generate creatives here.",
+    "creativesApproved": "Creatives approved by the client.",
+    "noLiveTitle": "Not ready to publish yet",
+    "noLiveDescription": "Once the client approves the creatives and connects Meta, you can publish here.",
+    "readyToPublishTitle": "Ready to publish to Meta",
+    "readyToPublishDescription": "Will publish on {account} ({page}).",
+    "metaBlockedDescription": "Creatives are approved, but the client has not connected their Meta ad account yet.",
+    "waitingForMeta": "Waiting for the client to connect Meta",
+    "publishToMeta": "Publish to Meta",
+    "publishedToast": "Campaign published to Meta.",
+    "publishError": "Could not publish the campaign. Please try again.",
+    "openCampaignDetail": "Open full campaign",
+    "publishedLine": "Published {date} · Budget {budget}",
+    "liveWaitingResults": "Campaign is live. Results will appear here once recorded.",
+    "insightsTitle": "Insights summary",
+    "metrics": {
+      "spend": "Spend",
+      "impressions": "Impressions",
+      "clicks": "Clicks",
+      "ctr": "CTR",
+      "cpc": "CPC",
+      "messages": "Messages"
     }
   },
   "workspaceSwitcher": {
@@ -670,6 +735,8 @@
       "waiting": "Waiting for the Alias team to reply"
     },
     "quickPromptsLabel": "Quick prompts",
+    "scrollPromptsLeft": "Scroll quick prompts left",
+    "scrollPromptsRight": "Scroll quick prompts right",
     "quickPrompts": {
       "status": "How is my campaign doing?",
       "budget": "Can we adjust my budget?",
@@ -1070,12 +1137,27 @@
   "adminInbox": {
     "title": "Inbox",
     "listLabel": "Conversations",
+    "searchLabel": "Search conversations",
+    "searchPlaceholder": "Search conversations…",
+    "filterLabel": "Filter conversations",
+    "filters": {
+      "all": "All",
+      "waiting_for_staff": "Waiting",
+      "ai_handling": "AI",
+      "staff_handling": "Staff"
+    },
+    "noMatches": "No conversations match your filter.",
     "emptyTitle": "No conversations yet",
     "emptyDescription": "Conversations with your clients and new visitors will appear here.",
     "logLabel": "Conversation with {name}",
     "alias": "Alias",
     "you": "You",
     "staffFallback": "Alias team",
+    "backToList": "Back to conversations",
+    "openDetails": "Conversation details",
+    "channelWebsite": "Website chat",
+    "takeOver": "Take over",
+    "returnToAi": "Return to AI",
     "switch": {
       "you": "You are answering",
       "other": "{name} is answering",
@@ -1095,9 +1177,18 @@
     "clientTitle": "Client",
     "visitorDescription": "Not signed up yet. The brief is written when they give their email.",
     "openClient": "Open client",
+    "detailsTitle": "Conversation details",
+    "detailsChannel": "Channel",
+    "detailsHandler": "Handler",
+    "detailsStatus": "Status",
     "briefTitle": "Current brief",
+    "briefVersion": "Brief v{version}",
+    "briefDuration": "{days, plural, one {# day} other {# days}}",
     "noBrief": "No brief yet.",
     "openBrief": "Open brief v{version}",
+    "quickActionsTitle": "Quick actions",
+    "openCampaignWorkspace": "Open campaign workspace",
+    "openLiveCampaign": "Open live campaign",
     "loadError": "We couldn't load the inbox."
   },
   "adminBrief": {
@@ -1187,12 +1278,29 @@
     },
     "inspect": "Inspect",
     "inspectClient": "Inspect {name}",
+    "campaign": "Campaign",
+    "openCampaign": "Open campaign for {name}",
+    "chat": "Chat",
+    "openChat": "Open chat for {name}",
     "loadError": "We couldn't load the clients."
   },
   "adminClient": {
     "backToClients": "Back to clients",
     "runBadge": "Run {number} · {stage}",
+    "openCampaign": "Open campaign",
+    "openCampaignWorkspace": "Open campaign workspace",
     "openConversation": "Open conversation",
+    "profileTitle": "Business profile",
+    "industryLabel": "Industry",
+    "cityLabel": "Location",
+    "assignedStaffLabel": "Assigned staff",
+    "offerLabel": "Primary offer",
+    "budgetTitle": "Active budget",
+    "budgetDuration": "{days, plural, one {# day} other {# days}}",
+    "budgetNotSet": "Not set yet",
+    "knowledgeCount": "{count, plural, one {# fact saved} other {# facts saved}}",
+    "viewKnowledge": "View knowledge base",
+    "viewMeta": "View Meta connection",
     "tabsLabel": "Client details",
     "tabs": {
       "overview": "Overview",

@@ -18,6 +18,8 @@ export type NavItem = {
   children?: readonly NavItem[];
   /** Optional status cue: an amber dot when action is needed, or a subtle check when complete. */
   indicator?: 'attention' | 'complete' | 'waiting';
+  /** Optional sidebar section label (e.g., "Navigation", "Marketing"). */
+  group?: string;
 };
 
 /** `/app/campaigns` stays current on `/app/campaigns/[id]`; a home only on itself. */
@@ -48,10 +50,13 @@ const LAYOUTS = {
 export function NavLink({
   item,
   layout,
+  collapsed = false,
   onNavigate,
 }: {
   item: NavItem;
   layout: keyof typeof LAYOUTS;
+  /** Icon-only rail mode for a collapsed desktop sidebar. */
+  collapsed?: boolean;
   onNavigate?: () => void;
 }) {
   const pathname = usePathname();
@@ -62,18 +67,20 @@ export function NavLink({
       href={href}
       // Left out (not "false") elsewhere, so only the current page is announced.
       aria-current={isCurrentPath(pathname, item) ? 'page' : undefined}
+      title={collapsed ? label : undefined}
       onClick={onNavigate}
       className={cn(
         'flex items-center gap-2 border-transparent text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground aria-[current=page]:border-primary aria-[current=page]:font-medium aria-[current=page]:text-foreground',
         LAYOUTS[layout],
+        collapsed && 'justify-center px-2',
       )}
     >
       <Icon aria-hidden="true" className="size-4 shrink-0" />
-      <span className="flex-1">{label}</span>
-      {indicator === 'attention' ? (
+      <span className={collapsed ? 'sr-only' : 'flex-1'}>{label}</span>
+      {!collapsed && indicator === 'attention' ? (
         <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
       ) : null}
-      {indicator === 'complete' && layout !== 'tab' ? (
+      {!collapsed && indicator === 'complete' && layout !== 'tab' ? (
         <Check aria-hidden="true" className="size-3.5 shrink-0 text-muted-foreground" />
       ) : null}
     </Link>

@@ -83,18 +83,30 @@ export function ConversationLog({
       {/* The log role sits on a wrapper: on the <ol> itself it would replace the list role and
           leave the <li>s outside any list. `role="log"` is polite by itself. */}
       <div role="log" aria-label={label}>
-        <ol className="flex flex-col gap-4">
-          {visibleMessages.map((message) => (
-            <li key={message.id}>
-              <ChatBubble
-                author={message.author}
-                authorName={nameOf(message)}
-                sentAt={message.sentAt}
-                text={message.text}
-                viewer={viewer}
-              />
-            </li>
-          ))}
+        <ol className="flex flex-col">
+          {visibleMessages.map((message, index) => {
+            const prev = index > 0 ? visibleMessages[index - 1] : undefined;
+            const grouped =
+              prev !== undefined &&
+              message.author !== 'system' &&
+              prev.author === message.author &&
+              prev.staffId === message.staffId;
+            return (
+              <li
+                key={message.id}
+                className={index === 0 ? undefined : grouped ? 'mt-1.5' : 'mt-4'}
+              >
+                <ChatBubble
+                  author={message.author}
+                  authorName={nameOf(message)}
+                  sentAt={message.sentAt}
+                  text={message.text}
+                  viewer={viewer}
+                  grouped={grouped}
+                />
+              </li>
+            );
+          })}
         </ol>
       </div>
       {typing ? <TypingIndicator /> : null}

@@ -8,7 +8,7 @@ import type {
 } from '@alias/contracts';
 import { planContent } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
-import { approveOnSide, clientRequestChanges } from './approval';
+import { approveOnSide, clientRequestChanges, staffInternalApprove } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
@@ -100,6 +100,20 @@ export async function generatePlan(input: { runId: string }): Promise<void> {
 
 export async function approvePlan(input: { runId: string; side: ApprovalSide }): Promise<void> {
   commit((state) => applyApprovePlan(state, input));
+}
+
+export function applyInternalApprovePlan(state: DemoState, input: { runId: string }): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  const persona = requireSide(state, 'staff', run.organisationId);
+  const plan = latestOf(state.budgetPlans, run.id);
+  if (!plan) throw new DemoError('not_found', `Run "${run.id}" has no budget plan yet.`);
+  const { state: ticked, now } = tick(state);
+  const approved = staffInternalApprove(plan, persona.id, now, 'the budget plan');
+  return { ...ticked, budgetPlans: replaceById(ticked.budgetPlans, approved) };
+}
+
+export async function internalApprovePlan(input: { runId: string }): Promise<void> {
+  commit((state) => applyInternalApprovePlan(state, input));
 }
 
 export async function requestPlanChanges(input: { runId: string; comment: string }): Promise<void> {

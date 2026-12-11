@@ -4,8 +4,10 @@ import {
   approveOnSide,
   clientApprove,
   clientRequestChanges,
+  isStaffInternallyApproved,
   shownToClient,
   staffApprove,
+  staffInternalApprove,
 } from './approval';
 
 const AT = '2026-11-01T11:00:00+06:00';
@@ -55,6 +57,23 @@ describe('the shared approval state machine', () => {
         decision: 'changes_requested',
         comment: 'Add cookie boxes for Eid gifts',
       });
+    });
+
+    it('staffInternalApprove records internal approval without exposing to client until staffApprove sends it', () => {
+      const internal = staffInternalApprove(
+        output('staff_review'),
+        'persona-tanvir',
+        AT,
+        'the brief',
+      );
+      expect(internal.status).toBe('staff_review');
+      expect(isStaffInternallyApproved(internal)).toBe(true);
+      expect(shownToClient(internal)).toBe(false);
+
+      const sent = staffApprove(internal, 'persona-tanvir', AT, 'the brief');
+      expect(sent.status).toBe('client_review');
+      expect(sent.approvals).toEqual([staffApproved]);
+      expect(shownToClient(sent)).toBe(true);
     });
 
     it('approveOnSide picks the side', () => {

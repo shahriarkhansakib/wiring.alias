@@ -1,6 +1,7 @@
 'use client';
 
-import { MessageCircle, X } from 'lucide-react';
+import { Maximize2, MessageCircle, Sparkles, X } from 'lucide-react';
+import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import {
   type KeyboardEvent,
@@ -52,6 +53,8 @@ type FloatingChatDrawerProps = {
   openLabel: string;
   /** Accessible label for closing the dialog. */
   closeLabel: string;
+  /** Optional link to expand into the full chat screen. */
+  expandLabel?: string;
   /** Optional element inside the dialog to receive focus when it opens (falls back to Close). */
   focusTargetRef?: RefObject<HTMLElement | null>;
   children: ReactNode;
@@ -65,6 +68,7 @@ export function FloatingChatDrawer({
   title,
   openLabel,
   closeLabel,
+  expandLabel,
   focusTargetRef,
   children,
 }: FloatingChatDrawerProps) {
@@ -207,35 +211,49 @@ export function FloatingChatDrawer({
           onKeyDown={handleDialogKeyDown}
           className={cn(
             // The launcher hides while the panel is open, so the panel takes its corner.
-            'fixed inset-x-4 z-40 flex max-h-[min(34rem,calc(100dvh-2rem))] w-auto flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg sm:inset-x-auto sm:w-96',
+            'fixed inset-x-4 z-40 flex h-[min(36rem,calc(100dvh-2rem))] w-auto flex-col overflow-hidden rounded-2xl border border-border bg-popover text-popover-foreground shadow-lg sm:inset-x-auto sm:w-96',
             onTop ? 'top-4 sm:top-6' : 'bottom-4 sm:bottom-6',
             onLeft ? 'sm:left-6' : 'sm:right-6',
           )}
         >
-          <div className="flex items-center justify-between gap-3 border-b border-border px-4 py-3">
+          <div className="flex items-center justify-between gap-2 border-b border-border px-3.5 py-2.5">
             <div className="flex min-w-0 items-center gap-2.5">
               <span
                 aria-hidden="true"
-                className="flex size-8 shrink-0 items-center justify-center rounded-full border border-border bg-muted text-foreground"
+                className="flex size-7 shrink-0 items-center justify-center rounded-full bg-primary text-primary-foreground"
               >
-                <MessageCircle className="size-4" />
+                <Sparkles className="size-3.5" />
               </span>
               <h2 id={titleId} className="truncate text-sm font-semibold">
                 {title}
               </h2>
             </div>
-            <Button
-              ref={closeRef}
-              type="button"
-              variant="ghost"
-              size="icon"
-              aria-label={closeLabel}
-              onClick={closePanel}
-            >
-              <X aria-hidden="true" className="size-4" />
-            </Button>
+            <div className="flex shrink-0 items-center gap-1">
+              {expandLabel ? (
+                <Link
+                  href={hideOnPath}
+                  aria-label={expandLabel}
+                  title={expandLabel}
+                  onClick={() => setOpen(false)}
+                  className="inline-flex size-8 items-center justify-center rounded-full text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring"
+                >
+                  <Maximize2 aria-hidden="true" className="size-3.5" />
+                </Link>
+              ) : null}
+              <Button
+                ref={closeRef}
+                type="button"
+                variant="ghost"
+                size="icon"
+                aria-label={closeLabel}
+                onClick={closePanel}
+                className="size-8 rounded-full text-muted-foreground hover:text-foreground"
+              >
+                <X aria-hidden="true" className="size-4" />
+              </Button>
+            </div>
           </div>
-          <div className="flex min-h-0 flex-1 flex-col px-4 pt-4 pb-3">{children}</div>
+          <div className="flex min-h-0 flex-1 flex-col px-3.5 pt-2.5 pb-3">{children}</div>
         </div>
       ) : (
         <button
@@ -250,7 +268,7 @@ export function FloatingChatDrawer({
           onClick={handleTriggerClick}
           style={clamped ? { left: clamped.x, top: clamped.y } : undefined}
           className={cn(
-            'fixed z-40 flex size-12 cursor-grab touch-none items-center justify-center rounded-full border border-input bg-card text-foreground shadow-lg transition-colors hover:bg-accent active:cursor-grabbing',
+            'fixed z-40 flex size-12 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform hover:scale-105 active:scale-95 active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             !clamped && 'right-6 bottom-6',
           )}
         >

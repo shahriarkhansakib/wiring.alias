@@ -128,7 +128,7 @@ export function ClientSettings({ title }: { title: string }) {
     <div className="flex flex-col gap-6 md:flex-row md:gap-8">
       <nav
         aria-label={t('navLabel')}
-        className="border-b border-border md:sticky md:top-28 md:w-52 md:shrink-0 md:self-start md:border-b-0"
+        className="border-b border-border md:sticky md:top-8 md:w-52 md:shrink-0 md:self-start md:border-b-0"
       >
         <p
           aria-hidden="true"

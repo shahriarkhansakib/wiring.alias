@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
-import { ApproveDialog } from '@/app/_components/approve-dialog';
+import { StaffReviewActions } from '@/app/(admin)/admin/_components/staff-review-actions';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { CreativePreview } from '@/components/creative-preview';
 import { EmptyState } from '@/components/empty-state';
@@ -14,9 +14,11 @@ import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { isStaffInternallyApproved } from '@/lib/data/approval';
 import {
   approveCreatives,
   generateCreatives,
+  internalApproveCreatives,
   listStudioQueue,
   type StudioItem,
 } from '@/lib/data/creatives';
@@ -210,20 +212,18 @@ export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null
       <div className="flex flex-col gap-6">
         <CreativeGrid runId={selected.run.id} creativeSet={selected.creativeSet} />
         {selected.creativeSet.status === 'staff_review' ? (
-          <div>
-            <ApproveDialog
-              label={t('approve')}
-              title={t('approveTitle')}
-              description={t('approveDescription', {
-                client: selected.organisation.name,
-                version: selected.creativeSet.version,
-              })}
-              confirmLabel={t('approveConfirm')}
-              doneMessage={t('approved')}
-              errorMessage={t('approveError')}
-              onApprove={() => approveCreatives({ runId: selected.run.id, side: 'staff' })}
-            />
-          </div>
+          <StaffReviewActions
+            internallyApproved={isStaffInternallyApproved(selected.creativeSet)}
+            sendTitle={t('approveTitle')}
+            sendDescription={t('approveDescription', {
+              client: selected.organisation.name,
+              version: selected.creativeSet.version,
+            })}
+            sentMessage={t('approved')}
+            sendErrorMessage={t('approveError')}
+            onInternalApprove={() => internalApproveCreatives({ runId: selected.run.id })}
+            onSendToClient={() => approveCreatives({ runId: selected.run.id, side: 'staff' })}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">{t('waitingClient')}</p>
         )}

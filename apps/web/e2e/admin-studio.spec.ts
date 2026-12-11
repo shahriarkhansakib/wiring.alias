@@ -49,12 +49,12 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Creative regenerated.')).toBeVisible();
     await expect(creatives(page).getByText('Book your custom cake today')).toBeVisible();
 
-    await page.getByRole('button', { name: 'Approve → send to client' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
+    await page.getByRole('button', { name: 'Send to client' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
     await expect(page.getByText('Creatives sent to the client.')).toBeVisible();
     await expect(page.getByText('Client review')).toBeVisible();
     await expect(page.getByText('Waiting for the client to approve the creatives.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve → send to client' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
 

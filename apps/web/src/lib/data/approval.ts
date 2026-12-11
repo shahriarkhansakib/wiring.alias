@@ -28,7 +28,28 @@ function requireStatus(output: Versioned, expected: ApprovalStatus, what: string
   }
 }
 
-/** staff_review → client_review. */
+/** Has a staff member internally approved this version while still in `staff_review`? */
+export function isStaffInternallyApproved<T extends Versioned>(output: T): boolean {
+  return (
+    output.status === 'staff_review' &&
+    output.approvals.some((record) => record.side === 'staff' && record.decision === 'approved')
+  );
+}
+
+/** Internal staff sign-off: records staff approval while keeping `staff_review` until sent to client. */
+export function staffInternalApprove<T extends Versioned>(
+  output: T,
+  by: string,
+  at: IsoDateTime,
+  what: string,
+): T {
+  requireStatus(output, 'staff_review', what, 'approve it internally');
+  if (isStaffInternallyApproved(output)) return output;
+  const record: ApprovalRecord = { by, side: 'staff', decision: 'approved', comment: null, at };
+  return { ...output, approvals: [...output.approvals, record] };
+}
+
+/** staff_review → client_review (sends to client; records staff approval if not already done). */
 export function staffApprove<T extends Versioned>(
   output: T,
   by: string,
@@ -36,6 +57,9 @@ export function staffApprove<T extends Versioned>(
   what: string,
 ): T {
   requireStatus(output, 'staff_review', what, 'approve it for Alias');
+  if (isStaffInternallyApproved(output)) {
+    return { ...output, status: 'client_review' };
+  }
   const record: ApprovalRecord = { by, side: 'staff', decision: 'approved', comment: null, at };
   return { ...output, status: 'client_review', approvals: [...output.approvals, record] };
 }
@@ -98,7 +122,9 @@ export function clientRequestChanges<T extends Versioned>(
  * an output staff have not approved). Versions in `draft` or `staff_review` never have.
  */
 export function shownToClient(output: Versioned): boolean {
-  return output.approvals.some(
-    (record) => record.side === 'staff' && record.decision === 'approved',
+  return (
+    output.status !== 'draft' &&
+    output.status !== 'staff_review' &&
+    output.approvals.some((record) => record.side === 'staff' && record.decision === 'approved')
   );
 }

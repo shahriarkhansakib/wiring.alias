@@ -22,8 +22,8 @@ test.describe('happy paths', () => {
     await openTrigger(page).click();
     const dialog = chatDialog(page);
     await expect(dialog).toBeVisible();
-    // Minimal header: no move-left/right or Open full chat controls.
-    await expect(dialog.getByRole('link', { name: 'Open full chat' })).toHaveCount(0);
+    // Compact header: expand to full chat is available, no move-left/right controls.
+    await expect(dialog.getByRole('link', { name: 'Open full chat' })).toBeVisible();
     await expect(dialog.getByRole('button', { name: /Move to the/ })).toHaveCount(0);
 
     const composer = dialog.getByRole('textbox', { name: 'Message Alias' });

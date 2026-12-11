@@ -4,8 +4,15 @@ import { useTranslations } from 'next-intl';
 import { cn } from '@/lib/utils';
 
 export type StepState = 'complete' | 'current' | 'upcoming';
-/** One step: its label (already translated by the screen), state, and optional link destination. */
-export type Step = { label: string; state: StepState; href?: string };
+/** One step: its label (already translated by the screen), state, and optional link or click action. */
+export type Step = {
+  label: string;
+  state: StepState;
+  href?: string;
+  onClick?: () => void;
+  /** Highlights this step as the currently inspected in-place section (e.g. Admin Campaign). */
+  selected?: boolean;
+};
 
 /**
  * The client's journey progress as an ordered list of connected steps: a vertical timeline below
@@ -22,9 +29,12 @@ export function Stepper({ steps }: { steps: Step[] }) {
 
   return (
     <ol className="flex flex-col sm:flex-row">
-      {steps.map(({ label, state, href }, index) => {
+      {steps.map(({ label, state, href, onClick, selected }, index) => {
         const isLast = index === steps.length - 1;
-        const clickable = Boolean(href) && state !== 'upcoming';
+        const linkClickable = Boolean(href) && (state !== 'upcoming' || selected);
+        const buttonClickable = Boolean(onClick);
+        const interactive = linkClickable || buttonClickable;
+        const isHighlighted = selected ?? state === 'current';
         const markerAndLabel = (
           <>
             <span
@@ -35,7 +45,8 @@ export function Stepper({ steps }: { steps: Step[] }) {
                 state === 'current' &&
                   'border-2 border-primary bg-background text-foreground ring-4 ring-primary/15',
                 state === 'upcoming' && 'border-input bg-background text-muted-foreground',
-                clickable && 'group-hover:border-primary',
+                isHighlighted && 'border-2 border-primary ring-4 ring-primary/20',
+                interactive && 'group-hover:border-primary',
               )}
             >
               {state === 'complete' ? <Check className="size-3.5" strokeWidth={3} /> : index + 1}
@@ -45,8 +56,8 @@ export function Stepper({ steps }: { steps: Step[] }) {
                 'pt-1 text-sm leading-snug sm:max-w-28 sm:pt-0 sm:text-xs',
                 state === 'upcoming' && 'text-muted-foreground',
                 state === 'complete' && 'text-foreground',
-                state === 'current' && 'font-semibold text-foreground',
-                clickable && 'group-hover:underline group-hover:underline-offset-4',
+                isHighlighted && 'font-semibold text-foreground',
+                interactive && 'group-hover:underline group-hover:underline-offset-4',
               )}
             >
               {label}
@@ -73,7 +84,16 @@ export function Stepper({ steps }: { steps: Step[] }) {
                 )}
               />
             )}
-            {clickable && href ? (
+            {buttonClickable && onClick ? (
+              <button
+                type="button"
+                aria-pressed={selected}
+                onClick={onClick}
+                className="group flex min-w-0 cursor-pointer items-start gap-3 rounded-md text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-col sm:items-center sm:gap-2 sm:text-center"
+              >
+                {markerAndLabel}
+              </button>
+            ) : linkClickable && href ? (
               <Link
                 href={href}
                 className="group flex min-w-0 items-start gap-3 rounded-md focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring sm:flex-col sm:items-center sm:gap-2"
