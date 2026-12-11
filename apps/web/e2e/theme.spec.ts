@@ -123,6 +123,9 @@ test.describe('error cases', () => {
         name: 'More customers from your Facebook and Instagram ads',
       }),
     ).toBeVisible();
+    // Wait for client hydration before clicking the theme toggle (none of the radios is checked
+    // for an unknown saved theme, so `waitForThemeToggle` cannot be used here).
+    await expect(page.getByRole('combobox', { name: 'View as' })).toBeVisible();
     await chooseTheme(page, 'Dark');
     await expect(html(page)).toHaveClass(/\bdark\b/);
     expect(errors).toEqual([]);
