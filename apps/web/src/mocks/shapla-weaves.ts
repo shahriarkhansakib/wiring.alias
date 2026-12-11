@@ -4,6 +4,7 @@ import type {
   BudgetPlan,
   Campaign,
   CampaignMetrics,
+  ClientFacts,
   CreativeSet,
   Insight,
   KnowledgeFact,
@@ -11,7 +12,7 @@ import type {
   Run,
 } from '@alias/contracts';
 import { daysFromBase } from './demo-clock';
-import { fakeAdAccounts, ORG_SHAPLA_WEAVES } from './organisations';
+import { emptyClientFacts, fakeAdAccounts, ORG_SHAPLA_WEAVES } from './organisations';
 
 /**
  * Shapla Weaves (Sylhet): run 1 finished, with a live campaign, its metrics and insights, and Meta
@@ -172,3 +173,19 @@ export const shaplaMetaConnection: MetaConnection = {
   connectedAt: daysFromBase(-34),
   connectedBy: RASHED,
 };
+
+export const shaplaClientFacts: ClientFacts = emptyClientFacts(ORG_SHAPLA_WEAVES, {
+  companyName: 'Shapla Weaves',
+  industry: 'Handloom sarees and scarves',
+  businessLocation: 'Sylhet',
+  description: shaplaBrief.offer,
+  primaryObjective: shaplaBrief.goal,
+  ageRange: `${shaplaBrief.audience.ageRange.min}–${shaplaBrief.audience.ageRange.max}`,
+  location: shaplaBrief.audience.areas.join(', '),
+  totalBudget: shaplaBrief.budget,
+  currency: 'BDT',
+  targetDuration: `${shaplaBrief.durationDays} days`,
+  brandVoice: shaplaBrief.tone,
+  brandPositioning: shaplaBrief.keyMessage,
+  preferredPlatforms: ['Facebook', 'Instagram'],
+});

@@ -22,10 +22,10 @@ Defines the shape of every entity the prototype shows. Today:
   `approval-record.ts`, `brief.ts`, `budget-plan.ts` (with `ResearchSummarySchema`),
   `creative.ts`, `creative-set.ts`, `campaign.ts`, `campaign-metrics.ts`, `insight.ts` (with
   `InsightSummarySchema`, the client-visible part, D14), `knowledge-fact.ts`,
-  `meta-connection.ts`.
+  `meta-connection.ts`, `client-facts.ts` (`ClientFactsSchema`, `ClientFacts`).
 - `src/demo-state.ts`: `DemoStateSchema`, the whole demo store (every collection, the session
-  and the demo clock), and `DEMO_STATE_SCHEMA_VERSION`. Demo-only: it does not move to the main
-  app.
+  and the demo clock), and `DEMO_STATE_SCHEMA_VERSION` (currently `2`). Demo-only: it does not
+  move to the main app.
 - `src/checkpoint-id.ts`: `CheckpointIdSchema`, the 11 demo checkpoints in story order.
 
 Rules that span fields live in the schema as `.refine`s, so bad data fails at the boundary: a

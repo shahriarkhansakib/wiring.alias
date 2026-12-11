@@ -2,11 +2,13 @@ import type {
   Brief,
   BudgetPlan,
   CampaignMetrics,
+  ClientFacts,
   Creative,
   CreativePlacement,
   Insight,
   KnowledgeFact,
 } from '@alias/contracts';
+import { emptyClientFacts, ORG_KANCHAN_BAKE_HOUSE } from './organisations';
 
 /**
  * What the simulated AI agents produce for the story of run 1 at Kanchan Bake House
@@ -36,6 +38,26 @@ export const briefV1: BriefContent = {
   keyMessage: 'Custom cakes, baked at home and delivered to your door',
   tone: 'Warm and friendly',
 };
+
+/** Client facts captured for Kanchan Bake House once intake completes, consistent with `briefV1`. */
+export const kanchanBakeHouseFactsAfterIntake: ClientFacts = emptyClientFacts(
+  ORG_KANCHAN_BAKE_HOUSE,
+  {
+    companyName: 'Kanchan Bake House',
+    industry: 'Home bakery: custom cakes and cookie boxes',
+    businessLocation: 'Dhanmondi, Dhaka',
+    description: briefV1.offer,
+    primaryObjective: briefV1.goal,
+    ageRange: `${briefV1.audience.ageRange.min}–${briefV1.audience.ageRange.max}`,
+    location: briefV1.audience.areas.join(', '),
+    totalBudget: briefV1.budget,
+    currency: 'BDT',
+    targetDuration: `${briefV1.durationDays} days`,
+    brandVoice: briefV1.tone,
+    brandPositioning: briefV1.keyMessage,
+    preferredPlatforms: ['Facebook', 'Instagram'],
+  },
+);
 
 /**
  * Brief v2 after Farzana's change request ("Add cookie boxes for Eid gifts"). The scripted AI
