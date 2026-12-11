@@ -1,7 +1,7 @@
 import type { ApprovalRecord, ApprovalSide, Brief, DemoState } from '@alias/contracts';
 import { briefV2, knowledgeAfterBriefApproved } from '@/mocks/scripted-outputs';
 import { requireSide } from './access';
-import { approveOnSide, clientRequestChanges } from './approval';
+import { approveOnSide, clientRequestChanges, staffInternalApprove } from './approval';
 import { DemoError } from './errors';
 import { addKnowledgeFacts } from './knowledge';
 import { copy, findById, nextId, replaceById, tick } from './records';
@@ -73,6 +73,19 @@ export function applyRequestBriefChanges(
 
 export async function approveBrief(input: { runId: string; side: ApprovalSide }): Promise<void> {
   commit((state) => applyApproveBrief(state, input));
+}
+
+export function applyInternalApproveBrief(state: DemoState, input: { runId: string }): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  const persona = requireSide(state, 'staff', run.organisationId);
+  const brief = requireLatestBrief(state, run.id);
+  const { state: ticked, now } = tick(state);
+  const approved = staffInternalApprove(brief, persona.id, now, 'the brief');
+  return { ...ticked, briefs: replaceById(ticked.briefs, approved) };
+}
+
+export async function internalApproveBrief(input: { runId: string }): Promise<void> {
+  commit((state) => applyInternalApproveBrief(state, input));
 }
 
 export async function requestBriefChanges(input: {

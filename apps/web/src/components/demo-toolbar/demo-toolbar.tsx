@@ -3,7 +3,7 @@
 import { ChevronDown, ChevronUp } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { DesignSystemLink } from '@/components/design-system-link';
 import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
@@ -47,9 +47,26 @@ export function DemoToolbar() {
   const controlsId = useId();
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(false);
+  const sectionRef = useRef<HTMLElement>(null);
 
   useEffect(() => {
     setCollapsed(readCollapsed());
+  }, []);
+
+  useEffect(() => {
+    const el = sectionRef.current;
+    if (!el) return;
+    const syncHeight = () => {
+      const height = Math.round(el.getBoundingClientRect().height);
+      document.documentElement.style.setProperty('--demo-toolbar-h', `${height}px`);
+    };
+    syncHeight();
+    const observer = new ResizeObserver(syncHeight);
+    observer.observe(el);
+    return () => {
+      observer.disconnect();
+      document.documentElement.style.removeProperty('--demo-toolbar-h');
+    };
   }, []);
 
   // A "View as" move is over once the path changes (this toolbar stays mounted on every page).
@@ -66,6 +83,7 @@ export function DemoToolbar() {
 
   return (
     <section
+      ref={sectionRef}
       aria-labelledby={labelId}
       className="border-b border-dashed border-border bg-muted text-xs text-muted-foreground"
     >

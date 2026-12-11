@@ -11,7 +11,7 @@ import {
 } from '@alias/contracts';
 import { creativeContents, creativeVariants } from '@/mocks/scripted-outputs';
 import { canSeeOrganisation, isStaff, requireSide, requireSignedIn, requireStaff } from './access';
-import { approveOnSide, clientRequestChanges } from './approval';
+import { approveOnSide, clientRequestChanges, staffInternalApprove } from './approval';
 import { DemoError } from './errors';
 import { copy, nextId, replaceById, tick } from './records';
 import { currentRunOf, requireRunAccess, withRunStage } from './runs';
@@ -219,6 +219,23 @@ export async function approveCreatives(input: {
   side: ApprovalSide;
 }): Promise<void> {
   commit((state) => applyApproveCreatives(state, input));
+}
+
+export function applyInternalApproveCreatives(
+  state: DemoState,
+  input: { runId: string },
+): DemoState {
+  const run = requireRunAccess(state, input.runId);
+  const persona = requireSide(state, 'staff', run.organisationId);
+  const set = latestOf(state.creativeSets, run.id);
+  if (!set) throw new DemoError('not_found', `Run "${run.id}" has no creatives yet.`);
+  const { state: ticked, now } = tick(state);
+  const approved = staffInternalApprove(set, persona.id, now, 'the creative set');
+  return { ...ticked, creativeSets: replaceById(ticked.creativeSets, approved) };
+}
+
+export async function internalApproveCreatives(input: { runId: string }): Promise<void> {
+  commit((state) => applyInternalApproveCreatives(state, input));
 }
 
 export async function updateCreative(input: UpdateCreativeInput): Promise<void> {

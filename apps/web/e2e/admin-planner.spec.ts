@@ -27,12 +27,12 @@ test.describe('happy paths', () => {
     // One primary action per state: Generate is gone, Approve is here.
     await expect(page.getByRole('button', { name: 'Generate plan' })).toHaveCount(0);
 
-    await page.getByRole('button', { name: 'Approve → send to client' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
+    await page.getByRole('button', { name: 'Send to client' }).click();
+    await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
     await expect(page.getByText('Plan sent to the client.')).toBeVisible();
     await expect(page.getByText('Client review')).toBeVisible();
     await expect(page.getByText('Waiting for the client to approve the plan.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve → send to client' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
 
     const farzana = await context.newPage();
     await prepareDemo(farzana, 'farzana');

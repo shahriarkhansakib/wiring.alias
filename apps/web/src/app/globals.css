@@ -67,6 +67,48 @@
   }
 }
 
+/* Sleek, low-profile scrollbars (no chunky native arrows) for compact panels like the mini chat. */
+.scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: transparent transparent;
+}
+
+.scrollbar-subtle:hover,
+.scrollbar-subtle:focus-within {
+  scrollbar-color: var(--color-border) transparent;
+}
+
+.scrollbar-subtle::-webkit-scrollbar {
+  width: 5px;
+  height: 5px;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+.scrollbar-subtle::-webkit-scrollbar-thumb {
+  border-radius: 9999px;
+  background-color: transparent;
+}
+
+.scrollbar-subtle:hover::-webkit-scrollbar-thumb,
+.scrollbar-subtle:focus-within::-webkit-scrollbar-thumb {
+  background-color: var(--color-border);
+}
+
+.scrollbar-subtle::-webkit-scrollbar-button {
+  display: none;
+}
+
+.scrollbar-none {
+  scrollbar-width: none;
+}
+
+.scrollbar-none::-webkit-scrollbar {
+  display: none;
+}
+
 /* Calm motion: respect the operating system's "reduce motion" setting everywhere. Unlayered, so it
    wins over Tailwind's layered utilities without !important. */
 @media (prefers-reduced-motion: reduce) {

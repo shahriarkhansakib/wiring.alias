@@ -19,11 +19,13 @@ export function FloatingChat() {
       title={t('title')}
       openLabel={t('open')}
       closeLabel={t('close')}
+      expandLabel={t('expand')}
       focusTargetRef={composerFieldRef}
     >
       <ClientChatThread
-        className="min-h-0 flex-1 gap-4"
-        logClassName="min-h-0 flex-1 overflow-y-auto pr-1"
+        compact
+        className="min-h-0 flex-1 gap-3"
+        logClassName="scrollbar-subtle min-h-0 flex-1 overflow-y-auto pr-1"
         fieldRef={composerFieldRef}
       />
     </FloatingChatDrawer>

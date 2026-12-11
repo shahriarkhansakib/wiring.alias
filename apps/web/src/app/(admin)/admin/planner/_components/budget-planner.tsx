@@ -6,7 +6,7 @@ import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useState } from 'react';
 import { toast } from 'sonner';
-import { ApproveDialog } from '@/app/_components/approve-dialog';
+import { StaffReviewActions } from '@/app/(admin)/admin/_components/staff-review-actions';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
@@ -23,7 +23,14 @@ import {
   TableHeader,
   TableRow,
 } from '@/components/ui/table';
-import { approvePlan, generatePlan, listPlannerQueue, type PlannerItem } from '@/lib/data/plans';
+import { isStaffInternallyApproved } from '@/lib/data/approval';
+import {
+  approvePlan,
+  generatePlan,
+  internalApprovePlan,
+  listPlannerQueue,
+  type PlannerItem,
+} from '@/lib/data/plans';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
 
@@ -149,20 +156,18 @@ export function BudgetPlanner({ selectedRunId }: { selectedRunId: string | null 
       <div className="flex flex-col gap-6">
         <PlanDetails plan={selected.plan} />
         {selected.plan.status === 'staff_review' ? (
-          <div>
-            <ApproveDialog
-              label={t('approve')}
-              title={t('approveTitle')}
-              description={t('approveDescription', {
-                client: selected.organisation.name,
-                version: selected.plan.version,
-              })}
-              confirmLabel={t('approveConfirm')}
-              doneMessage={t('approved')}
-              errorMessage={t('approveError')}
-              onApprove={() => approvePlan({ runId: selected.run.id, side: 'staff' })}
-            />
-          </div>
+          <StaffReviewActions
+            internallyApproved={isStaffInternallyApproved(selected.plan)}
+            sendTitle={t('approveTitle')}
+            sendDescription={t('approveDescription', {
+              client: selected.organisation.name,
+              version: selected.plan.version,
+            })}
+            sentMessage={t('approved')}
+            sendErrorMessage={t('approveError')}
+            onInternalApprove={() => internalApprovePlan({ runId: selected.run.id })}
+            onSendToClient={() => approvePlan({ runId: selected.run.id, side: 'staff' })}
+          />
         ) : (
           <p className="text-sm text-muted-foreground">{t('waitingClient')}</p>
         )}

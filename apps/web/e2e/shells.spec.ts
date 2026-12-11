@@ -138,10 +138,12 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'brief_approved', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(adminNav(page)).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(1);
 
     await page.goto('/admin/clients');
-    await expect(page.getByRole('complementary')).toHaveCount(0);
+    await expect(adminNav(page)).toBeVisible();
+    await expect(page.getByRole('complementary')).toHaveCount(1);
 
     await page.goto('/admin/planner');
     const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
@@ -297,15 +299,19 @@ test.describe('edge cases', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Tab goes from the demo toolbar into the admin header and tabs', async ({ page }) => {
+  test('Tab goes from the demo toolbar into the admin sidebar and nav', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(adminNav(page)).toBeVisible();
     await page.getByRole('button', { name: 'Hide demo tools' }).focus();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('banner').getByRole('link', { name: 'Alias' })).toBeFocused();
+    await expect(
+      page.getByRole('complementary').getByRole('link', { name: 'Alias' }),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Account menu for Nusrat Jahan' })).toBeFocused();
+    await expect(
+      page.getByRole('complementary').getByRole('button', { name: 'Admin' }),
+    ).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(adminNav(page).getByRole('link', { name: 'Dashboard' })).toBeFocused();
   });

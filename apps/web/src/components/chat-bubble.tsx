@@ -20,6 +20,8 @@ type ChatBubbleProps = {
   text: string;
   /** Whose side is "mine". Defaults to the client area. */
   viewer?: ChatViewer;
+  /** Consecutive message from the same sender: omits repeated avatar and header line. */
+  grouped?: boolean;
 };
 
 /**
@@ -60,6 +62,7 @@ export function ChatBubble({
   sentAt,
   text,
   viewer = 'client',
+  grouped = false,
 }: ChatBubbleProps) {
   const t = useTranslations('chatBubble');
   const format = useFormatter();
@@ -88,6 +91,7 @@ export function ChatBubble({
 
   const ownSide = isOwnSide(author, viewer);
   const AvatarIcon = author === 'ai' ? Bot : UserRound;
+  const isStaffOwn = ownSide && author === 'staff';
 
   return (
     <div
@@ -95,7 +99,9 @@ export function ChatBubble({
       data-side={ownSide ? 'end' : 'start'}
       className={cn('flex min-w-0 gap-2.5', ownSide ? 'flex-row-reverse' : 'flex-row')}
     >
-      {ownSide ? null : (
+      {ownSide ? null : grouped ? (
+        <span aria-hidden="true" className="w-7 shrink-0" />
+      ) : (
         <span
           aria-hidden="true"
           className={cn(
@@ -109,23 +115,27 @@ export function ChatBubble({
       <div
         className={cn('flex min-w-0 flex-1 flex-col gap-1', ownSide ? 'items-end' : 'items-start')}
       >
-        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-          {/* On my side there is no avatar, so the header keeps the AI / staff icon (staff view). */}
-          {ownSide && author !== 'client' ? (
-            <AvatarIcon aria-hidden="true" className="size-3.5" />
-          ) : null}
-          <span className="font-medium text-foreground">{authorName}</span>
-          {author === 'ai' ? (
-            <span className="rounded-sm border border-border px-1 font-medium">{t('ai')}</span>
-          ) : null}
-          {time}
-        </p>
+        {grouped ? null : (
+          <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            {/* On my side there is no avatar, so the header keeps the AI / staff icon (staff view). */}
+            {ownSide && author !== 'client' ? (
+              <AvatarIcon aria-hidden="true" className="size-3.5" />
+            ) : null}
+            <span className="font-medium text-foreground">{authorName}</span>
+            {author === 'ai' ? (
+              <span className="rounded-sm border border-border px-1 font-medium">{t('ai')}</span>
+            ) : null}
+            {time}
+          </p>
+        )}
         <p
           className={cn(
-            'max-w-[85%] px-3.5 py-2.5 text-base leading-relaxed whitespace-pre-wrap wrap-anywhere sm:max-w-md',
-            ownSide
-              ? 'rounded-2xl rounded-tr-md bg-secondary text-secondary-foreground'
-              : 'rounded-2xl rounded-tl-md border border-border bg-card text-card-foreground',
+            'max-w-[85%] px-3.5 py-2.5 text-sm leading-relaxed whitespace-pre-wrap wrap-anywhere sm:max-w-lg',
+            isStaffOwn
+              ? 'rounded-2xl rounded-tr-md border border-primary/30 bg-primary/15 text-foreground'
+              : ownSide
+                ? 'rounded-2xl rounded-tr-md border border-border bg-secondary text-secondary-foreground'
+                : 'rounded-2xl rounded-tl-md border border-border bg-card text-card-foreground',
           )}
         >
           {text}
