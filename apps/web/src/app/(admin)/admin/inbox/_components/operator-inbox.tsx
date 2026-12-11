@@ -104,11 +104,9 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const openIsUnread = inbox.status === 'success' ? (inbox.data.open?.unread ?? false) : false;
 
   useEffect(() => {
-    if (!openId || !openIsUnread) return;
-    const timer = setTimeout(() => {
+    if (openId && openIsUnread) {
       void markConversationRead({ conversationId: openId });
-    }, 20);
-    return () => clearTimeout(timer);
+    }
   }, [openId, openIsUnread]);
 
   const items: InboxConversationItem[] = inbox.status === 'success' ? inbox.data.items : [];

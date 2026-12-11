@@ -103,6 +103,18 @@ describe('the demo store', () => {
       ).toBe(true);
     });
 
+    it('commit builds on a direct localStorage write from another tab before any storage event arrives', async () => {
+      const shared = freshStore();
+      await loadCheckpoint('brief_in_staff_review');
+      shared.setItem(STORAGE_KEY, savedDemo('brief_in_client_review'));
+
+      await signIn({ email: FARZANA });
+      const saved = JSON.parse(shared.getItem(STORAGE_KEY) ?? '{}');
+      expect(
+        saved.briefs.some((brief: { status: string }) => brief.status === 'client_review'),
+      ).toBe(true);
+    });
+
     it('resetDemo replaces the state with a checkpoint', async () => {
       freshStore();
       await resetDemo('plan_approved');

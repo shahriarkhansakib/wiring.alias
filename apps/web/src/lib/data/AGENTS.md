@@ -40,8 +40,10 @@ access and approval rules enforced here, not only in the UI.
 - **Pure transitions plus thin async actions.** Every action is two functions in the same file:
   `applyApproveBrief(state, input) → state` checks the rules and returns a new state (or throws a
   `DemoError`), with no storage and no delay; `approveBrief(input)` waits with `simulateWork` where
-  the map shows "generating…", then `commit`s the transition. `commit` validates the result with
-  `DemoStateSchema`, saves it and notifies subscribers. An action that throws changes nothing.
+  the map shows "generating…", then `commit`s the transition. `commit` re-reads shared `localStorage`
+  before applying the transition (so a concurrent write from another tab is not lost), validates
+  the result with `DemoStateSchema`, saves it and notifies subscribers. An action that throws
+  changes nothing.
 - **Checkpoints replay the story.** `buildCheckpoint(id)` starts from `createStartState()` and
   applies the steps of `src/mocks/story-script.ts` up to the checkpoint's marker, through the same
   `apply…` functions the app runs (`applyStoryStep`). So checkpoints can't drift from the actions,

@@ -53,28 +53,14 @@ function browserStorage(kind: 'localStorage' | 'sessionStorage'): Storage | null
   }
 }
 
-/** Reads one saved raw string, or `null` when it is missing or unreadable. */
-function readSavedRaw(kind: 'localStorage' | 'sessionStorage', key: string): string | null {
-  try {
-    return browserStorage(kind)?.getItem(key) ?? null;
-  } catch {
-    return null;
-  }
-}
-
-/** Parses one saved JSON string, or `null` when missing or invalid JSON. */
-function parseSavedJson(raw: string | null): unknown {
-  if (raw == null) return null;
-  try {
-    return JSON.parse(raw);
-  } catch {
-    return null;
-  }
-}
-
 /** Reads and parses one saved item, or `null` when it is missing, unreadable or not JSON. */
 function readSaved(kind: 'localStorage' | 'sessionStorage', key: string): unknown {
-  return parseSavedJson(readSavedRaw(kind, key));
+  try {
+    const saved = browserStorage(kind)?.getItem(key);
+    return saved == null ? null : JSON.parse(saved);
+  } catch {
+    return null;
+  }
 }
 
 /** The shared demo, or a fresh `start` state when there is nothing valid to load. */
@@ -153,21 +139,13 @@ export function readState(): DemoState {
  */
 export function commit(transition: (state: DemoState) => DemoState): DemoState {
   const current = readState();
-  // Re-read shared localStorage before and after running the transition so concurrent writes in
-  // another tab (e.g. an open Inbox tab marking read while a client tab writes) are never lost.
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const rawBefore = readSavedRaw('localStorage', STORAGE_KEY);
-    const parsed = DemoStateSchema.safeParse(parseSavedJson(rawBefore));
-    const latest = parsed.success ? combine(parsed.data, current.session) : current;
-    const next = DemoStateSchema.parse(transition(latest));
-    const rawAfter = readSavedRaw('localStorage', STORAGE_KEY);
-    if (attempt < 2 && rawAfter !== rawBefore) continue;
-    loadedState = next;
-    save(next);
-    notify();
-    return next;
-  }
-  throw new Error('Failed to commit demo state after concurrent storage updates.');
+  const parsed = DemoStateSchema.safeParse(readSaved('localStorage', STORAGE_KEY));
+  const latest = parsed.success ? combine(parsed.data, current.session) : current;
+  const next = DemoStateSchema.parse(transition(latest));
+  loadedState = next;
+  save(next);
+  notify();
+  return next;
 }
 
 /** Calls `listener` after every change. Returns the function that stops it. */
