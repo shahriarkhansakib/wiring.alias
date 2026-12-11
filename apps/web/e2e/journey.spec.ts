@@ -46,8 +46,8 @@ async function clientApprove(page: Page, button: string, confirm: string) {
 
 /** Staff approve the open brief, plan or creatives through the confirm dialog. */
 async function staffApprove(page: Page, done: string) {
-  await page.getByRole('button', { name: 'Approve → send to client' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
+  await page.getByRole('button', { name: 'Send to client' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
   // One tab for every persona: an earlier toast with the same text (brief v1) may still be up.
   await expect(page.getByText(done).last()).toBeVisible();
 }

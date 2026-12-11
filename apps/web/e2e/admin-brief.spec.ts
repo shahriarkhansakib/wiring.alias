@@ -34,8 +34,8 @@ function withChangeRequest(): DemoState {
 }
 
 async function approve(page: Page) {
-  await page.getByRole('button', { name: 'Approve → send to client' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Approve and send' }).click();
+  await page.getByRole('button', { name: 'Send to client' }).click();
+  await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
   await expect(page.getByText('Brief sent to the client.')).toBeVisible();
 }
 
@@ -54,7 +54,7 @@ test.describe('happy paths', () => {
 
     await approve(page);
     await expect(page.getByText('Client review')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve → send to client' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
     await expect(page.getByText("Waiting for the client's decision.")).toBeVisible();
 
     const farzana = await context.newPage();
@@ -88,7 +88,7 @@ test.describe('edge cases', () => {
     await page.goto(`/admin/briefs/${v1?.id}`);
     await expect(page.getByText('Changes requested')).toBeVisible();
     await expect(page.getByText('The current one is version 2')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Approve → send to client' })).toHaveCount(0);
+    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
     await page.getByRole('link', { name: 'Open the current version' }).click();
     await expect(page.getByText('Version 2 of 2')).toBeVisible();
   });
@@ -97,7 +97,7 @@ test.describe('edge cases', () => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
     await page.goto('/admin');
     await page.getByRole('link', { name: 'Review the next brief' }).click();
-    await page.getByRole('button', { name: 'Approve → send to client' }).click();
+    await page.getByRole('button', { name: 'Send to client' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('Staff review')).toBeVisible();
   });
