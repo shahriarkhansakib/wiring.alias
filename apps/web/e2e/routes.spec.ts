@@ -14,7 +14,12 @@ import {
 // see it, then the guards. Kept cheap on purpose (one visit per route, redirects checked once
 // per case) so CI stays fast; axe runs in shells.spec.ts and sign-in.spec.ts only.
 
-type RouteCase = { path: string; title: string; persona?: PersonaKey; shell?: 'client' | 'admin' };
+type RouteCase = {
+  path: string;
+  title: string;
+  persona?: PersonaKey;
+  shell?: 'client' | 'admin' | 'inbox';
+};
 
 const ROUTES: RouteCase[] = [
   { path: '/', title: 'More customers from your Facebook and Instagram ads' },
@@ -29,7 +34,7 @@ const ROUTES: RouteCase[] = [
   { path: '/app/history', title: 'Knowledge and history', persona: 'farzana', shell: 'client' },
   { path: '/app/settings', title: 'Meta ad account', persona: 'farzana', shell: 'client' },
   { path: '/admin', title: 'Dashboard', persona: 'tanvir', shell: 'admin' },
-  { path: '/admin/inbox', title: 'Inbox', persona: 'tanvir', shell: 'admin' },
+  { path: '/admin/inbox', title: 'Inbox', persona: 'tanvir', shell: 'inbox' },
   { path: '/admin/clients', title: 'Clients', persona: 'tanvir', shell: 'admin' },
   {
     path: `/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`,
@@ -70,6 +75,13 @@ test.describe('happy paths', () => {
       await expect(pageHeading(page, title)).toBeVisible();
       if (shell === 'client') await expect(clientNav(page)).toBeVisible();
       if (shell === 'admin') await expect(adminNav(page)).toBeVisible();
+      if (shell === 'inbox') {
+        await expect(adminNav(page)).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Return to dashboard' })).toHaveAttribute(
+          'href',
+          '/admin',
+        );
+      }
     });
   }
 

@@ -12,6 +12,7 @@ export const kanchanCateringConversation: Conversation = {
   id: KANCHAN_CATERING_CONVERSATION,
   organisationId: ORG_KANCHAN_CATERING,
   runId: null,
+  channel: 'whatsapp',
   state: 'waiting_for_staff',
   assignedStaffId: null,
 };

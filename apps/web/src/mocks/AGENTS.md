@@ -12,9 +12,9 @@ story") first.
 | `demo-clock.ts` | `BASE_TIME` (1 Nov 2026, 10:00 Dhaka) and `addMinutes`, which always prints `+06:00`. |
 | `personas.ts` | Farzana Akter (client), Tanvir Hasan (operator), Nusrat Jahan (admin), Rashed Karim (client, not in "View as"). |
 | `organisations.ts` | Kanchan Bake House, Kanchan Catering, Shapla Weaves (D2); the fake ad account each can connect; `emptyClientFacts`. |
-| `kanchan-catering.ts` | Its conversation, `waiting_for_staff`. No run. |
-| `shapla-weaves.ts` | Its finished run 1: conversation, brief, plan, creatives, live campaign, metrics, insight, knowledge facts, Meta connected, `shaplaClientFacts`. |
-| `start-state.ts` | `createStartState()`: the `start` checkpoint, assembled from the files above (including seeded `clientFacts`). |
+| `kanchan-catering.ts` | Its `whatsapp` conversation, `waiting_for_staff`. No run. |
+| `shapla-weaves.ts` | Its finished run 1: `messenger` conversation, brief, plan, creatives, live campaign, metrics, insight, knowledge facts, Meta connected, `shaplaClientFacts`. |
+| `start-state.ts` | `createStartState()`: the `start` checkpoint, assembled from the files above (including seeded `clientFacts` and empty `conversationReads`). |
 | `intake-script.ts` | The AI's four intake questions and quick replies, and its canned replies. |
 | `scripted-outputs.ts` | What the "AI" produces in the story: brief v1 and v2, `kanchanBakeHouseFactsAfterIntake`, the plan, four creatives, the results, the insight, the knowledge facts. |
 | `story-script.ts` | The ordered story steps with a marker per checkpoint. |

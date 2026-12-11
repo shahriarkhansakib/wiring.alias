@@ -9,6 +9,7 @@ import {
   Send,
   UsersRound,
 } from 'lucide-react';
+import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
 import { getSession } from '@/lib/data/session';
@@ -39,12 +40,19 @@ const ADMIN_NAV: AdminNavEntry[] = [
  * `adminsOnly` items for operators.
  */
 export function AdminShell({ children }: { children: ReactNode }) {
+  const pathname = usePathname();
   const t = useTranslations('adminShell');
   const session = useDemoQuery(getSession, []);
   const isAdmin = session.status === 'success' && session.data.persona?.role === 'admin';
   const items: NavItem[] = ADMIN_NAV.filter((entry) => !entry.adminsOnly || isAdmin).map(
     ({ key, adminsOnly: _adminsOnly, ...item }) => ({ ...item, label: t(`nav.${key}`) }),
   );
+
+  // Full-page Inbox hides main admin navigation; DemoToolbar (in root layout) and "Return to
+  // dashboard" inside Inbox remain visible.
+  if (pathname === '/admin/inbox') {
+    return <main className="mx-auto w-full max-w-6xl px-4 py-6">{children}</main>;
+  }
 
   return (
     <AppShell

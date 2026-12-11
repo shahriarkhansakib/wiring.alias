@@ -111,6 +111,7 @@ describe('getStaffWork (the admin dashboard counts)', () => {
             id: 'conversation-shapla-test',
             organisationId: 'org-shapla-weaves',
             runId: null,
+            channel: 'messenger' as const,
             state: 'waiting_for_staff' as const,
             assignedStaffId: null,
           },

@@ -5,7 +5,7 @@ import { CampaignSchema } from './campaign.js';
 import { CampaignMetricsSchema } from './campaign-metrics.js';
 import { ClientFactsSchema } from './client-facts.js';
 import { ClientOrganisationSchema } from './client-organisation.js';
-import { ConversationSchema } from './conversation.js';
+import { ConversationReadSchema, ConversationSchema } from './conversation.js';
 import { CreativeSetSchema } from './creative-set.js';
 import { EntityIdSchema, IsoDateTimeSchema } from './ids-and-times.js';
 import { InsightSchema } from './insight.js';
@@ -20,7 +20,7 @@ import { RunSchema } from './run.js';
  * The version of the stored demo shape. Raise it when `DemoStateSchema` changes in a way old
  * saved states don't fit; the data layer then falls back to the fixtures instead of crashing.
  */
-export const DEMO_STATE_SCHEMA_VERSION = 2;
+export const DEMO_STATE_SCHEMA_VERSION = 3;
 
 /** Who is using the demo: the signed-in persona (or none) and the organisation they picked. */
 export const DemoSessionSchema = z.object({
@@ -57,5 +57,6 @@ export const DemoStateSchema = z.object({
   metaConnections: z.array(MetaConnectionSchema),
   publishedPosts: z.array(PublishedPostSchema),
   clientFacts: z.array(ClientFactsSchema),
+  conversationReads: z.array(ConversationReadSchema),
 });
 export type DemoState = z.infer<typeof DemoStateSchema>;
