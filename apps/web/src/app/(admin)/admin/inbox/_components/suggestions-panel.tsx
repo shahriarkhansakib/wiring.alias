@@ -64,6 +64,11 @@ export function SuggestionsPanel({
           </h4>
           {sublabel ? <span className="text-xs text-muted-foreground">{sublabel}</span> : null}
         </div>
+        {!canReply && replyDisabledNote ? (
+          <p id={noteId} className="text-xs text-muted-foreground">
+            {replyDisabledNote}
+          </p>
+        ) : null}
         <ul className="flex flex-col gap-3">
           {options.map(({ key, icon: Icon }) => {
             const templateText = t(`templates.${key}`, { brand });
@@ -101,7 +106,7 @@ export function SuggestionsPanel({
   let content: React.ReactNode;
   if (view.kind === 'empty') {
     content = (
-      <EmptyState icon={MessageSquareText} title={t('empty')} description={t('disclaimer')} />
+      <EmptyState icon={MessageSquareText} title={t('empty')} description={t('emptyDescription')} />
     );
   } else if (view.kind === 'awaiting_client') {
     content = (
@@ -154,11 +159,6 @@ export function SuggestionsPanel({
           <Badge variant="neutral">{t('demoBadge')}</Badge>
         </div>
         <p className="text-xs text-muted-foreground">{t('disclaimer')}</p>
-        {!canReply && replyDisabledNote ? (
-          <p id={noteId} className="text-xs text-muted-foreground">
-            {replyDisabledNote}
-          </p>
-        ) : null}
       </div>
       {content}
     </div>

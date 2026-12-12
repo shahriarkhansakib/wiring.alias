@@ -439,13 +439,22 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       />
     );
 
+    let suggestionsDisabledNote: string | null = null;
+    if (!answering) {
+      suggestionsDisabledNote = t('suggestions.takeOverToReply');
+    } else if (!answeringIsMe) {
+      suggestionsDisabledNote = t('suggestions.otherStaffAnswering', {
+        name: staffName(conversation.assignedStaffId),
+      });
+    }
+
     const suggestionsContent = (
       <SuggestionsPanel
         conversationState={conversation.state}
         messages={messages}
         brandName={organisation?.name ?? null}
         canReply={answeringIsMe}
-        replyDisabledNote={disabledReason ?? null}
+        replyDisabledNote={suggestionsDisabledNote}
         onUseSuggestion={handleUseSuggestion}
       />
     );
