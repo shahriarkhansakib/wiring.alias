@@ -30,15 +30,15 @@ test.describe('happy paths', () => {
 
   test('the persona list signs in as each persona', async ({ page }) => {
     await prepareDemo(page);
-    for (const [name, home] of [
-      ['Farzana Akter', '/app'],
-      ['Tanvir Hasan', '/admin'],
-      ['Nusrat Jahan', '/admin'],
+    for (const [name, role, home] of [
+      ['Farzana Akter', 'Client', '/app'],
+      ['Tanvir Hasan', 'Operator', '/admin'],
+      ['Nusrat Jahan', 'Admin', '/admin'],
     ] as const) {
       await page.goto('/sign-in');
       await page.getByRole('button', { name: `Sign in as ${name}` }).click();
       await expect(page).toHaveURL(home);
-      await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText(name);
+      await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText(role);
     }
   });
 });

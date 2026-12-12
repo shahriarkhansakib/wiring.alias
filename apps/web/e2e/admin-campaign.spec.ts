@@ -39,8 +39,10 @@ test.describe('happy paths', () => {
     await expect(recommendations).toContainText(RECOMMENDATION);
     await expect(recommendations).toContainText('Staff only');
 
-    await page.getByRole('link', { name: 'Open client' }).click();
-    await expect(page).toHaveURL(`/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`);
+    await page.getByRole('link', { name: 'Back to campaign' }).click();
+    await expect(page).toHaveURL(
+      `/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=live`,
+    );
   });
 });
 
