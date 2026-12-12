@@ -7,7 +7,7 @@ export const generateMetadata = () => screenMetadata('adminCampaignWorkspace');
 
 /**
  * Unified Admin Campaign area (`/admin/campaign`):
- * - Without `?client=`, shows the hierarchical Client → Campaign/Run directory.
+ * - Without `?client=`, shows the hierarchical Client → Campaign directory.
  * - With `?client=<id>`, opens the 5-step Campaign Workspace for that client.
  */
 export default async function AdminCampaignPage({ searchParams }: PageProps<'/admin/campaign'>) {

@@ -1,6 +1,6 @@
 'use client';
 
-import type { Brief, Campaign, ClientOrganisation, MetaConnection, Run } from '@alias/contracts';
+import type { CampaignStatus, MetaConnection, RunStage } from '@alias/contracts';
 import {
   ArrowUpRight,
   ChevronDown,
@@ -34,66 +34,203 @@ import {
 import { getBrief } from '@/lib/data/briefs';
 import { getCampaignForRun } from '@/lib/data/campaigns';
 import { getMetaConnection } from '@/lib/data/meta';
-import { listClientsFor, listStaff } from '@/lib/data/organisations';
-import { listRuns } from '@/lib/data/runs';
+import { listClientOwners, listClientsFor, listStaff } from '@/lib/data/organisations';
+import { getCurrentRun } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { cn } from '@/lib/utils';
 
 type StatusFilter = 'all' | 'live' | 'in_progress' | 'ended' | 'no_run';
 
-type RunItem = {
-  run: Run;
-  brief: Brief | null;
-  campaign: Campaign | null;
-};
-
-type ClientGroup = {
-  organisation: ClientOrganisation;
+type OrganisationCampaignItem = {
+  id: string;
+  name: string;
+  city: string;
   staffNames: string[];
-  meta: MetaConnection;
-  runs: RunItem[];
+  metaStatus: MetaConnection['status'];
+  runNumber: number | null;
+  runStage: RunStage | null;
+  startedAt: string | null;
+  budget: number | null;
+  durationDays: number | null;
+  offer: string | null;
+  campaignName: string | null;
+  campaignStatus: CampaignStatus | null;
+  publishedAt: string | null;
+  previewOnly?: boolean;
 };
 
-function runStatusCategory(item: RunItem): Exclude<StatusFilter, 'all' | 'no_run'> {
-  if (item.campaign?.status === 'live') return 'live';
-  if (item.campaign?.status === 'ended') return 'ended';
+type ClientOwnerGroup = {
+  owner: {
+    id: string;
+    name: string;
+    email: string;
+  };
+  staffNames: string[];
+  items: OrganisationCampaignItem[];
+};
+
+/**
+ * Two extra invented Bangladeshi SMB client folders shown on `/admin/campaign` only so the
+ * multi-folder hierarchy can be previewed without altering shared demo store counts or tests.
+ */
+const PREVIEW_OWNER_GROUPS: ClientOwnerGroup[] = [
+  {
+    owner: {
+      id: 'preview-owner-tariqul',
+      name: 'Tariqul Alam',
+      email: 'tariqul@dhakacraft.example',
+    },
+    staffNames: ['Tanvir Hasan'],
+    items: [
+      {
+        previewOnly: true,
+        id: 'preview-org-dhaka-craft',
+        name: 'Dhaka Craft Leather',
+        city: 'Banani, Dhaka',
+        staffNames: ['Tanvir Hasan'],
+        metaStatus: 'connected',
+        runNumber: 2,
+        runStage: 'live',
+        startedAt: '2026-10-20T09:00:00Z',
+        budget: 45000,
+        durationDays: 21,
+        offer: 'Handcrafted leather wallets and office bags',
+        campaignName: 'Winter Leather Collection',
+        campaignStatus: 'live',
+        publishedAt: '2026-10-24T12:00:00Z',
+      },
+      {
+        previewOnly: true,
+        id: 'preview-org-gulshan-gifts',
+        name: 'Gulshan Gift Studio',
+        city: 'Gulshan-2, Dhaka',
+        staffNames: ['Tanvir Hasan'],
+        metaStatus: 'connected',
+        runNumber: 1,
+        runStage: 'creatives',
+        startedAt: '2026-11-02T11:00:00Z',
+        budget: 35000,
+        durationDays: 14,
+        offer: 'Curated corporate gift hampers',
+        campaignName: null,
+        campaignStatus: null,
+        publishedAt: null,
+      },
+    ],
+  },
+  {
+    owner: {
+      id: 'preview-owner-nadia',
+      name: 'Nadia Rahman',
+      email: 'nadia@chattogramroast.example',
+    },
+    staffNames: ['Nusrat Jahan'],
+    items: [
+      {
+        previewOnly: true,
+        id: 'preview-org-ctg-roast',
+        name: 'Chattogram Roast Coffee',
+        city: 'Nasirabad, Chattogram',
+        staffNames: ['Nusrat Jahan'],
+        metaStatus: 'connected',
+        runNumber: 1,
+        runStage: 'plan',
+        startedAt: '2026-11-05T10:00:00Z',
+        budget: 25000,
+        durationDays: 14,
+        offer: 'Freshly roasted Arabica beans & cold brew packs',
+        campaignName: null,
+        campaignStatus: null,
+        publishedAt: null,
+      },
+      {
+        previewOnly: true,
+        id: 'preview-org-agrabad-bar',
+        name: 'Agrabad Espresso Bar',
+        city: 'Agrabad, Chattogram',
+        staffNames: ['Nusrat Jahan'],
+        metaStatus: 'not_connected',
+        runNumber: null,
+        runStage: null,
+        startedAt: null,
+        budget: null,
+        durationDays: null,
+        offer: null,
+        campaignName: null,
+        campaignStatus: null,
+        publishedAt: null,
+      },
+    ],
+  },
+];
+
+function itemStatusCategory(item: OrganisationCampaignItem): Exclude<StatusFilter, 'all'> {
+  if (item.runStage === null) return 'no_run';
+  if (item.campaignStatus === 'live') return 'live';
+  if (item.campaignStatus === 'ended') return 'ended';
   return 'in_progress';
 }
 
-async function readCampaignDirectory(): Promise<ClientGroup[]> {
-  const [clients, staff] = await Promise.all([listClientsFor(), listStaff()]);
-  return Promise.all(
-    clients.map(async (organisation) => {
-      const [runs, meta] = await Promise.all([
-        listRuns(organisation.id),
+async function readCampaignDirectory(): Promise<ClientOwnerGroup[]> {
+  const [owners, organisations, staff] = await Promise.all([
+    listClientOwners(),
+    listClientsFor(),
+    listStaff(),
+  ]);
+
+  const orgDetails = await Promise.all(
+    organisations.map(async (organisation): Promise<OrganisationCampaignItem> => {
+      const [run, meta] = await Promise.all([
+        getCurrentRun(organisation.id),
         getMetaConnection(organisation.id),
       ]);
-      const runItems = await Promise.all(
-        runs
-          .slice()
-          .reverse()
-          .map(async (run) => {
-            const [brief, campaign] = await Promise.all([
-              getBrief(run.id),
-              getCampaignForRun(run.id),
-            ]);
-            return { run, brief, campaign };
-          }),
-      );
+      const [brief, campaign] = run
+        ? await Promise.all([getBrief(run.id), getCampaignForRun(run.id)])
+        : [null, null];
       return {
-        organisation,
+        id: organisation.id,
+        name: organisation.name,
+        city: organisation.city,
         staffNames: assignedStaffNames(organisation.assignedStaffIds, staff),
-        meta,
-        runs: runItems,
+        metaStatus: meta.status,
+        runNumber: run?.number ?? null,
+        runStage: run?.stage ?? null,
+        startedAt: run?.startedAt ?? null,
+        budget: brief?.budget ?? null,
+        durationDays: brief?.durationDays ?? null,
+        offer: brief?.offer ?? null,
+        campaignName: campaign?.name ?? null,
+        campaignStatus: campaign?.status ?? null,
+        publishedAt: campaign?.publishedAt ?? null,
       };
     }),
   );
+
+  const byOrgId = new Map(orgDetails.map((item) => [item.id, item]));
+
+  const realGroups = owners
+    .map((owner) => {
+      const items = owner.organisationIds
+        .map((id) => byOrgId.get(id))
+        .filter((item): item is OrganisationCampaignItem => item !== undefined);
+      const uniqueStaff = Array.from(new Set(items.flatMap((item) => item.staffNames)));
+      return {
+        owner: { id: owner.id, name: owner.name, email: owner.email },
+        staffNames: uniqueStaff,
+        items,
+      };
+    })
+    .filter((group) => group.items.length > 0);
+
+  return [...realGroups, ...PREVIEW_OWNER_GROUPS];
 }
 
 /**
- * Hierarchical Campaign Directory (`/admin/campaign`): grouped client cards with expandable and
- * collapsible parent rows and tree-connected child campaign/run rows. Clicking any campaign or run
- * name opens the unified Campaign Workspace (`/admin/campaign?client={id}`).
+ * Hierarchical Campaign Directory (`/admin/campaign`):
+ * - Parent folder rows: Client owners (e.g. Farzana Akter, Tariqul Alam, Nadia Rahman). Clicking
+ *   anywhere on the parent row expands or collapses its nested child campaigns.
+ * - Child rows: Each business/campaign under that client (e.g. Kanchan Bake House, Kanchan
+ *   Catering). Clicking a child name opens its 5-step Campaign Workspace (`/admin/campaign?client={id}`).
  */
 export function CampaignHierarchyDirectory() {
   const t = useTranslations('adminCampaignWorkspace');
@@ -123,48 +260,33 @@ export function CampaignHierarchyDirectory() {
 
   const filteredGroups = query.data
     .map((group) => {
-      const orgMatches =
+      const ownerMatches =
         !normalizedQuery ||
-        group.organisation.name.toLowerCase().includes(normalizedQuery) ||
-        group.organisation.city.toLowerCase().includes(normalizedQuery) ||
-        group.organisation.industry.toLowerCase().includes(normalizedQuery) ||
+        group.owner.name.toLowerCase().includes(normalizedQuery) ||
+        group.owner.email.toLowerCase().includes(normalizedQuery) ||
         group.staffNames.some((name) => name.toLowerCase().includes(normalizedQuery));
 
-      const matchingRuns = group.runs.filter((item) => {
-        if (statusFilter !== 'all') {
-          if (statusFilter === 'no_run') return false;
-          if (runStatusCategory(item) !== statusFilter) return false;
+      const visibleItems = group.items.filter((item) => {
+        if (statusFilter !== 'all' && itemStatusCategory(item) !== statusFilter) {
+          return false;
         }
-        if (!normalizedQuery || orgMatches) return true;
-        const campaignName = item.campaign?.name.toLowerCase() ?? '';
-        const offer = item.brief?.offer.toLowerCase() ?? '';
-        const stage = labels(`runStage.${item.run.stage}`).toLowerCase();
+        if (!normalizedQuery || ownerMatches) return true;
         return (
-          campaignName.includes(normalizedQuery) ||
-          offer.includes(normalizedQuery) ||
-          stage.includes(normalizedQuery) ||
-          `run ${item.run.number}`.includes(normalizedQuery)
+          item.name.toLowerCase().includes(normalizedQuery) ||
+          item.city.toLowerCase().includes(normalizedQuery) ||
+          (item.campaignName?.toLowerCase().includes(normalizedQuery) ?? false) ||
+          (item.offer?.toLowerCase().includes(normalizedQuery) ?? false)
         );
       });
 
-      if (statusFilter === 'no_run') {
-        if (group.runs.length > 0 || !orgMatches) return null;
-        return { ...group, visibleRuns: [] as RunItem[] };
-      }
-
-      if (statusFilter === 'all') {
-        if (group.runs.length === 0) {
-          return orgMatches ? { ...group, visibleRuns: [] as RunItem[] } : null;
-        }
-        return matchingRuns.length > 0 ? { ...group, visibleRuns: matchingRuns } : null;
-      }
-
-      return matchingRuns.length > 0 ? { ...group, visibleRuns: matchingRuns } : null;
+      return visibleItems.length > 0 ? { ...group, visibleItems } : null;
     })
-    .filter((group): group is ClientGroup & { visibleRuns: RunItem[] } => group !== null);
+    .filter((group): group is ClientOwnerGroup & { visibleItems: OrganisationCampaignItem[] } =>
+      Boolean(group),
+    );
 
   const totalClients = query.data.length;
-  const totalRuns = query.data.reduce((sum, group) => sum + group.runs.length, 0);
+  const totalCampaigns = query.data.reduce((sum, group) => sum + group.items.length, 0);
 
   function toggleGroup(id: string) {
     setCollapsedIds((prev) => ({ ...prev, [id]: !prev[id] }));
@@ -220,11 +342,11 @@ export function CampaignHierarchyDirectory() {
         </div>
 
         <Badge variant="neutral" className="h-8 px-3 text-xs tabular-nums">
-          {t('directory.summary', { clients: totalClients, runs: totalRuns })}
+          {t('directory.summary', { clients: totalClients, campaigns: totalCampaigns })}
         </Badge>
       </div>
 
-      {/* Grouped expandable client cards */}
+      {/* Grouped expandable client owner cards */}
       {filteredGroups.length === 0 ? (
         <div className="rounded-xl border border-border bg-card px-6 py-10 text-center text-sm text-muted-foreground">
           {t('directory.noMatches')}
@@ -232,22 +354,22 @@ export function CampaignHierarchyDirectory() {
       ) : (
         <div className="flex flex-col gap-3">
           {filteredGroups.map((group) => {
-            const expanded = !collapsedIds[group.organisation.id];
+            const expanded = !collapsedIds[group.owner.id];
             const staffLabel =
               group.staffNames.length > 0 ? group.staffNames.join(', ') : labels('unassigned');
-            const liveCount = group.runs.filter((item) => item.campaign?.status === 'live').length;
+            const liveCount = group.items.filter((item) => item.campaignStatus === 'live').length;
 
             return (
               <section
-                key={group.organisation.id}
-                aria-label={group.organisation.name}
+                key={group.owner.id}
+                aria-label={group.owner.name}
                 className="overflow-hidden rounded-xl border border-border bg-card"
               >
-                {/* Full-width clickable parent folder row */}
+                {/* Full-width clickable parent folder row (Client name) */}
                 <button
                   type="button"
                   aria-expanded={expanded}
-                  onClick={() => toggleGroup(group.organisation.id)}
+                  onClick={() => toggleGroup(group.owner.id)}
                   className="flex w-full cursor-pointer flex-wrap items-center justify-between gap-3 bg-muted/25 px-4 py-3.5 text-left transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
                 >
                   <div className="flex min-w-0 flex-1 items-center gap-3">
@@ -272,11 +394,10 @@ export function CampaignHierarchyDirectory() {
                     <div className="flex min-w-0 flex-col gap-0.5">
                       <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-semibold text-foreground">
-                          {group.organisation.name}
+                          {group.owner.name}
                         </span>
-                        <span className="inline-flex items-center gap-1 rounded-md border border-border bg-background/70 px-1.5 py-0.5 text-xs text-muted-foreground">
-                          <MapPin aria-hidden="true" className="size-3" />
-                          {group.organisation.city}
+                        <span className="truncate rounded-md border border-border bg-background/70 px-1.5 py-0.5 text-xs text-muted-foreground">
+                          {group.owner.email}
                         </span>
                       </div>
                       <span className="flex items-center gap-1.5 text-xs text-muted-foreground">
@@ -292,98 +413,120 @@ export function CampaignHierarchyDirectory() {
                   <div className="flex flex-wrap items-center gap-2">
                     <Badge variant="neutral" className="gap-1 tabular-nums">
                       <Layers aria-hidden="true" className="size-3" />
-                      {t('directory.runCount', { count: group.runs.length })}
+                      {t('directory.campaignCount', { count: group.items.length })}
                     </Badge>
                     {liveCount > 0 ? (
                       <Badge variant="success" className="tabular-nums">
-                        {t('directory.campaignCount', { count: liveCount })}
+                        {t('directory.liveCount', { count: liveCount })}
                       </Badge>
                     ) : null}
-                    <Badge variant={group.meta.status === 'connected' ? 'success' : 'neutral'}>
-                      {labels(`metaStatus.${group.meta.status}`)}
-                    </Badge>
                   </div>
                 </button>
 
-                {/* Indented child rows with tree connector lines */}
+                {/* Indented child campaign rows with tree connector lines */}
                 {expanded ? (
                   <div className="border-t border-border/80 bg-background/40 px-4 py-2">
-                    {group.visibleRuns.length > 0 ? (
-                      <ul className="relative ml-3.5 border-l border-border/80 pl-5">
-                        {group.visibleRuns.map((item) => {
-                          const displayName =
-                            item.campaign?.name ??
-                            (item.brief
-                              ? `${t('runBadge', { number: item.run.number })} · ${item.brief.offer}`
-                              : `${t('runBadge', { number: item.run.number })} · ${labels(`runStage.${item.run.stage}`)}`);
-                          const statusBadgeVariant =
-                            item.campaign?.status === 'live' ? 'success' : 'neutral';
-                          const statusText = item.campaign
-                            ? campaignStatusT(item.campaign.status)
-                            : labels(`runStage.${item.run.stage}`);
-                          const dateText = item.campaign
-                            ? t('directory.publishedDate', {
-                                date: format.dateTime(new Date(item.campaign.publishedAt), {
+                    <ul className="relative ml-3.5 border-l border-border/80 pl-5">
+                      {group.visibleItems.map((item) => {
+                        const statusBadgeVariant =
+                          item.campaignStatus === 'live' ? 'success' : 'neutral';
+                        const statusText = item.campaignStatus
+                          ? campaignStatusT(item.campaignStatus)
+                          : item.runStage
+                            ? labels(`runStage.${item.runStage}`)
+                            : labels('runStage.none');
+                        const dateText = item.publishedAt
+                          ? t('directory.publishedDate', {
+                              date: format.dateTime(new Date(item.publishedAt), {
+                                dateStyle: 'medium',
+                              }),
+                            })
+                          : item.startedAt
+                            ? t('directory.startedDate', {
+                                date: format.dateTime(new Date(item.startedAt), {
                                   dateStyle: 'medium',
                                 }),
                               })
-                            : t('directory.startedDate', {
-                                date: format.dateTime(new Date(item.run.startedAt), {
-                                  dateStyle: 'medium',
-                                }),
-                              });
+                            : null;
 
-                          return (
-                            <li
-                              key={item.run.id}
-                              className="relative flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/35"
-                            >
-                              {/* Horizontal tree branch connector */}
+                        return (
+                          <li
+                            key={item.id}
+                            className="relative flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/35"
+                          >
+                            {/* Horizontal tree branch connector */}
+                            <span
+                              aria-hidden="true"
+                              className="pointer-events-none absolute top-1/2 -left-5 h-px w-4 bg-border/80"
+                            />
+
+                            <div className="flex min-w-0 flex-1 items-center gap-3">
                               <span
                                 aria-hidden="true"
-                                className="pointer-events-none absolute top-1/2 -left-5 h-px w-4 bg-border/80"
-                              />
-
-                              <div className="flex min-w-0 flex-1 items-center gap-3">
-                                <span
-                                  aria-hidden="true"
-                                  className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground"
-                                >
-                                  <Megaphone className="size-3.5" />
-                                </span>
-                                <div className="flex min-w-0 flex-col gap-0.5">
-                                  <div className="flex flex-wrap items-center gap-2">
+                                className="flex size-8 shrink-0 items-center justify-center rounded-lg border border-border bg-card text-muted-foreground"
+                              >
+                                <Megaphone className="size-3.5" />
+                              </span>
+                              <div className="flex min-w-0 flex-col gap-0.5">
+                                <div className="flex flex-wrap items-center gap-2">
+                                  {item.previewOnly ? (
+                                    <span className="truncate text-sm font-medium text-foreground">
+                                      {item.name}
+                                    </span>
+                                  ) : (
                                     <Link
-                                      href={`/admin/campaign?client=${group.organisation.id}`}
+                                      href={`/admin/campaign?client=${item.id}`}
                                       className="truncate text-sm font-medium text-foreground underline-offset-4 hover:underline"
                                     >
-                                      {displayName}
+                                      {item.name}
                                     </Link>
+                                  )}
+                                  {item.runNumber !== null ? (
                                     <span className="shrink-0 rounded border border-border bg-muted/40 px-1.5 py-0.5 text-xs text-muted-foreground">
-                                      {t('runBadge', { number: item.run.number })}
+                                      {t('runBadge', { number: item.runNumber })}
                                     </span>
-                                  </div>
-                                  <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
-                                    {item.brief ? (
-                                      <span className="tabular-nums">
-                                        <Money amount={item.brief.budget} /> ·{' '}
-                                        {t('directory.budgetDuration', {
-                                          days: item.brief.durationDays,
-                                        })}
-                                      </span>
-                                    ) : (
-                                      <span>{labels(`runStage.${item.run.stage}`)}</span>
-                                    )}
+                                  ) : null}
+                                </div>
+                                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs text-muted-foreground">
+                                  <span className="inline-flex items-center gap-1">
+                                    <MapPin aria-hidden="true" className="size-3 shrink-0" />
+                                    {item.city}
+                                  </span>
+                                  {item.budget !== null && item.durationDays !== null ? (
+                                    <span className="tabular-nums">
+                                      <Money amount={item.budget} /> ·{' '}
+                                      {t('directory.budgetDuration', {
+                                        days: item.durationDays,
+                                      })}
+                                    </span>
+                                  ) : null}
+                                  {dateText ? (
                                     <span className="tabular-nums">{dateText}</span>
-                                  </div>
+                                  ) : null}
                                 </div>
                               </div>
+                            </div>
 
-                              <div className="flex shrink-0 items-center gap-2.5">
-                                <Badge variant={statusBadgeVariant}>{statusText}</Badge>
+                            <div className="flex shrink-0 items-center gap-2">
+                              <Badge
+                                variant={item.metaStatus === 'connected' ? 'success' : 'neutral'}
+                              >
+                                {labels(`metaStatus.${item.metaStatus}`)}
+                              </Badge>
+                              <Badge variant={statusBadgeVariant}>{statusText}</Badge>
+                              {item.previewOnly ? (
+                                <span
+                                  aria-hidden="true"
+                                  className="inline-flex size-8 items-center justify-center text-muted-foreground/50"
+                                >
+                                  <ArrowUpRight className="size-4" />
+                                </span>
+                              ) : (
                                 <Link
-                                  href={`/admin/campaign?client=${group.organisation.id}`}
-                                  aria-label={t('directory.openWorkspace', { name: displayName })}
+                                  href={`/admin/campaign?client=${item.id}`}
+                                  aria-label={t('directory.openWorkspace', {
+                                    name: item.name,
+                                  })}
                                   className={cn(
                                     buttonVariants({ variant: 'ghost', size: 'icon' }),
                                     'size-8 text-muted-foreground hover:text-foreground',
@@ -391,38 +534,12 @@ export function CampaignHierarchyDirectory() {
                                 >
                                   <ArrowUpRight aria-hidden="true" className="size-4" />
                                 </Link>
-                              </div>
-                            </li>
-                          );
-                        })}
-                      </ul>
-                    ) : (
-                      <div className="relative ml-3.5 border-l border-border/80 pl-5">
-                        <div className="relative flex flex-wrap items-center justify-between gap-3 rounded-lg px-3 py-2.5 transition-colors hover:bg-muted/35">
-                          <span
-                            aria-hidden="true"
-                            className="pointer-events-none absolute top-1/2 -left-5 h-px w-4 bg-border/80"
-                          />
-                          <div className="flex min-w-0 flex-col gap-0.5">
-                            <Link
-                              href={`/admin/campaign?client=${group.organisation.id}`}
-                              className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
-                            >
-                              {t('directory.noRunRow')}
-                            </Link>
-                            <span className="text-xs text-muted-foreground">
-                              {t('directory.noRunHint')}
-                            </span>
-                          </div>
-                          <Link
-                            href={`/admin/campaign?client=${group.organisation.id}`}
-                            className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                          >
-                            {t('directory.openWorkspaceAction')}
-                          </Link>
-                        </div>
-                      </div>
-                    )}
+                              )}
+                            </div>
+                          </li>
+                        );
+                      })}
+                    </ul>
                   </div>
                 ) : null}
               </section>

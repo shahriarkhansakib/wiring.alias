@@ -45,6 +45,32 @@ export async function listStaff(): Promise<Persona[]> {
   return copy(state.personas.filter(isStaff));
 }
 
+/**
+ * Client owners (role `client`) who own at least one organisation visible to the signed-in staff
+ * member (D2). Each returned persona's `organisationIds` is scoped to visible organisations only.
+ */
+export async function listClientOwners(): Promise<Persona[]> {
+  const state = readState();
+  const signedIn = requireSignedIn(state);
+  if (!isStaff(signedIn)) {
+    throw new DemoError('forbidden', 'Only Alias staff can list client owners.');
+  }
+  const visibleIds = new Set(
+    state.organisations
+      .filter((org) => canSeeOrganisation(state, signedIn, org.id))
+      .map((org) => org.id),
+  );
+  return copy(
+    state.personas
+      .filter((candidate) => candidate.role === 'client')
+      .map((owner) => ({
+        ...owner,
+        organisationIds: owner.organisationIds.filter((id) => visibleIds.has(id)),
+      }))
+      .filter((owner) => owner.organisationIds.length > 0),
+  );
+}
+
 /** Updates a workspace's business details (client members only). */
 export function applyUpdateOrganisation(
   state: DemoState,
