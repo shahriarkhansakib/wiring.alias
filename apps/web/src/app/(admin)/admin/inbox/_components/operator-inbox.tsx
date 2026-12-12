@@ -494,7 +494,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     <div className="flex min-h-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
       {headerBar}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[350px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[350px_minmax(0,1fr)_300px]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[420px_minmax(0,1fr)_300px]">
         {/* Panel 1: Conversation list (Search -> Channel tabs -> List) */}
         <div
           className={cn(
@@ -529,7 +529,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           >
             <TabsList
               aria-label={t('channelTabsLabel')}
-              className="w-full max-w-full justify-start overflow-x-auto"
+              className="scrollbar-none w-full max-w-full justify-start gap-1 overflow-x-auto"
             >
               {CHANNELS.map((channel) => {
                 const isSelected = channelFilter === channel;
@@ -537,7 +537,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                   <TabsTrigger
                     key={channel}
                     value={channel}
-                    className={cn(isSelected ? 'min-w-fit flex-1 px-2.5' : 'flex-none px-2')}
+                    className="flex-none shrink-0 whitespace-nowrap px-2.5"
                   >
                     <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
                     <span className={cn(!isSelected && 'sr-only')}>

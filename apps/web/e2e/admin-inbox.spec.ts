@@ -314,6 +314,38 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  test('each selected channel tab contains its label and count without tablist horizontal overflow at 1280px', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+    await page.goto('/admin/inbox');
+
+    const tablist = page.getByRole('tablist', { name: 'Filter conversations by channel' });
+    for (const labelText of ['All', 'Website', 'WhatsApp', 'Messenger'] as const) {
+      const tab = channelTab(page, labelText);
+      await tab.click();
+      await expect(tab).toHaveAttribute('aria-selected', 'true');
+
+      const tabBox = await tab.boundingBox();
+      const labelBox = await tab.getByText(labelText, { exact: true }).boundingBox();
+      const badgeBox = await tab.locator('[data-slot="badge"]').boundingBox();
+      expect(tabBox).not.toBeNull();
+      expect(labelBox).not.toBeNull();
+      expect(badgeBox).not.toBeNull();
+      if (tabBox && labelBox && badgeBox) {
+        expect(labelBox.width).toBeGreaterThan(4);
+        expect(labelBox.x).toBeGreaterThanOrEqual(tabBox.x);
+        expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width + 0.5);
+        expect(badgeBox.x).toBeGreaterThanOrEqual(tabBox.x);
+        expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width + 0.5);
+      }
+
+      const overflow = await tablist.evaluate((el) => el.scrollWidth - el.clientWidth);
+      expect(overflow).toBeLessThanOrEqual(0);
+    }
+  });
 });
 
 test.describe('error cases', () => {
