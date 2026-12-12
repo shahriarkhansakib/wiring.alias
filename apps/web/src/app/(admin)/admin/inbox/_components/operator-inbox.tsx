@@ -5,6 +5,7 @@ import type {
   Campaign,
   ClientOrganisation,
   Conversation,
+  ConversationChannel,
   Message,
   MetaConnection,
 } from '@alias/contracts';
@@ -12,7 +13,6 @@ import {
   ArrowLeft,
   Building2,
   FileText,
-  Globe,
   Megaphone,
   MessagesSquare,
   PanelRight,
@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { ConversationLog } from '@/app/_components/conversation-log';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
@@ -45,13 +45,16 @@ import {
   SheetTitle,
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getBrief } from '@/lib/data/briefs';
 import { getCampaignForRun } from '@/lib/data/campaigns';
 import {
   getConversationStaff,
   getMessages,
   handBackConversation,
-  listConversations,
+  type InboxConversationItem,
+  listInboxConversations,
+  markConversationRead,
   sendMessage,
   takeOverConversation,
 } from '@/lib/data/conversations';
@@ -62,15 +65,11 @@ import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { initialsOf } from '@/lib/initials';
 import { cn } from '@/lib/utils';
+import { ChannelIcon } from './channel-icon';
 
-type InboxFilter = 'all' | 'waiting_for_staff' | 'ai_handling' | 'staff_handling';
+type ChannelFilter = 'all' | ConversationChannel;
 
-/** Waiting for staff first (the work), then the ones staff answer, then the AI's. */
-const STATE_ORDER: Record<Conversation['state'], number> = {
-  waiting_for_staff: 0,
-  staff_handling: 1,
-  ai_handling: 2,
-};
+const CHANNELS: readonly ChannelFilter[] = ['all', 'website', 'whatsapp', 'messenger'];
 
 const STATE_BADGE = {
   waiting_for_staff: 'warning',
@@ -84,33 +83,28 @@ const STATE_DOT = {
   ai_handling: 'bg-muted-foreground/60',
 } as const;
 
-type ConversationListEntry = {
-  conversation: Conversation;
+type ConversationListEntry = InboxConversationItem & {
   lastMessage: Message | null;
 };
 
-/** The list with real last messages, the selected conversation, and full client context. */
+/** Reads newest-first conversations with unread state, last messages, and explicit selection. */
 async function readInbox(selectedId: string | null) {
-  const [session, listed, clients] = await Promise.all([
+  const [session, items, clients] = await Promise.all([
     getSession(),
-    listConversations(),
+    listInboxConversations(),
     listClientsFor(),
   ]);
-  const sorted = listed.toSorted((a, b) => STATE_ORDER[a.state] - STATE_ORDER[b.state]);
-  const allMessages = await Promise.all(sorted.map((c) => getMessages(c.id)));
-  const entries: ConversationListEntry[] = sorted.map((conversation, index) => {
+  const allMessages = await Promise.all(items.map((item) => getMessages(item.conversation.id)));
+  const entries: ConversationListEntry[] = items.map((item, index) => {
     const thread = allMessages[index] ?? [];
     const lastNonSystem =
       thread.filter((m) => m.author !== 'system').at(-1) ?? thread.at(-1) ?? null;
-    return { conversation, lastMessage: lastNonSystem };
+    return { ...item, lastMessage: lastNonSystem };
   });
 
-  // An unknown id, or one the persona may not see, is never in the list: show the first instead.
-  const selectedIndex = Math.max(
-    0,
-    entries.findIndex((entry) => entry.conversation.id === selectedId),
-  );
-  const selectedEntry = entries[selectedIndex] ?? null;
+  const selectedIndex =
+    selectedId !== null ? entries.findIndex((entry) => entry.conversation.id === selectedId) : -1;
+  const selectedEntry = selectedIndex >= 0 ? (entries[selectedIndex] ?? null) : null;
   if (!selectedEntry) {
     return { meId: session.persona?.id ?? null, entries, clients, open: null };
   }
@@ -130,17 +124,23 @@ async function readInbox(selectedId: string | null) {
     meId: session.persona?.id ?? null,
     entries,
     clients,
-    open: { conversation: selected, organisation, messages, staff, brief, meta, campaign },
+    open: {
+      conversation: selected,
+      unread: selectedEntry.unread,
+      organisation,
+      messages,
+      staff,
+      brief,
+      meta,
+      campaign,
+    },
   };
 }
 
 /**
- * Production-grade three-panel Operator Inbox:
- * - Panel 1 (left): Searchable, filterable conversation list with avatars, real last-message
- *   previews, timestamps, and live ownership indicators.
- * - Panel 2 (center): Clean Intercom/Linear-inspired conversation header with synchronized
- *   AI/human handoff controls, grouped scrollable message thread, and pinned composer.
- * - Panel 3 (right on xl+, Sheet drawer on tablet/mobile): Structured Client Details inspector.
+ * Full-page Messenger-style Operator Inbox combining the three-panel workspace, **Return to
+ * dashboard**, **Unread** toggle beside **Inbox**, channel tabs (`All`, `Website`, `WhatsApp`,
+ * `Messenger`), search, newest-first list, no auto-selection, and per-staff read tracking.
  */
 export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const t = useTranslations('adminInbox');
@@ -151,40 +151,83 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const searchId = useId();
 
   const [switching, setSwitching] = useState(false);
+  const [unreadOnly, setUnreadOnly] = useState(false);
+  const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
   const [search, setSearch] = useState('');
-  const [filter, setFilter] = useState<InboxFilter>('all');
-  const [mobileShowThread, setMobileShowThread] = useState(Boolean(selectedId));
   const [detailsOpen, setDetailsOpen] = useState(false);
 
   const inbox = useDemoQuery(() => readInbox(selectedId), [selectedId]);
 
+  const openId = inbox.status === 'success' ? (inbox.data.open?.conversation.id ?? null) : null;
+  const openIsUnread = inbox.status === 'success' ? (inbox.data.open?.unread ?? false) : false;
+
+  useEffect(() => {
+    if (openId && openIsUnread) {
+      void markConversationRead({ conversationId: openId });
+    }
+  }, [openId, openIsUnread]);
+
+  const entries: ConversationListEntry[] = inbox.status === 'success' ? inbox.data.entries : [];
+  const unreadCount = entries.filter((entry) => entry.unread).length;
+
+  const headerBar = (
+    <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
+      <div className="flex flex-wrap items-center gap-3">
+        <h1 className="text-xl font-semibold tracking-tight">{t('title')}</h1>
+        {inbox.status === 'success' && entries.length > 0 ? (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            aria-pressed={unreadOnly}
+            onClick={() => setUnreadOnly((current) => !current)}
+            className={cn(unreadOnly && 'border-foreground bg-accent text-accent-foreground')}
+          >
+            <span>{t('unreadToggle')}</span>
+            <Badge variant="neutral">{unreadCount}</Badge>
+          </Button>
+        ) : null}
+      </div>
+      <Link href="/admin" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+        <ArrowLeft aria-hidden="true" />
+        <span>{t('returnToDashboard')}</span>
+      </Link>
+    </div>
+  );
+
   if (inbox.status === 'loading') {
     return (
-      <div className="flex flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <LoadingState />
+      <div className="flex flex-1 flex-col">
+        {headerBar}
+        <div className="px-4 py-6 sm:px-6">
+          <LoadingState />
+        </div>
       </div>
     );
   }
   if (inbox.status === 'error') {
     return (
-      <div className="flex flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <ErrorState message={t('loadError')} onRetry={inbox.retry} />
+      <div className="flex flex-1 flex-col">
+        {headerBar}
+        <div className="px-4 py-6 sm:px-6">
+          <ErrorState message={t('loadError')} onRetry={inbox.retry} />
+        </div>
       </div>
     );
   }
 
-  const { meId, entries, clients, open } = inbox.data;
-  if (!open) {
+  const { meId, clients, open } = inbox.data;
+  if (entries.length === 0) {
     return (
-      <div className="flex flex-1 flex-col gap-6 px-4 py-6 sm:px-6">
-        <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-        <EmptyState
-          icon={MessagesSquare}
-          title={t('emptyTitle')}
-          description={t('emptyDescription')}
-        />
+      <div className="flex flex-1 flex-col">
+        {headerBar}
+        <div className="px-4 py-6 sm:px-6">
+          <EmptyState
+            icon={MessagesSquare}
+            title={t('emptyTitle')}
+            description={t('emptyDescription')}
+          />
+        </div>
       </div>
     );
   }
@@ -193,247 +236,157 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     clients.find((client) => client.id === conversation.organisationId)?.name ??
     labels('newVisitor');
 
-  const { conversation, organisation, messages, staff, brief, meta, campaign } = open;
-  const clientName = nameOf(conversation);
-  const staffName = (id: string | null) =>
-    id === meId ? t('you') : (staff.find((member) => member.id === id)?.name ?? t('staffFallback'));
-
-  const answering = conversation.state === 'staff_handling';
-  const answeringIsMe = answering && conversation.assignedStaffId === meId;
-  let switchLabel: string;
-  if (answeringIsMe) switchLabel = t('switch.you');
-  else if (answering) {
-    switchLabel = t('switch.other', { name: staffName(conversation.assignedStaffId) });
-  } else if (conversation.state === 'waiting_for_staff') {
-    switchLabel = t('switch.waiting');
-  } else {
-    switchLabel = t('switch.ai');
-  }
-
-  let disabledReason: string | undefined;
-  if (!answering) disabledReason = t('composerDisabled');
-  else if (!answeringIsMe) {
-    disabledReason = t('composerDisabledOther', {
-      name: staffName(conversation.assignedStaffId),
-    });
-  }
-
   const queryText = search.trim().toLowerCase();
-  const filteredEntries = entries.filter(({ conversation: item, lastMessage }) => {
-    if (filter !== 'all' && item.state !== filter) return false;
-    if (!queryText) return true;
-    const itemName = nameOf(item).toLowerCase();
-    const preview = lastMessage?.text.toLowerCase() ?? '';
-    return itemName.includes(queryText) || preview.includes(queryText);
+  const channelCounts: Record<ChannelFilter, number> = {
+    all: entries.length,
+    website: entries.filter((entry) => entry.conversation.channel === 'website').length,
+    whatsapp: entries.filter((entry) => entry.conversation.channel === 'whatsapp').length,
+    messenger: entries.filter((entry) => entry.conversation.channel === 'messenger').length,
+  };
+
+  const filteredEntries = entries.filter((entry) => {
+    if (unreadOnly && !entry.unread) return false;
+    if (channelFilter !== 'all' && entry.conversation.channel !== channelFilter) return false;
+    if (queryText.length > 0 && !nameOf(entry.conversation).toLowerCase().includes(queryText)) {
+      return false;
+    }
+    return true;
   });
 
-  async function toggleTakeover(takeOver: boolean) {
-    setSwitching(true);
-    try {
-      if (takeOver) {
-        await takeOverConversation({ conversationId: conversation.id });
-        toast.success(t('takeOverDone'));
-      } else {
-        await handBackConversation({ conversationId: conversation.id });
-        toast.success(t('handBackDone'));
-      }
-    } catch {
-      toast.error(t('switchError'));
-    } finally {
-      setSwitching(false);
+  function emptyFilterCopy() {
+    if (queryText.length > 0) {
+      return {
+        title: t('emptyFiltered.searchTitle'),
+        description: t('emptyFiltered.searchDescription'),
+      };
     }
+    if (unreadOnly && channelFilter === 'all') {
+      return {
+        title: t('emptyFiltered.unreadTitle'),
+        description: t('emptyFiltered.unreadDescription'),
+      };
+    }
+    if (unreadOnly && channelFilter !== 'all') {
+      return {
+        title: t('emptyFiltered.unreadChannelTitle', {
+          channel: labels(`channel.${channelFilter}`),
+        }),
+        description: t('emptyFiltered.unreadChannelDescription'),
+      };
+    }
+    if (channelFilter !== 'all') {
+      return {
+        title: t('emptyFiltered.channelTitle', { channel: labels(`channel.${channelFilter}`) }),
+        description: t('emptyFiltered.channelDescription'),
+      };
+    }
+    return { title: t('emptyTitle'), description: t('emptyDescription') };
   }
 
-  async function send(text: string) {
-    try {
-      await sendMessage({ conversationId: conversation.id, text });
-    } catch (error) {
-      toast.error(t('sendError'));
-      throw error;
-    }
-  }
-
-  const handlerSummary =
-    conversation.state === 'staff_handling'
-      ? staffName(conversation.assignedStaffId)
-      : conversation.state === 'ai_handling'
-        ? t('alias')
-        : labels('unassigned');
-
-  const detailsContent = (
-    <ClientDetailsContent
-      organisation={organisation}
-      conversation={conversation}
-      brief={brief}
-      meta={meta}
-      campaign={campaign}
-      handlerSummary={handlerSummary}
-    />
-  );
-
-  return (
-    <>
-      <div className="grid flex-1 grid-cols-[minmax(0,1fr)] lg:h-full lg:grid-cols-[290px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[290px_minmax(0,1fr)_300px]">
-        {/* Panel 2: Conversation list */}
-        <div
-          className={cn(
-            'flex min-h-0 min-w-0 flex-col lg:border-r lg:border-border',
-            mobileShowThread ? 'hidden lg:flex' : 'flex',
-          )}
-        >
-          <div className="flex h-14 shrink-0 items-center justify-between border-b border-border px-4">
-            <h1 className="text-base font-semibold tracking-tight">{t('title')}</h1>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-xs font-medium text-muted-foreground tabular-nums">
-              {entries.length}
-            </span>
-          </div>
-
-          <div className="flex shrink-0 flex-col gap-2 px-3 py-3">
-            <div className="relative">
-              <Label htmlFor={searchId} className="sr-only">
-                {t('searchLabel')}
-              </Label>
-              <Search
-                aria-hidden="true"
-                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
-              />
-              <Input
-                id={searchId}
-                type="search"
-                value={search}
-                onChange={(event) => setSearch(event.target.value)}
-                placeholder={t('searchPlaceholder')}
-                className="h-8 pl-8 text-xs"
-              />
-            </div>
-
-            <fieldset className="scrollbar-none flex gap-1 overflow-x-auto border-0 p-0">
-              <legend className="sr-only">{t('filterLabel')}</legend>
-              {(['all', 'waiting_for_staff', 'ai_handling', 'staff_handling'] as const).map(
-                (option) => {
-                  const active = filter === option;
-                  return (
-                    <button
-                      key={option}
-                      type="button"
-                      aria-pressed={active}
-                      onClick={() => setFilter(option)}
-                      className={cn(
-                        'shrink-0 rounded-md px-2.5 py-1 text-xs font-medium transition-colors',
-                        active
-                          ? 'bg-accent text-accent-foreground'
-                          : 'text-muted-foreground hover:bg-muted/60 hover:text-foreground',
-                      )}
-                    >
-                      {t(`filters.${option}`)}
-                    </button>
-                  );
-                },
-              )}
-            </fieldset>
-          </div>
-
-          <nav
-            aria-label={t('listLabel')}
-            className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-2 pb-3"
-          >
-            {filteredEntries.length === 0 ? (
-              <p className="px-2 py-6 text-center text-xs text-muted-foreground">
-                {t('noMatches')}
-              </p>
-            ) : (
-              <ul className="flex flex-col gap-1">
-                {filteredEntries.map(({ conversation: item, lastMessage }) => {
-                  const isSelected = item.id === conversation.id;
-                  const itemName = nameOf(item);
-                  const isVisitor = item.organisationId === null;
-                  const timeLabel = lastMessage
-                    ? format.dateTime(new Date(lastMessage.sentAt), {
-                        hour: 'numeric',
-                        minute: '2-digit',
-                      })
-                    : null;
-                  return (
-                    <li key={item.id}>
-                      <Link
-                        href={`/admin/inbox?conversation=${item.id}`}
-                        scroll={false}
-                        aria-current={isSelected ? 'true' : undefined}
-                        onClick={() => setMobileShowThread(true)}
-                        className={cn(
-                          'flex items-start gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-accent/60',
-                          isSelected && 'bg-accent text-accent-foreground',
-                        )}
-                      >
-                        <Avatar size="sm" aria-hidden="true" className="mt-0.5 shrink-0">
-                          <AvatarFallback>
-                            {isVisitor ? <UserRound className="size-3.5" /> : initialsOf(itemName)}
-                          </AvatarFallback>
-                        </Avatar>
-                        <div className="flex min-w-0 flex-1 flex-col gap-1">
-                          <div className="flex items-baseline justify-between gap-2">
-                            <span
-                              className={cn(
-                                'truncate text-sm',
-                                isSelected ? 'font-semibold text-foreground' : 'font-medium',
-                              )}
-                            >
-                              {itemName}
-                            </span>
-                            {timeLabel ? (
-                              <span className="shrink-0 text-xs text-muted-foreground tabular-nums">
-                                {timeLabel}
-                              </span>
-                            ) : null}
-                          </div>
-                          {lastMessage ? (
-                            <p className="truncate text-xs text-muted-foreground">
-                              {lastMessage.text}
-                            </p>
-                          ) : null}
-                          <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
-                            <span
-                              aria-hidden="true"
-                              className={cn(
-                                'size-1.5 shrink-0 rounded-full',
-                                STATE_DOT[item.state],
-                              )}
-                            />
-                            <span className="truncate">
-                              {labels(`conversationState.${item.state}`)}
-                            </span>
-                          </div>
-                        </div>
-                      </Link>
-                    </li>
-                  );
-                })}
-              </ul>
-            )}
-          </nav>
+  const renderOpenPane = () => {
+    if (!open) {
+      return (
+        <div className="hidden min-h-0 items-center justify-center p-6 lg:flex xl:col-span-2">
+          <EmptyState
+            icon={MessagesSquare}
+            title={t('noSelectionTitle')}
+            description={t('noSelectionDescription')}
+          />
         </div>
+      );
+    }
 
-        {/* Panel 3: Main conversation canvas */}
+    const { conversation, organisation, messages, staff, brief, meta, campaign } = open;
+    const clientName = nameOf(conversation);
+    const staffName = (id: string | null) =>
+      id === meId
+        ? t('you')
+        : (staff.find((member) => member.id === id)?.name ?? t('staffFallback'));
+
+    const answering = conversation.state === 'staff_handling';
+    const answeringIsMe = answering && conversation.assignedStaffId === meId;
+    let switchLabel: string;
+    if (answeringIsMe) switchLabel = t('switch.you');
+    else if (answering) {
+      switchLabel = t('switch.other', { name: staffName(conversation.assignedStaffId) });
+    } else if (conversation.state === 'waiting_for_staff') {
+      switchLabel = t('switch.waiting');
+    } else {
+      switchLabel = t('switch.ai');
+    }
+
+    let disabledReason: string | undefined;
+    if (!answering) disabledReason = t('composerDisabled');
+    else if (!answeringIsMe) {
+      disabledReason = t('composerDisabledOther', {
+        name: staffName(conversation.assignedStaffId),
+      });
+    }
+
+    async function toggleTakeover(takeOver: boolean) {
+      setSwitching(true);
+      try {
+        if (takeOver) {
+          await takeOverConversation({ conversationId: conversation.id });
+          toast.success(t('takeOverDone'));
+        } else {
+          await handBackConversation({ conversationId: conversation.id });
+          toast.success(t('handBackDone'));
+        }
+      } catch {
+        toast.error(t('switchError'));
+      } finally {
+        setSwitching(false);
+      }
+    }
+
+    async function send(text: string) {
+      try {
+        await sendMessage({ conversationId: conversation.id, text });
+      } catch (error) {
+        toast.error(t('sendError'));
+        throw error;
+      }
+    }
+
+    const handlerSummary =
+      conversation.state === 'staff_handling'
+        ? staffName(conversation.assignedStaffId)
+        : conversation.state === 'ai_handling'
+          ? t('alias')
+          : labels('unassigned');
+
+    const detailsContent = (
+      <ClientDetailsContent
+        organisation={organisation}
+        conversation={conversation}
+        brief={brief}
+        meta={meta}
+        campaign={campaign}
+        handlerSummary={handlerSummary}
+      />
+    );
+
+    return (
+      <>
+        {/* Panel 2: Main conversation canvas */}
         <section
           aria-labelledby="open-conversation"
-          className={cn(
-            'flex h-[calc(100dvh-var(--demo-toolbar-h,0px)-3.5rem)] min-h-0 min-w-0 flex-col overflow-hidden lg:h-full',
-            !mobileShowThread && 'hidden lg:flex',
-          )}
+          className="flex min-h-0 min-w-0 flex-1 flex-col overflow-hidden lg:h-full"
         >
           {/* Single-row h-14 conversation header aligned with sidebar and inspector */}
           <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-b border-border px-4 lg:px-6">
             <div className="flex min-w-0 items-center gap-2.5">
-              <Button
-                type="button"
-                variant="ghost"
-                size="icon"
+              <Link
+                href="/admin/inbox"
                 aria-label={t('backToList')}
-                onClick={() => setMobileShowThread(false)}
-                className="-ml-2 size-8 shrink-0 lg:hidden"
+                className={cn(
+                  buttonVariants({ variant: 'ghost', size: 'icon' }),
+                  '-ml-2 size-8 shrink-0 lg:hidden',
+                )}
               >
                 <ArrowLeft aria-hidden="true" className="size-4" />
-              </Button>
+              </Link>
               <Avatar size="sm" aria-hidden="true" className="shrink-0">
                 <AvatarFallback>
                   {organisation ? initialsOf(clientName) : <UserRound className="size-3.5" />}
@@ -447,8 +400,8 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                   {clientName}
                 </h2>
                 <span className="flex items-center gap-1 text-xs text-muted-foreground">
-                  <Globe aria-hidden="true" className="size-3 shrink-0" />
-                  <span className="truncate">{t('channelWebsite')}</span>
+                  <ChannelIcon channel={conversation.channel} className="size-3 shrink-0" />
+                  <span className="truncate">{labels(`channel.${conversation.channel}`)}</span>
                 </span>
               </div>
             </div>
@@ -508,7 +461,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           </div>
         </section>
 
-        {/* Panel 4 (desktop xl+): Structured Client Details inspector */}
+        {/* Panel 3 (desktop xl+): Structured Client Details inspector */}
         <aside
           aria-label={t('sidePanel')}
           className="hidden min-h-0 flex-col border-l border-border xl:flex"
@@ -522,19 +475,180 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
             {detailsContent}
           </div>
         </aside>
-      </div>
 
-      {/* Tablet / Mobile Client Details Sheet drawer */}
-      <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-        <SheetContent side="right" className="w-80 overflow-y-auto">
-          <SheetHeader>
-            <SheetTitle>{t('sidePanel')}</SheetTitle>
-            <SheetDescription>{clientName}</SheetDescription>
-          </SheetHeader>
-          <div className="flex flex-col gap-5 px-4 pb-6">{detailsContent}</div>
-        </SheetContent>
-      </Sheet>
-    </>
+        {/* Tablet / Mobile Client Details Sheet drawer */}
+        <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
+          <SheetContent side="right" className="w-80 overflow-y-auto">
+            <SheetHeader>
+              <SheetTitle>{t('sidePanel')}</SheetTitle>
+              <SheetDescription>{clientName}</SheetDescription>
+            </SheetHeader>
+            <div className="flex flex-col gap-5 px-4 pb-6">{detailsContent}</div>
+          </SheetContent>
+        </Sheet>
+      </>
+    );
+  };
+
+  return (
+    <div className="flex min-h-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
+      {headerBar}
+
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[420px_minmax(0,1fr)_300px]">
+        {/* Panel 1: Conversation list (Search -> Channel tabs -> List) */}
+        <div
+          className={cn(
+            'flex min-h-0 min-w-0 flex-col lg:border-r lg:border-border',
+            open ? 'hidden lg:flex' : 'flex',
+          )}
+        >
+          <div className="shrink-0 px-3 pt-3 pb-2">
+            <div className="relative">
+              <Label htmlFor={searchId} className="sr-only">
+                {t('searchLabel')}
+              </Label>
+              <Search
+                aria-hidden="true"
+                className="pointer-events-none absolute top-1/2 left-2.5 size-3.5 -translate-y-1/2 text-muted-foreground"
+              />
+              <Input
+                id={searchId}
+                type="search"
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder={t('searchPlaceholder')}
+                className="h-8 pl-8 text-xs"
+              />
+            </div>
+          </div>
+
+          <Tabs
+            value={channelFilter}
+            onValueChange={(value) => setChannelFilter(value as ChannelFilter)}
+            className="shrink-0 gap-0 border-b border-border px-3 pb-2.5"
+          >
+            <TabsList
+              aria-label={t('channelTabsLabel')}
+              className="scrollbar-none w-full max-w-full justify-start gap-1 overflow-x-auto"
+            >
+              {CHANNELS.map((channel) => {
+                const isSelected = channelFilter === channel;
+                return (
+                  <TabsTrigger
+                    key={channel}
+                    value={channel}
+                    className="flex-none shrink-0 whitespace-nowrap px-2.5"
+                  >
+                    <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
+                    <span className={cn(!isSelected && 'sr-only')}>
+                      {labels(`channel.${channel}`)}
+                    </span>
+                    <Badge variant="neutral">{channelCounts[channel]}</Badge>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+            {CHANNELS.map((channel) => (
+              <TabsContent key={channel} value={channel} forceMount className="hidden" />
+            ))}
+          </Tabs>
+
+          <nav
+            aria-label={t('listLabel')}
+            className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-2 py-2"
+          >
+            {filteredEntries.length === 0 ? (
+              <div className="px-1 py-4">
+                <EmptyState icon={MessagesSquare} {...emptyFilterCopy()} />
+              </div>
+            ) : (
+              <ul className="flex flex-col gap-1">
+                {filteredEntries.map((entry) => {
+                  const item = entry.conversation;
+                  const isSelected = open?.conversation.id === item.id;
+                  const itemName = nameOf(item);
+                  const isVisitor = item.organisationId === null;
+                  const timeLabel = entry.lastMessage
+                    ? format.dateTime(new Date(entry.lastMessage.sentAt), {
+                        hour: 'numeric',
+                        minute: '2-digit',
+                      })
+                    : null;
+                  return (
+                    <li key={item.id}>
+                      <Link
+                        href={`/admin/inbox?conversation=${item.id}`}
+                        scroll={false}
+                        aria-current={isSelected ? 'true' : undefined}
+                        className={cn(
+                          'flex items-start gap-2.5 rounded-lg px-2.5 py-2.5 transition-colors hover:bg-accent/60',
+                          isSelected && 'bg-accent text-accent-foreground',
+                        )}
+                      >
+                        <Avatar size="sm" aria-hidden="true" className="mt-0.5 shrink-0">
+                          <AvatarFallback>
+                            {isVisitor ? <UserRound className="size-3.5" /> : initialsOf(itemName)}
+                          </AvatarFallback>
+                        </Avatar>
+                        <div className="flex min-w-0 flex-1 flex-col gap-1">
+                          <div className="flex items-center justify-between gap-2">
+                            <span
+                              className={cn(
+                                'truncate text-sm',
+                                entry.unread ? 'font-semibold text-foreground' : 'font-medium',
+                              )}
+                            >
+                              {itemName}
+                            </span>
+                            <div className="flex shrink-0 items-center gap-1.5">
+                              {entry.unread ? (
+                                <span className="inline-flex size-2 shrink-0 rounded-full bg-info">
+                                  <span className="sr-only">{t('unreadLabel')}</span>
+                                </span>
+                              ) : null}
+                              {timeLabel ? (
+                                <span className="text-xs text-muted-foreground tabular-nums">
+                                  {timeLabel}
+                                </span>
+                              ) : null}
+                            </div>
+                          </div>
+                          {entry.lastMessage ? (
+                            <p className="truncate text-xs text-muted-foreground">
+                              {entry.lastMessage.text}
+                            </p>
+                          ) : null}
+                          <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
+                            <span className="inline-flex items-center gap-1">
+                              <ChannelIcon channel={item.channel} className="size-3 shrink-0" />
+                              <span>{labels(`channel.${item.channel}`)}</span>
+                            </span>
+                            <span className="inline-flex items-center gap-1.5">
+                              <span
+                                aria-hidden="true"
+                                className={cn(
+                                  'size-1.5 shrink-0 rounded-full',
+                                  STATE_DOT[item.state],
+                                )}
+                              />
+                              <span className="truncate">
+                                {labels(`conversationState.${item.state}`)}
+                              </span>
+                            </span>
+                          </div>
+                        </div>
+                      </Link>
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </nav>
+        </div>
+
+        {renderOpenPane()}
+      </div>
+    </div>
   );
 }
 
@@ -599,7 +713,9 @@ function ClientDetailsContent({
         <dl className="flex flex-col gap-2 text-xs">
           <div className="flex items-center justify-between gap-2">
             <dt className="text-muted-foreground">{t('detailsChannel')}</dt>
-            <dd className="font-medium text-foreground">{t('channelWebsite')}</dd>
+            <dd className="font-medium text-foreground">
+              {labels(`channel.${conversation.channel}`)}
+            </dd>
           </div>
           <div className="flex items-center justify-between gap-2">
             <dt className="text-muted-foreground">{t('detailsHandler')}</dt>

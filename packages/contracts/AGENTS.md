@@ -23,8 +23,10 @@ Defines the shape of every entity the prototype shows. Today:
   `creative.ts`, `creative-set.ts`, `campaign.ts`, `campaign-metrics.ts`, `insight.ts` (with
   `InsightSummarySchema`, the client-visible part, D14), `knowledge-fact.ts`,
   `meta-connection.ts`, `client-facts.ts` (`ClientFactsSchema`, `ClientFacts`).
+  (`conversation.ts` also exports `ConversationChannelSchema`, `ConversationChannel`,
+  `ConversationReadSchema`, and `ConversationRead`.)
 - `src/demo-state.ts`: `DemoStateSchema`, the whole demo store (every collection, the session
-  and the demo clock), and `DEMO_STATE_SCHEMA_VERSION` (currently `2`). Demo-only: it does not
+  and the demo clock), and `DEMO_STATE_SCHEMA_VERSION` (currently `3`). Demo-only: it does not
   move to the main app.
 - `src/checkpoint-id.ts`: `CheckpointIdSchema`, the 11 demo checkpoints in story order.
 

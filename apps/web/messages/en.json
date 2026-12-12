@@ -1089,6 +1089,12 @@
       "admin": "Admin"
     },
     "newVisitor": "New visitor",
+    "channel": {
+      "all": "All",
+      "website": "Website",
+      "whatsapp": "WhatsApp",
+      "messenger": "Messenger"
+    },
     "unassigned": "Nobody assigned",
     "allClients": "All clients"
   },
@@ -1136,9 +1142,26 @@
   },
   "adminInbox": {
     "title": "Inbox",
-    "listLabel": "Conversations",
+    "returnToDashboard": "Return to dashboard",
+    "unreadToggle": "Unread",
+    "unreadLabel": "Unread",
+    "channelTabsLabel": "Filter conversations by channel",
     "searchLabel": "Search conversations",
-    "searchPlaceholder": "Search conversations…",
+    "searchPlaceholder": "Search clients…",
+    "backToList": "Back to conversations",
+    "noSelectionTitle": "No conversation selected",
+    "noSelectionDescription": "Choose a conversation from the list to read messages and reply.",
+    "emptyFiltered": {
+      "searchTitle": "No matching conversations",
+      "searchDescription": "Try a different client name or clear the active filter.",
+      "unreadTitle": "No unread conversations",
+      "unreadDescription": "You're all caught up across every channel.",
+      "unreadChannelTitle": "No unread {channel} conversations",
+      "unreadChannelDescription": "All conversations on this channel have been read.",
+      "channelTitle": "No {channel} conversations yet",
+      "channelDescription": "Conversations on this channel will appear here."
+    },
+    "listLabel": "Conversations",
     "filterLabel": "Filter conversations",
     "filters": {
       "all": "All",
@@ -1153,7 +1176,6 @@
     "alias": "Alias",
     "you": "You",
     "staffFallback": "Alias team",
-    "backToList": "Back to conversations",
     "openDetails": "Conversation details",
     "channelWebsite": "Website chat",
     "takeOver": "Take over",

@@ -138,7 +138,10 @@ export function readState(): DemoState {
  * a transition fails loudly instead of saving a broken demo.
  */
 export function commit(transition: (state: DemoState) => DemoState): DemoState {
-  const next = DemoStateSchema.parse(transition(readState()));
+  const current = readState();
+  const parsed = DemoStateSchema.safeParse(readSaved('localStorage', STORAGE_KEY));
+  const latest = parsed.success ? combine(parsed.data, current.session) : current;
+  const next = DemoStateSchema.parse(transition(latest));
   loadedState = next;
   save(next);
   notify();

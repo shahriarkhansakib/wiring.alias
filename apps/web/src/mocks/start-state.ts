@@ -78,5 +78,6 @@ export function createStartState(): DemoState {
       }),
       shaplaClientFacts,
     ],
+    conversationReads: [],
   } satisfies DemoState);
 }

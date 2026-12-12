@@ -20,6 +20,7 @@ const emptyState = {
   metaConnections: [],
   publishedPosts: [],
   clientFacts: [],
+  conversationReads: [],
 };
 
 const farzana = {

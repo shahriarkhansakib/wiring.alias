@@ -47,6 +47,7 @@ export const shaplaConversation: Conversation = {
   id: SHAPLA_CONVERSATION,
   organisationId: ORG_SHAPLA_WEAVES,
   runId: RUN,
+  channel: 'messenger',
   state: 'ai_handling',
   assignedStaffId: null,
 };

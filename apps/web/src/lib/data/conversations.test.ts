@@ -10,12 +10,15 @@ import {
   getOrganisationConversation,
   handBackConversation,
   listConversations,
+  listInboxConversations,
+  markConversationRead,
   sendMessage,
   startIntake,
   takeOverConversation,
 } from './conversations';
 import { getCurrentRun } from './runs';
 import { getSession, signIn, signOut } from './session';
+import { readState } from './store';
 import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
@@ -403,6 +406,107 @@ describe('getOrganisationConversation (client-specific inbox resolution)', () =>
       await expect(getOrganisationConversation(SHAPLA)).rejects.toMatchObject({
         code: 'forbidden',
       });
+    });
+  });
+});
+
+describe('channels, newest-first order, and per-staff unread state', () => {
+  const SHAPLA_CONVERSATION = 'conversation-shapla';
+
+  describe('happy paths', () => {
+    it('assigns channels: whatsapp for Kanchan Catering, messenger for Shapla Weaves, and website for visitor intake', async () => {
+      await startAt('start', NUSRAT);
+      const items = await listInboxConversations();
+      expect(
+        items.find((i) => i.conversation.id === CATERING_CONVERSATION)?.conversation.channel,
+      ).toBe('whatsapp');
+      expect(
+        items.find((i) => i.conversation.id === SHAPLA_CONVERSATION)?.conversation.channel,
+      ).toBe('messenger');
+
+      await startAt('intake_in_progress', NUSRAT);
+      const afterIntake = await listInboxConversations();
+      expect(
+        afterIntake.find((i) => i.conversation.organisationId === null)?.conversation.channel,
+      ).toBe('website');
+    });
+
+    it('starts unread per staff, markConversationRead reads for that staff only without advancing the clock, and a new client message marks unread again', async () => {
+      await startAt('start', NUSRAT);
+      const nusratStart = await listInboxConversations();
+      expect(nusratStart.every((i) => i.unread)).toBe(true);
+
+      await signIn({ email: TANVIR });
+      const tanvirStart = await listInboxConversations();
+      expect(tanvirStart).toHaveLength(1);
+      expect(tanvirStart[0]?.conversation.id).toBe(CATERING_CONVERSATION);
+      expect(tanvirStart[0]?.unread).toBe(true);
+
+      const clockBefore = readState().clock;
+      await markConversationRead({ conversationId: CATERING_CONVERSATION });
+      expect(readState().clock).toBe(clockBefore);
+
+      expect((await listInboxConversations())[0]?.unread).toBe(false);
+
+      // Nusrat still sees Kanchan Catering as unread.
+      await signIn({ email: NUSRAT });
+      const nusratAfterTanvir = await listInboxConversations();
+      expect(
+        nusratAfterTanvir.find((i) => i.conversation.id === CATERING_CONVERSATION)?.unread,
+      ).toBe(true);
+
+      // Farzana sends a new message -> becomes unread again for Tanvir.
+      await signIn({ email: FARZANA });
+      await sendMessage({ conversationId: CATERING_CONVERSATION, text: 'Any update?' });
+      await signIn({ email: TANVIR });
+      expect((await listInboxConversations())[0]?.unread).toBe(true);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('listInboxConversations sorts newest first by lastMessageAt regardless of state', async () => {
+      await startAt('intake_in_progress', NUSRAT);
+      const items = await listInboxConversations();
+      expect(items.map((i) => i.conversation.organisationId)).toEqual([
+        null,
+        'org-kanchan-catering',
+        'org-shapla-weaves',
+      ]);
+    });
+
+    it('AI and staff replies do not mark an already-read conversation unread', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const conv = await getOrganisationConversation(KANCHAN);
+      if (!conv) throw new Error('Expected Kanchan Bake House conversation');
+      await markConversationRead({ conversationId: conv.id });
+      await takeOverConversation({ conversationId: conv.id });
+      await sendMessage({ conversationId: conv.id, text: 'Looking at your brief now.' });
+      const item = (await listInboxConversations()).find((i) => i.conversation.id === conv.id);
+      expect(item?.unread).toBe(false);
+    });
+  });
+
+  describe('error cases', () => {
+    it('markConversationRead throws forbidden for clients and unassigned operators, not_found for unknown id, and not_signed_in when signed out', async () => {
+      await startAt('start', FARZANA);
+      await expect(
+        markConversationRead({ conversationId: CATERING_CONVERSATION }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+
+      await signIn({ email: TANVIR });
+      await expect(
+        markConversationRead({ conversationId: SHAPLA_CONVERSATION }),
+      ).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      await expect(
+        markConversationRead({ conversationId: 'no-such-conversation' }),
+      ).rejects.toMatchObject({ code: 'not_found' });
+
+      await signOut();
+      await expect(
+        markConversationRead({ conversationId: CATERING_CONVERSATION }),
+      ).rejects.toMatchObject({ code: 'not_signed_in' });
     });
   });
 });

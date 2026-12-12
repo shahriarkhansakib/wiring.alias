@@ -96,11 +96,7 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
 (run stage, conversation state, Meta status, placement, role).
 
 - **`/admin`** (`staff-dashboard.tsx`): **Open inbox**, an admin-only **All clients** / **My clients** filter (`scope`), five agency overview stat cards from `getDashboardStats({ scope })`, and five link cards from `getStaffWork({ scope })` (the rules are in `src/lib/data/work-queue.ts`). Briefs have no list (D4): the card opens the waiting brief whose run started first, or the clients list when none is.
-- **`/admin/inbox`** (`operator-inbox.tsx`): the selected conversation is in the URL
-  (`?conversation=<id>`, read by the page from `searchParams`), so a client's **Open
-  conversation** links to it; an unknown or forbidden id falls back to the first conversation
-  (waiting for staff first). The takeover `Switch` calls `takeOverConversation` /
-  `handBackConversation`; the composer is enabled only when this staff member is answering.
+- **`/admin/inbox`** (`operator-inbox.tsx`): full-page Messenger-style inbox (`AdminShell` hides main nav here and renders **Return to dashboard** back to `/admin`, keeping `DemoToolbar`). The page header has the **Unread** toggle beside `Inbox` and **Return to dashboard**; the ~420px left conversation-list panel stacks case-insensitive search, channel filter tabs (`All`, `Website`, `WhatsApp`, `Messenger` — icon and count always visible, label visible on the selected tab and `sr-only` on the rest, scrolling horizontally inside the panel only if needed), and the newest-first conversation list (`lastMessageAt`), with no auto-select on initial load (`"No conversation selected"` on desktop; list-only on mobile until tapped), and per-staff read tracking (`markConversationRead` without advancing `state.clock`). The selected conversation is in `?conversation=<id>`; takeover `Switch` calls `takeOverConversation` / `handBackConversation`.
 - **`/admin/briefs/[id]`** (`staff-brief-review.tsx`, inside `RecordAccess`): fields, version,
   status, the change request this version answers (`getAnsweredChangeRequest`), **Approve → send
   to client** only on the latest version in `staff_review`; older versions link to the current one.

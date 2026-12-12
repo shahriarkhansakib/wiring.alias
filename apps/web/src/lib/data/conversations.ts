@@ -1,4 +1,4 @@
-import type { Conversation, DemoState, Message, Persona } from '@alias/contracts';
+import type { Conversation, ConversationRead, DemoState, Message, Persona } from '@alias/contracts';
 import {
   briefReadyText,
   cannedReplyText,
@@ -101,6 +101,38 @@ function staffName(state: DemoState, staffId: string): string {
   return findById(state.personas, staffId, 'persona').name;
 }
 
+/** Latest message timestamp (`sentAt`) in a conversation, or `null` when empty. */
+export function lastMessageAtOf(state: DemoState, conversationId: string): string | null {
+  let latest: string | null = null;
+  let latestMs = Number.NEGATIVE_INFINITY;
+  for (const message of messagesOf(state, conversationId)) {
+    const ms = Date.parse(message.sentAt);
+    if (ms >= latestMs) {
+      latestMs = ms;
+      latest = message.sentAt;
+    }
+  }
+  return latest;
+}
+
+/**
+ * Whether `conversationId` is unread for `staffId`: true when at least one `client` message
+ * has `sentAt` strictly later than that staff member's `lastReadAt` (or no read record yet).
+ */
+export function isConversationUnread(
+  state: DemoState,
+  conversationId: string,
+  staffId: string,
+): boolean {
+  const read = state.conversationReads.find(
+    (entry) => entry.conversationId === conversationId && entry.staffId === staffId,
+  );
+  const lastReadMs = read ? Date.parse(read.lastReadAt) : Number.NEGATIVE_INFINITY;
+  return messagesOf(state, conversationId).some(
+    (message) => message.author === 'client' && Date.parse(message.sentAt) > lastReadMs,
+  );
+}
+
 // ── Pure transitions ────────────────────────────────────────────────────────────────────────
 
 /** A visitor starts the free chat: a new conversation and the AI's first question. */
@@ -118,6 +150,7 @@ export function applyStartIntake(state: DemoState): DemoState {
     id: nextId('conversation', state.conversations),
     organisationId: null,
     runId: null,
+    channel: 'website',
     state: 'ai_handling',
     assignedStaffId: null,
   };
@@ -324,6 +357,7 @@ export function applyStartClientConversation(
     id: nextId('conversation', state.conversations),
     organisationId: organisation.id,
     runId: null,
+    channel: 'website',
     state: 'ai_handling',
     assignedStaffId: null,
   };
@@ -373,6 +407,38 @@ export async function takeOverConversation(input: { conversationId: string }): P
 
 export async function handBackConversation(input: { conversationId: string }): Promise<void> {
   commit((state) => applyHandBackConversation(state, input));
+}
+
+/**
+ * Marks a conversation read for the signed-in staff member using `state.clock` without advancing
+ * the demo clock.
+ */
+export function applyMarkConversationRead(
+  state: DemoState,
+  input: { conversationId: string },
+): DemoState {
+  const staff = requireStaff(state, null);
+  requireConversationAccess(state, input.conversationId);
+  const nextRead: ConversationRead = {
+    conversationId: input.conversationId,
+    staffId: staff.id,
+    lastReadAt: state.clock,
+  };
+  const existing = state.conversationReads.findIndex(
+    (entry) => entry.conversationId === input.conversationId && entry.staffId === staff.id,
+  );
+  if (existing === -1) {
+    return { ...state, conversationReads: [...state.conversationReads, nextRead] };
+  }
+  const current = state.conversationReads[existing];
+  if (current && current.lastReadAt === state.clock) return state;
+  const conversationReads = [...state.conversationReads];
+  conversationReads[existing] = nextRead;
+  return { ...state, conversationReads };
+}
+
+export async function markConversationRead(input: { conversationId: string }): Promise<void> {
+  commit((state) => applyMarkConversationRead(state, input));
 }
 
 // ── Reads ───────────────────────────────────────────────────────────────────────────────────
@@ -445,4 +511,31 @@ export async function listConversations(): Promise<Conversation[]> {
   const state = readState();
   const persona = requireSignedIn(state);
   return copy(state.conversations.filter((c) => canSeeConversation(state, persona, c)));
+}
+
+export type InboxConversationItem = {
+  conversation: Conversation;
+  unread: boolean;
+  lastMessageAt: string | null;
+};
+
+/**
+ * Staff inbox items sorted newest first by last message timestamp (tie-broken by id), each with
+ * its per-staff `unread` flag.
+ */
+export async function listInboxConversations(): Promise<InboxConversationItem[]> {
+  const state = readState();
+  const staff = requireStaff(state, null);
+  const visible = state.conversations.filter((c) => canSeeConversation(state, staff, c));
+  const items = visible.map((conversation) => ({
+    conversation: copy(conversation),
+    unread: isConversationUnread(state, conversation.id, staff.id),
+    lastMessageAt: lastMessageAtOf(state, conversation.id),
+  }));
+  return items.sort((a, b) => {
+    const bMs = b.lastMessageAt ? Date.parse(b.lastMessageAt) : Number.NEGATIVE_INFINITY;
+    const aMs = a.lastMessageAt ? Date.parse(a.lastMessageAt) : Number.NEGATIVE_INFINITY;
+    if (bMs !== aMs) return bMs - aMs;
+    return a.conversation.id.localeCompare(b.conversation.id);
+  });
 }

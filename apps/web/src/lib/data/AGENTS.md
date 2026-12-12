@@ -22,7 +22,7 @@ access and approval rules enforced here, not only in the UI.
 | `simulate-work.ts` | `simulateWork(kind)`: the one shared delay helper, and its off switch. |
 | `session.ts` | `signIn`, `signOut`, `selectOrganisation`, `getSession`, `listDemoPersonas`. |
 | `session-rules.ts` | Pure session rules shared with the store: `sessionFor`, `keepValidSession`. |
-| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation` and the chat reads, including `getIntakeStatus()` (`asking` / `brief_ready`: when `/chat` shows the email step, the same rule `completeIntake` checks) and `getConversationStaff(id)` (`{ id, name }` of the staff in one conversation the persona may see, for the names on their bubbles; a client can't call `listStaff`). |
+| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation`, `markConversationRead` (per-staff `lastReadAt` at `state.clock`), `listInboxConversations` (newest first with `unread`), `isConversationUnread`, and the chat reads (`getIntakeStatus()`, `getConversationStaff(id)`). |
 | `progress.ts` | `getRunProgress(orgId)`: Home's Stepper step (D13) and its **one** next action, from the pure `progressOf(state, orgId)`, which `progress.test.ts` checks at every checkpoint. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`, `getRunLifecycle(orgId)` and `runLifecycleOf(state, orgId)` (structured 7-stage lifecycle for the latest run). |
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`, `getAnsweredChangeRequest(briefId)` (the client's `changes_requested` record on the previous version, for staff brief review). |
@@ -40,8 +40,10 @@ access and approval rules enforced here, not only in the UI.
 - **Pure transitions plus thin async actions.** Every action is two functions in the same file:
   `applyApproveBrief(state, input) → state` checks the rules and returns a new state (or throws a
   `DemoError`), with no storage and no delay; `approveBrief(input)` waits with `simulateWork` where
-  the map shows "generating…", then `commit`s the transition. `commit` validates the result with
-  `DemoStateSchema`, saves it and notifies subscribers. An action that throws changes nothing.
+  the map shows "generating…", then `commit`s the transition. `commit` re-reads shared `localStorage`
+  before applying the transition (so a concurrent write from another tab is not lost), validates
+  the result with `DemoStateSchema`, saves it and notifies subscribers. An action that throws
+  changes nothing.
 - **Checkpoints replay the story.** `buildCheckpoint(id)` starts from `createStartState()` and
   applies the steps of `src/mocks/story-script.ts` up to the checkpoint's marker, through the same
   `apply…` functions the app runs (`applyStoryStep`). So checkpoints can't drift from the actions,
