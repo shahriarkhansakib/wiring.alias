@@ -22,7 +22,7 @@ type ClientFactsTabProps = {
 };
 
 /**
- * Read-only Client facts tab on `/admin/clients/[id]`, displaying all 39 intake fields across 8
+ * Read-only Client facts tab on `/admin/clients/[id]`, displaying all 45 intake fields across 8
  * sections with `Client provided` / `Missing` badges and an **Ask in chat** link when facts are
  * missing.
  */

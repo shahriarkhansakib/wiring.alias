@@ -27,7 +27,11 @@ type ChatComposerProps = {
   onSend: (text: string) => Promise<void> | void;
   /** When set, the composer is disabled and this reason is shown under it (and announced). */
   disabledReason?: string;
-  /** A draft to start with (a restored draft; `/design` shows a long one). */
+  /** Controlled draft value; when omitted, the composer manages its own draft from `defaultValue`. */
+  value?: string;
+  /** Called when the draft changes (both typed edits and clearing on send). */
+  onValueChange?: (next: string) => void;
+  /** A draft to start with when uncontrolled (a restored draft; `/design` shows a long one). */
   defaultValue?: string;
   /**
    * The message field, for a screen that moves focus to it (after a quick reply replaced the
@@ -53,6 +57,8 @@ export function ChatComposer({
   placeholder,
   onSend,
   disabledReason,
+  value: controlledValue,
+  onValueChange,
   defaultValue = '',
   fieldRef: givenFieldRef,
   allowAttachments = false,
@@ -64,7 +70,11 @@ export function ChatComposer({
   const ownFieldRef = useRef<HTMLTextAreaElement>(null);
   const fileInputRef = useRef<HTMLInputElement>(null);
   const fieldRef = givenFieldRef ?? ownFieldRef;
-  const [text, setText] = useState(defaultValue);
+  const isControlled = controlledValue !== undefined;
+  const [uncontrolledText, setUncontrolledText] = useState(defaultValue);
+  const text = isControlled ? controlledValue : uncontrolledText;
+  const latestTextRef = useRef(text);
+  latestTextRef.current = text;
   const [attachment, setAttachment] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
   // State updates are not visible until the next render, so a ref stops a double send at once.
@@ -78,6 +88,14 @@ export function ChatComposer({
       : `[${t('attached', { name: attachment })}]`
     : message;
   const canSend = !disabled && payload.length > 0;
+
+  function handleTextChange(next: string) {
+    latestTextRef.current = next;
+    if (!isControlled) {
+      setUncontrolledText(next);
+    }
+    onValueChange?.(next);
+  }
 
   function handleFileChange(event: ChangeEvent<HTMLInputElement>) {
     const file = event.target.files?.[0];
@@ -93,7 +111,13 @@ export function ChatComposer({
     try {
       await onSend(payload);
       // `onSend` can take a while (the AI "typing"). Clear only what was sent, never a new draft.
-      setText((current) => (current.trim() === sentText ? '' : current));
+      if (isControlled) {
+        if (latestTextRef.current.trim() === sentText) {
+          onValueChange?.('');
+        }
+      } else {
+        setUncontrolledText((current) => (current.trim() === sentText ? '' : current));
+      }
       setAttachment(null);
     } catch {
       // Keep the text: the screen shows what went wrong.
@@ -169,7 +193,7 @@ export function ChatComposer({
           placeholder={placeholder}
           disabled={disabled}
           aria-describedby={disabled ? reasonId : undefined}
-          onChange={(event) => setText(event.target.value)}
+          onChange={(event) => handleTextChange(event.target.value)}
           onKeyDown={handleKeyDown}
           rows={1}
           className="max-h-40 min-h-9 resize-none border-0 bg-transparent px-0 py-1.5 focus-visible:outline-0 disabled:bg-transparent disabled:opacity-100"

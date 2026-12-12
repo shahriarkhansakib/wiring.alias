@@ -13,6 +13,8 @@ const fullFacts: ClientFacts = {
   retailPrice: '৳2,400',
   description: 'Handloom cotton sarees and scarves, woven in Sylhet',
   uniqueSellingProposition: 'Direct from Sylhet weavers',
+  primaryOffer: 'Complimentary wooden gift box on orders over ৳3,500',
+  secondaryOffer: 'Free Dhaka delivery on orders above ৳5,000',
   keyFeatures: ['100% cotton', 'Hand-woven border'],
   mainBenefits: ['Breathable in summer', 'Long-lasting dye'],
   primaryObjective: 'More orders through Facebook and Instagram messages from Dhaka and Sylhet',
@@ -37,11 +39,15 @@ const fullFacts: ClientFacts = {
   brandPersonality: 'Warm, rooted, authentic',
   brandPositioning: 'Sarees woven by hand, sent from Sylhet to your door',
   brandGuidelines: 'Use natural daylight photos only',
+  brandColors: ['Crimson', 'Ivory'],
+  visualStyle: 'Natural daylight editorial portraits',
   preferredPlatforms: ['Facebook', 'Instagram'],
   competitorNames: ['Deshal', 'Aarong'],
   contentTypes: ['Carousel', 'Short Reels'],
   previousExperience: 'Boosted posts during Eid',
   otherClientPreferences: 'Avoid loud discount stickers',
+  courierPartner: 'Steadfast Courier',
+  responseTime: 'Within 2 hours',
 };
 
 const mostlyMissingFacts: ClientFacts = {
@@ -56,6 +62,8 @@ const mostlyMissingFacts: ClientFacts = {
   retailPrice: null,
   description: null,
   uniqueSellingProposition: null,
+  primaryOffer: null,
+  secondaryOffer: null,
   keyFeatures: [],
   mainBenefits: [],
   primaryObjective: null,
@@ -80,16 +88,20 @@ const mostlyMissingFacts: ClientFacts = {
   brandPersonality: null,
   brandPositioning: null,
   brandGuidelines: null,
+  brandColors: [],
+  visualStyle: null,
   preferredPlatforms: [],
   competitorNames: [],
   contentTypes: [],
   previousExperience: null,
   otherClientPreferences: null,
+  courierPartner: null,
+  responseTime: null,
 };
 
 describe('ClientFactsSchema', () => {
   describe('happy paths', () => {
-    it('validates a full 39-field record', () => {
+    it('validates a full 45-field record', () => {
       expect(ClientFactsSchema.parse(fullFacts)).toEqual(fullFacts);
     });
 
@@ -124,6 +136,16 @@ describe('ClientFactsSchema', () => {
         ClientFactsSchema.parse({ ...mostlyMissingFacts, companyName: '   ' }),
       ).toThrow();
       expect(() => ClientFactsSchema.parse({ ...mostlyMissingFacts, keyFeatures: [''] })).toThrow();
+      expect(() =>
+        ClientFactsSchema.parse({ ...mostlyMissingFacts, primaryOffer: '  ' }),
+      ).toThrow();
+      expect(() => ClientFactsSchema.parse({ ...mostlyMissingFacts, visualStyle: '' })).toThrow();
+      expect(() =>
+        ClientFactsSchema.parse({ ...mostlyMissingFacts, courierPartner: '   ' }),
+      ).toThrow();
+      expect(() =>
+        ClientFactsSchema.parse({ ...mostlyMissingFacts, brandColors: ['  '] }),
+      ).toThrow();
     });
 
     it('rejects missing organisationId or invalid expectedLaunchDate', () => {
