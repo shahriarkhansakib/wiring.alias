@@ -1,6 +1,6 @@
 'use client';
 
-import { ChartNoAxesColumn } from 'lucide-react';
+import { ArrowLeft, ChartNoAxesColumn } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { CampaignStatusBadge } from '@/app/_components/campaign-status-badge';
@@ -12,7 +12,6 @@ import { MetricTile } from '@/components/metric-tile';
 import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { clickThroughRate, costPerClick } from '@/lib/campaign-rates';
 import { getCampaign, getCampaignMetrics, getInsight } from '@/lib/data/campaigns';
@@ -73,6 +72,13 @@ export function StaffCampaign({ campaignId }: { campaignId: string }) {
   return (
     <div className="flex flex-col gap-6">
       <div className="flex flex-col gap-3">
+        <Link
+          href={`/admin/campaign?client=${campaign.organisationId}&step=live`}
+          className="inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          <span>{t('backToCampaign')}</span>
+        </Link>
         <h1 className="text-2xl font-semibold tracking-tight">{campaign.name}</h1>
         <CampaignStatusBadge status={campaign.status} />
       </div>
@@ -164,12 +170,6 @@ export function StaffCampaign({ campaignId }: { campaignId: string }) {
           </Card>
         </div>
       ) : null}
-
-      <div>
-        <Link href={`/admin/clients/${campaign.organisationId}`} className={buttonVariants()}>
-          {t('openClient')}
-        </Link>
-      </div>
     </div>
   );
 }

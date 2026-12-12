@@ -63,17 +63,17 @@ test.describe('happy paths', () => {
     await page.goto('/');
     await waitForDemoReady(page);
 
-    await chooseViewAs(page, 'Farzana Akter');
+    await chooseViewAs(page, 'Client');
     await expect(page).toHaveURL('/app');
     await expect(clientNav(page)).toBeVisible();
 
     // From inside the client area: the page being left must not send Tanvir to /sign-in.
-    await chooseViewAs(page, 'Tanvir Hasan');
+    await chooseViewAs(page, 'Operator');
     await expect(page).toHaveURL('/admin');
     await expect(adminNav(page)).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
 
-    await chooseViewAs(page, 'Nusrat Jahan');
+    await chooseViewAs(page, 'Admin');
     await expect(page).toHaveURL('/admin');
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
 
@@ -94,7 +94,7 @@ test.describe('happy paths', () => {
     await resetDemoTo(page, 'Results in');
     expect(await savedCampaignCount(page)).toBe(2);
     // The viewer stays signed in as Farzana.
-    await expect(viewAs(page)).toHaveText('Farzana Akter');
+    await expect(viewAs(page)).toHaveText('Client');
 
     await page.reload();
     await waitForDemoReady(page);

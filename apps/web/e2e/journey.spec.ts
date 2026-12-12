@@ -24,8 +24,8 @@ async function viewAs(page: Page, name: string, home: '/app' | '/admin') {
   await expect(page).toHaveURL(home);
 }
 
-const asFarzana = (page: Page) => viewAs(page, 'Farzana Akter', '/app');
-const asTanvir = (page: Page) => viewAs(page, 'Tanvir Hasan', '/admin');
+const asFarzana = (page: Page) => viewAs(page, 'Client', '/app');
+const asTanvir = (page: Page) => viewAs(page, 'Operator', '/admin');
 
 /** Opens an admin screen from the sidebar. */
 async function openAdmin(page: Page, link: string, heading: string) {

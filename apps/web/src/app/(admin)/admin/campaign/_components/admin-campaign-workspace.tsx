@@ -13,7 +13,7 @@ import {
   type MetaConnection,
   type Run,
 } from '@alias/contracts';
-import { FileText, Images, Megaphone, PiggyBank, Send } from 'lucide-react';
+import { ArrowLeft, FileText, Images, Megaphone, PiggyBank, Send } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
@@ -36,13 +36,6 @@ import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/components/ui/select';
 import {
   Table,
   TableBody,
@@ -203,13 +196,12 @@ export function AdminCampaignWorkspace({
   const format = useFormatter();
   const router = useRouter();
 
-  const [clientId, setClientId] = useState<string | null>(initialClientId);
   const [chosenStep, setChosenStep] = useState<InPlaceStep | null>(parseStep(initialStep));
   const [generatingPlan, setGeneratingPlan] = useState(false);
   const [generatingCreatives, setGeneratingCreatives] = useState(false);
   const [publishing, setPublishing] = useState(false);
 
-  const query = useDemoQuery(() => readAdminCampaignWorkspace(clientId), [clientId]);
+  const query = useDemoQuery(() => readAdminCampaignWorkspace(initialClientId), [initialClientId]);
 
   if (query.status === 'loading') return <LoadingState />;
   if (query.status === 'error') {
@@ -222,7 +214,6 @@ export function AdminCampaignWorkspace({
   }
 
   const {
-    clients,
     selectedClient,
     run,
     conversation,
@@ -240,12 +231,6 @@ export function AdminCampaignWorkspace({
 
   function syncUrl(nextClientId: string, nextStep: InPlaceStep) {
     router.replace(`/admin/campaign?client=${nextClientId}&step=${nextStep}`, { scroll: false });
-  }
-
-  function handleSelectClient(nextClientId: string) {
-    setClientId(nextClientId);
-    setChosenStep(null);
-    router.replace(`/admin/campaign?client=${nextClientId}`, { scroll: false });
   }
 
   function handleSelectStep(nextStep: InPlaceStep) {
@@ -335,36 +320,27 @@ export function AdminCampaignWorkspace({
 
   return (
     <div className="flex flex-col gap-6">
-      {/* Client selector & run status bar */}
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <div className="flex flex-wrap items-center gap-3">
-          <Select value={selectedClient.id} onValueChange={handleSelectClient}>
-            <SelectTrigger aria-label={t('selectClient')} className="w-64">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {clients.map((client) => (
-                <SelectItem key={client.id} value={client.id}>
-                  {client.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {run ? (
-            <Badge variant="neutral">{t('runBadge', { number: run.number })}</Badge>
-          ) : (
-            <Badge variant="neutral">{labels('runStage.none')}</Badge>
-          )}
-          <Badge variant={meta.status === 'connected' ? 'success' : 'neutral'}>
-            {labels(`metaStatus.${meta.status}`)}
-          </Badge>
-        </div>
-        <Link
-          href={`/admin/clients/${selectedClient.id}`}
-          className={buttonVariants({ variant: 'outline', size: 'sm' })}
-        >
-          {t('openClient')}
-        </Link>
+      <Link
+        href="/admin/campaign"
+        className="-mt-2 inline-flex w-fit items-center gap-1 text-sm text-muted-foreground transition-colors hover:text-foreground"
+      >
+        <ArrowLeft aria-hidden="true" className="size-4" />
+        <span>{t('backToAllCampaigns')}</span>
+      </Link>
+
+      {/* Client name & run status bar */}
+      <div className="flex flex-wrap items-center gap-3">
+        <h2 className="text-lg font-semibold tracking-tight text-foreground">
+          {selectedClient.name}
+        </h2>
+        {run ? (
+          <Badge variant="neutral">{t('runBadge', { number: run.number })}</Badge>
+        ) : (
+          <Badge variant="neutral">{labels('runStage.none')}</Badge>
+        )}
+        <Badge variant={meta.status === 'connected' ? 'success' : 'neutral'}>
+          {labels(`metaStatus.${meta.status}`)}
+        </Badge>
       </div>
 
       {/* 5-step horizontal stepper card */}
