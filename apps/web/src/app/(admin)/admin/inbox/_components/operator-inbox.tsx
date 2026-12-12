@@ -72,6 +72,7 @@ import { initialsOf } from '@/lib/initials';
 import { cn } from '@/lib/utils';
 import { CampaignBriefPanel } from './campaign-brief-panel';
 import { ChannelIcon } from './channel-icon';
+import { SuggestionsPanel } from './suggestions-panel';
 
 type ChannelFilter = 'all' | ConversationChannel;
 
@@ -163,7 +164,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
   const [search, setSearch] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
-  const [rightTab, setRightTab] = useState<'details' | 'brief'>('details');
+  const [rightTab, setRightTab] = useState<'details' | 'brief' | 'suggestions'>('details');
   const [draftState, setDraftState] = useState<{ conversationId: string | null; text: string }>({
     conversationId: selectedId,
     text: '',
@@ -403,17 +404,23 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       });
     }
 
-    function handleAskClient(fieldLabel: string, question: string) {
-      updateReplyDraft((current) =>
-        current.trim().length > 0 ? `${current}\n\n${question}` : question,
-      );
-      toast.success(t('brief.questionLoaded', { field: fieldLabel }));
+    function loadIntoComposer(text: string, toastMessage: string) {
+      updateReplyDraft((current) => (current.trim().length > 0 ? `${current}\n\n${text}` : text));
+      toast.success(toastMessage);
       if (detailsOpen) {
         focusComposerOnCloseRef.current = true;
         setDetailsOpen(false);
       } else {
         requestAnimationFrame(() => composerFieldRef.current?.focus());
       }
+    }
+
+    function handleAskClient(fieldLabel: string, question: string) {
+      loadIntoComposer(question, t('brief.questionLoaded', { field: fieldLabel }));
+    }
+
+    function handleUseSuggestion(text: string) {
+      loadIntoComposer(text, t('suggestions.draftLoaded'));
     }
 
     async function handleUpdateFact(input: ClientFactUpdateInput) {
@@ -429,6 +436,17 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
         askDisabledReason={disabledReason ?? null}
         onAskClient={handleAskClient}
         onUpdateFact={handleUpdateFact}
+      />
+    );
+
+    const suggestionsContent = (
+      <SuggestionsPanel
+        conversationState={conversation.state}
+        messages={messages}
+        brandName={organisation?.name ?? null}
+        canReply={answeringIsMe}
+        replyDisabledNote={disabledReason ?? null}
+        onUseSuggestion={handleUseSuggestion}
       />
     );
 
@@ -536,13 +554,20 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
         >
           <Tabs
             value={rightTab}
-            onValueChange={(value) => setRightTab(value as 'details' | 'brief')}
+            onValueChange={(value) => setRightTab(value as 'details' | 'brief' | 'suggestions')}
             className="flex min-h-0 flex-1 flex-col gap-0"
           >
             <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
               <TabsList aria-label={t('rightTabsLabel')} className="w-full">
-                <TabsTrigger value="details">{t('rightTabs.details')}</TabsTrigger>
-                <TabsTrigger value="brief">{t('rightTabs.brief')}</TabsTrigger>
+                <TabsTrigger value="details" className="px-2 text-xs">
+                  {t('rightTabs.details')}
+                </TabsTrigger>
+                <TabsTrigger value="brief" className="px-2 text-xs">
+                  {t('rightTabs.brief')}
+                </TabsTrigger>
+                <TabsTrigger value="suggestions" className="px-2 text-xs">
+                  {t('rightTabs.suggestions')}
+                </TabsTrigger>
               </TabsList>
             </div>
             <TabsContent
@@ -556,6 +581,12 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
               className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
             >
               {campaignBriefContent}
+            </TabsContent>
+            <TabsContent
+              value="suggestions"
+              className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
+            >
+              {suggestionsContent}
             </TabsContent>
           </Tabs>
         </aside>
@@ -579,17 +610,25 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
             </SheetHeader>
             <Tabs
               value={rightTab}
-              onValueChange={(value) => setRightTab(value as 'details' | 'brief')}
+              onValueChange={(value) => setRightTab(value as 'details' | 'brief' | 'suggestions')}
               className="flex flex-col gap-4 px-4 pb-6"
             >
               <TabsList aria-label={t('rightTabsLabel')} className="w-full">
-                <TabsTrigger value="details">{t('rightTabs.details')}</TabsTrigger>
-                <TabsTrigger value="brief">{t('rightTabs.brief')}</TabsTrigger>
+                <TabsTrigger value="details" className="px-2 text-xs">
+                  {t('rightTabs.details')}
+                </TabsTrigger>
+                <TabsTrigger value="brief" className="px-2 text-xs">
+                  {t('rightTabs.brief')}
+                </TabsTrigger>
+                <TabsTrigger value="suggestions" className="px-2 text-xs">
+                  {t('rightTabs.suggestions')}
+                </TabsTrigger>
               </TabsList>
               <TabsContent value="details" className="flex flex-col gap-5">
                 {detailsContent}
               </TabsContent>
               <TabsContent value="brief">{campaignBriefContent}</TabsContent>
+              <TabsContent value="suggestions">{suggestionsContent}</TabsContent>
             </Tabs>
           </SheetContent>
         </Sheet>

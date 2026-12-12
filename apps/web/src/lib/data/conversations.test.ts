@@ -9,6 +9,7 @@ import {
   getMessages,
   getOrganisationConversation,
   handBackConversation,
+  inboxSuggestionsOf,
   listConversations,
   listInboxConversations,
   markConversationRead,
@@ -507,6 +508,102 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       await expect(
         markConversationRead({ conversationId: CATERING_CONVERSATION }),
       ).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+  });
+});
+
+describe('inboxSuggestionsOf', () => {
+  const msg = (id: string, author: 'client' | 'ai' | 'staff' | 'system', text: string) => ({
+    id,
+    conversationId: 'conv-1',
+    author,
+    staffId: author === 'staff' ? 'persona-tanvir' : null,
+    text,
+    sentAt: '2026-11-01T10:00:00+06:00',
+    quickReplies: [],
+  });
+
+  describe('happy paths', () => {
+    it('(a) returns empty when there are no client messages', () => {
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'ai_handling',
+          messages: [msg('m1', 'ai', 'Welcome!')],
+        }),
+      ).toEqual({ kind: 'empty' });
+    });
+
+    it('(b) returns awaiting_client when the last non-system message is from staff', () => {
+      const staffMsg = msg('m2', 'staff', 'We are on it.');
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'staff_handling',
+          messages: [msg('m1', 'client', 'Hello'), staffMsg],
+        }),
+      ).toEqual({ kind: 'awaiting_client', lastStaffMessage: staffMsg });
+    });
+
+    it('(c) returns ai_answering when ai_handling and AI spoke last', () => {
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'ai_handling',
+          messages: [msg('m1', 'client', 'Need help'), msg('m2', 'ai', 'Tell me more')],
+        }),
+      ).toEqual({ kind: 'ai_answering' });
+    });
+
+    it('(d) returns reply_needed for waiting_for_staff even when AI sent a holding message last', () => {
+      const clientMsg = msg('m1', 'client', 'Catering inquiry');
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'waiting_for_staff',
+          messages: [clientMsg, msg('m2', 'ai', 'Holding message')],
+        }),
+      ).toEqual({ kind: 'reply_needed', latestClient: clientMsg });
+    });
+
+    it('(d) returns reply_needed when staff took over (staff_handling) and has not replied yet', () => {
+      const clientMsg = msg('m1', 'client', 'Need sarees campaign');
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'staff_handling',
+          messages: [
+            clientMsg,
+            msg('m2', 'ai', 'AI note'),
+            msg('m3', 'system', 'Tanvir took over'),
+          ],
+        }),
+      ).toEqual({ kind: 'reply_needed', latestClient: clientMsg });
+    });
+
+    it('(d) returns reply_needed targeting the latest client message after a prior staff reply', () => {
+      const secondClient = msg('m3', 'client', 'Follow-up question');
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'staff_handling',
+          messages: [msg('m1', 'client', 'First'), msg('m2', 'staff', 'First reply'), secondClient],
+        }),
+      ).toEqual({ kind: 'reply_needed', latestClient: secondClient });
+    });
+  });
+
+  describe('edge cases', () => {
+    it('ignores trailing system notices after staff, ai, or client messages', () => {
+      const staffMsg = msg('m2', 'staff', 'Sent');
+      expect(
+        inboxSuggestionsOf({
+          conversationState: 'staff_handling',
+          messages: [msg('m1', 'client', 'Hi'), staffMsg, msg('m3', 'system', 'Notice')],
+        }),
+      ).toEqual({ kind: 'awaiting_client', lastStaffMessage: staffMsg });
+    });
+  });
+
+  describe('error cases', () => {
+    it('returns empty safely when messages is empty', () => {
+      expect(inboxSuggestionsOf({ conversationState: 'waiting_for_staff', messages: [] })).toEqual({
+        kind: 'empty',
+      });
     });
   });
 });

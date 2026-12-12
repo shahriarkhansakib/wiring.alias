@@ -22,7 +22,7 @@ access and approval rules enforced here, not only in the UI.
 | `simulate-work.ts` | `simulateWork(kind)`: the one shared delay helper, and its off switch. |
 | `session.ts` | `signIn`, `signOut`, `selectOrganisation`, `getSession`, `listDemoPersonas`. |
 | `session-rules.ts` | Pure session rules shared with the store: `sessionFor`, `keepValidSession`. |
-| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation`, `markConversationRead` (per-staff `lastReadAt` at `state.clock`), `listInboxConversations` (newest first with `unread`), `isConversationUnread`, and the chat reads (`getIntakeStatus()`, `getConversationStaff(id)`). |
+| `conversations.ts` | `startIntake`, `sendMessage`, `completeIntake`, `takeOverConversation`, `handBackConversation`, `markConversationRead` (per-staff `lastReadAt` at `state.clock`), `listInboxConversations` (newest first with `unread`), `isConversationUnread`, `inboxSuggestionsOf` (strict `a → d` scripted reply suggestion state), and the chat reads (`getIntakeStatus()`, `getConversationStaff(id)`). |
 | `progress.ts` | `getRunProgress(orgId)`: Home's Stepper step (D13) and its **one** next action, from the pure `progressOf(state, orgId)`, which `progress.test.ts` checks at every checkpoint. |
 | `runs.ts` | `getRun`, `getCurrentRun(orgId)` (latest run, `null` when none), `listRuns`, `getRunLifecycle(orgId)` and `runLifecycleOf(state, orgId)` (structured 7-stage lifecycle for the latest run). |
 | `briefs.ts` | `approveBrief`, `requestBriefChanges` (D6), `getBrief`, `getBriefVersions`, `getBriefById`, `getAnsweredChangeRequest(briefId)` (the client's `changes_requested` record on the previous version, for staff brief review). |

@@ -1,4 +1,11 @@
-import type { Conversation, ConversationRead, DemoState, Message, Persona } from '@alias/contracts';
+import type {
+  Conversation,
+  ConversationRead,
+  ConversationState,
+  DemoState,
+  Message,
+  Persona,
+} from '@alias/contracts';
 import {
   briefReadyText,
   cannedReplyText,
@@ -538,4 +545,37 @@ export async function listInboxConversations(): Promise<InboxConversationItem[]>
     if (bMs !== aMs) return bMs - aMs;
     return a.conversation.id.localeCompare(b.conversation.id);
   });
+}
+
+export type InboxSuggestionView =
+  | { kind: 'empty' }
+  | { kind: 'awaiting_client'; lastStaffMessage: Message }
+  | { kind: 'ai_answering' }
+  | { kind: 'reply_needed'; latestClient: Message };
+
+/**
+ * Derives the staff Inbox Suggestions state in strict priority order (a -> d), ignoring
+ * `system` notices so takeover/status messages never mask who spoke last.
+ */
+export function inboxSuggestionsOf({
+  conversationState,
+  messages,
+}: {
+  conversationState: ConversationState;
+  messages: readonly Message[];
+}): InboxSuggestionView {
+  const nonSystem = messages.filter((message) => message.author !== 'system');
+  const lastNonSystem = nonSystem.at(-1) ?? null;
+  const latestClient = nonSystem.findLast((message) => message.author === 'client') ?? null;
+
+  if (!latestClient) {
+    return { kind: 'empty' };
+  }
+  if (lastNonSystem?.author === 'staff') {
+    return { kind: 'awaiting_client', lastStaffMessage: lastNonSystem };
+  }
+  if (conversationState === 'ai_handling') {
+    return { kind: 'ai_answering' };
+  }
+  return { kind: 'reply_needed', latestClient };
 }

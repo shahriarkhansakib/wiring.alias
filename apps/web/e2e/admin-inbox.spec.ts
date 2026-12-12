@@ -675,3 +675,189 @@ test.describe('error cases', () => {
     await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
   });
 });
+
+test.describe('Suggestions tab', () => {
+  test.describe('happy paths', () => {
+    test('Kanchan Catering: disabled before takeover, prefills without sending, and flips to Awaiting client response after reply', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+      await openInbox(page, 'Kanchan Catering');
+
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      const tabPanel = panel.getByRole('tabpanel', { name: 'Suggestions' });
+
+      await expect(tabPanel.getByText('Demo suggestions')).toHaveText('Demo suggestions');
+      await expect(tabPanel.getByText('Suggested replies (3)')).toHaveText('Suggested replies (3)');
+      await expect(
+        tabPanel.getByText(
+          'Responding to: “Hello! We cater weddings and holud events in Dhaka. Can Alias help us get bookings for the winter season?”',
+        ),
+      ).toBeVisible();
+
+      const firstUse = tabPanel.getByRole('button', { name: 'Use in reply' }).first();
+      await expect(firstUse).toBeDisabled();
+      await expect(tabPanel.getByText('Take over the conversation to reply.')).toHaveText(
+        'Take over the conversation to reply.',
+      );
+
+      await takeoverSwitch(page).click();
+      await expect(firstUse).toBeEnabled();
+
+      // Friendly suggestion loads into composer without sending and focuses it.
+      await tabPanel.getByRole('button', { name: 'Use in reply' }).nth(1).click();
+      await expect(replyBox(page)).toBeFocused();
+      await expect(replyBox(page)).toHaveValue(/Thanks for writing in about Kanchan Catering!/);
+
+      await page.getByRole('button', { name: 'Send' }).click();
+      await expect(tabPanel.getByText('Awaiting client response')).toHaveText(
+        'Awaiting client response',
+      );
+      await expect(tabPanel.getByText('You have answered the latest client message.')).toHaveText(
+        'You have answered the latest client message.',
+      );
+      await expect(tabPanel.getByText('Follow-up options (3)')).toHaveText('Follow-up options (3)');
+      await expect(tabPanel.getByText('Optional nudge')).toHaveText('Optional nudge');
+    });
+
+    test('Shapla Weaves: ai_handling shows AI note + Follow-up options, and takeover flips to Suggested replies', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+      await openInbox(page, 'Shapla Weaves');
+
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      const tabPanel = panel.getByRole('tabpanel', { name: 'Suggestions' });
+
+      await expect(
+        tabPanel.getByText('Alias AI is answering this conversation. Take over to reply.'),
+      ).toHaveText('Alias AI is answering this conversation. Take over to reply.');
+      await expect(tabPanel.getByText('Follow-up options (3)')).toHaveText('Follow-up options (3)');
+      await expect(tabPanel.getByText('You have answered the latest client message.')).toHaveCount(
+        0,
+      );
+
+      await takeoverSwitch(page).click();
+      await expect(tabPanel.getByText('Suggested replies (3)')).toHaveText('Suggested replies (3)');
+    });
+
+    test('live client reply after staff takeover switches Suggestions back to Suggested replies', async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+      await openInbox(page, 'Kanchan Bake House');
+
+      await takeoverSwitch(page).click();
+      await replyBox(page).fill('Checking your results now.');
+      await replyBox(page).press('Enter');
+
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      const tabPanel = panel.getByRole('tabpanel', { name: 'Suggestions' });
+      await expect(tabPanel.getByText('Awaiting client response')).toHaveText(
+        'Awaiting client response',
+      );
+
+      const farzana = await context.newPage();
+      await prepareDemo(farzana, 'farzana');
+      await farzana.goto('/app/chat');
+      const clientBox = farzana.getByRole('textbox', { name: 'Message Alias' });
+      await clientBox.fill('Can we boost Stories next week?');
+      await clientBox.press('Enter');
+
+      await expect(tabPanel.getByText('Suggested replies (3)')).toHaveText('Suggested replies (3)');
+      await expect(
+        tabPanel.getByText('Responding to: “Can we boost Stories next week?”'),
+      ).toBeVisible();
+    });
+  });
+
+  test.describe('edge cases', () => {
+    test('appends suggestion after existing draft text, handles empty visitor, and works in 375px Sheet + both themes', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+      await openInbox(page, 'Kanchan Catering');
+      await takeoverSwitch(page).click();
+      await replyBox(page).fill('Existing draft line.');
+
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      await panel.getByRole('button', { name: 'Use in reply' }).first().click();
+      await expect(replyBox(page)).toHaveValue(
+        /^Existing draft line\.\n\nThank you for your message regarding Kanchan Catering\./,
+      );
+
+      for (const theme of ['light', 'dark'] as const) {
+        await page.emulateMedia({ colorScheme: theme });
+        await expectNoAxeViolations(page);
+      }
+
+      // 375px mobile Sheet -> Suggestions -> Use in reply closes Sheet without overflow.
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.getByRole('button', { name: 'Conversation details' }).click();
+      const sheet = page.getByRole('dialog', { name: 'About this conversation' });
+      await sheet.getByRole('tab', { name: 'Suggestions' }).click();
+      await sheet.getByRole('button', { name: 'Use in reply' }).first().click();
+      await expect(sheet).toHaveCount(0);
+      await expect(replyBox(page)).toBeFocused();
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    });
+
+    test('visitor with zero client messages renders empty Suggestions state', async ({ page }) => {
+      const state = buildCheckpoint('intake_in_progress');
+      const visitorConv = state.conversations.find((c) => c.organisationId === null);
+      if (!visitorConv) throw new Error('Expected visitor intake conversation');
+      const filteredMessages = state.messages.filter(
+        (m) => m.conversationId !== visitorConv.id || m.author === 'ai',
+      );
+      await seedDemo(page, { ...state, messages: filteredMessages }, 'tanvir');
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openInbox(page, 'New visitor');
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      await expect(panel.getByText('Suggestions appear when the client writes.')).toHaveText(
+        'Suggestions appear when the client writes.',
+      );
+    });
+  });
+
+  test.describe('error cases', () => {
+    test('multi-staff gating disables Use in reply when another staff member holds takeover', async ({
+      page,
+    }) => {
+      const base = buildCheckpoint('results_in');
+      const kanchanConv = base.conversations.find(
+        (c) => c.organisationId === 'org-kanchan-bake-house',
+      );
+      if (!kanchanConv) throw new Error('Expected Kanchan Bake House conversation');
+      const updated = {
+        ...base,
+        conversations: base.conversations.map((c) =>
+          c.id === kanchanConv.id
+            ? { ...c, state: 'staff_handling' as const, assignedStaffId: 'persona-nusrat' }
+            : c,
+        ),
+      };
+      await seedDemo(page, updated, 'tanvir');
+
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await openInbox(page, 'Kanchan Bake House');
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      const useBtn = panel.getByRole('button', { name: 'Use in reply' }).first();
+      await expect(useBtn).toBeDisabled();
+      await expect(panel.getByText('Nusrat Jahan is answering this conversation.')).toHaveText(
+        'Nusrat Jahan is answering this conversation.',
+      );
+    });
+  });
+});
