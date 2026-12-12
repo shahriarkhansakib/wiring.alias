@@ -67,7 +67,7 @@ export function ViewAsSelect() {
           {personas.status === 'success' &&
             personas.data.map((persona) => (
               <SelectItem key={persona.id} value={persona.id}>
-                {persona.name}
+                {t('role', { role: persona.role })}
               </SelectItem>
             ))}
           <SelectItem value={SIGNED_OUT}>{t('signedOut')}</SelectItem>

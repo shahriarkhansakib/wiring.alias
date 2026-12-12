@@ -331,6 +331,102 @@ test.describe('happy paths', () => {
     await expect(replyBox(page)).toHaveValue('');
     await expect(staffLog(page).getByRole('listitem')).toHaveCount(beforeCount + 1);
   });
+
+  test('inline fact edit works without takeover for text, list, and money fields and syncs to Client facts', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await openInbox(page, 'Kanchan Catering');
+    const panel = page.getByRole('complementary', { name: 'About this conversation' });
+    await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+
+    const briefPanel = panel.getByRole('tabpanel', { name: 'Campaign brief' });
+    await expect(briefPanel.getByText('1 of 20 provided')).toHaveText('1 of 20 provided');
+    await expect(briefPanel.getByText('5%')).toHaveText('5%');
+    await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
+
+    // Captured fields stay read-only without an edit button.
+    await expect(briefPanel.getByRole('button', { name: 'Edit Company' })).toHaveCount(0);
+
+    // Open Edit Website and cancel: value remains Missing and focus returns to Edit Website.
+    const editWebsite = briefPanel.getByRole('button', { name: 'Edit Website' });
+    await editWebsite.click();
+    const websiteInput = briefPanel.getByRole('textbox', { name: 'Value for Website' });
+    await expect(websiteInput).toBeFocused();
+    await websiteInput.fill('https://discarded.example');
+    await briefPanel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(editWebsite).toBeFocused();
+    await expect(briefPanel.getByText('1 of 20 provided')).toHaveText('1 of 20 provided');
+
+    // Reopen and Save via Enter key; focus moves to the captured value (not document.body).
+    await editWebsite.click();
+    await briefPanel
+      .getByRole('textbox', { name: 'Value for Website' })
+      .fill('https://kanchan.example');
+    await briefPanel.getByRole('textbox', { name: 'Value for Website' }).press('Enter');
+
+    const websiteRow = briefPanel.locator('dl > div').filter({
+      has: page.locator('dt > span').filter({ hasText: 'Website' }),
+    });
+    await expect(websiteRow.locator('[data-slot="badge"]')).toHaveText('Captured');
+    await expect(websiteRow.locator('dd')).toHaveText('https://kanchan.example');
+    await expect(websiteRow.locator('dd')).toBeFocused();
+    expect(await page.evaluate(() => document.activeElement?.tagName)).toBe('DD');
+    await expect(briefPanel.getByRole('button', { name: 'Edit Website' })).toHaveCount(0);
+    await expect(briefPanel.getByRole('button', { name: 'Ask client about Website' })).toHaveCount(
+      0,
+    );
+    await expect(briefPanel.getByText('2 of 20 provided')).toHaveText('2 of 20 provided');
+    await expect(briefPanel.getByText('10%')).toHaveText('10%');
+    await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
+
+    // Verify change appears immediately on /admin/clients/[id] (read-only Client facts tab).
+    await page.goto('/admin/clients/org-kanchan-catering');
+    await page.getByRole('tab', { name: 'Client facts' }).click();
+    const clientPanel = page.getByRole('tabpanel', { name: 'Client facts' });
+    await expect(clientPanel.getByText('3 of 45 provided')).toHaveText('3 of 45 provided');
+    await expect(clientPanel.getByText('42 facts missing')).toHaveText('42 facts missing');
+    const businessCard = clientPanel.locator('[data-slot="card"]').filter({
+      has: page.getByRole('heading', { name: 'Business Profile' }),
+    });
+    await expect(businessCard.getByText('3/5 provided')).toHaveText('3/5 provided');
+    const clientWebsiteRow = businessCard.locator('dl > div').filter({
+      has: page.locator('dt').filter({ hasText: 'Website' }),
+    });
+    await expect(clientWebsiteRow.locator('dd')).toHaveText('https://kanchan.example');
+    await expect(clientWebsiteRow.locator('[data-slot="badge"]')).toHaveText('Client provided');
+
+    // Return to Inbox and edit list (Colors) and money (Budget Status) fields.
+    await page.goto('/admin/inbox?conversation=conversation-kanchan-catering');
+    await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+
+    await briefPanel.getByRole('button', { name: 'Edit Colors' }).click();
+    await briefPanel.getByRole('textbox', { name: 'Value for Colors' }).fill('Crimson, Gold');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+
+    const colorsRow = briefPanel.locator('dl > div').filter({
+      has: page.locator('dt > span').filter({ hasText: 'Colors' }),
+    });
+    await expect(colorsRow.locator('dd li').nth(0)).toHaveText('Crimson');
+    await expect(colorsRow.locator('dd li').nth(1)).toHaveText('Gold');
+    await expect(colorsRow.locator('dd')).toBeFocused();
+    await expect(briefPanel.getByText('3 of 20 provided')).toHaveText('3 of 20 provided');
+    await expect(briefPanel.getByText('15%')).toHaveText('15%');
+    await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
+
+    await briefPanel.getByRole('button', { name: 'Edit Budget Status' }).click();
+    await briefPanel.getByRole('textbox', { name: 'Value for Budget Status' }).fill('25000');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+
+    const budgetRow = briefPanel.locator('dl > div').filter({
+      has: page.locator('dt > span').filter({ hasText: 'Budget Status' }),
+    });
+    await expect(budgetRow.locator('dd')).toHaveText('৳25,000.00');
+    await expect(budgetRow.locator('dd')).toBeFocused();
+    await expect(briefPanel.getByText('4 of 20 provided')).toHaveText('4 of 20 provided');
+    await expect(briefPanel.getByText('20%')).toHaveText('20%');
+    await expect(briefPanel.getByText('2/6')).toHaveText('2/6');
+  });
 });
 
 test.describe('edge cases', () => {
@@ -448,8 +544,38 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
       await page.getByRole('tab', { name: 'Campaign brief' }).click();
       await expectNoAxeViolations(page);
+      await page.getByRole('button', { name: 'Edit Website' }).click();
+      await expectNoAxeViolations(page);
+      await page.getByRole('textbox', { name: 'Value for Website' }).press('Escape');
+      await expect(page.getByRole('button', { name: 'Edit Website' })).toBeFocused();
     });
   }
+
+  test('at 375px mobile inline fact edit inside Sheet saves without horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await openInbox(page, 'Kanchan Catering');
+
+    await page.getByRole('button', { name: 'Conversation details' }).click();
+    const dialog = page.getByRole('dialog', { name: 'About this conversation' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Campaign brief' }).click();
+
+    await dialog.getByRole('button', { name: 'Edit Website' }).click();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await dialog
+      .getByRole('textbox', { name: 'Value for Website' })
+      .fill('https://mobile-kanchan.example');
+    await dialog.getByRole('button', { name: 'Save' }).click();
+
+    await expect(dialog.getByText('https://mobile-kanchan.example')).toHaveText(
+      'https://mobile-kanchan.example',
+    );
+    await expect(dialog.getByText('2 of 20 provided')).toHaveText('2 of 20 provided');
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 
   test('each selected channel tab contains its label and count without tablist horizontal overflow at 1280px', async ({
     page,
@@ -504,5 +630,48 @@ test.describe('error cases', () => {
     await page.goto('/admin/inbox');
     await expect(page.getByText('No conversations yet')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Return to dashboard' })).toBeVisible();
+  });
+
+  test('inline edit rejects blank text, empty list, and invalid or negative BDT values', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await openInbox(page, 'Kanchan Catering');
+    const panel = page.getByRole('complementary', { name: 'About this conversation' });
+    await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+
+    const briefPanel = panel.getByRole('tabpanel', { name: 'Campaign brief' });
+
+    await briefPanel.getByRole('button', { name: 'Edit Website' }).click();
+    await briefPanel.getByRole('textbox', { name: 'Value for Website' }).fill('   ');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+    await expect(briefPanel.getByRole('alert')).toHaveText('Enter a value before saving.');
+    await briefPanel.getByRole('button', { name: 'Cancel' }).click();
+
+    await briefPanel.getByRole('button', { name: 'Edit Colors' }).click();
+    await briefPanel.getByRole('textbox', { name: 'Value for Colors' }).fill(' , , ');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+    await expect(briefPanel.getByRole('alert')).toHaveText(
+      'Enter at least one comma-separated item.',
+    );
+    await briefPanel.getByRole('button', { name: 'Cancel' }).click();
+
+    await briefPanel.getByRole('button', { name: 'Edit Budget Status' }).click();
+    const budgetInput = briefPanel.getByRole('textbox', { name: 'Value for Budget Status' });
+    await budgetInput.fill('-50');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+    await expect(briefPanel.getByRole('alert')).toHaveText(
+      'Enter a valid non-negative BDT amount.',
+    );
+
+    await budgetInput.fill('abc');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+    await expect(briefPanel.getByRole('alert')).toHaveText(
+      'Enter a valid non-negative BDT amount.',
+    );
+    await briefPanel.getByRole('button', { name: 'Cancel' }).click();
+
+    await expect(briefPanel.getByText('1 of 20 provided')).toHaveText('1 of 20 provided');
+    await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
   });
 });

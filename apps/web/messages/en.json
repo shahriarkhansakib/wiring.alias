@@ -508,6 +508,7 @@
     "hide": "Hide demo tools",
     "show": "Show demo tools",
     "viewAs": "View as",
+    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
     "signedOut": "Signed out",
     "viewAsFailed": "Could not switch persona. Try again.",
     "checkpoint": "Checkpoint",
@@ -1298,6 +1299,23 @@
       "questionLoaded": "Question for {field} loaded into reply composer",
       "visitorEmptyTitle": "Client brief starts after intake",
       "visitorEmptyDescription": "Campaign brief fields become available once this visitor completes intake and joins as a client.",
+      "edit": {
+        "editField": "Edit {field}",
+        "inputLabel": "Value for {field}",
+        "placeholders": {
+          "text": "Enter {field}…",
+          "list": "Comma-separated values…",
+          "money": "Amount in BDT, e.g. 25000"
+        },
+        "save": "Save",
+        "cancel": "Cancel",
+        "errors": {
+          "blankText": "Enter a value before saving.",
+          "emptyList": "Enter at least one comma-separated item.",
+          "invalidMoney": "Enter a valid non-negative BDT amount.",
+          "saveFailed": "We couldn't save that fact. Please try again."
+        }
+      },
       "questions": {
         "companyName": "Could you share the official business or page name you want featured in this campaign?",
         "industry": "How would you describe your business category or niche?",

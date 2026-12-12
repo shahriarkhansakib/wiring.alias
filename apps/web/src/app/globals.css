@@ -109,6 +109,40 @@
   display: none;
 }
 
+/* Subtle floating chat launcher motion (disabled automatically by prefers-reduced-motion below). */
+@keyframes chat-launcher-float {
+  0%,
+  100% {
+    transform: translateY(0);
+  }
+  50% {
+    transform: translateY(-2px);
+  }
+}
+
+@keyframes chat-launcher-ring {
+  0% {
+    transform: scale(1);
+    opacity: 0.45;
+  }
+  70% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.55);
+    opacity: 0;
+  }
+}
+
+.animate-chat-float {
+  animation: chat-launcher-float 3s ease-in-out infinite;
+}
+
+.animate-chat-ring {
+  animation: chat-launcher-ring 2.6s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
 /* Calm motion: respect the operating system's "reduce motion" setting everywhere. Unlayered, so it
    wins over Tailwind's layered utilities without !important. */
 @media (prefers-reduced-motion: reduce) {

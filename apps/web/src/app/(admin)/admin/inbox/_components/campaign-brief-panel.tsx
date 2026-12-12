@@ -1,13 +1,25 @@
 'use client';
 
 import { type ClientFacts, formatBdt } from '@alias/contracts';
-import { AlertCircle, CheckCircle2, MessagesSquare } from 'lucide-react';
+import { AlertCircle, Check, CheckCircle2, MessagesSquare, Pencil, X } from 'lucide-react';
 import { useTranslations } from 'next-intl';
+import { type FormEvent, useEffect, useId, useRef, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { coreRequirementsOf, inboxBriefOf } from '@/lib/data/client-facts';
+import { Input } from '@/components/ui/input';
+import { Label } from '@/components/ui/label';
+import {
+  type ClientFactUpdateInput,
+  coreRequirementsOf,
+  type InboxBriefFieldKey,
+  inboxBriefFieldKind,
+  inboxBriefOf,
+  isClientFactProvided,
+  type ListFactFieldKey,
+  type TextFactFieldKey,
+} from '@/lib/data/client-facts';
 
 type CampaignBriefPanelProps = {
   clientFacts: ClientFacts | null;
@@ -15,12 +27,13 @@ type CampaignBriefPanelProps = {
   askDisabledLabel: string | null;
   askDisabledReason: string | null;
   onAskClient: (fieldLabel: string, question: string) => void;
+  onUpdateFact: (input: ClientFactUpdateInput) => Promise<void>;
 };
 
 /**
- * Read-only Campaign brief tab in the Inbox right panel: client-facts completion summary,
+ * Campaign brief tab in the Inbox right panel: client-facts completion summary,
  * 6 core brief requirements, and all 20 structured fields across 9 sections with per-field
- * **Ask client** prefill actions.
+ * **Ask client** prefill actions and inline pencil editing for missing fields.
  */
 export function CampaignBriefPanel({
   clientFacts,
@@ -28,8 +41,35 @@ export function CampaignBriefPanel({
   askDisabledLabel,
   askDisabledReason,
   onAskClient,
+  onUpdateFact,
 }: CampaignBriefPanelProps) {
   const t = useTranslations('adminInbox.brief');
+  const inputId = useId();
+  const errorId = useId();
+  const [editingField, setEditingField] = useState<InboxBriefFieldKey | null>(null);
+  const [draftValue, setDraftValue] = useState('');
+  const [validationError, setValidationError] = useState<string | null>(null);
+  const [saving, setSaving] = useState(false);
+
+  const editInputRef = useRef<HTMLInputElement>(null);
+  const editButtonRefs = useRef<Partial<Record<InboxBriefFieldKey, HTMLButtonElement | null>>>({});
+  const capturedValueRefs = useRef<Partial<Record<InboxBriefFieldKey, HTMLElement | null>>>({});
+  const pendingFocusSavedRef = useRef<InboxBriefFieldKey | null>(null);
+
+  useEffect(() => {
+    if (editingField) {
+      editInputRef.current?.focus();
+    }
+  }, [editingField]);
+
+  useEffect(() => {
+    const savedField = pendingFocusSavedRef.current;
+    if (!savedField || !clientFacts) return;
+    if (isClientFactProvided(clientFacts[savedField])) {
+      pendingFocusSavedRef.current = null;
+      capturedValueRefs.current[savedField]?.focus();
+    }
+  }, [clientFacts]);
 
   if (!clientFacts) {
     return (
@@ -39,6 +79,87 @@ export function CampaignBriefPanel({
         description={t('visitorEmptyDescription')}
       />
     );
+  }
+
+  function startEdit(field: InboxBriefFieldKey) {
+    setEditingField(field);
+    setDraftValue('');
+    setValidationError(null);
+  }
+
+  function cancelEdit(field: InboxBriefFieldKey) {
+    setEditingField(null);
+    setDraftValue('');
+    setValidationError(null);
+    requestAnimationFrame(() => editButtonRefs.current[field]?.focus());
+  }
+
+  async function handleSave(event: FormEvent<HTMLFormElement>, field: InboxBriefFieldKey) {
+    event.preventDefault();
+    if (!clientFacts || saving) return;
+
+    const kind = inboxBriefFieldKind(field);
+    let input: ClientFactUpdateInput;
+
+    if (kind === 'text') {
+      const trimmed = draftValue.trim();
+      if (trimmed.length === 0) {
+        setValidationError(t('edit.errors.blankText'));
+        return;
+      }
+      input = {
+        organisationId: clientFacts.organisationId,
+        kind: 'text',
+        field: field as TextFactFieldKey,
+        value: trimmed,
+      };
+    } else if (kind === 'list') {
+      const items = draftValue
+        .split(',')
+        .map((item) => item.trim())
+        .filter(Boolean);
+      if (items.length === 0) {
+        setValidationError(t('edit.errors.emptyList'));
+        return;
+      }
+      input = {
+        organisationId: clientFacts.organisationId,
+        kind: 'list',
+        field: field as ListFactFieldKey,
+        value: items,
+      };
+    } else {
+      const trimmed = draftValue.trim();
+      if (!/^\d+(\.\d+)?$/.test(trimmed)) {
+        setValidationError(t('edit.errors.invalidMoney'));
+        return;
+      }
+      const poisha = Math.round(Number(trimmed) * 100);
+      if (!Number.isFinite(poisha) || poisha < 0 || !Number.isSafeInteger(poisha)) {
+        setValidationError(t('edit.errors.invalidMoney'));
+        return;
+      }
+      input = {
+        organisationId: clientFacts.organisationId,
+        kind: 'money',
+        field: 'totalBudget',
+        value: poisha,
+      };
+    }
+
+    setValidationError(null);
+    setSaving(true);
+    try {
+      pendingFocusSavedRef.current = field;
+      await onUpdateFact(input);
+      setEditingField(null);
+      setDraftValue('');
+    } catch {
+      pendingFocusSavedRef.current = null;
+      setValidationError(t('edit.errors.saveFailed'));
+    } finally {
+      setSaving(false);
+    }
   }
 
   const brief = inboxBriefOf(clientFacts);
@@ -135,7 +256,13 @@ export function CampaignBriefPanel({
                         </Badge>
                       )}
                     </dt>
-                    <dd className="text-xs">
+                    <dd
+                      ref={(node) => {
+                        capturedValueRefs.current[field.key] = node;
+                      }}
+                      tabIndex={field.captured ? -1 : undefined}
+                      className="rounded-sm text-xs"
+                    >
                       {field.captured ? (
                         Array.isArray(field.value) ? (
                           <ul className="flex flex-wrap gap-1">
@@ -152,22 +279,91 @@ export function CampaignBriefPanel({
                         ) : (
                           <span className="font-medium text-foreground">{field.value}</span>
                         )
+                      ) : editingField === field.key ? (
+                        <form
+                          onSubmit={(event) => void handleSave(event, field.key)}
+                          className="flex flex-col gap-2"
+                        >
+                          <Label htmlFor={inputId} className="sr-only">
+                            {t('edit.inputLabel', { field: fieldLabel })}
+                          </Label>
+                          <Input
+                            ref={editInputRef}
+                            id={inputId}
+                            value={draftValue}
+                            disabled={saving}
+                            inputMode={
+                              inboxBriefFieldKind(field.key) === 'money' ? 'decimal' : undefined
+                            }
+                            placeholder={t(`edit.placeholders.${inboxBriefFieldKind(field.key)}`, {
+                              field: fieldLabel,
+                            })}
+                            aria-invalid={validationError !== null}
+                            aria-describedby={validationError ? errorId : undefined}
+                            onChange={(event) => {
+                              setDraftValue(event.target.value);
+                              if (validationError) setValidationError(null);
+                            }}
+                            onKeyDown={(event) => {
+                              if (event.key === 'Escape') {
+                                event.preventDefault();
+                                cancelEdit(field.key);
+                              }
+                            }}
+                            className="h-8 text-xs"
+                          />
+                          {validationError ? (
+                            <p id={errorId} role="alert" className="text-xs text-destructive">
+                              {validationError}
+                            </p>
+                          ) : null}
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button type="submit" variant="secondary" size="sm" loading={saving}>
+                              <Check aria-hidden="true" className="size-3.5" />
+                              <span>{t('edit.save')}</span>
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={saving}
+                              onClick={() => cancelEdit(field.key)}
+                            >
+                              <X aria-hidden="true" className="size-3.5" />
+                              <span>{t('edit.cancel')}</span>
+                            </Button>
+                          </div>
+                        </form>
                       ) : (
                         <div className="flex flex-col items-start gap-2">
                           <p className="italic text-muted-foreground">{t('missingHint')}</p>
-                          <Button
-                            type="button"
-                            variant="outline"
-                            size="sm"
-                            disabled={!canAsk}
-                            aria-label={
-                              canAsk ? t('askClientAbout', { field: fieldLabel }) : undefined
-                            }
-                            title={askDisabledReason ?? undefined}
-                            onClick={() => onAskClient(fieldLabel, t(`questions.${field.key}`))}
-                          >
-                            {canAsk ? t('askClient') : (askDisabledLabel ?? t('takeOverToAsk'))}
-                          </Button>
+                          <div className="flex flex-wrap items-center gap-2">
+                            <Button
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              disabled={!canAsk}
+                              aria-label={
+                                canAsk ? t('askClientAbout', { field: fieldLabel }) : undefined
+                              }
+                              title={askDisabledReason ?? undefined}
+                              onClick={() => onAskClient(fieldLabel, t(`questions.${field.key}`))}
+                            >
+                              {canAsk ? t('askClient') : (askDisabledLabel ?? t('takeOverToAsk'))}
+                            </Button>
+                            <Button
+                              ref={(node) => {
+                                editButtonRefs.current[field.key] = node;
+                              }}
+                              type="button"
+                              variant="outline"
+                              size="sm"
+                              aria-label={t('edit.editField', { field: fieldLabel })}
+                              onClick={() => startEdit(field.key)}
+                            >
+                              <Pencil aria-hidden="true" className="size-3.5" />
+                            </Button>
+                          </div>
                         </div>
                       )}
                     </dd>

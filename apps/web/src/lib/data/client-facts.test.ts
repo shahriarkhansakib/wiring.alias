@@ -4,15 +4,19 @@ import { emptyClientFacts } from '@/mocks/organisations';
 import { briefV1 } from '@/mocks/scripted-outputs';
 import { buildCheckpoint } from './checkpoints';
 import {
+  applyUpdateClientFact,
+  type ClientFactUpdateInput,
   clientFactsOf,
   coreRequirementsOf,
   countClientFacts,
   getClientFacts,
+  inboxBriefFieldKind,
   inboxBriefOf,
+  updateClientFact,
 } from './client-facts';
 import { signIn } from './session';
 import * as store from './store';
-import { NUSRAT, startAt, TANVIR } from './test-support';
+import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -284,6 +288,244 @@ describe('inboxBriefOf & coreRequirementsOf', () => {
     it('returns null from clientFactsOf for an unknown organisation id', () => {
       const state = buildCheckpoint('start');
       expect(clientFactsOf(state, 'org-does-not-exist')).toBeNull();
+    });
+  });
+});
+
+describe('applyUpdateClientFact & updateClientFact', () => {
+  describe('happy paths', () => {
+    it('updates text, list, and money facts, recalculating 20-field and 6-core counts', async () => {
+      await startAt('start', TANVIR);
+
+      const afterWebsite = await updateClientFact({
+        organisationId: CATERING,
+        kind: 'text',
+        field: 'website',
+        value: 'https://kanchan.example',
+      });
+      expect(afterWebsite.website).toBe('https://kanchan.example');
+      expect(inboxBriefOf(afterWebsite)).toMatchObject({ provided: 2, total: 20, percent: 10 });
+
+      const afterColors = await updateClientFact({
+        organisationId: CATERING,
+        kind: 'list',
+        field: 'brandColors',
+        value: ['Crimson', 'Gold'],
+      });
+      expect(afterColors.brandColors).toEqual(['Crimson', 'Gold']);
+      expect(inboxBriefOf(afterColors)).toMatchObject({ provided: 3, total: 20, percent: 15 });
+
+      const afterBudget = await updateClientFact({
+        organisationId: CATERING,
+        kind: 'money',
+        field: 'totalBudget',
+        value: 2_500_000,
+      });
+      expect(afterBudget.totalBudget).toBe(2_500_000);
+      expect(inboxBriefOf(afterBudget)).toMatchObject({ provided: 4, total: 20, percent: 20 });
+      expect(coreRequirementsOf(afterBudget).captured).toBe(2);
+
+      const readBack = await getClientFacts(CATERING);
+      expect(readBack).toEqual(afterBudget);
+    });
+
+    it('never advances state.clock and never modifies state.messages', async () => {
+      await startAt('start', TANVIR);
+      const beforeState = store.readState();
+      const beforeClock = beforeState.clock;
+      const beforeMessages = structuredClone(beforeState.messages);
+
+      const pureNext = applyUpdateClientFact(beforeState, {
+        organisationId: CATERING,
+        kind: 'text',
+        field: 'website',
+        value: 'https://kanchan.example',
+      });
+      expect(pureNext.clock).toBe(beforeClock);
+      expect(pureNext.messages).toEqual(beforeMessages);
+
+      await updateClientFact({
+        organisationId: CATERING,
+        kind: 'text',
+        field: 'website',
+        value: 'https://kanchan.example',
+      });
+      await updateClientFact({
+        organisationId: CATERING,
+        kind: 'list',
+        field: 'brandColors',
+        value: ['Ivory'],
+      });
+      await updateClientFact({
+        organisationId: CATERING,
+        kind: 'money',
+        field: 'totalBudget',
+        value: 1_000_000,
+      });
+
+      const afterState = store.readState();
+      expect(afterState.clock).toBe(beforeClock);
+      expect(afterState.messages).toEqual(beforeMessages);
+    });
+
+    it('allows operator Tanvir on Kanchan Bake House and admin Nusrat on Shapla Weaves', async () => {
+      await startAt('brief_in_staff_review', TANVIR);
+      const bakeUpdated = await updateClientFact({
+        organisationId: KANCHAN,
+        kind: 'text',
+        field: 'productName',
+        value: 'Custom birthday cakes and Eid cookie boxes',
+      });
+      expect(bakeUpdated.productName).toBe('Custom birthday cakes and Eid cookie boxes');
+      expect(coreRequirementsOf(bakeUpdated)).toEqual({ captured: 6, total: 6, missing: [] });
+
+      await signIn({ email: NUSRAT });
+      const shaplaUpdated = await updateClientFact({
+        organisationId: SHAPLA,
+        kind: 'text',
+        field: 'website',
+        value: 'https://shaplaweaves.example',
+      });
+      expect(shaplaUpdated.website).toBe('https://shaplaweaves.example');
+    });
+  });
+
+  describe('edge cases', () => {
+    it('trims whitespace on text and list values and succeeds in any conversation takeover state', async () => {
+      expect(inboxBriefFieldKind('website')).toBe('text');
+      expect(inboxBriefFieldKind('brandColors')).toBe('list');
+      expect(inboxBriefFieldKind('totalBudget')).toBe('money');
+
+      // intake_in_progress: Kanchan Bake House has conversation in ai_handling; Catering is waiting_for_staff.
+      await startAt('intake_in_progress', TANVIR);
+      const updated = await updateClientFact({
+        organisationId: KANCHAN,
+        kind: 'list',
+        field: 'brandColors',
+        value: ['  Cream  ', ' Cocoa '],
+      });
+      expect(updated.brandColors).toEqual(['Cream', 'Cocoa']);
+
+      const trimmedText = await updateClientFact({
+        organisationId: CATERING,
+        kind: 'text',
+        field: 'responseTime',
+        value: '   Within 1 hour   ',
+      });
+      expect(trimmedText.responseTime).toBe('Within 1 hour');
+    });
+
+    it('accepts zero poisha for totalBudget', async () => {
+      await startAt('start', TANVIR);
+      const updated = await updateClientFact({
+        organisationId: CATERING,
+        kind: 'money',
+        field: 'totalBudget',
+        value: 0,
+      });
+      expect(updated.totalBudget).toBe(0);
+    });
+  });
+
+  describe('error cases', () => {
+    it('rejects blank text, empty or blank-only lists, invalid money, and kind/field mismatches with invalid_input', async () => {
+      await startAt('start', TANVIR);
+
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'text',
+          field: 'website',
+          value: '   ',
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'list',
+          field: 'brandColors',
+          value: [],
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'list',
+          field: 'brandColors',
+          value: ['Crimson', '   '],
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'money',
+          field: 'totalBudget',
+          value: -100,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'money',
+          field: 'totalBudget',
+          value: 12.5,
+        }),
+      ).rejects.toMatchObject({ code: 'invalid_input' });
+
+      const mismatchedInput = {
+        organisationId: CATERING,
+        kind: 'text',
+        field: 'totalBudget',
+        value: '25000',
+      } as unknown as ClientFactUpdateInput;
+      await expect(updateClientFact(mismatchedInput)).rejects.toMatchObject({
+        code: 'invalid_input',
+      });
+    });
+
+    it('enforces signed-in, D2 access, and known organisation errors', async () => {
+      await startAt('start', null);
+      await expect(
+        updateClientFact({
+          organisationId: CATERING,
+          kind: 'text',
+          field: 'website',
+          value: 'https://kanchan.example',
+        }),
+      ).rejects.toMatchObject({ code: 'not_signed_in' });
+
+      await signIn({ email: FARZANA });
+      await expect(
+        updateClientFact({
+          organisationId: KANCHAN,
+          kind: 'text',
+          field: 'website',
+          value: 'https://kanchan.example',
+        }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+
+      await signIn({ email: TANVIR });
+      await expect(
+        updateClientFact({
+          organisationId: SHAPLA,
+          kind: 'text',
+          field: 'website',
+          value: 'https://shapla.example',
+        }),
+      ).rejects.toMatchObject({ code: 'forbidden' });
+
+      await expect(
+        updateClientFact({
+          organisationId: 'org-does-not-exist',
+          kind: 'text',
+          field: 'website',
+          value: 'https://unknown.example',
+        }),
+      ).rejects.toMatchObject({ code: 'not_found' });
     });
   });
 });
