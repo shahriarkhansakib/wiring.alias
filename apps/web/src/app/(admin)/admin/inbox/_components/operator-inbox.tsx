@@ -494,37 +494,15 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     <div className="flex min-h-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
       {headerBar}
 
-      <Tabs
-        value={channelFilter}
-        onValueChange={(value) => setChannelFilter(value as ChannelFilter)}
-        className="shrink-0 gap-0 border-b border-border px-4 py-2 sm:px-6"
-      >
-        <TabsList
-          aria-label={t('channelTabsLabel')}
-          className="max-w-full justify-start overflow-x-auto"
-        >
-          {CHANNELS.map((channel) => (
-            <TabsTrigger key={channel} value={channel}>
-              <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
-              <span>{labels(`channel.${channel}`)}</span>
-              <Badge variant="neutral">{channelCounts[channel]}</Badge>
-            </TabsTrigger>
-          ))}
-        </TabsList>
-        {CHANNELS.map((channel) => (
-          <TabsContent key={channel} value={channel} forceMount className="hidden" />
-        ))}
-      </Tabs>
-
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[290px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[290px_minmax(0,1fr)_300px]">
-        {/* Panel 1: Conversation list */}
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[350px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[350px_minmax(0,1fr)_300px]">
+        {/* Panel 1: Conversation list (Search -> Channel tabs -> List) */}
         <div
           className={cn(
             'flex min-h-0 min-w-0 flex-col lg:border-r lg:border-border',
             open ? 'hidden lg:flex' : 'flex',
           )}
         >
-          <div className="shrink-0 px-3 py-3">
+          <div className="shrink-0 px-3 pt-3 pb-2">
             <div className="relative">
               <Label htmlFor={searchId} className="sr-only">
                 {t('searchLabel')}
@@ -544,9 +522,40 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
             </div>
           </div>
 
+          <Tabs
+            value={channelFilter}
+            onValueChange={(value) => setChannelFilter(value as ChannelFilter)}
+            className="shrink-0 gap-0 border-b border-border px-3 pb-2.5"
+          >
+            <TabsList
+              aria-label={t('channelTabsLabel')}
+              className="w-full max-w-full justify-start overflow-x-auto"
+            >
+              {CHANNELS.map((channel) => {
+                const isSelected = channelFilter === channel;
+                return (
+                  <TabsTrigger
+                    key={channel}
+                    value={channel}
+                    className={cn(isSelected ? 'min-w-fit flex-1 px-2.5' : 'flex-none px-2')}
+                  >
+                    <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
+                    <span className={cn(!isSelected && 'sr-only')}>
+                      {labels(`channel.${channel}`)}
+                    </span>
+                    <Badge variant="neutral">{channelCounts[channel]}</Badge>
+                  </TabsTrigger>
+                );
+              })}
+            </TabsList>
+            {CHANNELS.map((channel) => (
+              <TabsContent key={channel} value={channel} forceMount className="hidden" />
+            ))}
+          </Tabs>
+
           <nav
             aria-label={t('listLabel')}
-            className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-2 pb-3"
+            className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto px-2 py-2"
           >
             {filteredEntries.length === 0 ? (
               <div className="px-1 py-4">
