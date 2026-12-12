@@ -1,5 +1,13 @@
-import type { ClientFacts, DemoState } from '@alias/contracts';
-import { requireOrganisationAccess } from './access';
+import {
+  type BdtAmount,
+  BdtAmountSchema,
+  type ClientFacts,
+  ClientFactsSchema,
+  type DemoState,
+  NonBlankTextSchema,
+} from '@alias/contracts';
+import { requireOrganisationAccess, requireStaff } from './access';
+import { DemoError } from './errors';
 import { copy } from './records';
 import * as store from './store';
 
@@ -254,6 +262,153 @@ export function coreRequirementsOf(facts: ClientFacts): CoreRequirementsSummary 
     total,
     missing,
   };
+}
+
+/** All ClientFacts text fields accepted by `updateClientFact`. */
+export const TEXT_FACT_FIELDS = [
+  'companyName',
+  'industry',
+  'website',
+  'businessDescription',
+  'businessLocation',
+  'productName',
+  'category',
+  'retailPrice',
+  'description',
+  'uniqueSellingProposition',
+  'primaryOffer',
+  'secondaryOffer',
+  'primaryObjective',
+  'desiredResult',
+  'ageRange',
+  'gender',
+  'location',
+  'audienceDescription',
+  'demographics',
+  'currency',
+  'budgetType',
+  'flexibility',
+  'targetDuration',
+  'launchReadiness',
+  'brandVoice',
+  'brandPersonality',
+  'brandPositioning',
+  'brandGuidelines',
+  'visualStyle',
+  'previousExperience',
+  'otherClientPreferences',
+  'courierPartner',
+  'responseTime',
+] as const;
+
+/** All ClientFacts string-list fields accepted by `updateClientFact`. */
+export const LIST_FACT_FIELDS = [
+  'keyFeatures',
+  'mainBenefits',
+  'secondaryObjectives',
+  'keyPerformanceIndicators',
+  'customerPainPoints',
+  'importantDeadlines',
+  'brandColors',
+  'preferredPlatforms',
+  'competitorNames',
+  'contentTypes',
+] as const;
+
+export type TextFactFieldKey = (typeof TEXT_FACT_FIELDS)[number];
+export type ListFactFieldKey = (typeof LIST_FACT_FIELDS)[number];
+export type MoneyFactFieldKey = 'totalBudget';
+export type InboxBriefFieldKind = 'text' | 'list' | 'money';
+
+export type ClientFactUpdateInput =
+  | { organisationId: string; kind: 'text'; field: TextFactFieldKey; value: string }
+  | { organisationId: string; kind: 'list'; field: ListFactFieldKey; value: string[] }
+  | { organisationId: string; kind: 'money'; field: MoneyFactFieldKey; value: BdtAmount };
+
+const TEXT_FIELD_SET = new Set<string>(TEXT_FACT_FIELDS);
+const LIST_FIELD_SET = new Set<string>(LIST_FACT_FIELDS);
+
+/** Maps an Inbox brief field key to its inline input kind (`text`, `list`, or `money`). */
+export function inboxBriefFieldKind(field: InboxBriefFieldKey): InboxBriefFieldKind {
+  if (field === 'totalBudget') return 'money';
+  if (LIST_FIELD_SET.has(field)) return 'list';
+  return 'text';
+}
+
+/**
+ * Pure transition that updates one `ClientFacts` field without advancing `state.clock` or
+ * modifying `state.messages`. Enforces staff + D2 access and validates via `ClientFactsSchema`.
+ */
+export function applyUpdateClientFact(state: DemoState, input: ClientFactUpdateInput): DemoState {
+  requireStaff(state, input.organisationId);
+  const index = state.clientFacts.findIndex((item) => item.organisationId === input.organisationId);
+  if (index === -1) {
+    throw new DemoError('not_found', `No client facts for "${input.organisationId}".`);
+  }
+
+  let nextValue: ClientFacts[ClientFactFieldKey];
+  if (input.kind === 'text') {
+    if (!TEXT_FIELD_SET.has(input.field)) {
+      throw new DemoError('invalid_input', `Field "${input.field}" is not a text client fact.`);
+    }
+    const trimmed = typeof input.value === 'string' ? input.value.trim() : '';
+    const parsed = NonBlankTextSchema.safeParse(trimmed);
+    if (!parsed.success) {
+      throw new DemoError('invalid_input', 'Text fact cannot be blank.');
+    }
+    nextValue = parsed.data;
+  } else if (input.kind === 'list') {
+    if (!LIST_FIELD_SET.has(input.field)) {
+      throw new DemoError('invalid_input', `Field "${input.field}" is not a list client fact.`);
+    }
+    if (
+      !Array.isArray(input.value) ||
+      input.value.length === 0 ||
+      input.value.some((entry) => typeof entry !== 'string' || entry.trim().length === 0)
+    ) {
+      throw new DemoError('invalid_input', 'List fact requires non-blank items.');
+    }
+    nextValue = input.value.map((entry) => entry.trim());
+  } else if (input.kind === 'money') {
+    if (input.field !== 'totalBudget') {
+      throw new DemoError('invalid_input', 'Money fact only supports totalBudget.');
+    }
+    const parsed = BdtAmountSchema.safeParse(input.value);
+    if (!parsed.success) {
+      throw new DemoError('invalid_input', 'Money fact must be a non-negative integer in poisha.');
+    }
+    nextValue = parsed.data;
+  } else {
+    throw new DemoError('invalid_input', 'Unsupported client fact update kind.');
+  }
+
+  const current = state.clientFacts[index];
+  const candidate = { ...current, [input.field]: nextValue };
+  const validated = ClientFactsSchema.safeParse(candidate);
+  if (!validated.success) {
+    throw new DemoError(
+      'invalid_input',
+      validated.error.issues[0]?.message ?? 'Invalid client fact value.',
+    );
+  }
+
+  const nextFacts = state.clientFacts.map((item, itemIndex) =>
+    itemIndex === index ? validated.data : item,
+  );
+  return { ...state, clientFacts: nextFacts };
+}
+
+/**
+ * Updates one field on an organisation's `ClientFacts` record without advancing the demo clock or
+ * modifying chat messages. Enforces staff + D2 access.
+ */
+export async function updateClientFact(input: ClientFactUpdateInput): Promise<ClientFacts> {
+  const nextState = store.commit((state) => applyUpdateClientFact(state, input));
+  const updated = clientFactsOf(nextState, input.organisationId);
+  if (!updated) {
+    throw new DemoError('not_found', `No client facts for "${input.organisationId}".`);
+  }
+  return copy(updated);
 }
 
 /** The client facts for one organisation. Enforces D2 access. */
