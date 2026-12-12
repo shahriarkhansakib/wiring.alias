@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { NextIntlClientProvider } from 'next-intl';
-import { act } from 'react';
+import { act, useState } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import messages from '../messages/en.json';
@@ -68,6 +68,22 @@ async function clickSend() {
   await act(async () => {
     sendButton().click();
   });
+}
+
+function ControlledHarness({
+  onRegisterSet,
+  onSend,
+}: {
+  onRegisterSet: (setter: (next: string) => void) => void;
+  onSend: (text: string) => void;
+}) {
+  const [draft, setDraft] = useState('');
+  onRegisterSet(setDraft);
+  return (
+    <NextIntlClientProvider locale="en" timeZone="Asia/Dhaka" messages={messages}>
+      <ChatComposer label="Message Alias" value={draft} onValueChange={setDraft} onSend={onSend} />
+    </NextIntlClientProvider>
+  );
 }
 
 describe('ChatComposer', () => {
@@ -159,9 +175,50 @@ describe('ChatComposer', () => {
       await clickSend();
       expect(onSend).toHaveBeenCalledExactlyOnceWith('A saved draft');
     });
+
+    it('supports controlled value/onValueChange: syncs external prefill, calls onValueChange on input, and clears only on successful send', async () => {
+      const sent: string[] = [];
+      let setExternalValue: (next: string) => void = () => {};
+
+      act(() => {
+        root.render(
+          <ControlledHarness
+            onRegisterSet={(setter) => {
+              setExternalValue = setter;
+            }}
+            onSend={(text) => {
+              sent.push(text);
+            }}
+          />,
+        );
+      });
+      expect(field().value).toBe('');
+
+      act(() => setExternalValue('Could you share your website?'));
+      expect(field().value).toBe('Could you share your website?');
+
+      type('Could you share your website? Plus retail price.');
+      expect(field().value).toBe('Could you share your website? Plus retail price.');
+
+      await clickSend();
+      expect(sent).toEqual(['Could you share your website? Plus retail price.']);
+      expect(field().value).toBe('');
+    });
   });
 
   describe('error cases', () => {
+    it('when sending fails in controlled mode, preserves the draft via onValueChange not clearing', async () => {
+      const onValueChange = vi.fn();
+      const onSend = mount({
+        value: 'Prefilled question',
+        onValueChange,
+        onSend: vi.fn().mockRejectedValue(new Error('offline')),
+      });
+      await clickSend();
+      expect(onSend).toHaveBeenCalledOnce();
+      expect(onValueChange).not.toHaveBeenCalledWith('');
+      expect(field().value).toBe('Prefilled question');
+    });
     it('when sending fails, the text stays so it can be sent again', async () => {
       const onSend = mount({ onSend: vi.fn().mockRejectedValue(new Error('offline')) });
       type('Please keep me');

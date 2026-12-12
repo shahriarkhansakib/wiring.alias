@@ -212,7 +212,10 @@ export const shaplaClientFacts: ClientFacts = emptyClientFacts(ORG_SHAPLA_WEAVES
   companyName: 'Shapla Weaves',
   industry: 'Handloom sarees and scarves',
   businessLocation: 'Sylhet',
+  productName: 'Handloom cotton sarees and scarves',
+  category: 'Handloom apparel',
   description: shaplaBrief.offer,
+  primaryOffer: 'Complimentary wooden gift box on orders over ৳3,500',
   primaryObjective: shaplaBrief.goal,
   ageRange: `${shaplaBrief.audience.ageRange.min}–${shaplaBrief.audience.ageRange.max}`,
   location: shaplaBrief.audience.areas.join(', '),
@@ -221,5 +224,6 @@ export const shaplaClientFacts: ClientFacts = emptyClientFacts(ORG_SHAPLA_WEAVES
   targetDuration: `${shaplaBrief.durationDays} days`,
   brandVoice: shaplaBrief.tone,
   brandPositioning: shaplaBrief.keyMessage,
+  brandColors: ['Crimson', 'Ivory'],
   preferredPlatforms: ['Facebook', 'Instagram'],
 });

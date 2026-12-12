@@ -16,12 +16,14 @@ export const ClientFactsSchema = z.object({
   businessDescription: NonBlankTextSchema.nullable().describe('Overview of the business'),
   businessLocation: NonBlankTextSchema.nullable().describe('Where the business operates'),
 
-  // Product & Offering (7)
+  // Product & Offering (9)
   productName: NonBlankTextSchema.nullable().describe('Primary product or service name'),
   category: NonBlankTextSchema.nullable().describe('Product or service category'),
   retailPrice: NonBlankTextSchema.nullable().describe('Retail price stated by the client'),
   description: NonBlankTextSchema.nullable().describe('What is being offered'),
   uniqueSellingProposition: NonBlankTextSchema.nullable().describe('What sets the offer apart'),
+  primaryOffer: NonBlankTextSchema.nullable().describe('Headline campaign promotion or offer'),
+  secondaryOffer: NonBlankTextSchema.nullable().describe('Supporting campaign offer'),
   keyFeatures: z.array(NonBlankTextSchema).describe('Product or service features'),
   mainBenefits: z.array(NonBlankTextSchema).describe('Customer benefits'),
 
@@ -51,17 +53,21 @@ export const ClientFactsSchema = z.object({
   expectedLaunchDate: IsoDateTimeSchema.nullable().describe('Target launch date'),
   importantDeadlines: z.array(NonBlankTextSchema).describe('Key dates or deadlines'),
 
-  // Brand Identity (4)
+  // Brand Identity (6)
   brandVoice: NonBlankTextSchema.nullable().describe('Tone and voice of the brand'),
   brandPersonality: NonBlankTextSchema.nullable().describe('Brand character traits'),
   brandPositioning: NonBlankTextSchema.nullable().describe('Core positioning message'),
   brandGuidelines: NonBlankTextSchema.nullable().describe('Visual or copy rules'),
+  brandColors: z.array(NonBlankTextSchema).describe('Primary brand palette colours'),
+  visualStyle: NonBlankTextSchema.nullable().describe('Creative direction and visual style'),
 
-  // Marketing Preferences (5)
+  // Marketing Preferences (7)
   preferredPlatforms: z.array(NonBlankTextSchema).describe('Channels the client prefers'),
   competitorNames: z.array(NonBlankTextSchema).describe('Named competitors'),
   contentTypes: z.array(NonBlankTextSchema).describe('Preferred ad formats or content types'),
   previousExperience: NonBlankTextSchema.nullable().describe('Past marketing experience'),
   otherClientPreferences: NonBlankTextSchema.nullable().describe('Other stated preferences'),
+  courierPartner: NonBlankTextSchema.nullable().describe('Delivery or courier partner'),
+  responseTime: NonBlankTextSchema.nullable().describe('Typical team reply window for leads'),
 });
 export type ClientFacts = z.infer<typeof ClientFactsSchema>;

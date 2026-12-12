@@ -233,6 +233,104 @@ test.describe('happy paths', () => {
     await panel.getByRole('link', { name: 'Open brief v1' }).click();
     await expect(pageHeading(page, 'Brief review')).toBeVisible();
   });
+
+  test('Campaign brief tab shows computed counts, core requirements, sections, and Ask client prefills or appends without sending', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+    await openInbox(page, 'Shapla Weaves');
+    const panel = page.getByRole('complementary', { name: 'About this conversation' });
+    await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+
+    const briefPanel = panel.getByRole('tabpanel', { name: 'Campaign brief' });
+    await expect(briefPanel.getByText('11 of 20 provided')).toHaveText('11 of 20 provided');
+    await expect(briefPanel.getByText('55%')).toHaveText('55%');
+    await expect(briefPanel.getByText('6/6')).toHaveText('6/6');
+    await expect(briefPanel.getByText('All core requirements captured')).toHaveText(
+      'All core requirements captured',
+    );
+
+    for (const heading of [
+      'Business Information',
+      'Product / Service',
+      'Campaign Strategy',
+      'Target Audience (Stated)',
+      'Budget',
+      'Timeline',
+      'Brand Identity & Creative',
+      'Campaign Offers & Discounts',
+      'Operations & Logistics',
+    ]) {
+      await expect(briefPanel.getByRole('heading', { name: heading, level: 3 })).toHaveText(
+        heading,
+      );
+    }
+
+    await expect(briefPanel.getByText('Handloom cotton sarees and scarves')).toHaveText(
+      'Handloom cotton sarees and scarves',
+    );
+    await expect(briefPanel.getByText('৳40,000.00')).toHaveText('৳40,000.00');
+    await expect(
+      briefPanel.getByRole('button', { name: 'Take over to ask' }).first(),
+    ).toBeDisabled();
+
+    // Kanchan Bake House at results_in: 7 of 20 (35%), 5/6 core requirements
+    await conversationList(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' })).toBeVisible();
+    await expect(briefPanel.getByText('7 of 20 provided')).toHaveText('7 of 20 provided');
+    await expect(briefPanel.getByText('35%')).toHaveText('35%');
+    await expect(briefPanel.getByText('5/6')).toHaveText('5/6');
+    const bakeCoreCard = briefPanel.locator('[data-slot="card"]').filter({
+      has: page.getByRole('heading', { name: 'Core brief requirements' }),
+    });
+    await expect(bakeCoreCard.getByText('Product / Service', { exact: true })).toHaveText(
+      'Product / Service',
+    );
+
+    // Kanchan Catering: 1 of 20 (5%), 1/6 core requirements + Ask client prefill & append
+    await conversationList(page)
+      .getByRole('link', { name: /Kanchan Catering/ })
+      .click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Catering' })).toBeVisible();
+    await expect(briefPanel.getByText('1 of 20 provided')).toHaveText('1 of 20 provided');
+    await expect(briefPanel.getByText('5%')).toHaveText('5%');
+    await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
+
+    const cateringCoreCard = briefPanel.locator('[data-slot="card"]').filter({
+      has: page.getByRole('heading', { name: 'Core brief requirements' }),
+    });
+    for (const needed of [
+      'Product / Service',
+      'Campaign Objective',
+      'Target Audience',
+      'Marketing Budget',
+      'Timeline Duration',
+    ]) {
+      await expect(cateringCoreCard.getByText(needed, { exact: true })).toHaveText(needed);
+    }
+
+    await takeoverSwitch(page).click();
+    const beforeCount = await staffLog(page).getByRole('listitem').count();
+
+    const askWebsite = briefPanel.getByRole('button', { name: 'Ask client about Website' });
+    await askWebsite.click();
+    await expect(page.getByText('Question for Website loaded into reply composer')).toBeVisible();
+    await expect(replyBox(page)).toHaveValue(
+      'Do you have a website, Facebook page link, or storefront we should link to in the ads?',
+    );
+    await expect(staffLog(page).getByRole('listitem')).toHaveCount(beforeCount);
+
+    await replyBox(page).fill('Hi team,');
+    await briefPanel.getByRole('button', { name: 'Ask client about Price' }).click();
+    await expect(replyBox(page)).toHaveValue(
+      "Hi team,\n\nWhat is the standard retail price or price range for what we're promoting?",
+    );
+    await page.getByRole('button', { name: 'Send' }).click();
+    await expect(replyBox(page)).toHaveValue('');
+    await expect(staffLog(page).getByRole('listitem')).toHaveCount(beforeCount + 1);
+  });
 });
 
 test.describe('edge cases', () => {
@@ -281,6 +379,42 @@ test.describe('edge cases', () => {
     await expect(takeoverSwitch(tanvir)).toHaveAccessibleName('Nusrat Jahan is answering');
     await expect(takeoverSwitch(tanvir)).toBeChecked();
     await expect(replyBox(tanvir)).toBeDisabled();
+
+    const tanvirPanel = tanvir.getByRole('complementary', { name: 'About this conversation' });
+    await tanvirPanel.getByRole('tab', { name: 'Campaign brief' }).click();
+    await expect(
+      tanvirPanel.getByRole('button', { name: 'Nusrat Jahan is answering' }).first(),
+    ).toBeDisabled();
+  });
+
+  test('Campaign brief tab shows visitor empty state for ongoing intake', async ({ page }) => {
+    await seedCheckpoint(page, 'intake_in_progress', { persona: 'tanvir' });
+    await openInbox(page, 'New visitor');
+    const panel = page.getByRole('complementary', { name: 'About this conversation' });
+    await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+    await expect(panel.getByText('Client brief starts after intake')).toBeVisible();
+  });
+
+  test('at 375px mobile Campaign brief Ask client closes Sheet and focuses composer without overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await openInbox(page, 'Kanchan Catering');
+    await takeoverSwitch(page).click();
+
+    await page.getByRole('button', { name: 'Conversation details' }).click();
+    const dialog = page.getByRole('dialog', { name: 'About this conversation' });
+    await expect(dialog).toBeVisible();
+    await dialog.getByRole('tab', { name: 'Campaign brief' }).click();
+    await dialog.getByRole('button', { name: 'Ask client about Website' }).click();
+
+    await expect(dialog).toBeHidden();
+    await expect(replyBox(page)).toBeFocused();
+    await expect(replyBox(page)).toHaveValue(
+      'Do you have a website, Facebook page link, or storefront we should link to in the ads?',
+    );
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
 
   test('at 375px mobile shows list-only initially with no horizontal scroll, then thread on tap', async ({
@@ -311,6 +445,8 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
 
       await openInbox(page, 'Kanchan Bake House');
+      await expectNoAxeViolations(page);
+      await page.getByRole('tab', { name: 'Campaign brief' }).click();
       await expectNoAxeViolations(page);
     });
   }

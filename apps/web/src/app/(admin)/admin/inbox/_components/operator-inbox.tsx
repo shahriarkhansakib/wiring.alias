@@ -21,7 +21,7 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConversationLog } from '@/app/_components/conversation-log';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
@@ -48,6 +48,7 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getBrief } from '@/lib/data/briefs';
 import { getCampaignForRun } from '@/lib/data/campaigns';
+import { getClientFacts } from '@/lib/data/client-facts';
 import {
   getConversationStaff,
   getMessages,
@@ -65,6 +66,7 @@ import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { initialsOf } from '@/lib/initials';
 import { cn } from '@/lib/utils';
+import { CampaignBriefPanel } from './campaign-brief-panel';
 import { ChannelIcon } from './channel-icon';
 
 type ChannelFilter = 'all' | ConversationChannel;
@@ -112,11 +114,12 @@ async function readInbox(selectedId: string | null) {
   const selected = selectedEntry.conversation;
   const organisation = clients.find((client) => client.id === selected.organisationId) ?? null;
   const run = organisation ? await getCurrentRun(organisation.id) : null;
-  const [staff, brief, meta, campaign] = await Promise.all([
+  const [staff, brief, meta, campaign, clientFacts] = await Promise.all([
     getConversationStaff(selected.id),
     run ? getBrief(run.id) : null,
     organisation ? getMetaConnection(organisation.id) : null,
     run ? getCampaignForRun(run.id) : null,
+    organisation ? getClientFacts(organisation.id) : null,
   ]);
   const messages = allMessages[selectedIndex] ?? [];
 
@@ -133,6 +136,7 @@ async function readInbox(selectedId: string | null) {
       brief,
       meta,
       campaign,
+      clientFacts,
     },
   };
 }
@@ -155,6 +159,24 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const [channelFilter, setChannelFilter] = useState<ChannelFilter>('all');
   const [search, setSearch] = useState('');
   const [detailsOpen, setDetailsOpen] = useState(false);
+  const [rightTab, setRightTab] = useState<'details' | 'brief'>('details');
+  const [draftState, setDraftState] = useState<{ conversationId: string | null; text: string }>({
+    conversationId: selectedId,
+    text: '',
+  });
+  const composerFieldRef = useRef<HTMLTextAreaElement>(null);
+  const focusComposerOnCloseRef = useRef(false);
+
+  const replyDraft = draftState.conversationId === selectedId ? draftState.text : '';
+  function updateReplyDraft(next: string | ((current: string) => string)) {
+    setDraftState((prev) => {
+      const current = prev.conversationId === selectedId ? prev.text : '';
+      return {
+        conversationId: selectedId,
+        text: typeof next === 'function' ? next(current) : next,
+      };
+    });
+  }
 
   const inbox = useDemoQuery(() => readInbox(selectedId), [selectedId]);
 
@@ -296,7 +318,8 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       );
     }
 
-    const { conversation, organisation, messages, staff, brief, meta, campaign } = open;
+    const { conversation, organisation, messages, staff, brief, meta, campaign, clientFacts } =
+      open;
     const clientName = nameOf(conversation);
     const staffName = (id: string | null) =>
       id === meId
@@ -364,6 +387,38 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
         meta={meta}
         campaign={campaign}
         handlerSummary={handlerSummary}
+      />
+    );
+
+    let askDisabledLabel: string | null = null;
+    if (!answering) {
+      askDisabledLabel = t('brief.takeOverToAsk');
+    } else if (!answeringIsMe) {
+      askDisabledLabel = t('brief.otherStaffAnswering', {
+        name: staffName(conversation.assignedStaffId),
+      });
+    }
+
+    function handleAskClient(fieldLabel: string, question: string) {
+      updateReplyDraft((current) =>
+        current.trim().length > 0 ? `${current}\n\n${question}` : question,
+      );
+      toast.success(t('brief.questionLoaded', { field: fieldLabel }));
+      if (detailsOpen) {
+        focusComposerOnCloseRef.current = true;
+        setDetailsOpen(false);
+      } else {
+        requestAnimationFrame(() => composerFieldRef.current?.focus());
+      }
+    }
+
+    const campaignBriefContent = (
+      <CampaignBriefPanel
+        clientFacts={clientFacts}
+        canAsk={answeringIsMe}
+        askDisabledLabel={askDisabledLabel}
+        askDisabledReason={disabledReason ?? null}
+        onAskClient={handleAskClient}
       />
     );
 
@@ -453,6 +508,9 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           {/* Pinned bottom composer dock */}
           <div className="shrink-0 border-t border-border/60 bg-background px-4 pt-3 pb-3 lg:px-6">
             <ChatComposer
+              fieldRef={composerFieldRef}
+              value={replyDraft}
+              onValueChange={updateReplyDraft}
               label={t('composerLabel', { name: clientName })}
               placeholder={t('composerPlaceholder')}
               onSend={send}
@@ -461,29 +519,68 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           </div>
         </section>
 
-        {/* Panel 3 (desktop xl+): Structured Client Details inspector */}
+        {/* Panel 3 (desktop xl+): Tabbed Details and Campaign brief inspector */}
         <aside
           aria-label={t('sidePanel')}
           className="hidden min-h-0 flex-col border-l border-border xl:flex"
         >
-          <div className="flex h-14 shrink-0 items-center border-b border-border px-5">
-            <span className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
-              {t('sidePanel')}
-            </span>
-          </div>
-          <div className="scrollbar-subtle flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto p-5">
-            {detailsContent}
-          </div>
+          <Tabs
+            value={rightTab}
+            onValueChange={(value) => setRightTab(value as 'details' | 'brief')}
+            className="flex min-h-0 flex-1 flex-col gap-0"
+          >
+            <div className="flex h-14 shrink-0 items-center border-b border-border px-4">
+              <TabsList aria-label={t('rightTabsLabel')} className="w-full">
+                <TabsTrigger value="details">{t('rightTabs.details')}</TabsTrigger>
+                <TabsTrigger value="brief">{t('rightTabs.brief')}</TabsTrigger>
+              </TabsList>
+            </div>
+            <TabsContent
+              value="details"
+              className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-5"
+            >
+              <div className="flex flex-col gap-5">{detailsContent}</div>
+            </TabsContent>
+            <TabsContent
+              value="brief"
+              className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
+            >
+              {campaignBriefContent}
+            </TabsContent>
+          </Tabs>
         </aside>
 
         {/* Tablet / Mobile Client Details Sheet drawer */}
         <Sheet open={detailsOpen} onOpenChange={setDetailsOpen}>
-          <SheetContent side="right" className="w-80 overflow-y-auto">
+          <SheetContent
+            side="right"
+            onCloseAutoFocus={(event) => {
+              if (focusComposerOnCloseRef.current) {
+                focusComposerOnCloseRef.current = false;
+                event.preventDefault();
+                composerFieldRef.current?.focus();
+              }
+            }}
+            className="w-80 overflow-y-auto"
+          >
             <SheetHeader>
               <SheetTitle>{t('sidePanel')}</SheetTitle>
               <SheetDescription>{clientName}</SheetDescription>
             </SheetHeader>
-            <div className="flex flex-col gap-5 px-4 pb-6">{detailsContent}</div>
+            <Tabs
+              value={rightTab}
+              onValueChange={(value) => setRightTab(value as 'details' | 'brief')}
+              className="flex flex-col gap-4 px-4 pb-6"
+            >
+              <TabsList aria-label={t('rightTabsLabel')} className="w-full">
+                <TabsTrigger value="details">{t('rightTabs.details')}</TabsTrigger>
+                <TabsTrigger value="brief">{t('rightTabs.brief')}</TabsTrigger>
+              </TabsList>
+              <TabsContent value="details" className="flex flex-col gap-5">
+                {detailsContent}
+              </TabsContent>
+              <TabsContent value="brief">{campaignBriefContent}</TabsContent>
+            </Tabs>
           </SheetContent>
         </Sheet>
       </>
@@ -494,7 +591,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     <div className="flex min-h-0 flex-1 flex-col lg:h-full lg:overflow-hidden">
       {headerBar}
 
-      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[420px_minmax(0,1fr)_300px]">
+      <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,1fr)] lg:grid-cols-[420px_minmax(0,1fr)] lg:grid-rows-[minmax(0,1fr)] lg:overflow-hidden xl:grid-cols-[420px_minmax(0,1fr)_360px]">
         {/* Panel 1: Conversation list (Search -> Channel tabs -> List) */}
         <div
           className={cn(

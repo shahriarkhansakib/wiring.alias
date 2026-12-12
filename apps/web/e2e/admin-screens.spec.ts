@@ -227,7 +227,7 @@ test.describe('edge cases', () => {
     await expect(page.getByText('No run yet').first()).toBeVisible();
   });
 
-  test('client facts: Nusrat sees Shapla Weaves facts (13/39), 8 sections, Business Profile 3/5 provided, and no Ask in chat', async ({
+  test('client facts: Nusrat sees Shapla Weaves facts (17/45), 8 sections, Business Profile 3/5 provided, and no Ask in chat', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'nusrat' });
@@ -235,8 +235,8 @@ test.describe('edge cases', () => {
     await page.getByRole('tab', { name: 'Client facts' }).click();
 
     const panel = page.getByRole('tabpanel', { name: 'Client facts' });
-    await expect(panel.getByText('13 of 39 provided')).toHaveText('13 of 39 provided');
-    await expect(panel.getByText('26 facts missing')).toHaveText('26 facts missing');
+    await expect(panel.getByText('17 of 45 provided')).toHaveText('17 of 45 provided');
+    await expect(panel.getByText('28 facts missing')).toHaveText('28 facts missing');
     await expect(panel.getByRole('link', { name: 'Ask in chat' })).toHaveAttribute(
       'href',
       '/admin/inbox?conversation=conversation-shapla',
@@ -279,7 +279,7 @@ test.describe('edge cases', () => {
     await expect(budgetRow.locator('[data-slot="badge"]')).toHaveText('Client provided');
   });
 
-  test('client facts: Tanvir sees Kanchan Catering at start (2/39) and Ask in chat opens inbox', async ({
+  test('client facts: Tanvir sees Kanchan Catering at start (2/45) and Ask in chat opens inbox', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
@@ -287,8 +287,8 @@ test.describe('edge cases', () => {
     await page.getByRole('tab', { name: 'Client facts' }).click();
 
     const panel = page.getByRole('tabpanel', { name: 'Client facts' });
-    await expect(panel.getByText('2 of 39 provided')).toHaveText('2 of 39 provided');
-    await expect(panel.getByText('37 facts missing')).toHaveText('37 facts missing');
+    await expect(panel.getByText('2 of 45 provided')).toHaveText('2 of 45 provided');
+    await expect(panel.getByText('43 facts missing')).toHaveText('43 facts missing');
 
     const currencyRow = panel.locator('dl > div').filter({
       has: page.locator('dt', { hasText: 'Currency' }),
@@ -301,7 +301,7 @@ test.describe('edge cases', () => {
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
-  test('client facts: Tanvir sees Kanchan Bake House at results_in (13/39) matching briefV1', async ({
+  test('client facts: Tanvir sees Kanchan Bake House at results_in (13/45) matching briefV1', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
@@ -309,8 +309,8 @@ test.describe('edge cases', () => {
     await page.getByRole('tab', { name: 'Client facts' }).click();
 
     const panel = page.getByRole('tabpanel', { name: 'Client facts' });
-    await expect(panel.getByText('13 of 39 provided')).toHaveText('13 of 39 provided');
-    await expect(panel.getByText('26 facts missing')).toHaveText('26 facts missing');
+    await expect(panel.getByText('13 of 45 provided')).toHaveText('13 of 45 provided');
+    await expect(panel.getByText('32 facts missing')).toHaveText('32 facts missing');
 
     const budgetRow = panel.locator('dl > div').filter({
       has: page.locator('dt', { hasText: 'Budget Amount' }),
