@@ -48,7 +48,11 @@ import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { getBrief } from '@/lib/data/briefs';
 import { getCampaignForRun } from '@/lib/data/campaigns';
-import { getClientFacts } from '@/lib/data/client-facts';
+import {
+  type ClientFactUpdateInput,
+  getClientFacts,
+  updateClientFact,
+} from '@/lib/data/client-facts';
 import {
   getConversationStaff,
   getMessages,
@@ -412,13 +416,19 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       }
     }
 
+    async function handleUpdateFact(input: ClientFactUpdateInput) {
+      await updateClientFact(input);
+    }
+
     const campaignBriefContent = (
       <CampaignBriefPanel
+        key={clientFacts?.organisationId ?? 'visitor'}
         clientFacts={clientFacts}
         canAsk={answeringIsMe}
         askDisabledLabel={askDisabledLabel}
         askDisabledReason={disabledReason ?? null}
         onAskClient={handleAskClient}
+        onUpdateFact={handleUpdateFact}
       />
     );
 
