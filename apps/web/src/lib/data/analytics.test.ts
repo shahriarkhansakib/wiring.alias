@@ -8,8 +8,8 @@ import {
 import { startAt } from './test-support';
 
 describe('analytics data-access', () => {
-  beforeEach(() => {
-    startAt('start', 'sakib@alias.agency');
+  beforeEach(async () => {
+    await startAt('start', 'farzana@kanchanbakehouse.example');
   });
 
   describe('happy paths', () => {
