@@ -8,7 +8,8 @@ at `/design` (internal and `noindex`; linked from the demo toolbar on every page
 
 1. **Neutral first, one accent.** Surfaces, text and borders are neutral greys with a slight warm
    tint. Amber marks the single most important action on a screen, the selected item and the
-   focus ring. Nothing else is amber.
+   focus ring. Nothing else is amber, except the dark/light amber-hued `--channel-website` token
+   used strictly in the four `/admin/inbox` channel places.
 2. **Structure through surfaces, not lines.** Use surface steps (background → card → popover)
    before adding borders. Borders are 1px and low-contrast.
 3. **Status colours are not the accent.** `warning` is orange-red, clearly away from the amber,
@@ -36,19 +37,19 @@ Colours are OKLCH CSS variables in shadcn's naming, so `shadcn add` output works
 `:root` is the light theme, `.dark` the dark theme. Use them through utilities: `bg-card`,
 `text-muted-foreground`, `border-input`, `ring-ring`.
 
-| Token                                                                           | Use                                                                                                                                                             |
-| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `background` / `foreground`                                                     | Page surface and body text                                                                                                                                      |
-| `card`, `popover` (+ `-foreground`)                                             | Raised surfaces, one step and two steps above the background                                                                                                    |
-| `primary` (+ `-foreground`)                                                     | The amber fill for the one main action; near-black text on it                                                                                                   |
-| `secondary`, `muted`, `accent` (+ `-foreground`)                                | Quiet fills: secondary buttons, muted areas, hover                                                                                                              |
-| `muted-foreground`                                                              | Secondary text; passes AA on background, card and muted                                                                                                         |
-| `destructive`, `success`, `warning`, `info` (+ `-foreground`)                   | Status fills with their own text colour                                                                                                                         |
-| `channel-website`, `channel-whatsapp`, `channel-messenger`, `channel-instagram` | Soft `/admin/inbox` per-channel accents — used ONLY on list avatar rings, filter tab icons + underlines, list-item channel labels, and chat-header channel text |
-| `link`                                                                          | Link text. A darker amber in light (amber on white is too faint), a lighter one in dark                                                                         |
-| `ring`                                                                          | The focus outline. Same darker amber in light, ≥ 3:1 on every surface                                                                                           |
-| `border`                                                                        | Decorative 1px separators                                                                                                                                       |
-| `input`                                                                         | Control outlines; ≥ 3:1 (WCAG 1.4.11)                                                                                                                           |
+| Token                                                                           | Use                                                                                                                                                                                                                                     |
+| ------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `background` / `foreground`                                                     | Page surface and body text                                                                                                                                                                                                              |
+| `card`, `popover` (+ `-foreground`)                                             | Raised surfaces, one step and two steps above the background                                                                                                                                                                            |
+| `primary` (+ `-foreground`)                                                     | The amber fill for the one main action; near-black text on it                                                                                                                                                                           |
+| `secondary`, `muted`, `accent` (+ `-foreground`)                                | Quiet fills: secondary buttons, muted areas, hover                                                                                                                                                                                      |
+| `muted-foreground`                                                              | Secondary text; passes AA on background, card and muted                                                                                                                                                                                 |
+| `destructive`, `success`, `warning`, `info` (+ `-foreground`)                   | Status fills with their own text colour                                                                                                                                                                                                 |
+| `channel-website`, `channel-whatsapp`, `channel-messenger`, `channel-instagram` | Soft `/admin/inbox` per-channel accents (`--channel-website` is hue-75 amber, narrowing the single-accent rule) — used ONLY on list avatar rings, filter tab icons + underlines, list-item channel labels, and chat-header channel text |
+| `link`                                                                          | Link text. A darker amber in light (amber on white is too faint), a lighter one in dark                                                                                                                                                 |
+| `ring`                                                                          | The focus outline. Same darker amber in light, ≥ 3:1 on every surface                                                                                                                                                                   |
+| `border`                                                                        | Decorative 1px separators                                                                                                                                                                                                               |
+| `input`                                                                         | Control outlines; ≥ 3:1 (WCAG 1.4.11)                                                                                                                                                                                                   |
 
 Other scales:
 

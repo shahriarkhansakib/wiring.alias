@@ -1,5 +1,5 @@
 import type { ConversationChannel } from '@alias/contracts';
-import { Camera, Globe, Inbox } from 'lucide-react';
+import { Globe, Inbox } from 'lucide-react';
 import { cn } from '@/lib/utils';
 
 type ChannelIconProps = {
@@ -8,9 +8,9 @@ type ChannelIconProps = {
 };
 
 /**
- * Monochrome channel icon inheriting `currentColor` from its parent: lucide `Inbox` / `Globe` /
- * `Camera` for `all` / `website` / `instagram`, and custom monochrome inline SVG glyphs for
- * `whatsapp` / `messenger`.
+ * Monochrome channel icon inheriting `currentColor` from its parent: lucide `Inbox` / `Globe` for
+ * `all` / `website`, and custom monochrome inline SVG glyphs for `whatsapp`, `messenger`, and
+ * `instagram`.
  */
 export function ChannelIcon({ channel, className }: ChannelIconProps) {
   switch (channel) {
@@ -19,7 +19,23 @@ export function ChannelIcon({ channel, className }: ChannelIconProps) {
     case 'website':
       return <Globe aria-hidden="true" className={className} />;
     case 'instagram':
-      return <Camera aria-hidden="true" className={className} />;
+      return (
+        <svg
+          viewBox="0 0 24 24"
+          fill="none"
+          stroke="currentColor"
+          strokeWidth={1.75}
+          strokeLinecap="round"
+          strokeLinejoin="round"
+          aria-hidden="true"
+          data-slot="channel-instagram-glyph"
+          className={cn('size-4 shrink-0', className)}
+        >
+          <rect x="3" y="3" width="18" height="18" rx="5" />
+          <circle cx="12" cy="12" r="4" />
+          <path d="M17.25 6.75h.01" />
+        </svg>
+      );
     case 'whatsapp':
       return (
         <svg

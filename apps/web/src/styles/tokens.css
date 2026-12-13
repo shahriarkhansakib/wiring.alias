@@ -82,8 +82,8 @@
   --info: oklch(0.52 0.13 245);
   --info-foreground: oklch(1 0 0);
 
-  /* Inbox per-channel colour accents (kept separate from status tokens and primary amber). */
-  --channel-website: oklch(0.46 0.012 75);
+  /* Inbox per-channel colour accents (kept separate from status tokens; Website narrows the amber rule to the 4 Inbox places). */
+  --channel-website: oklch(0.46 0.11 75);
   --channel-whatsapp: oklch(0.48 0.13 158);
   --channel-messenger: oklch(0.48 0.16 264);
   --channel-instagram: oklch(0.5 0.17 320);
@@ -128,7 +128,7 @@
   --info: oklch(0.74 0.11 240);
   --info-foreground: oklch(0.18 0.02 240);
 
-  --channel-website: oklch(0.73 0.008 75);
+  --channel-website: oklch(0.82 0.14 75);
   --channel-whatsapp: oklch(0.75 0.14 158);
   --channel-messenger: oklch(0.72 0.14 264);
   --channel-instagram: oklch(0.74 0.15 320);

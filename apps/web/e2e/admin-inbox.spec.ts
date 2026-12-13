@@ -1142,11 +1142,14 @@ test.describe('Channel colours', () => {
       const expectedIgFaint = await probeVarBackground(igPage, '--channel-instagram', 35);
       const expectedIgActive = await probeVarBackground(igPage, '--channel-instagram', 100);
       const igTab = channelTab(igPage, 'Instagram');
+      await expect(igTab.locator('[data-slot="channel-instagram-glyph"]')).toBeVisible();
+      await expect(igPage.locator('svg.lucide-camera')).toHaveCount(0);
       const igUnderline = igTab.locator('[data-slot="channel-underline"]');
       await expect(igUnderline).toHaveCSS('background-color', expectedIgFaint);
       await igTab.click();
       await expect(igUnderline).toHaveCSS('background-color', expectedIgActive);
       const igRow = conversationList(igPage).getByRole('link').first();
+      await expect(igRow.locator('[data-slot="channel-instagram-glyph"]')).toBeVisible();
       expect(
         await igRow
           .locator('[data-slot="avatar"]')
@@ -1161,9 +1164,73 @@ test.describe('Channel colours', () => {
       ).toBe(expectedIg);
       await igRow.click();
       const igHeader = igPage.locator('h2#open-conversation + span');
+      await expect(igHeader.locator('[data-slot="channel-instagram-glyph"]')).toBeVisible();
       await expect(igHeader.getByText('Instagram', { exact: true })).toHaveText('Instagram');
       expect(await igHeader.evaluate((el) => getComputedStyle(el).color)).toBe(expectedIg);
+      await expect(igPage.locator('svg.lucide-camera')).toHaveCount(0);
     });
+
+    for (const theme of ['light', 'dark'] as const) {
+      test(`renders Instagram custom glyph and Website amber colour cleanly in ${theme} theme`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.setViewportSize({ width: 1280, height: 800 });
+        const base = buildCheckpoint('start');
+        await seedDemo(
+          page,
+          {
+            ...base,
+            conversations: base.conversations.map((c) =>
+              c.id === 'conversation-shapla' ? { ...c, channel: 'instagram' as const } : c,
+            ),
+          },
+          'nusrat',
+        );
+        await page.goto('/admin/inbox');
+
+        const expectedIg = await probeVarColor(page, '--channel-instagram');
+        const igTabGlyph = channelTab(page, 'Instagram').locator(
+          '[data-slot="channel-instagram-glyph"]',
+        );
+        await expect(igTabGlyph).toBeVisible();
+        expect(await igTabGlyph.evaluate((el) => getComputedStyle(el).color)).toBe(expectedIg);
+        const tabGlyphBox = await igTabGlyph.boundingBox();
+        expect(tabGlyphBox).not.toBeNull();
+        if (tabGlyphBox) {
+          expect(tabGlyphBox.width).toBeGreaterThanOrEqual(12);
+          expect(tabGlyphBox.height).toBeGreaterThanOrEqual(12);
+        }
+
+        await channelTab(page, 'Instagram').click();
+        const igRow = conversationList(page).getByRole('link').first();
+        const igRowGlyph = igRow.locator('[data-slot="channel-instagram-glyph"]');
+        await expect(igRowGlyph).toBeVisible();
+        expect(await igRowGlyph.evaluate((el) => getComputedStyle(el).color)).toBe(expectedIg);
+        const rowGlyphBox = await igRowGlyph.boundingBox();
+        expect(rowGlyphBox).not.toBeNull();
+        if (rowGlyphBox) {
+          expect(rowGlyphBox.width).toBeGreaterThanOrEqual(12);
+          expect(rowGlyphBox.height).toBeGreaterThanOrEqual(12);
+        }
+
+        await igRow.click();
+        const igHeaderGlyph = page
+          .locator('h2#open-conversation + span')
+          .locator('[data-slot="channel-instagram-glyph"]');
+        await expect(igHeaderGlyph).toBeVisible();
+        expect(await igHeaderGlyph.evaluate((el) => getComputedStyle(el).color)).toBe(expectedIg);
+        const headerGlyphBox = await igHeaderGlyph.boundingBox();
+        expect(headerGlyphBox).not.toBeNull();
+        if (headerGlyphBox) {
+          expect(headerGlyphBox.width).toBeGreaterThanOrEqual(12);
+          expect(headerGlyphBox.height).toBeGreaterThanOrEqual(12);
+        }
+
+        await expect(page.locator('svg.lucide-camera')).toHaveCount(0);
+        await expectNoAxeViolations(page);
+      });
+    }
 
     test('Messenger list row distinguishes --channel-messenger label from --info Staff answering dot', async ({
       page,
@@ -1301,6 +1368,51 @@ test.describe('Channel colours', () => {
           await verifyUnderlineGeometry();
           expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
         }
+      });
+
+      test(`keyboard focus ring stays visible and separated on Website tab and list link in ${theme} theme`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+        await page.goto('/admin/inbox');
+
+        const ringColor = await probeVarColor(page, '--ring');
+        const allTab = channelTab(page, 'All');
+        const websiteTab = channelTab(page, 'Website');
+
+        await allTab.focus();
+        await page.keyboard.press('ArrowRight');
+        await expect(websiteTab).toBeFocused();
+        await expect(websiteTab).toHaveAttribute('aria-selected', 'true');
+
+        await expect(websiteTab).toHaveCSS('outline-style', 'solid');
+        await expect(websiteTab).toHaveCSS('outline-width', '2px');
+        await expect(websiteTab).toHaveCSS('outline-offset', '2px');
+        await expect(websiteTab).toHaveCSS('outline-color', ringColor);
+
+        // Inner underline & icon remain inside the pill border, clear of the 2px outer offset ring.
+        const tabBox = await websiteTab.boundingBox();
+        const uBox = await websiteTab.locator('[data-slot="channel-underline"]').boundingBox();
+        const iconBox = await websiteTab.locator('svg').first().boundingBox();
+        expect(tabBox).not.toBeNull();
+        expect(uBox).not.toBeNull();
+        expect(iconBox).not.toBeNull();
+        if (tabBox && uBox && iconBox) {
+          expect(uBox.y + uBox.height).toBeLessThanOrEqual(tabBox.y + tabBox.height - 1 + 0.5);
+          expect(iconBox.x).toBeGreaterThanOrEqual(tabBox.x + 4);
+        }
+
+        await page.keyboard.press('Tab');
+        const websiteLink = conversationList(page).getByRole('link', {
+          name: /Kanchan Bake House/,
+        });
+        await expect(websiteLink).toBeFocused();
+        await expect(websiteLink).toHaveCSS('outline-style', 'solid');
+        await expect(websiteLink).toHaveCSS('outline-width', '2px');
+        await expect(websiteLink).toHaveCSS('outline-offset', '2px');
+        await expect(websiteLink).toHaveCSS('outline-color', ringColor);
       });
     }
 

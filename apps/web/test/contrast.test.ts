@@ -99,6 +99,13 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
         );
         expect(deltaE).toBeGreaterThanOrEqual(8);
       });
+      it(`${theme}: channel-website differs visibly from warning (CIEDE2000 >= 8)`, () => {
+        const deltaE = differenceCiede2000()(
+          colourToken(themes[theme], theme, 'channel-website'),
+          colourToken(themes[theme], theme, 'warning'),
+        );
+        expect(deltaE).toBeGreaterThanOrEqual(8);
+      });
     }
   });
 
