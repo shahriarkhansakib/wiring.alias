@@ -9,7 +9,7 @@ import { startAt } from './test-support';
 
 describe('analytics data-access', () => {
   beforeEach(async () => {
-    await startAt('start', 'tanvir@alias.example');
+    await startAt('start', 'nusrat@alias.example');
   });
 
   describe('happy paths', () => {
