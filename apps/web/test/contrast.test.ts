@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { differenceCiede2000 } from 'culori';
 import { describe, expect, it } from 'vitest';
 import { colourToken, contrastRatio, readThemeTokens, type ThemeName } from './css-tokens';
 
@@ -28,17 +29,50 @@ const TEXT_PAIRS: [string, string][] = [
   // Error messages (invalid input) use `text-destructive` on the page and on cards.
   ['destructive', 'background'],
   ['destructive', 'card'],
+  // Inbox per-channel text and icons sit on background, card, accent (selected row), and muted (tabs).
+  ['channel-website', 'background'],
+  ['channel-website', 'card'],
+  ['channel-website', 'accent'],
+  ['channel-website', 'muted'],
+  ['channel-whatsapp', 'background'],
+  ['channel-whatsapp', 'card'],
+  ['channel-whatsapp', 'accent'],
+  ['channel-whatsapp', 'muted'],
+  ['channel-messenger', 'background'],
+  ['channel-messenger', 'card'],
+  ['channel-messenger', 'accent'],
+  ['channel-messenger', 'muted'],
+  ['channel-instagram', 'background'],
+  ['channel-instagram', 'card'],
+  ['channel-instagram', 'accent'],
+  ['channel-instagram', 'muted'],
 ];
 
 /**
- * Pairs that are not text: the focus ring, and input outlines (also the selected theme option's
- * border) against the surfaces they sit on.
+ * Pairs that are not text: the focus ring, input outlines, and Inbox channel avatar rings / active
+ * tab underlines against the surfaces they sit on.
  */
 const NON_TEXT_PAIRS: [string, string][] = [
   ['ring', 'background'],
   ['ring', 'card'],
   ['input', 'background'],
   ['input', 'card'],
+  ['channel-website', 'background'],
+  ['channel-website', 'card'],
+  ['channel-website', 'accent'],
+  ['channel-website', 'muted'],
+  ['channel-whatsapp', 'background'],
+  ['channel-whatsapp', 'card'],
+  ['channel-whatsapp', 'accent'],
+  ['channel-whatsapp', 'muted'],
+  ['channel-messenger', 'background'],
+  ['channel-messenger', 'card'],
+  ['channel-messenger', 'accent'],
+  ['channel-messenger', 'muted'],
+  ['channel-instagram', 'background'],
+  ['channel-instagram', 'card'],
+  ['channel-instagram', 'accent'],
+  ['channel-instagram', 'muted'],
 ];
 
 describe('design token contrast (WCAG 2.2 AA)', () => {
@@ -58,6 +92,13 @@ describe('design token contrast (WCAG 2.2 AA)', () => {
           ).toBeGreaterThanOrEqual(NON_TEXT);
         });
       }
+      it(`${theme}: channel-messenger differs visibly from info (CIEDE2000 >= 8)`, () => {
+        const deltaE = differenceCiede2000()(
+          colourToken(themes[theme], theme, 'channel-messenger'),
+          colourToken(themes[theme], theme, 'info'),
+        );
+        expect(deltaE).toBeGreaterThanOrEqual(8);
+      });
     }
   });
 

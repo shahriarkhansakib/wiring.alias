@@ -33,6 +33,10 @@
   --color-warning-foreground: var(--warning-foreground);
   --color-info: var(--info);
   --color-info-foreground: var(--info-foreground);
+  --color-channel-website: var(--channel-website);
+  --color-channel-whatsapp: var(--channel-whatsapp);
+  --color-channel-messenger: var(--channel-messenger);
+  --color-channel-instagram: var(--channel-instagram);
   --color-link: var(--link);
   --color-ring: var(--ring);
   --color-border: var(--border);

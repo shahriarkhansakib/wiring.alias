@@ -90,6 +90,34 @@ const STATE_DOT = {
   ai_handling: 'bg-muted-foreground/60',
 } as const;
 
+const CHANNEL_TEXT: Record<ConversationChannel, string> = {
+  website: 'text-channel-website',
+  whatsapp: 'text-channel-whatsapp',
+  messenger: 'text-channel-messenger',
+  instagram: 'text-channel-instagram',
+};
+
+const CHANNEL_RING: Record<ConversationChannel, string> = {
+  website: 'ring-1 ring-channel-website',
+  whatsapp: 'ring-1 ring-channel-whatsapp',
+  messenger: 'ring-1 ring-channel-messenger',
+  instagram: 'ring-1 ring-channel-instagram',
+};
+
+const CHANNEL_UNDERLINE_FAINT: Record<ConversationChannel, string> = {
+  website: 'bg-channel-website/35',
+  whatsapp: 'bg-channel-whatsapp/35',
+  messenger: 'bg-channel-messenger/35',
+  instagram: 'bg-channel-instagram/35',
+};
+
+const CHANNEL_UNDERLINE_ACTIVE: Record<ConversationChannel, string> = {
+  website: 'bg-channel-website',
+  whatsapp: 'bg-channel-whatsapp',
+  messenger: 'bg-channel-messenger',
+  instagram: 'bg-channel-instagram',
+};
+
 type ConversationListEntry = InboxConversationItem & {
   lastMessage: Message | null;
 };
@@ -493,7 +521,12 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                 >
                   {clientName}
                 </h2>
-                <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span
+                  className={cn(
+                    'flex items-center gap-1 text-xs',
+                    CHANNEL_TEXT[conversation.channel],
+                  )}
+                >
                   <ChannelIcon channel={conversation.channel} className="size-3 shrink-0" />
                   <span className="truncate">{labels(`channel.${conversation.channel}`)}</span>
                 </span>
@@ -694,13 +727,31 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                   <TabsTrigger
                     key={channel}
                     value={channel}
-                    className="flex-none shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
+                    className="relative flex-none shrink-0 gap-1 whitespace-nowrap px-2 pb-1 text-xs"
                   >
-                    <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
+                    <ChannelIcon
+                      channel={channel}
+                      className={cn(
+                        'size-3.5 shrink-0',
+                        channel !== 'all' && CHANNEL_TEXT[channel],
+                      )}
+                    />
                     <span className={cn(!isSelected && 'sr-only')}>
                       {labels(`channel.${channel}`)}
                     </span>
                     <Badge variant="neutral">{channelCounts[channel]}</Badge>
+                    {channel !== 'all' ? (
+                      <span
+                        aria-hidden="true"
+                        data-slot="channel-underline"
+                        className={cn(
+                          'pointer-events-none absolute inset-x-2 bottom-0.5 h-0.5 rounded-full transition-colors',
+                          isSelected
+                            ? CHANNEL_UNDERLINE_ACTIVE[channel]
+                            : CHANNEL_UNDERLINE_FAINT[channel],
+                        )}
+                      />
+                    ) : null}
                   </TabsTrigger>
                 );
               })}
@@ -742,7 +793,11 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                           isSelected && 'bg-accent text-accent-foreground',
                         )}
                       >
-                        <Avatar size="sm" aria-hidden="true" className="mt-0.5 shrink-0">
+                        <Avatar
+                          size="sm"
+                          aria-hidden="true"
+                          className={cn('mt-0.5 shrink-0', CHANNEL_RING[item.channel])}
+                        >
                           <AvatarFallback>
                             {isVisitor ? <UserRound className="size-3.5" /> : initialsOf(itemName)}
                           </AvatarFallback>
@@ -776,7 +831,12 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                             </p>
                           ) : null}
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
-                            <span className="inline-flex items-center gap-1">
+                            <span
+                              className={cn(
+                                'inline-flex items-center gap-1',
+                                CHANNEL_TEXT[item.channel],
+                              )}
+                            >
                               <ChannelIcon channel={item.channel} className="size-3 shrink-0" />
                               <span>{labels(`channel.${item.channel}`)}</span>
                             </span>
