@@ -21,8 +21,8 @@ describe('ConversationSchema', () => {
       expect(ConversationSchema.parse(conversation)).toEqual(conversation);
     });
 
-    it('accepts all three channels and a valid ConversationRead record', () => {
-      for (const channel of ['website', 'whatsapp', 'messenger'] as const) {
+    it('accepts all four channels and a valid ConversationRead record', () => {
+      for (const channel of ['website', 'whatsapp', 'messenger', 'instagram'] as const) {
         expect(ConversationChannelSchema.parse(channel)).toBe(channel);
       }
       const read = {
@@ -46,20 +46,25 @@ describe('ConversationSchema', () => {
       expect(ConversationSchema.safeParse(visitorIntake).success).toBe(true);
     });
 
-    it('lists the three states and three channels', () => {
+    it('lists the three states and four channels', () => {
       expect(ConversationStateSchema.options).toEqual([
         'ai_handling',
         'staff_handling',
         'waiting_for_staff',
       ]);
-      expect(ConversationChannelSchema.options).toEqual(['website', 'whatsapp', 'messenger']);
+      expect(ConversationChannelSchema.options).toEqual([
+        'website',
+        'whatsapp',
+        'messenger',
+        'instagram',
+      ]);
     });
   });
 
   describe('error cases', () => {
     it.each([
       ['an unknown state', { ...conversation, state: 'closed' }],
-      ['an unknown channel', { ...conversation, channel: 'instagram' }],
+      ['an unknown channel', { ...conversation, channel: 'telegram' }],
       ['a missing organisation field', { ...conversation, organisationId: undefined }],
       ['an empty run id', { ...conversation, runId: '' }],
     ])('rejects %s', (_label, value) => {

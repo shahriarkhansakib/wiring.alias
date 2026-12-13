@@ -3,7 +3,7 @@ import { EntityIdSchema, IsoDateTimeSchema } from './ids-and-times.js';
 
 /** Where the conversation takes place. */
 export const ConversationChannelSchema = z
-  .enum(['website', 'whatsapp', 'messenger'])
+  .enum(['website', 'whatsapp', 'messenger', 'instagram'])
   .describe('The channel the client is writing on');
 export type ConversationChannel = z.infer<typeof ConversationChannelSchema>;
 
