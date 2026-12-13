@@ -1,5 +1,11 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectNoAxeViolations, pageHeading, prepareDemo, seedCheckpoint } from './support';
+import {
+  expectNoAxeViolations,
+  horizontalOverflow,
+  pageHeading,
+  prepareDemo,
+  seedCheckpoint,
+} from './support';
 
 // The creative studio (`/admin/studio`, skeleton D): Generate creatives ("generating…", the
 // shared delay) → set v1 in staff review → Approve → send to client.
@@ -142,6 +148,27 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  test('at 375px mobile populated studio and Edit copy & style dialog have no horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
+    await page.goto('/admin/studio');
+    await expect(
+      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
+    ).toHaveCount(6);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
+    await page.getByRole('button', { name: 'Generate creatives' }).click();
+    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+
+    await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
+    await expect(page.getByRole('dialog')).toBeVisible();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe('error cases', () => {
