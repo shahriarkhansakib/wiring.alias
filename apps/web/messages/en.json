@@ -1749,6 +1749,23 @@
       "title": "Analytics Overview",
       "description": "Campaign engagement, impressions, and post timelines will appear here."
     },
+    "analytics": {
+      "title": "Analytics Overview",
+      "description": "Aggregated Meta post performance, engagement rate, and daily timeline.",
+      "platformAll": "All platforms",
+      "totalPosts": "Tracked posts",
+      "impressions": "Impressions",
+      "reach": "Reach",
+      "engagementRate": "Engagement rate",
+      "postBreakdownTitle": "Post performance & timeline",
+      "emptyTitle": "No analytics data yet",
+      "emptyDescription": "Analytics appear here once Meta posts are tracked.",
+      "loadError": "Could not load analytics.",
+      "likesLabel": "Likes",
+      "commentsLabel": "Comments",
+      "sharesLabel": "Shares",
+      "clicksLabel": "Clicks"
+    },
     "intro": "Runs whose creatives the client approved, ready for Meta.",
     "queueLabel": "Runs to publish",
     "emptyTitle": "Nothing to publish",

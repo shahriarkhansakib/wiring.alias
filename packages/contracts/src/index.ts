@@ -19,5 +19,6 @@ export * from './message-author.js';
 export * from './meta-connection.js';
 export * from './money.js';
 export * from './persona.js';
+export * from './post-analytics.js';
 export * from './published-post.js';
 export * from './run.js';
