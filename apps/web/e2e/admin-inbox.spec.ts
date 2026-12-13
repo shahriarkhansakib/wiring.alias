@@ -705,14 +705,15 @@ test.describe('Suggestions tab', () => {
       await takeoverSwitch(page).click();
       await expect(firstUse).toBeEnabled();
 
-      const messageCountBeforeUse = await staffLog(page).getByRole('article').count();
+      const messageCountBeforeUse = await staffLog(page).getByRole('listitem').count();
+      expect(messageCountBeforeUse).toBeGreaterThan(0);
       // Friendly suggestion loads into composer without sending and focuses it.
       await tabPanel.getByRole('button', { name: 'Use in reply' }).nth(1).click();
       await expect(replyBox(page)).toBeFocused();
       await expect(replyBox(page)).toHaveValue(
         'Thanks for writing in about Kanchan Catering! I have noted your update and am taking a closer look right now. Is there anything else you want us to prioritize for your campaign?',
       );
-      await expect(staffLog(page).getByRole('article')).toHaveCount(messageCountBeforeUse);
+      await expect(staffLog(page).getByRole('listitem')).toHaveCount(messageCountBeforeUse);
 
       await page.getByRole('button', { name: 'Send' }).click();
       await expect(tabPanel.getByText('Awaiting client response')).toHaveText(
