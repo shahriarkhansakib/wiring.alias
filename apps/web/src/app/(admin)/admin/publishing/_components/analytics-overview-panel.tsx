@@ -112,10 +112,7 @@ export function AnalyticsOverviewPanel() {
                   <div className="border-t pt-2">
                     <div className="flex flex-col gap-1">
                       {item.timeline.map((point) => (
-                        <div
-                          key={point.date}
-                          className="flex items-center justify-between text-xs"
-                        >
+                        <div key={point.date} className="flex items-center justify-between text-xs">
                           <span className="text-muted-foreground">{point.date}</span>
                           <span>
                             {point.impressions.toLocaleString()} / {point.reach.toLocaleString()} (
