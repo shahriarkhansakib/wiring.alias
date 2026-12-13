@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectNoAxeViolations, pageHeading, seedCheckpoint } from './support';
+import { expectNoAxeViolations, horizontalOverflow, pageHeading, seedCheckpoint } from './support';
 
 // The publishing queue (`/admin/publishing`, skeleton D): blocked until the client connects Meta
 // (D9); Publish to Meta (the shared delay) → a live campaign, then a link to it.
@@ -53,6 +53,16 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  test('at 375px mobile active publishing queue, posts, and analytics have no horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'meta_connected', { persona: 'nusrat' });
+    await page.goto('/admin/publishing');
+    await expect(page.getByRole('button', { name: 'Publish to Meta' })).toBeVisible();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe('error cases', () => {
