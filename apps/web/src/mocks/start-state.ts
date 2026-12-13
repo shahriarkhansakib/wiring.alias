@@ -67,6 +67,42 @@ export function createStartState(): DemoState {
         publishedAt: shaplaCampaign.publishedAt,
       },
     ],
+    postAnalytics: [
+      {
+        postId: 'post-shapla-1',
+        organisationId: shaplaCampaign.organisationId,
+        platform: 'facebook',
+        impressions: 1500,
+        reach: 1200,
+        likes: 80,
+        comments: 12,
+        shares: 9,
+        clicks: 23,
+        engagementRate: 10.33,
+        timeline: [
+          {
+            date: '2026-04-01',
+            impressions: 900,
+            reach: 740,
+            likes: 48,
+            comments: 7,
+            shares: 5,
+            clicks: 14,
+            engagementRate: 10,
+          },
+          {
+            date: '2026-04-02',
+            impressions: 1500,
+            reach: 1200,
+            likes: 80,
+            comments: 12,
+            shares: 9,
+            clicks: 23,
+            engagementRate: 10.33,
+          },
+        ],
+      },
+    ],
     clientFacts: [
       emptyClientFacts(ORG_KANCHAN_BAKE_HOUSE, {
         companyName: 'Kanchan Bake House',

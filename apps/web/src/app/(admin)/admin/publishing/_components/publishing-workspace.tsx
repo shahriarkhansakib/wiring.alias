@@ -5,6 +5,7 @@ import { useTranslations } from 'next-intl';
 import { useState } from 'react';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
+import { AnalyticsOverviewPanel } from './analytics-overview-panel';
 import { PublishedPostsPanel } from './published-posts-panel';
 import { PublishingQueue } from './publishing-queue';
 
@@ -52,15 +53,7 @@ export function PublishingWorkspace({ selectedRunId }: { selectedRunId: string |
       <div className="min-w-0">
         {section === 'queue' && <PublishingQueue selectedRunId={selectedRunId} />}
         {section === 'posts' && <PublishedPostsPanel />}
-        {section === 'analytics' && (
-          <Card>
-            <CardHeader>
-              <CardTitle>{t('analyticsPlaceholder.title')}</CardTitle>
-              <CardDescription>{t('analyticsPlaceholder.description')}</CardDescription>
-            </CardHeader>
-            <CardContent />
-          </Card>
-        )}
+        {section === 'analytics' && <AnalyticsOverviewPanel />}
       </div>
     </div>
   );

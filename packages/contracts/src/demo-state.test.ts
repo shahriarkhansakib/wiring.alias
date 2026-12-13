@@ -21,6 +21,7 @@ const emptyState = {
   publishedPosts: [],
   clientFacts: [],
   conversationReads: [],
+  postAnalytics: [],
 };
 
 const farzana = {
