@@ -1007,3 +1007,352 @@ test.describe('Suggestions tab', () => {
     });
   });
 });
+
+async function probeVarColor(page: Page, cssVar: `--${string}`): Promise<string> {
+  return page.evaluate((name) => {
+    const probe = document.createElement('span');
+    probe.style.color = `var(${name})`;
+    document.body.append(probe);
+    const value = getComputedStyle(probe).color;
+    probe.remove();
+    return value;
+  }, cssVar);
+}
+
+async function probeVarBackground(
+  page: Page,
+  cssVar: `--${string}`,
+  opacityPercent = 100,
+): Promise<string> {
+  return page.evaluate(
+    ({ name, pct }) => {
+      const probe = document.createElement('span');
+      probe.style.backgroundColor =
+        pct === 100 ? `var(${name})` : `color-mix(in oklab, var(${name}) ${pct}%, transparent)`;
+      document.body.append(probe);
+      const value = getComputedStyle(probe).backgroundColor;
+      probe.remove();
+      return value;
+    },
+    { name: cssVar, pct: opacityPercent },
+  );
+}
+
+function colorAlpha(cssColor: string): number {
+  const slashMatch = cssColor.match(/\/\s*([\d.]+)\s*\)$/);
+  if (slashMatch?.[1]) return Number(slashMatch[1]);
+  const rgbaMatch = cssColor.match(/^rgba\([^,]+,[^,]+,[^,]+,\s*([\d.]+)\s*\)$/);
+  if (rgbaMatch?.[1]) return Number(rgbaMatch[1]);
+  return 1;
+}
+
+const CHANNEL_TOKEN_VARS = [
+  { label: 'Website', cssVar: '--channel-website' as const, org: 'Kanchan Bake House' },
+  { label: 'WhatsApp', cssVar: '--channel-whatsapp' as const, org: 'Kanchan Catering' },
+  { label: 'Messenger', cssVar: '--channel-messenger' as const, org: 'Shapla Weaves' },
+] as const;
+
+test.describe('Channel colours', () => {
+  test.describe('happy paths', () => {
+    test('resolves --channel-* accents across filter tabs, list avatar rings, list labels, and chat header', async ({
+      page,
+      context,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+      await page.goto('/admin/inbox');
+
+      const allTab = channelTab(page, 'All');
+      await expect(allTab.locator('[data-slot="channel-underline"]')).toHaveCount(0);
+
+      for (const { label, cssVar, org } of CHANNEL_TOKEN_VARS) {
+        const expectedColor = await probeVarColor(page, cssVar);
+        const expectedActiveBg = await probeVarBackground(page, cssVar, 100);
+        const expectedFaintBg = await probeVarBackground(page, cssVar, 35);
+        expect(colorAlpha(expectedActiveBg)).toBe(1);
+        expect(colorAlpha(expectedFaintBg)).toBeGreaterThan(0);
+        expect(colorAlpha(expectedFaintBg)).toBeLessThan(1);
+
+        const tab = channelTab(page, label);
+        const tabIconColor = await tab
+          .locator('svg')
+          .first()
+          .evaluate((el) => getComputedStyle(el).color);
+        expect(tabIconColor).toBe(expectedColor);
+
+        // Inactive initially (All is selected): faint underline matches 35% channel colour.
+        const underline = tab.locator('[data-slot="channel-underline"]');
+        await expect(underline).toHaveCSS('background-color', expectedFaintBg);
+        const inactiveUnderlineBg = await underline.evaluate(
+          (el) => getComputedStyle(el).backgroundColor,
+        );
+        expect(colorAlpha(inactiveUnderlineBg)).toBeLessThan(1);
+
+        // Active when selected: stronger full-alpha underline (waits for 150ms transition-colors).
+        await tab.click();
+        await expect(underline).toHaveCSS('background-color', expectedActiveBg);
+        const activeUnderlineBg = await underline.evaluate(
+          (el) => getComputedStyle(el).backgroundColor,
+        );
+        expect(colorAlpha(activeUnderlineBg)).toBe(1);
+
+        const row = conversationList(page).getByRole('link').first();
+        await expect(row.getByText(org, { exact: true })).toHaveText(org);
+        const avatarShadow = await row
+          .locator('[data-slot="avatar"]')
+          .evaluate((el) => getComputedStyle(el).boxShadow);
+        expect(avatarShadow).toContain(expectedColor);
+
+        const rowChannelSpan = row.getByText(label, { exact: true }).locator('..');
+        expect(await rowChannelSpan.evaluate((el) => getComputedStyle(el).color)).toBe(
+          expectedColor,
+        );
+        expect(
+          await rowChannelSpan.locator('svg').evaluate((el) => getComputedStyle(el).color),
+        ).toBe(expectedColor);
+
+        await row.click();
+        await expect(page.getByRole('heading', { level: 2, name: org })).toBeVisible();
+        const headerChannel = page.locator('h2#open-conversation + span');
+        await expect(headerChannel.getByText(label, { exact: true })).toHaveText(label);
+        expect(await headerChannel.evaluate((el) => getComputedStyle(el).color)).toBe(
+          expectedColor,
+        );
+        expect(
+          await headerChannel.locator('svg').evaluate((el) => getComputedStyle(el).color),
+        ).toBe(expectedColor);
+      }
+
+      // Check Instagram across all 4 locations via a local test-only channel override.
+      const igPage = await context.newPage();
+      await igPage.setViewportSize({ width: 1280, height: 800 });
+      const base = buildCheckpoint('start');
+      await seedDemo(
+        igPage,
+        {
+          ...base,
+          conversations: base.conversations.map((c) =>
+            c.id === 'conversation-shapla' ? { ...c, channel: 'instagram' as const } : c,
+          ),
+        },
+        'nusrat',
+      );
+      await igPage.goto('/admin/inbox');
+      const expectedIg = await probeVarColor(igPage, '--channel-instagram');
+      const expectedIgFaint = await probeVarBackground(igPage, '--channel-instagram', 35);
+      const expectedIgActive = await probeVarBackground(igPage, '--channel-instagram', 100);
+      const igTab = channelTab(igPage, 'Instagram');
+      const igUnderline = igTab.locator('[data-slot="channel-underline"]');
+      await expect(igUnderline).toHaveCSS('background-color', expectedIgFaint);
+      await igTab.click();
+      await expect(igUnderline).toHaveCSS('background-color', expectedIgActive);
+      const igRow = conversationList(igPage).getByRole('link').first();
+      expect(
+        await igRow
+          .locator('[data-slot="avatar"]')
+          .evaluate((el) => getComputedStyle(el).boxShadow),
+      ).toContain(expectedIg);
+      await expect(igRow.getByText('Instagram', { exact: true })).toHaveText('Instagram');
+      expect(
+        await igRow
+          .getByText('Instagram', { exact: true })
+          .locator('..')
+          .evaluate((el) => getComputedStyle(el).color),
+      ).toBe(expectedIg);
+      await igRow.click();
+      const igHeader = igPage.locator('h2#open-conversation + span');
+      await expect(igHeader.getByText('Instagram', { exact: true })).toHaveText('Instagram');
+      expect(await igHeader.evaluate((el) => getComputedStyle(el).color)).toBe(expectedIg);
+    });
+
+    test('Messenger list row distinguishes --channel-messenger label from --info Staff answering dot', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+      await openInbox(page, 'Shapla Weaves');
+      await takeoverSwitch(page).click();
+
+      const messengerColor = await probeVarColor(page, '--channel-messenger');
+      const infoBgColor = await probeVarBackground(page, '--info', 100);
+      const infoColor = await probeVarColor(page, '--info');
+      expect(messengerColor).not.toBe(infoColor);
+
+      const shaplaRow = conversationList(page).getByRole('link', { name: /Shapla Weaves/ });
+      const channelLabel = shaplaRow.getByText('Messenger', { exact: true });
+      const staffLabel = shaplaRow.getByText('Staff answering', { exact: true });
+      await expect(channelLabel).toHaveText('Messenger');
+      await expect(staffLabel).toHaveText('Staff answering');
+
+      expect(await channelLabel.locator('..').evaluate((el) => getComputedStyle(el).color)).toBe(
+        messengerColor,
+      );
+      const stateDotBg = await staffLabel
+        .locator('..')
+        .locator('span[aria-hidden="true"]')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(stateDotBg).toBe(infoBgColor);
+    });
+
+    test('keeps channel colour off client heading, message bubbles, and Details panel (D)', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+      await openInbox(page, 'Shapla Weaves');
+
+      const messengerColor = await probeVarColor(page, '--channel-messenger');
+      const foregroundColor = await probeVarColor(page, '--foreground');
+
+      const heading = page.locator('h2#open-conversation');
+      await expect(heading).toHaveText('Shapla Weaves');
+      const headingStyles = await heading.evaluate((el) => {
+        const s = getComputedStyle(el);
+        return { color: s.color, borderBottomColor: s.borderBottomColor };
+      });
+      expect(headingStyles.color).toBe(foregroundColor);
+      expect(headingStyles.color).not.toBe(messengerColor);
+      expect(headingStyles.borderBottomColor).not.toBe(messengerColor);
+
+      const bubbleStyles = await staffLog(page)
+        .locator('li p')
+        .evaluateAll((els) =>
+          els.map((el) => {
+            const s = getComputedStyle(el);
+            return { color: s.color, bg: s.backgroundColor, border: s.borderColor };
+          }),
+        );
+      expect(bubbleStyles.length).toBeGreaterThan(0);
+      for (const b of bubbleStyles) {
+        expect(b.color).not.toBe(messengerColor);
+        expect(b.bg).not.toBe(messengerColor);
+        expect(b.border).not.toBe(messengerColor);
+      }
+
+      const detailsChannel = page
+        .getByRole('complementary', { name: 'About this conversation' })
+        .locator('dd')
+        .getByText('Messenger', { exact: true });
+      await expect(detailsChannel).toHaveText('Messenger');
+      const detailsColor = await detailsChannel.evaluate((el) => getComputedStyle(el).color);
+      expect(detailsColor).toBe(foregroundColor);
+      expect(detailsColor).not.toBe(messengerColor);
+    });
+  });
+
+  test.describe('edge cases', () => {
+    for (const theme of ['light', 'dark'] as const) {
+      test(`all 5 tabs fit without underline border overlap or overflow in ${theme} theme at 1280px and 375px`, async ({
+        page,
+      }) => {
+        await page.emulateMedia({ colorScheme: theme });
+        await page.setViewportSize({ width: 1280, height: 800 });
+        await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+        await page.goto('/admin/inbox');
+
+        const tablist = page.getByRole('tablist', { name: 'Filter conversations by channel' });
+        await expect(tablist.getByRole('tab')).toHaveCount(5);
+
+        const verifyUnderlineGeometry = async () => {
+          for (const chLabel of ['Website', 'WhatsApp', 'Messenger', 'Instagram'] as const) {
+            const chTab = channelTab(page, chLabel);
+            const chUnderline = chTab.locator('[data-slot="channel-underline"]');
+            await expect(chUnderline).toBeVisible();
+            const tabBox = await chTab.boundingBox();
+            const uBox = await chUnderline.boundingBox();
+            expect(tabBox).not.toBeNull();
+            expect(uBox).not.toBeNull();
+            if (tabBox && uBox) {
+              expect(uBox.x).toBeGreaterThanOrEqual(tabBox.x + 1);
+              expect(uBox.x + uBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width - 1 + 0.5);
+              expect(uBox.y + uBox.height).toBeLessThanOrEqual(tabBox.y + tabBox.height - 1 + 0.5);
+            }
+          }
+        };
+
+        for (const labelText of ['All', 'Website', 'WhatsApp', 'Messenger', 'Instagram'] as const) {
+          const tab = channelTab(page, labelText);
+          await expect(tab).toBeVisible();
+          await tab.click();
+          await expect(tab).toHaveAttribute('aria-selected', 'true');
+
+          const tabBox = await tab.boundingBox();
+          const labelBox = await tab.getByText(labelText, { exact: true }).boundingBox();
+          const badgeBox = await tab.locator('[data-slot="badge"]').boundingBox();
+          expect(tabBox).not.toBeNull();
+          expect(labelBox).not.toBeNull();
+          expect(badgeBox).not.toBeNull();
+          if (tabBox && labelBox && badgeBox) {
+            expect(labelBox.x).toBeGreaterThanOrEqual(tabBox.x);
+            expect(labelBox.x + labelBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width + 0.5);
+            expect(badgeBox.x).toBeGreaterThanOrEqual(tabBox.x);
+            expect(badgeBox.x + badgeBox.width).toBeLessThanOrEqual(tabBox.x + tabBox.width + 0.5);
+          }
+
+          const overflow = await tablist.evaluate((el) => el.scrollWidth - el.clientWidth);
+          expect(overflow).toBeLessThanOrEqual(0);
+          await verifyUnderlineGeometry();
+        }
+
+        // Mobile 375px check in same theme across all 5 tabs.
+        await page.setViewportSize({ width: 375, height: 812 });
+        for (const labelText of ['All', 'Website', 'WhatsApp', 'Messenger', 'Instagram'] as const) {
+          await channelTab(page, labelText).click();
+          await verifyUnderlineGeometry();
+          expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+        }
+      });
+    }
+
+    test('Theme toggle updates resolved --channel-* values across Light, Dark, and System', async ({
+      page,
+    }) => {
+      await page.emulateMedia({ colorScheme: 'dark' });
+      await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+      await page.goto('/admin/inbox');
+
+      const chooseTheme = (option: 'Light' | 'Dark' | 'System') =>
+        page
+          .locator('label')
+          .filter({ has: page.getByRole('radio', { name: option }) })
+          .click();
+
+      await chooseTheme('Light');
+      const lightColor = await probeVarColor(page, '--channel-messenger');
+
+      await chooseTheme('Dark');
+      const darkColor = await probeVarColor(page, '--channel-messenger');
+      expect(darkColor).not.toBe(lightColor);
+
+      await chooseTheme('System');
+      const systemDarkColor = await probeVarColor(page, '--channel-messenger');
+      expect(systemDarkColor).toBe(darkColor);
+    });
+  });
+
+  test.describe('error cases', () => {
+    test('empty Instagram tab renders neutral EmptyState without channel-coloured backgrounds', async ({
+      page,
+    }) => {
+      await page.setViewportSize({ width: 1280, height: 800 });
+      await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+      await page.goto('/admin/inbox');
+
+      const igColor = await probeVarColor(page, '--channel-instagram');
+      const igFullBg = await probeVarBackground(page, '--channel-instagram', 100);
+      const igFaintBg = await probeVarBackground(page, '--channel-instagram', 35);
+
+      await channelTab(page, 'Instagram').click();
+      const emptyHeading = page.getByText('No Instagram conversations yet');
+      await expect(emptyHeading).toHaveText('No Instagram conversations yet');
+
+      const emptyCardBg = await emptyHeading
+        .locator('..')
+        .locator('..')
+        .evaluate((el) => getComputedStyle(el).backgroundColor);
+      expect(emptyCardBg).not.toBe(igColor);
+      expect(emptyCardBg).not.toBe(igFullBg);
+      expect(emptyCardBg).not.toBe(igFaintBg);
+    });
+  });
+});
