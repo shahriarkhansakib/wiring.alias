@@ -19,7 +19,7 @@ import {
 } from './conversations';
 import { getCurrentRun } from './runs';
 import { getSession, signIn, signOut } from './session';
-import { readState } from './store';
+import { commit, readState } from './store';
 import { FARZANA, NUSRAT, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
@@ -462,6 +462,32 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       await signIn({ email: TANVIR });
       expect((await listInboxConversations())[0]?.unread).toBe(true);
     });
+
+    it('preserves instagram channel on listInboxConversations and keeps other counts intact when seeded locally on Shapla Weaves', async () => {
+      await startAt('start', NUSRAT);
+      expect(
+        (await listInboxConversations()).filter((i) => i.conversation.channel === 'instagram'),
+      ).toHaveLength(0);
+
+      // Local test override only (never in mocks/): switch Shapla Weaves from messenger -> instagram.
+      commit((state) => ({
+        ...state,
+        conversations: state.conversations.map((c) =>
+          c.id === SHAPLA_CONVERSATION ? { ...c, channel: 'instagram' } : c,
+        ),
+      }));
+
+      const items = await listInboxConversations();
+      expect(items).toHaveLength(2);
+      expect(items.filter((i) => i.unread)).toHaveLength(2);
+      expect(items.filter((i) => i.conversation.channel === 'website')).toHaveLength(0);
+      expect(items.filter((i) => i.conversation.channel === 'whatsapp')).toHaveLength(1);
+      expect(items.filter((i) => i.conversation.channel === 'messenger')).toHaveLength(0);
+      expect(items.filter((i) => i.conversation.channel === 'instagram')).toHaveLength(1);
+      expect(
+        items.find((i) => i.conversation.id === SHAPLA_CONVERSATION)?.conversation.channel,
+      ).toBe('instagram');
+    });
   });
 
   describe('edge cases', () => {
@@ -508,6 +534,26 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       await expect(
         markConversationRead({ conversationId: CATERING_CONVERSATION }),
       ).rejects.toMatchObject({ code: 'not_signed_in' });
+    });
+
+    it('hides unassigned instagram conversations from operators (D2)', async () => {
+      await startAt('start', NUSRAT);
+      // Local test override only: switch unassigned Shapla Weaves to instagram.
+      commit((state) => ({
+        ...state,
+        conversations: state.conversations.map((c) =>
+          c.id === SHAPLA_CONVERSATION ? { ...c, channel: 'instagram' } : c,
+        ),
+      }));
+
+      await signIn({ email: TANVIR });
+      const tanvirItems = await listInboxConversations();
+      expect(tanvirItems).toHaveLength(1);
+      expect(tanvirItems[0]?.conversation.channel).toBe('whatsapp');
+      expect(tanvirItems.filter((i) => i.conversation.channel === 'instagram')).toHaveLength(0);
+      await expect(getConversation(SHAPLA_CONVERSATION)).rejects.toMatchObject({
+        code: 'forbidden',
+      });
     });
   });
 });

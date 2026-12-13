@@ -11,7 +11,7 @@ import {
 } from './support';
 
 // Full-page Messenger-style operator inbox (`/admin/inbox`): Return to dashboard, Unread toggle,
-// channel filter tabs (`All`, `Website`, `WhatsApp`, `Messenger`), search, newest-first order, no
+// channel filter tabs (`All`, `Website`, `WhatsApp`, `Messenger`, `Instagram`), search, newest-first order, no
 // auto-select on load, per-staff read tracking, takeover switch, and staff replies.
 
 const conversationList = (page: Page) => page.getByRole('navigation', { name: 'Conversations' });
@@ -128,6 +128,72 @@ test.describe('happy paths', () => {
     await expect(channelTab(tanvir, 'Website').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(tanvir, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(tanvir, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
+  });
+
+  test('Instagram starts empty at start and results_in', async ({ page, context }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/inbox');
+    await expect(channelTab(page, 'Instagram').locator('[data-slot="badge"]')).toHaveText('0');
+
+    await channelTab(page, 'Instagram').click();
+    await expect(page.getByText('No Instagram conversations yet')).toHaveText(
+      'No Instagram conversations yet',
+    );
+    await unreadToggle(page).click();
+    await expect(page.getByText('No unread Instagram conversations')).toHaveText(
+      'No unread Instagram conversations',
+    );
+    await searchBox(page).fill('Nonexistent');
+    await expect(page.getByText('No matching conversations')).toHaveText(
+      'No matching conversations',
+    );
+
+    const resultsPage = await context.newPage();
+    await seedCheckpoint(resultsPage, 'results_in', { persona: 'nusrat' });
+    await resultsPage.goto('/admin/inbox');
+    await expect(channelTab(resultsPage, 'Instagram').locator('[data-slot="badge"]')).toHaveText(
+      '0',
+    );
+  });
+
+  test('local test-seeded Instagram conversation renders counts, filter, list row, and chat header labels', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    // Local test override only (never in mocks/): switch Shapla Weaves from messenger -> instagram.
+    const base = buildCheckpoint('start');
+    const updated = {
+      ...base,
+      conversations: base.conversations.map((c) =>
+        c.id === 'conversation-shapla' ? { ...c, channel: 'instagram' as const } : c,
+      ),
+    };
+    await seedDemo(page, updated, 'nusrat');
+    await page.goto('/admin/inbox');
+
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('2');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(channelTab(page, 'Instagram').locator('[data-slot="badge"]')).toHaveText('1');
+
+    await channelTab(page, 'Instagram').click();
+    await expect(conversationList(page).getByRole('link')).toHaveCount(1);
+    const shaplaRow = conversationList(page).getByRole('link').first();
+    await expect(shaplaRow.getByText('Shapla Weaves', { exact: true })).toHaveText('Shapla Weaves');
+    await expect(shaplaRow.getByText('Instagram', { exact: true })).toHaveText('Instagram');
+
+    await shaplaRow.click();
+    await expect(page.getByRole('heading', { level: 2, name: 'Shapla Weaves' })).toBeVisible();
+    await expect(
+      page.locator('h2#open-conversation + span').getByText('Instagram', { exact: true }),
+    ).toHaveText('Instagram');
+    const detailsPanel = page.getByRole('complementary', { name: 'About this conversation' });
+    await expect(detailsPanel.locator('dd').getByText('Instagram', { exact: true })).toHaveText(
+      'Instagram',
+    );
   });
 
   test('live incoming client message stays read while open, then becomes unread after switching or leaving', async ({
@@ -585,8 +651,10 @@ test.describe('edge cases', () => {
     await page.goto('/admin/inbox');
 
     const tablist = page.getByRole('tablist', { name: 'Filter conversations by channel' });
-    for (const labelText of ['All', 'Website', 'WhatsApp', 'Messenger'] as const) {
+    await expect(tablist.getByRole('tab')).toHaveCount(5);
+    for (const labelText of ['All', 'Website', 'WhatsApp', 'Messenger', 'Instagram'] as const) {
       const tab = channelTab(page, labelText);
+      await expect(tab).toBeVisible();
       await tab.click();
       await expect(tab).toHaveAttribute('aria-selected', 'true');
 
@@ -608,6 +676,19 @@ test.describe('edge cases', () => {
       expect(overflow).toBeLessThanOrEqual(0);
     }
   });
+
+  test('at 375px mobile selecting Instagram tab shows empty state without horizontal overflow', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/inbox');
+    await channelTab(page, 'Instagram').click();
+    await expect(page.getByText('No Instagram conversations yet')).toHaveText(
+      'No Instagram conversations yet',
+    );
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
 });
 
 test.describe('error cases', () => {
@@ -622,6 +703,34 @@ test.describe('error cases', () => {
       'Kanchan Catering',
     );
     await expect(page.getByText('Shapla Weaves')).toHaveCount(0);
+  });
+
+  test('as Tanvir, unassigned Instagram conversation is excluded and deep link does not open (D2)', async ({
+    page,
+  }) => {
+    // Local test override only: switch unassigned Shapla Weaves to instagram.
+    const base = buildCheckpoint('start');
+    const updated = {
+      ...base,
+      conversations: base.conversations.map((c) =>
+        c.id === 'conversation-shapla' ? { ...c, channel: 'instagram' as const } : c,
+      ),
+    };
+    await seedDemo(page, updated, 'tanvir');
+    await page.goto('/admin/inbox?conversation=conversation-shapla');
+
+    await expect(page.getByText('No conversation selected')).toBeVisible();
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(channelTab(page, 'Instagram').locator('[data-slot="badge"]')).toHaveText('0');
+
+    await channelTab(page, 'Instagram').click();
+    await expect(page.getByText('No Instagram conversations yet')).toHaveText(
+      'No Instagram conversations yet',
+    );
   });
 
   test('no conversations at all: the empty state', async ({ page }) => {

@@ -76,7 +76,7 @@ import { SuggestionsPanel } from './suggestions-panel';
 
 type ChannelFilter = 'all' | ConversationChannel;
 
-const CHANNELS: readonly ChannelFilter[] = ['all', 'website', 'whatsapp', 'messenger'];
+const CHANNELS: readonly ChannelFilter[] = ['all', 'website', 'whatsapp', 'messenger', 'instagram'];
 
 const STATE_BADGE = {
   waiting_for_staff: 'warning',
@@ -149,7 +149,8 @@ async function readInbox(selectedId: string | null) {
 /**
  * Full-page Messenger-style Operator Inbox combining the three-panel workspace, **Return to
  * dashboard**, **Unread** toggle beside **Inbox**, channel tabs (`All`, `Website`, `WhatsApp`,
- * `Messenger`), search, newest-first list, no auto-selection, and per-staff read tracking.
+ * `Messenger`, `Instagram`), search, newest-first list, no auto-selection, and per-staff read
+ * tracking.
  */
 export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const t = useTranslations('adminInbox');
@@ -269,6 +270,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     website: entries.filter((entry) => entry.conversation.channel === 'website').length,
     whatsapp: entries.filter((entry) => entry.conversation.channel === 'whatsapp').length,
     messenger: entries.filter((entry) => entry.conversation.channel === 'messenger').length,
+    instagram: entries.filter((entry) => entry.conversation.channel === 'instagram').length,
   };
 
   const filteredEntries = entries.filter((entry) => {
@@ -684,7 +686,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           >
             <TabsList
               aria-label={t('channelTabsLabel')}
-              className="scrollbar-none w-full max-w-full justify-start gap-1 overflow-x-auto"
+              className="scrollbar-none w-full max-w-full justify-start gap-0.5 overflow-x-auto"
             >
               {CHANNELS.map((channel) => {
                 const isSelected = channelFilter === channel;
@@ -692,7 +694,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                   <TabsTrigger
                     key={channel}
                     value={channel}
-                    className="flex-none shrink-0 whitespace-nowrap px-2.5"
+                    className="flex-none shrink-0 gap-1 whitespace-nowrap px-2 text-xs"
                   >
                     <ChannelIcon channel={channel} className="size-3.5 shrink-0" />
                     <span className={cn(!isSelected && 'sr-only')}>
