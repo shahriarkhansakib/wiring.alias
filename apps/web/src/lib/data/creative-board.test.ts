@@ -3,6 +3,7 @@ import {
   addBoardAsset,
   addBoardProject,
   BOARD_ASSET_PRESETS,
+  deleteBoardAsset,
   deleteBoardProject,
   getCreativeBoard,
   reorderBoardProjects,
@@ -80,6 +81,20 @@ describe('creative-board', () => {
       expect(afterDelete.projects.some((p) => p.id === thirdId)).toBe(false);
       expect(afterDelete.selectedProjectId).toBeNull();
     });
+
+    it('deletes product and background assets and cleans up dependent projects', () => {
+      const board = getCreativeBoard(ORG);
+      const firstProductId = board.products[0]?.id ?? '';
+      const firstBgId = board.backgrounds[0]?.id ?? '';
+
+      const afterProductDelete = deleteBoardAsset(ORG, 'product', firstProductId);
+      expect(afterProductDelete.products.some((p) => p.id === firstProductId)).toBe(false);
+      expect(afterProductDelete.projects.some((p) => p.productId === firstProductId)).toBe(false);
+      expect(afterProductDelete.selectedProjectId).toBeNull();
+
+      const afterBgDelete = deleteBoardAsset(ORG, 'background', firstBgId);
+      expect(afterBgDelete.backgrounds.some((b) => b.id === firstBgId)).toBe(false);
+    });
   });
 
   describe('edge cases', () => {
@@ -133,6 +148,7 @@ describe('creative-board', () => {
 
       expect(() => selectFinalProject(ORG, 'missing-project')).toThrowError(/not found/i);
       expect(() => reorderBoardProjects(ORG, 'missing-a', 'missing-b')).toThrowError(/not found/i);
+      expect(() => deleteBoardAsset(ORG, 'product', 'missing-asset')).toThrowError(/not found/i);
       expect(() => deleteBoardProject(ORG, 'missing-project')).toThrowError(/not found/i);
     });
   });

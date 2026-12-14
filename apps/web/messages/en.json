@@ -515,6 +515,8 @@
       "selectFinalAd": "Select {name} as final ad",
       "selectedFinalBadge": "Final Ad",
       "dragHint": "Drag projects to reorder · Click a project to set as Final Ad",
+      "deleteAsset": "Delete {name}",
+      "emptyAssets": "No images added yet.",
       "deleteProject": "Delete {name}",
       "cancel": "Cancel",
       "save": "Save"
