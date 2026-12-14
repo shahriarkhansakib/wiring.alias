@@ -14,7 +14,7 @@ export const BoardAssetSchema = z.object({
   id: EntityIdSchema,
   kind: BoardAssetKindSchema,
   label: NonBlankTextSchema,
-  imageSrc: z.string().regex(/^\/demo\/[a-z0-9-]+\.svg$/),
+  imageSrc: z.string().regex(/^\/demo\/(?:board\/)?[a-z0-9-]+\.(?:svg|png|jpg)$/),
   tag: BoardAssetTagSchema,
 });
 export type BoardAsset = z.infer<typeof BoardAssetSchema>;
@@ -32,5 +32,6 @@ export const CreativeBoardStateSchema = z.object({
   products: z.array(BoardAssetSchema),
   backgrounds: z.array(BoardAssetSchema),
   projects: z.array(BoardProjectSchema),
+  selectedProjectId: EntityIdSchema.nullable().optional(),
 });
 export type CreativeBoardState = z.infer<typeof CreativeBoardStateSchema>;
