@@ -1,7 +1,7 @@
 'use client';
 
 import { formatBdt } from '@alias/contracts';
-import { SkipForward } from 'lucide-react';
+import { ArrowRight, SkipForward } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -149,11 +149,15 @@ export function StudioStagePanel({
       </div>
       <div className="flex flex-wrap items-center gap-3">
         {hasCreativeSet ? (
-          <Button onClick={() => onContinue('final_ad')}>{t('goToFinalAd')}</Button>
+          <Button onClick={() => onContinue('final_ad')}>
+            {t('goToFinalAd')}
+            <ArrowRight className="size-4" />
+          </Button>
         ) : (
           <>
             <Button onClick={() => onContinue(nextStage)}>
               {t('continueTo', { stage: t(`${nextStage}.title`) })}
+              <ArrowRight className="size-4" />
             </Button>
             <Button variant="outline" onClick={onSkipToFinalAd}>
               <SkipForward className="size-4" />

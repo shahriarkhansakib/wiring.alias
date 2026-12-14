@@ -1498,10 +1498,10 @@
       },
       "templates": {
         "professional": "Thank you for your message regarding {brand}. I am reviewing these details with our team now — could you share any preferred timeline or key goal we should keep in mind for your next step?",
-        "friendly": "Thanks for writing in about {brand}. I have noted your update and am taking a closer look right now. Is there anything else you want us to prioritize for your campaign?",
+        "friendly": "Thanks for writing in about {brand}! I have noted your update and am taking a closer look right now. Is there anything else you want us to prioritize for your campaign?",
         "detailed": "Thank you for sharing this update for {brand}. We are reviewing your message alongside your campaign setup so our plan and creatives stay aligned. When you have a moment, please let us know if you have any updated budget, target area, or timeline preferences.",
         "followUpProfessional": "Hello, following up on our earlier note for {brand}. Please let us know if you have any questions or would like us to move forward with the next step.",
-        "followUpFriendly": "Checking in to see how things look on your end for {brand}. Whenever you are ready, send us a quick reply and we will take the next step together.",
+        "followUpFriendly": "Hi there! Checking in to see how things look on your end for {brand}. Whenever you are ready, send us a quick reply and we will take the next step together.",
         "followUpDetailed": "Hello, checking back on our last message regarding {brand}. To keep your campaign schedule moving smoothly, please share any feedback or remaining details so our team can prepare the next stage."
       }
     },

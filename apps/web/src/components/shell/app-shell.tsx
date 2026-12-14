@@ -249,8 +249,8 @@ export function AppShell({
                       <p
                         aria-hidden="true"
                         className={cn(
-                          'px-3 pb-1.5 text-xs font-medium text-muted-foreground',
-                          index > 0 && 'pt-5',
+                          'px-3 pb-1 text-xs font-medium tracking-wider text-muted-foreground uppercase',
+                          index > 0 && 'pt-4',
                         )}
                       >
                         {item.group}

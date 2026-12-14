@@ -3,6 +3,7 @@
 import { BarChart3, FileText, Send } from 'lucide-react';
 import { useTranslations } from 'next-intl';
 import { useState } from 'react';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 import { AnalyticsOverviewPanel } from './analytics-overview-panel';
 import { PublishedPostsPanel } from './published-posts-panel';
@@ -25,36 +26,31 @@ export function PublishingWorkspace({ selectedRunId }: { selectedRunId: string |
   ];
 
   return (
-    <div className="flex flex-col gap-6 md:flex-row md:gap-8">
-      <nav
-        aria-label={t('title')}
-        className="border-b border-border md:sticky md:top-8 md:w-52 md:shrink-0 md:self-start md:border-b-0"
-      >
-        <ul className="flex overflow-x-auto md:flex-col md:gap-0.5 md:overflow-visible">
-          {navItems.map((item) => {
-            const Icon = item.icon;
-            const active = section === item.id;
-            return (
-              <li key={item.id}>
-                <button
-                  type="button"
-                  aria-current={active ? 'page' : undefined}
-                  onClick={() => setSection(item.id)}
-                  className={cn(
-                    'flex w-full items-center gap-2 border-b-2 border-transparent px-3 py-2 text-left text-sm whitespace-nowrap text-muted-foreground transition-colors hover:text-foreground focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring md:rounded-r-md md:border-b-0 md:border-l-2 md:hover:bg-accent',
-                    active && 'border-primary font-medium text-foreground md:bg-accent',
-                  )}
-                >
-                  <Icon aria-hidden="true" className="size-4 shrink-0" />
-                  <span>{item.label}</span>
-                </button>
-              </li>
-            );
-          })}
-        </ul>
+    <div className="grid grid-cols-1 gap-6 md:grid-cols-[220px_1fr]">
+      <nav aria-label={t('title')} className="flex flex-col gap-1">
+        {navItems.map((item) => {
+          const Icon = item.icon;
+          const active = section === item.id;
+          return (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => setSection(item.id)}
+              className={cn(
+                'flex items-center gap-2.5 rounded-md px-3 py-2 text-left text-sm font-medium transition-colors',
+                active
+                  ? 'bg-accent text-accent-foreground'
+                  : 'text-muted-foreground hover:bg-muted/50 hover:text-foreground',
+              )}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{item.label}</span>
+            </button>
+          );
+        })}
       </nav>
 
-      <div className="min-w-0 flex-1">
+      <div className="min-w-0">
         {section === 'queue' && <PublishingQueue selectedRunId={selectedRunId} />}
         {section === 'posts' && <PublishedPostsPanel />}
         {section === 'analytics' && <AnalyticsOverviewPanel />}

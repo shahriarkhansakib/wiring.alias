@@ -88,7 +88,7 @@ export function DemoToolbar() {
       className="border-b border-dashed border-border bg-muted text-xs text-muted-foreground"
     >
       <div className="flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-1.5">
-        <span id={labelId} className="order-1 font-medium">
+        <span id={labelId} className="order-1 font-medium tracking-wide uppercase">
           {t('label')}
         </span>
         <div

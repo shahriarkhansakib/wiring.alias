@@ -61,7 +61,7 @@ function CreativeGrid({ runId, creativeSet }: { runId: string; creativeSet: Crea
           <li key={creative.id} className="flex flex-col gap-2">
             <CreativePreview creative={creative} />
             {canEdit ? (
-              <div className="grid grid-cols-2 gap-2">
+              <div className="flex flex-col gap-2">
                 <EditCreativeDialog runId={runId} creative={creative} />
                 <RegenerateCreativeDialog runId={runId} creative={creative} />
               </div>

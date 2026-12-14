@@ -36,6 +36,7 @@ import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { Separator } from '@/components/ui/separator';
 import {
   Sheet,
   SheetContent,
@@ -615,7 +616,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
             </div>
             <TabsContent
               value="details"
-              className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-4"
+              className="scrollbar-subtle min-h-0 flex-1 overflow-y-auto p-5"
             >
               <div className="flex flex-col gap-5">{detailsContent}</div>
             </TabsContent>
@@ -890,7 +891,9 @@ function ClientDetailsContent({
     <>
       {/* Section 1: Client information */}
       <div className="flex flex-col gap-3 text-sm">
-        <h3 className="text-xs font-medium text-muted-foreground">{t('clientTitle')}</h3>
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t('clientTitle')}
+        </h3>
         {organisation ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-start gap-2.5">
@@ -917,9 +920,13 @@ function ClientDetailsContent({
         )}
       </div>
 
+      <Separator />
+
       {/* Section 2: Conversation details */}
       <div className="flex flex-col gap-2.5 text-sm">
-        <h3 className="text-xs font-medium text-muted-foreground">{t('detailsTitle')}</h3>
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t('detailsTitle')}
+        </h3>
         <dl className="flex flex-col gap-2 text-xs">
           <div className="flex items-center justify-between gap-2">
             <dt className="text-muted-foreground">{t('detailsChannel')}</dt>
@@ -942,9 +949,13 @@ function ClientDetailsContent({
         </dl>
       </div>
 
+      <Separator />
+
       {/* Section 3: Current campaign brief */}
       <div className="flex flex-col items-start gap-2.5 text-sm">
-        <h3 className="text-xs font-medium text-muted-foreground">{t('briefTitle')}</h3>
+        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+          {t('briefTitle')}
+        </h3>
         {brief ? (
           <>
             <div className="flex flex-wrap items-center gap-2">
@@ -973,34 +984,42 @@ function ClientDetailsContent({
 
       {/* Section 4: Quick actions (real routes only) */}
       {organisation ? (
-        <div className="flex flex-col gap-2 text-sm">
-          <h3 className="text-xs font-medium text-muted-foreground">{t('quickActionsTitle')}</h3>
-          <div className="flex flex-col gap-1.5">
-            <Link
-              href={`/admin/campaign?client=${organisation.id}`}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-start')}
-            >
-              <Megaphone aria-hidden="true" className="size-3.5" />
-              {t('openCampaignWorkspace')}
-            </Link>
-            <Link
-              href={`/admin/clients/${organisation.id}`}
-              className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-start')}
-            >
-              <Building2 aria-hidden="true" className="size-3.5" />
-              {t('openClient')}
-            </Link>
-            {campaign ? (
+        <>
+          <Separator />
+          <div className="flex flex-col gap-2 text-sm">
+            <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
+              {t('quickActionsTitle')}
+            </h3>
+            <div className="flex flex-col gap-1.5">
               <Link
-                href={`/admin/campaigns/${campaign.id}`}
+                href={`/admin/campaign?client=${organisation.id}`}
                 className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-start')}
               >
                 <Megaphone aria-hidden="true" className="size-3.5" />
-                {t('openLiveCampaign')}
+                {t('openCampaignWorkspace')}
               </Link>
-            ) : null}
+              <Link
+                href={`/admin/clients/${organisation.id}`}
+                className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-start')}
+              >
+                <Building2 aria-hidden="true" className="size-3.5" />
+                {t('openClient')}
+              </Link>
+              {campaign ? (
+                <Link
+                  href={`/admin/campaigns/${campaign.id}`}
+                  className={cn(
+                    buttonVariants({ variant: 'outline', size: 'sm' }),
+                    'justify-start',
+                  )}
+                >
+                  <Megaphone aria-hidden="true" className="size-3.5" />
+                  {t('openLiveCampaign')}
+                </Link>
+              ) : null}
+            </div>
           </div>
-        </div>
+        </>
       ) : null}
     </>
   );

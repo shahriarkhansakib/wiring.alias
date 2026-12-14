@@ -23,7 +23,7 @@ export function CampaignNav({ items, label, heading }: CampaignNavProps) {
     >
       <p
         aria-hidden="true"
-        className="hidden px-3 pb-2 text-xs font-medium text-muted-foreground md:block"
+        className="hidden px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase md:block"
       >
         {heading}
       </p>
