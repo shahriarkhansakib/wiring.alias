@@ -41,6 +41,7 @@ import {
   addBoardAsset,
   addBoardProject,
   BOARD_ASSET_PRESETS,
+  deleteBoardAsset,
   deleteBoardProject,
   getCreativeBoard,
   reorderBoardProjects,
@@ -335,6 +336,10 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
     setBoard(addBoardAsset(organisationId, { kind, ...input }));
   }
 
+  function handleDeleteAsset(kind: BoardAssetKind, assetId: string) {
+    setBoard(deleteBoardAsset(organisationId, kind, assetId));
+  }
+
   function handleAddProject(input: {
     name: string;
     productId: string;
@@ -378,28 +383,44 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
           <AddAssetDialog kind={kind} onAdd={(input) => handleAddAsset(kind, input)} />
         </CardHeader>
         <CardContent>
-          <ul className="grid grid-cols-2 gap-3">
-            {items.map((item) => (
-              <li
-                key={item.id}
-                className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-2"
-              >
-                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
-                  <Image
-                    src={item.imageSrc}
-                    alt={item.label}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                </div>
-                <p className="truncate text-xs font-medium">{item.label}</p>
-                <Badge variant="neutral" className="max-w-full truncate">
-                  {t(`tags.${item.tag}`)}
-                </Badge>
-              </li>
-            ))}
-          </ul>
+          {items.length > 0 ? (
+            <ul className="grid grid-cols-2 gap-3">
+              {items.map((item) => (
+                <li
+                  key={item.id}
+                  className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-2"
+                >
+                  <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+                    <Image
+                      src={item.imageSrc}
+                      alt={item.label}
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                  </div>
+                  <div className="flex items-center justify-between gap-1">
+                    <p className="min-w-0 truncate text-xs font-medium">{item.label}</p>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0"
+                      aria-label={t('deleteAsset', { name: item.label })}
+                      onClick={() => handleDeleteAsset(kind, item.id)}
+                    >
+                      <Trash2 aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  </div>
+                  <Badge variant="neutral" className="max-w-full truncate">
+                    {t(`tags.${item.tag}`)}
+                  </Badge>
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <p className="text-xs text-muted-foreground">{t('emptyAssets')}</p>
+          )}
         </CardContent>
       </Card>
     );
@@ -570,7 +591,12 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
             products={board.products}
             backgrounds={board.backgrounds}
             trigger={
-              <Button type="button" variant="outline" className="h-auto min-h-28 shrink-0 px-5">
+              <Button
+                type="button"
+                variant="outline"
+                disabled={board.products.length === 0 || board.backgrounds.length === 0}
+                className="h-auto min-h-28 shrink-0 px-5"
+              >
                 <Plus className="size-4" />
                 {t('addProject')}
               </Button>

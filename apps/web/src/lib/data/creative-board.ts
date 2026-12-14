@@ -246,6 +246,38 @@ export function addBoardAsset(
   return structuredClone(next);
 }
 
+export function deleteBoardAsset(
+  organisationId: string,
+  kind: BoardAssetKind,
+  assetId: string,
+): CreativeBoardState {
+  const board = readBoard(organisationId);
+  const collection = kind === 'product' ? board.products : board.backgrounds;
+  if (!collection.some((item) => item.id === assetId)) {
+    throw new DemoError('not_found', `Asset "${assetId}" was not found.`);
+  }
+  const nextProducts =
+    kind === 'product' ? board.products.filter((item) => item.id !== assetId) : board.products;
+  const nextBackgrounds =
+    kind === 'background'
+      ? board.backgrounds.filter((item) => item.id !== assetId)
+      : board.backgrounds;
+  const nextProjects = board.projects.filter((project) =>
+    kind === 'product' ? project.productId !== assetId : project.backgroundId !== assetId,
+  );
+  const selectedStillExists = nextProjects.some(
+    (project) => project.id === board.selectedProjectId,
+  );
+  const next: CreativeBoardState = {
+    products: nextProducts,
+    backgrounds: nextBackgrounds,
+    projects: nextProjects,
+    selectedProjectId: selectedStillExists ? board.selectedProjectId : null,
+  };
+  writeBoard(organisationId, next);
+  return structuredClone(next);
+}
+
 function validateProjectFields(
   board: CreativeBoardState,
   input: { name: string; productId: string; backgroundId: string; description: string },

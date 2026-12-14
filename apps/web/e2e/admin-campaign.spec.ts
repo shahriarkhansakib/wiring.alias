@@ -100,6 +100,12 @@ test.describe('happy paths', () => {
     }
     await projects.getByRole('button', { name: 'Delete Third Project' }).click();
     await expect(projects.getByText('Third Project')).toHaveCount(0);
+
+    // Delete a product and a background image from the board.
+    await boxes.getByRole('button', { name: 'Delete Custom Birthday Cake' }).click();
+    await expect(boxes.getByText('Custom Birthday Cake')).toHaveCount(0);
+    await boxes.getByRole('button', { name: 'Delete Pastel Bakery Counter' }).click();
+    await expect(boxes.getByText('Pastel Bakery Counter')).toHaveCount(0);
   });
 });
 
