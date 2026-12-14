@@ -38,7 +38,7 @@ the two.
 | Language: **English** (all text in one messages file)                               | Bangla and other translations                                   |
 | Ad platform: **Meta** (Facebook and Instagram)                                      | Google, TikTok                                                  |
 | Deliverables: **images and posts** (image + copy)                                   | Video and reels                                                 |
-| Chat channel: **the website**                                                       | Messenger and WhatsApp                                          |
+| Chat channels: **the website, Instagram, Messenger and WhatsApp**                   | Other chat channels                                             |
 | Currency: **BDT**                                                                   | Other currencies                                                |
 | Knowledge base starts **at the first chat**                                         | Knowledge base built from ad interactions before the first chat |
 | Pricing shown on the landing page, **not enforced**                                 | Plans, billing, entitlement gates                               |

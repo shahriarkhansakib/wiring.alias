@@ -29,9 +29,9 @@ the main repo, and do not try to keep the two in sync.
 
 ## Scope rules (read before building anything)
 
-- **Build only the MVP:** Bangladesh, English, **Meta only**, **images and posts only**, website
-  chat only, BDT. See the MVP table in `README.md`.
-- Anything outside the MVP (Google, TikTok, video and reels, Messenger and WhatsApp, Bangla, other
+- **Build only the MVP:** Bangladesh, English, **Meta only**, **images and posts only**, chat on
+  the website, Instagram, Messenger and WhatsApp, BDT. See the MVP table in `README.md`.
+- Anything outside the MVP (Google, TikTok, video and reels, Bangla, other
   countries, GDPR screens, billing) is **not built**. At most it appears as a disabled control with
   a "Coming later" label. Do not design screens for it.
 - If an issue seems to need something outside the MVP, stop and ask in the issue.
