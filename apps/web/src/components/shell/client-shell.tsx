@@ -1,9 +1,10 @@
 'use client';
 
 import { BookOpen, House, Megaphone, MessageCircle, Settings } from 'lucide-react';
-import { usePathname } from 'next/navigation';
+import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
-import type { ReactNode } from 'react';
+import { type ReactNode, Suspense, useEffect } from 'react';
+import { recordClientReturnPath } from '@/lib/client-inbox-return';
 import { type ClientShellStatus, getClientShellStatus } from '@/lib/data/progress';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
@@ -29,7 +30,6 @@ const CLIENT_NAV = [
     key: 'campaign',
     icon: Megaphone,
     matchPrefixes: CAMPAIGN_PREFIXES,
-    hasCampaignChildren: true,
   },
   { href: '/app/settings', key: 'settings', icon: Settings },
 ] as const;
@@ -38,6 +38,20 @@ async function readShellStatus(): Promise<ClientShellStatus | null> {
   const { selectedOrganisationId } = await getSession();
   if (!selectedOrganisationId) return null;
   return getClientShellStatus(selectedOrganisationId);
+}
+
+/** Records the current non-Inbox `/app/*` URL (with query params) for Inbox's back link. */
+function ClientInboxReturnTracker() {
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+  const search = searchParams.toString();
+
+  useEffect(() => {
+    if (pathname === '/app/chat') return;
+    recordClientReturnPath(search ? `${pathname}?${search}` : pathname);
+  }, [pathname, search]);
+
+  return null;
 }
 
 /**
@@ -77,7 +91,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
       label: t(`nav.${entry.key}`),
       exact: 'exact' in entry ? entry.exact : undefined,
       matchPrefixes: 'matchPrefixes' in entry ? entry.matchPrefixes : undefined,
-      children: 'hasCampaignChildren' in entry ? campaignItems : undefined,
       indicator,
     };
     return base;
@@ -104,28 +117,33 @@ export function ClientShell({ children }: { children: ReactNode }) {
   }
 
   return (
-    <AppShell
-      width="client"
-      homeHref="/app"
-      wordmark={t('wordmark')}
-      navLabel={t('navLabel')}
-      menuTitle={t('menuTitle')}
-      menuDescription={t('menuDescription')}
-      openMenu={t('openMenu')}
-      items={items}
-    >
-      {inLegacyCampaignSubpage ? (
-        <div className="flex flex-col gap-6 md:flex-row md:gap-8">
-          <CampaignNav
-            items={campaignItems}
-            label={t('campaignNavLabel')}
-            heading={campaignHeading}
-          />
-          <div className="min-w-0 flex-1">{children}</div>
-        </div>
-      ) : (
-        children
-      )}
-    </AppShell>
+    <>
+      <Suspense fallback={null}>
+        <ClientInboxReturnTracker />
+      </Suspense>
+      <AppShell
+        width="client"
+        homeHref="/app"
+        wordmark={t('wordmark')}
+        navLabel={t('navLabel')}
+        menuTitle={t('menuTitle')}
+        menuDescription={t('menuDescription')}
+        openMenu={t('openMenu')}
+        items={items}
+      >
+        {inLegacyCampaignSubpage ? (
+          <div className="flex flex-col gap-6 md:flex-row md:gap-8">
+            <CampaignNav
+              items={campaignItems}
+              label={t('campaignNavLabel')}
+              heading={campaignHeading}
+            />
+            <div className="min-w-0 flex-1">{children}</div>
+          </div>
+        ) : (
+          children
+        )}
+      </AppShell>
+    </>
   );
 }

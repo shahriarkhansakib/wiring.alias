@@ -4,7 +4,7 @@ import type { ClientOrganisation, Conversation, Message } from '@alias/contracts
 import { ArrowLeft, Bot, Clock, MessagesSquare, Search, UserCheck } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useId, useState } from 'react';
+import { useEffect, useId, useState } from 'react';
 import { toast } from 'sonner';
 import { ConversationLog } from '@/app/_components/conversation-log';
 import { ChatComposer } from '@/components/chat-composer';
@@ -17,6 +17,7 @@ import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
+import { readClientReturnPath, returnLabelKeyFor } from '@/lib/client-inbox-return';
 import {
   type ConversationStaff,
   getConversationStaff,
@@ -90,10 +91,17 @@ export function ClientChat({ title }: { title: string }) {
   const searchId = useId();
 
   const inbox = useDemoQuery(readClientInbox, []);
+  const [returnPath, setReturnPath] = useState('/app');
   const [search, setSearch] = useState('');
   const [mobileShowList, setMobileShowList] = useState(false);
   const [pendingSends, setPendingSends] = useState(0);
   const [starting, setStarting] = useState(false);
+
+  useEffect(() => {
+    setReturnPath(readClientReturnPath());
+  }, []);
+
+  const returnLabel = t(`returnTo.${returnLabelKeyFor(returnPath)}`);
 
   const headerBar = (count?: number) => (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
@@ -103,9 +111,9 @@ export function ClientChat({ title }: { title: string }) {
           <Badge variant="neutral">{t('campaignCount', { count })}</Badge>
         ) : null}
       </div>
-      <Link href="/app" className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
+      <Link href={returnPath} className={cn(buttonVariants({ variant: 'outline', size: 'sm' }))}>
         <ArrowLeft aria-hidden="true" />
-        <span>{t('returnToHome')}</span>
+        <span>{returnLabel}</span>
       </Link>
     </div>
   );

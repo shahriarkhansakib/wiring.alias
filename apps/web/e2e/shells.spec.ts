@@ -196,12 +196,11 @@ test.describe('edge cases', () => {
     await expect(clientNav(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const sheet = page.getByRole('dialog', { name: 'Navigation' });
-    await expect(sheet.getByText('Campaign', { exact: true })).toBeVisible();
-    await expect(sheet.getByRole('link', { name: 'Campaigns' })).toBeVisible();
-    await sheet.getByRole('link', { name: 'History' }).click();
-    await expect(page).toHaveURL('/app/history');
+    await expect(sheet.getByRole('link')).toHaveText(['Home', 'Inbox', 'Campaign', 'Settings']);
+    await sheet.getByRole('link', { name: 'Campaign' }).click();
+    await expect(page).toHaveURL('/app/campaigns');
     await expect(sheet).toBeHidden();
-    await expect(campaignNav(page)).toBeVisible();
+    await expect(campaignNav(page)).toHaveCount(0);
   });
 
   test('at 375px the admin navigation opens in a Sheet and no admin route scrolls sideways', async ({

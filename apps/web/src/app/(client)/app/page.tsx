@@ -7,14 +7,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle', { title: t('titles.appHome') }) };
 }
 
-/** Home (docs/screen-map.md, `/app`): the current run's progress and the client's next step. */
+/** Home (docs/screen-map.md, `/app`): AI Marketing Workspace dashboard for the client. */
 export default async function ClientHomePage() {
   const t = await getTranslations('clientHome');
 
-  return (
-    <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold tracking-tight">{t('title')}</h1>
-      <HomeOverview />
-    </div>
-  );
+  return <HomeOverview title={t('title')} />;
 }
