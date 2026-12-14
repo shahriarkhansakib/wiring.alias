@@ -50,18 +50,23 @@ test.describe('happy paths', () => {
       ['tariq@padmapottery.example', 'Chat with Alias about your first campaign'],
       ['kamrul@sreemangalleaf.example', 'The Alias team is preparing your brief'],
       ['nadia@karnafulileather.example', 'The Alias team is preparing your brief'],
+      ['samira@bananibotanicals.example', 'Your brief is ready to review'],
+      ['fahim@uttarafitwear.example', 'The Alias team is preparing your budget plan'],
+      ['mahmud@gazipurnursery.example', 'The Alias team is preparing your creatives'],
     ] as const) {
       await page.goto('/sign-in');
       await expect(page.getByRole('button', { name: /Sign in as/ })).toHaveCount(3);
       await signInByEmail(page, email);
       await expect(page).toHaveURL('/app');
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+      if (email === 'nadia@karnafulileather.example') {
+        await page.goto('/app/campaigns?org=org-karnafuli-leather&step=brief');
+        await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
+        await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(
+          'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
+        );
+      }
     }
-    await page.goto('/app/campaigns?org=org-karnafuli-leather&step=brief');
-    await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
-    await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(
-      'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
-    );
   });
 });
 

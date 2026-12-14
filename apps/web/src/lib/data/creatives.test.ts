@@ -83,14 +83,16 @@ describe('listStudioQueue (the creative studio)', () => {
   describe('happy paths', () => {
     it('an approved plan waits for creatives, then shows the set staff generated', async () => {
       await startAt('plan_approved', TANVIR);
-      const [waiting] = await listStudioQueue();
+      const before = await listStudioQueue();
+      expect(before.map((item) => item.organisation.id)).toEqual(['org-gazipur-nursery', KANCHAN]);
+      const waiting = before.find((item) => item.organisation.id === KANCHAN);
       expect(waiting).toMatchObject({
         organisation: { id: KANCHAN },
         plan: { status: 'approved' },
         creativeSet: null,
       });
       await generateCreatives({ runId: await runId() });
-      const [generated] = await listStudioQueue();
+      const generated = (await listStudioQueue()).find((item) => item.organisation.id === KANCHAN);
       expect(generated?.creativeSet).toMatchObject({ version: 1, status: 'staff_review' });
       expect(generated?.creativeSet?.creatives).toHaveLength(4);
     });
@@ -98,26 +100,36 @@ describe('listStudioQueue (the creative studio)', () => {
 
   describe('edge cases', () => {
     it('is empty before any plan is approved, and again once the client approves the creatives', async () => {
-      await startAt('plan_in_client_review', TANVIR);
-      expect(await listStudioQueue()).toEqual([]);
+      for (const checkpoint of ['plan_in_client_review', 'creatives_approved'] as const) {
+        const onlyStory = withRunsAt(buildCheckpoint(checkpoint), 'org-gazipur-nursery', 'live');
+        await startWith(onlyStory, TANVIR);
+        expect(await listStudioQueue()).toEqual([]);
+      }
       await startAt('creatives_approved', TANVIR);
-      expect(await listStudioQueue()).toEqual([]);
+      expect((await listStudioQueue()).map((item) => item.organisation.id)).toEqual([
+        'org-gazipur-nursery',
+      ]);
     });
 
     it('keeps a set in client_review in the queue (waiting for the client)', async () => {
       await startAt('creatives_in_client_review', NUSRAT);
       const queue = await listStudioQueue();
-      expect(queue).toHaveLength(1);
-      expect(queue[0]?.creativeSet?.status).toBe('client_review');
+      expect(queue.map((item) => item.organisation.id)).toEqual(['org-gazipur-nursery', KANCHAN]);
+      expect(queue[0]?.creativeSet?.status).toBe('staff_review');
+      expect(queue[1]?.creativeSet?.status).toBe('client_review');
     });
 
     it('an operator sees only assigned clients; the admin sees every client (D2)', async () => {
       // Shapla Weaves (assigned to nobody) with its run back at the creatives stage.
       const state = withRunsAt(buildCheckpoint('plan_approved'), 'org-shapla-weaves', 'creatives');
       await startWith(state, TANVIR);
-      expect((await listStudioQueue()).map((item) => item.organisation.id)).toEqual([KANCHAN]);
+      expect((await listStudioQueue()).map((item) => item.organisation.id)).toEqual([
+        'org-gazipur-nursery',
+        KANCHAN,
+      ]);
       await startWith(state, NUSRAT);
       expect((await listStudioQueue()).map((item) => item.organisation.id).sort()).toEqual([
+        'org-gazipur-nursery',
         KANCHAN,
         'org-shapla-weaves',
       ]);

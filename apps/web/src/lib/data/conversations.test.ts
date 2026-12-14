@@ -32,6 +32,9 @@ const CATERING_CONVERSATION = 'conversation-kanchan-catering';
 const PADMA_CONVERSATION = 'conversation-padma';
 const SREEMANGAL_CONVERSATION = 'conversation-sreemangal';
 const KARNAFULI_CONVERSATION = 'conversation-karnafuli';
+const BANANI_CONVERSATION = 'conversation-banani';
+const UTTARA_CONVERSATION = 'conversation-uttara';
+const GAZIPUR_CONVERSATION = 'conversation-gazipur';
 
 async function intakeId(): Promise<string> {
   const intake = await getIntakeConversation();
@@ -439,9 +442,12 @@ describe('channels, newest-first order, and per-staff unread state', () => {
     it('starts unread per staff, markConversationRead reads for that staff only without advancing the clock, and a new client message marks unread again', async () => {
       await startAt('start', NUSRAT);
       const nusratStart = await listInboxConversations();
-      expect(nusratStart).toHaveLength(5);
-      expect(nusratStart.filter((i) => i.unread)).toHaveLength(4);
+      expect(nusratStart).toHaveLength(8);
+      expect(nusratStart.filter((i) => i.unread)).toHaveLength(6);
       expect(nusratStart.find((i) => i.conversation.id === KARNAFULI_CONVERSATION)?.unread).toBe(
+        false,
+      );
+      expect(nusratStart.find((i) => i.conversation.id === BANANI_CONVERSATION)?.unread).toBe(
         false,
       );
 
@@ -450,9 +456,11 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       expect(tanvirStart.map((i) => i.conversation.id)).toEqual([
         CATERING_CONVERSATION,
         SREEMANGAL_CONVERSATION,
+        GAZIPUR_CONVERSATION,
       ]);
       expect(tanvirStart[0]?.unread).toBe(true);
       expect(tanvirStart[1]?.unread).toBe(true);
+      expect(tanvirStart[2]?.unread).toBe(false);
 
       const clockBefore = readState().clock;
       await markConversationRead({ conversationId: CATERING_CONVERSATION });
@@ -480,7 +488,7 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       await startAt('start', NUSRAT);
       expect(
         (await listInboxConversations()).filter((i) => i.conversation.channel === 'instagram'),
-      ).toHaveLength(0);
+      ).toHaveLength(2);
 
       // Local test override only (never in mocks/): switch Shapla Weaves from messenger -> instagram.
       commit((state) => ({
@@ -491,23 +499,26 @@ describe('channels, newest-first order, and per-staff unread state', () => {
       }));
 
       const items = await listInboxConversations();
-      expect(items).toHaveLength(5);
-      expect(items.filter((i) => i.unread)).toHaveLength(4);
+      expect(items).toHaveLength(8);
+      expect(items.filter((i) => i.unread)).toHaveLength(6);
       expect(items.filter((i) => i.conversation.channel === 'website')).toHaveLength(3);
-      expect(items.filter((i) => i.conversation.channel === 'whatsapp')).toHaveLength(1);
+      expect(items.filter((i) => i.conversation.channel === 'whatsapp')).toHaveLength(2);
       expect(items.filter((i) => i.conversation.channel === 'messenger')).toHaveLength(0);
-      expect(items.filter((i) => i.conversation.channel === 'instagram')).toHaveLength(1);
+      expect(items.filter((i) => i.conversation.channel === 'instagram')).toHaveLength(3);
       expect(
         items.find((i) => i.conversation.id === SHAPLA_CONVERSATION)?.conversation.channel,
       ).toBe('instagram');
     });
 
-    it('derives the expected Inbox suggestions states for clients #1–#3 at start', () => {
+    it('derives the expected Inbox suggestions states for clients #1–#6 at start', () => {
       const state = buildCheckpoint('start');
       for (const [convId, expectedKind] of [
         [PADMA_CONVERSATION, 'ai_answering'],
         [SREEMANGAL_CONVERSATION, 'reply_needed'],
         [KARNAFULI_CONVERSATION, 'awaiting_client'],
+        [BANANI_CONVERSATION, 'ai_answering'],
+        [UTTARA_CONVERSATION, 'reply_needed'],
+        [GAZIPUR_CONVERSATION, 'awaiting_client'],
       ] as const) {
         const conv = state.conversations.find((c) => c.id === convId);
         expect(conv).toBeDefined();
@@ -530,6 +541,9 @@ describe('channels, newest-first order, and per-staff unread state', () => {
         'org-kanchan-catering',
         'org-sreemangal-leaf',
         'org-karnafuli-leather',
+        'org-banani-botanicals',
+        'org-uttara-fitwear',
+        'org-gazipur-nursery',
         'org-shapla-weaves',
       ]);
     });
@@ -603,13 +617,18 @@ describe('channels, newest-first order, and per-staff unread state', () => {
 
       await signIn({ email: TANVIR });
       const tanvirItems = await listInboxConversations();
-      expect(tanvirItems).toHaveLength(2);
-      expect(tanvirItems[0]?.conversation.channel).toBe('whatsapp');
-      expect(tanvirItems[1]?.conversation.channel).toBe('website');
+      expect(tanvirItems).toHaveLength(3);
+      expect(tanvirItems.map((i) => i.conversation.channel)).toEqual([
+        'whatsapp',
+        'website',
+        'whatsapp',
+      ]);
       expect(tanvirItems.filter((i) => i.conversation.channel === 'instagram')).toHaveLength(0);
-      await expect(getConversation(SHAPLA_CONVERSATION)).rejects.toMatchObject({
-        code: 'forbidden',
-      });
+      for (const blockedId of [SHAPLA_CONVERSATION, BANANI_CONVERSATION, UTTARA_CONVERSATION]) {
+        await expect(getConversation(blockedId)).rejects.toMatchObject({
+          code: 'forbidden',
+        });
+      }
     });
   });
 });

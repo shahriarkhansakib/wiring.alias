@@ -21,9 +21,9 @@ describe('creative images', () => {
   });
 
   describe('edge cases', () => {
-    it('there are six: four for Kanchan Bake House, two for Shapla Weaves', () => {
-      expect(imageSources).toHaveLength(6);
-      expect(new Set(imageSources).size).toBe(6);
+    it('there are ten: four for Kanchan Bake House, two for Shapla Weaves, four for Gazipur Green Nursery', () => {
+      expect(imageSources).toHaveLength(10);
+      expect(new Set(imageSources).size).toBe(10);
       expect(svgFiles.sort()).toEqual(imageSources.map((src) => src.replace('/demo/', '')).sort());
     });
 

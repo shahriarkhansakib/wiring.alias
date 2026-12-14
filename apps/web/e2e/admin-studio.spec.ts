@@ -1,10 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
+import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   expectNoAxeViolations,
   horizontalOverflow,
+  ORGANISATIONS,
   pageHeading,
   prepareDemo,
   seedCheckpoint,
+  seedDemo,
 } from './support';
 
 // The creative studio (`/admin/studio`, skeleton D): Generate creatives ("generating…", the
@@ -20,8 +23,16 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/studio');
-    await expect(queue(page).getByRole('link')).toContainText(['Kanchan Bake House']);
-    await expect(queue(page).getByRole('link')).toContainText(['Needs creatives']);
+    await expect(queue(page).getByRole('link')).toContainText([
+      'Gazipur Green Nursery',
+      'Kanchan Bake House',
+    ]);
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
+    await expect(queue(page).getByRole('link', { name: /Kanchan Bake House/ })).toContainText(
+      'Needs creatives',
+    );
 
     // 6-stage pipeline cards are shown; Skip to Final Ad jumps straight to Generate creatives.
     await expect(
@@ -86,6 +97,9 @@ test.describe('edge cases', () => {
       (globalThis as { __ALIAS_DEMO_NO_DELAYS__?: boolean }).__ALIAS_DEMO_NO_DELAYS__ = false;
     });
     await page.goto('/admin/studio');
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
     await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await expect(page.getByRole('button', { name: 'Generating the creatives…' })).toBeVisible();
@@ -95,7 +109,17 @@ test.describe('edge cases', () => {
   test('no approved plan yet: the 6 stages stay visible and advancing is blocked', async ({
     page,
   }) => {
-    await seedCheckpoint(page, 'plan_in_client_review', { persona: 'tanvir' });
+    const base = buildCheckpoint('plan_in_client_review');
+    await seedDemo(
+      page,
+      {
+        ...base,
+        runs: base.runs.map((r) =>
+          r.organisationId === ORGANISATIONS.gazipurNursery ? { ...r, stage: 'live' as const } : r,
+        ),
+      },
+      'tanvir',
+    );
     await page.goto('/admin/studio');
     await expect(pageHeading(page, 'Creative studio')).toBeVisible();
     await expect(
@@ -112,6 +136,9 @@ test.describe('edge cases', () => {
   test('cancelling edit copy & style leaves the creative unchanged', async ({ page }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/studio');
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
     await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
     await page.getByRole('button', { name: 'Generate creatives' }).click();
     await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
@@ -126,6 +153,9 @@ test.describe('edge cases', () => {
   }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/studio');
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
     await page.getByRole('button', { name: 'Continue to 4. Product' }).click();
     await page.getByRole('button', { name: 'Continue to 5. Composite' }).click();
     await page.getByRole('button', { name: 'Continue to 6. Final Ad' }).click();
@@ -133,10 +163,35 @@ test.describe('edge cases', () => {
   });
 
   test('once the client approved the creatives, the run leaves the queue', async ({ page }) => {
-    await seedCheckpoint(page, 'creatives_approved', { persona: 'nusrat' });
+    const base = buildCheckpoint('creatives_approved');
+    await seedDemo(
+      page,
+      {
+        ...base,
+        runs: base.runs.map((r) =>
+          r.organisationId === ORGANISATIONS.gazipurNursery ? { ...r, stage: 'live' as const } : r,
+        ),
+      },
+      'nusrat',
+    );
     await page.goto('/admin/studio');
     await expect(page.getByText('No plans waiting for creatives')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
+  });
+
+  test('at start, Gazipur Green Nursery sorts first in Studio with its 4 SVG previews in staff review', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto('/admin/studio');
+    await expect(queue(page).getByRole('link').first()).toContainText('Gazipur Green Nursery');
+    await expect(
+      page.getByRole('heading', { level: 2, name: 'Gazipur Green Nursery' }),
+    ).toBeVisible();
+    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
+    await expect(creatives(page).locator('[data-placement="feed"]')).toHaveCount(2);
+    await expect(creatives(page).locator('[data-placement="story"]')).toHaveCount(2);
+    await expect(page.getByText('Staff review')).toBeVisible();
   });
 
   for (const theme of ['light', 'dark'] as const) {
@@ -144,6 +199,9 @@ test.describe('edge cases', () => {
       await page.emulateMedia({ colorScheme: theme });
       await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
       await page.goto('/admin/studio');
+      await queue(page)
+        .getByRole('link', { name: /Kanchan Bake House/ })
+        .click();
       await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
       await expectNoAxeViolations(page);
     });
@@ -155,6 +213,9 @@ test.describe('edge cases', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/studio');
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
     await expect(
       page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
     ).toHaveCount(6);
@@ -182,6 +243,9 @@ test.describe('error cases', () => {
   test('edit controls are hidden when creatives are already in client_review', async ({ page }) => {
     await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
     await page.goto('/admin/studio');
+    await queue(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
     await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
     await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);

@@ -1,6 +1,18 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSession, listDemoPersonas, selectOrganisation, signIn, signOut } from './session';
-import { FARZANA, KAMRUL, NADIA, NUSRAT, RASHED, startAt, TANVIR, TARIQ } from './test-support';
+import {
+  FAHIM,
+  FARZANA,
+  KAMRUL,
+  MAHMUD,
+  NADIA,
+  NUSRAT,
+  RASHED,
+  SAMIRA,
+  startAt,
+  TANVIR,
+  TARIQ,
+} from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -53,6 +65,9 @@ describe('session: sign-in, sign-out and the workspace switcher', () => {
         [TARIQ, 'org-padma-pottery'],
         [KAMRUL, 'org-sreemangal-leaf'],
         [NADIA, 'org-karnafuli-leather'],
+        [SAMIRA, 'org-banani-botanicals'],
+        [FAHIM, 'org-uttara-fitwear'],
+        [MAHMUD, 'org-gazipur-nursery'],
       ] as const) {
         await signIn({ email });
         expect((await getSession()).selectedOrganisationId).toBe(orgId);

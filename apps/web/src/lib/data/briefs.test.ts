@@ -149,19 +149,22 @@ describe('briefs', () => {
     });
 
     it('a client acting on another organisation’s brief is forbidden', async () => {
-      await startAt('brief_in_client_review', RASHED);
-      await expect(approveBrief({ runId: 'run-4', side: 'client' })).rejects.toMatchObject({
+      await startAt('brief_in_client_review', FARZANA);
+      const id = await runId();
+      await signIn({ email: RASHED });
+      await expect(approveBrief({ runId: id, side: 'client' })).rejects.toMatchObject({
         code: 'forbidden',
       });
     });
 
     it('an unknown run is not_found; signed out is not_signed_in', async () => {
       await startAt('brief_in_client_review', FARZANA);
+      const id = await runId();
       await expect(approveBrief({ runId: 'run-404', side: 'client' })).rejects.toMatchObject({
         code: 'not_found',
       });
       await startAt('brief_in_client_review');
-      await expect(approveBrief({ runId: 'run-4', side: 'client' })).rejects.toMatchObject({
+      await expect(approveBrief({ runId: id, side: 'client' })).rejects.toMatchObject({
         code: 'not_signed_in',
       });
     });

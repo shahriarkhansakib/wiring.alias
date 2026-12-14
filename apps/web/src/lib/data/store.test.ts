@@ -224,8 +224,8 @@ describe('the demo store', () => {
         JSON.stringify({ ...createStartState(), schemaVersion: 5 }),
       ],
       [
-        'schema version 5 from 3-client main',
-        JSON.stringify({ ...createStartState(), schemaVersion: 5 }),
+        'schema version 6 from 6-client main',
+        JSON.stringify({ ...createStartState(), schemaVersion: 6 }),
       ],
       ['an empty string', ''],
       ['the string "null"', 'null'],

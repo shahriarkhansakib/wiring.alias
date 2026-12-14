@@ -7,9 +7,12 @@ export const ORG_SHAPLA_WEAVES = 'org-shapla-weaves';
 export const ORG_PADMA_POTTERY = 'org-padma-pottery';
 export const ORG_SREEMANGAL_LEAF = 'org-sreemangal-leaf';
 export const ORG_KARNAFULI_LEATHER = 'org-karnafuli-leather';
+export const ORG_BANANI_BOTANICALS = 'org-banani-botanicals';
+export const ORG_UTTARA_FITWEAR = 'org-uttara-fitwear';
+export const ORG_GAZIPUR_NURSERY = 'org-gazipur-nursery';
 
 /**
- * The six client organisations. Staff ids are written out here rather than imported from
+ * The nine client organisations. Staff ids are written out here rather than imported from
  * `personas.ts`, because that file imports this one.
  */
 export const organisations: ClientOrganisation[] = [
@@ -54,6 +57,27 @@ export const organisations: ClientOrganisation[] = [
     city: 'Chattogram',
     industry: 'Full-grain stitched leather bags and wallets',
     assignedStaffIds: ['persona-nusrat'],
+  },
+  {
+    id: ORG_BANANI_BOTANICALS,
+    name: 'Banani Botanicals',
+    city: 'Banani, Dhaka',
+    industry: 'Cold-pressed botanical skincare and hair oils',
+    assignedStaffIds: ['persona-nusrat'],
+  },
+  {
+    id: ORG_UTTARA_FITWEAR,
+    name: 'Uttara Fitwear',
+    city: 'Uttara, Dhaka',
+    industry: 'Breathable cotton activewear and loungewear',
+    assignedStaffIds: [],
+  },
+  {
+    id: ORG_GAZIPUR_NURSERY,
+    name: 'Gazipur Green Nursery',
+    city: 'Gazipur',
+    industry: 'Indoor foliage plants and ceramic planters',
+    assignedStaffIds: ['persona-tanvir'],
   },
 ];
 
@@ -163,5 +187,20 @@ export const fakeAdAccounts: Record<
     adAccountName: 'Karnafuli Leatherworks Ads',
     adAccountId: 'act_1000000006',
     pageName: 'Karnafuli Leatherworks',
+  },
+  [ORG_BANANI_BOTANICALS]: {
+    adAccountName: 'Banani Botanicals Ads',
+    adAccountId: 'act_1000000007',
+    pageName: 'Banani Botanicals',
+  },
+  [ORG_UTTARA_FITWEAR]: {
+    adAccountName: 'Uttara Fitwear Ads',
+    adAccountId: 'act_1000000008',
+    pageName: 'Uttara Fitwear',
+  },
+  [ORG_GAZIPUR_NURSERY]: {
+    adAccountName: 'Gazipur Green Nursery Ads',
+    adAccountId: 'act_1000000009',
+    pageName: 'Gazipur Green Nursery',
   },
 };
