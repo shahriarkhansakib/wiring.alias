@@ -1,0 +1,36 @@
+import { z } from 'zod';
+import { EntityIdSchema, NonBlankTextSchema } from './ids-and-times.js';
+
+/** Where a Product or Background image on the campaign creative board came from. */
+export const BoardAssetTagSchema = z
+  .enum(['taken_from_brief', 'added_by_us', 'created_by_agents'])
+  .describe('Source tag shown under each Product or Background image');
+export type BoardAssetTag = z.infer<typeof BoardAssetTagSchema>;
+
+export const BoardAssetKindSchema = z.enum(['product', 'background']);
+export type BoardAssetKind = z.infer<typeof BoardAssetKindSchema>;
+
+export const BoardAssetSchema = z.object({
+  id: EntityIdSchema,
+  kind: BoardAssetKindSchema,
+  label: NonBlankTextSchema,
+  imageSrc: z.string().regex(/^\/demo\/[a-z0-9-]+\.svg$/),
+  tag: BoardAssetTagSchema,
+});
+export type BoardAsset = z.infer<typeof BoardAssetSchema>;
+
+export const BoardProjectSchema = z.object({
+  id: EntityIdSchema,
+  name: NonBlankTextSchema,
+  productId: EntityIdSchema,
+  backgroundId: EntityIdSchema,
+  description: z.string().trim(),
+});
+export type BoardProject = z.infer<typeof BoardProjectSchema>;
+
+export const CreativeBoardStateSchema = z.object({
+  products: z.array(BoardAssetSchema),
+  backgrounds: z.array(BoardAssetSchema),
+  projects: z.array(BoardProjectSchema),
+});
+export type CreativeBoardState = z.infer<typeof CreativeBoardStateSchema>;

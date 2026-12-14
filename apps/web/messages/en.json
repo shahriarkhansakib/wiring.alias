@@ -476,6 +476,42 @@
       "ctr": "CTR",
       "cpc": "CPC",
       "messages": "Messages"
+    },
+    "board": {
+      "boxesLabel": "Creative assets and final ad",
+      "productTitle": "Product",
+      "backgroundTitle": "Background",
+      "finalAdTitle": "Final Ad",
+      "finalAdEmpty": "No final ad selected yet.",
+      "addAsset": "Add",
+      "addProductTitle": "Add product image",
+      "addBackgroundTitle": "Add background image",
+      "addAssetDescription": "Choose an image and source tag for this campaign.",
+      "assetLabel": "Image name",
+      "assetLabelPlaceholder": "e.g. Eid gift box front view",
+      "assetImageLabel": "Image",
+      "assetTagLabel": "Source tag",
+      "assetBlankError": "Enter an image name.",
+      "tags": {
+        "taken_from_brief": "Taken from client brief",
+        "added_by_us": "Added by us",
+        "created_by_agents": "Created by agents"
+      },
+      "projectsTitle": "Ad projects",
+      "projectsEmpty": "Save ad combinations of product and background here.",
+      "addProject": "Add project",
+      "addProjectTitle": "Add ad project",
+      "addProjectDescription": "Save a product and background combination as an ad idea.",
+      "projectNameLabel": "Project name",
+      "projectNamePlaceholder": "e.g. Eid Cookie Launch",
+      "projectProductLabel": "Product",
+      "projectBackgroundLabel": "Background",
+      "projectDescriptionLabel": "Description",
+      "projectDescriptionPlaceholder": "Notes or angle for this ad idea…",
+      "projectBlankError": "Enter a project name.",
+      "deleteProject": "Delete {name}",
+      "cancel": "Cancel",
+      "save": "Save"
     }
   },
   "workspaceSwitcher": {

@@ -65,6 +65,7 @@ import { listClientsFor } from '@/lib/data/organisations';
 import { approvePlan, generatePlan, getPlan, internalApprovePlan } from '@/lib/data/plans';
 import { getCurrentRun } from '@/lib/data/runs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { CreativeBoard } from './creative-board';
 
 const CAMPAIGN_STEPS = ['brief', 'budget', 'creatives', 'live'] as const;
 type InPlaceStep = (typeof CAMPAIGN_STEPS)[number];
@@ -529,82 +530,85 @@ export function AdminCampaignWorkspace({
         ) : null}
 
         {activeStep === 'creatives' ? (
-          creativeSet && run ? (
-            <Card>
-              <CardHeader>
-                <div className="flex flex-wrap items-center gap-3">
-                  <CardTitle>
-                    <h2>{studioT('setTitle', { version: creativeSet.version })}</h2>
-                  </CardTitle>
-                  <ApprovalStatusBadge status={creativeSet.status} />
-                </div>
-                <CardDescription>{selectedClient.name}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col gap-6">
-                <ul
-                  aria-label={studioT('creativesLabel', { version: creativeSet.version })}
-                  className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
-                >
-                  {creativeSet.creatives.map((creative) => (
-                    <li key={creative.id} className="flex flex-col gap-2">
-                      <CreativePreview creative={creative} />
-                      {creativeSet.status === 'staff_review' ? (
-                        <div className="flex flex-col gap-2">
-                          <EditCreativeDialog runId={run.id} creative={creative} />
-                          <RegenerateCreativeDialog runId={run.id} creative={creative} />
-                        </div>
-                      ) : null}
-                    </li>
-                  ))}
-                </ul>
+          <>
+            <CreativeBoard organisationId={selectedClient.id} creativeSet={creativeSet} />
+            {creativeSet && run ? (
+              <Card>
+                <CardHeader>
+                  <div className="flex flex-wrap items-center gap-3">
+                    <CardTitle>
+                      <h2>{studioT('setTitle', { version: creativeSet.version })}</h2>
+                    </CardTitle>
+                    <ApprovalStatusBadge status={creativeSet.status} />
+                  </div>
+                  <CardDescription>{selectedClient.name}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col gap-6">
+                  <ul
+                    aria-label={studioT('creativesLabel', { version: creativeSet.version })}
+                    className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
+                  >
+                    {creativeSet.creatives.map((creative) => (
+                      <li key={creative.id} className="flex flex-col gap-2">
+                        <CreativePreview creative={creative} />
+                        {creativeSet.status === 'staff_review' ? (
+                          <div className="flex flex-col gap-2">
+                            <EditCreativeDialog runId={run.id} creative={creative} />
+                            <RegenerateCreativeDialog runId={run.id} creative={creative} />
+                          </div>
+                        ) : null}
+                      </li>
+                    ))}
+                  </ul>
 
-                {creativeSet.status === 'staff_review' ? (
-                  <StaffReviewActions
-                    internallyApproved={isStaffInternallyApproved(creativeSet)}
-                    sendTitle={studioT('approveTitle')}
-                    sendDescription={studioT('approveDescription', {
-                      client: selectedClient.name,
-                      version: creativeSet.version,
-                    })}
-                    sentMessage={studioT('approved')}
-                    sendErrorMessage={studioT('approveError')}
-                    onInternalApprove={() => internalApproveCreatives({ runId: run.id })}
-                    onSendToClient={() => approveCreatives({ runId: run.id, side: 'staff' })}
-                  />
-                ) : (
-                  <p className="text-sm text-muted-foreground">
-                    {creativeSet.status === 'client_review'
-                      ? studioT('waitingClient')
-                      : t('creativesApproved')}
-                  </p>
-                )}
-              </CardContent>
-            </Card>
-          ) : run && plan?.status === 'approved' ? (
-            <Card>
-              <CardHeader>
-                <CardTitle>
-                  <h2>{t('steps.creatives')}</h2>
-                </CardTitle>
-                <CardDescription>{studioT('generateDescription')}</CardDescription>
-              </CardHeader>
-              <CardContent className="flex flex-col items-start gap-4">
-                <Button
-                  loading={generatingCreatives}
-                  onClick={() => void handleGenerateCreatives()}
-                >
-                  {generatingCreatives ? studioT('generating') : studioT('generate')}
-                </Button>
-                {generatingCreatives ? <LoadingState label={studioT('generating')} /> : null}
-              </CardContent>
-            </Card>
-          ) : (
-            <EmptyState
-              icon={Images}
-              title={t('noCreativesTitle')}
-              description={t('noCreativesDescription')}
-            />
-          )
+                  {creativeSet.status === 'staff_review' ? (
+                    <StaffReviewActions
+                      internallyApproved={isStaffInternallyApproved(creativeSet)}
+                      sendTitle={studioT('approveTitle')}
+                      sendDescription={studioT('approveDescription', {
+                        client: selectedClient.name,
+                        version: creativeSet.version,
+                      })}
+                      sentMessage={studioT('approved')}
+                      sendErrorMessage={studioT('approveError')}
+                      onInternalApprove={() => internalApproveCreatives({ runId: run.id })}
+                      onSendToClient={() => approveCreatives({ runId: run.id, side: 'staff' })}
+                    />
+                  ) : (
+                    <p className="text-sm text-muted-foreground">
+                      {creativeSet.status === 'client_review'
+                        ? studioT('waitingClient')
+                        : t('creativesApproved')}
+                    </p>
+                  )}
+                </CardContent>
+              </Card>
+            ) : run && plan?.status === 'approved' ? (
+              <Card>
+                <CardHeader>
+                  <CardTitle>
+                    <h2>{t('steps.creatives')}</h2>
+                  </CardTitle>
+                  <CardDescription>{studioT('generateDescription')}</CardDescription>
+                </CardHeader>
+                <CardContent className="flex flex-col items-start gap-4">
+                  <Button
+                    loading={generatingCreatives}
+                    onClick={() => void handleGenerateCreatives()}
+                  >
+                    {generatingCreatives ? studioT('generating') : studioT('generate')}
+                  </Button>
+                  {generatingCreatives ? <LoadingState label={studioT('generating')} /> : null}
+                </CardContent>
+              </Card>
+            ) : (
+              <EmptyState
+                icon={Images}
+                title={t('noCreativesTitle')}
+                description={t('noCreativesDescription')}
+              />
+            )}
+          </>
         ) : null}
 
         {activeStep === 'live' ? (

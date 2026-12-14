@@ -9,6 +9,7 @@ export * from './client-facts.js';
 export * from './client-organisation.js';
 export * from './conversation.js';
 export * from './creative.js';
+export * from './creative-board.js';
 export * from './creative-set.js';
 export * from './demo-state.js';
 export * from './ids-and-times.js';

@@ -3,6 +3,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   expectNoAxeViolations,
+  horizontalOverflow,
   ORGANISATIONS,
   pageHeading,
   seedCheckpoint,
@@ -43,6 +44,54 @@ test.describe('happy paths', () => {
     await expect(page).toHaveURL(
       `/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=live`,
     );
+  });
+
+  test('campaign 4. Creatives shows Product, Background, Final Ad boxes and serial Ad projects', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
+
+    const boxes = page.getByRole('region', { name: 'Creative assets and final ad' });
+    await expect(boxes.getByRole('heading', { name: 'Product' })).toBeVisible();
+    await expect(boxes.getByRole('heading', { name: 'Background' })).toBeVisible();
+    await expect(boxes.getByRole('heading', { name: 'Final Ad' })).toBeVisible();
+    await expect(boxes.getByText('Taken from client brief')).toBeVisible();
+
+    // Add a new product with a tag.
+    await boxes.getByRole('button', { name: 'Add' }).first().click();
+    const productDialog = page.getByRole('dialog', { name: 'Add product image' });
+    await productDialog.getByLabel('Image name').fill('Gift Box Special');
+    await productDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(boxes.getByText('Gift Box Special')).toBeVisible();
+
+    // Add two projects via + Add project and verify serial left-to-right order before Add project.
+    const projects = page.getByRole('region', { name: 'Ad projects' });
+    await projects.getByRole('button', { name: 'Add project' }).click();
+    let projectDialog = page.getByRole('dialog', { name: 'Add ad project' });
+    await projectDialog.getByLabel('Project name').fill('First Project');
+    await projectDialog.getByLabel('Description').fill('First ad idea');
+    await projectDialog.getByRole('button', { name: 'Save' }).click();
+
+    await projects.getByRole('button', { name: 'Add project' }).click();
+    projectDialog = page.getByRole('dialog', { name: 'Add ad project' });
+    await projectDialog.getByLabel('Project name').fill('Second Project');
+    await projectDialog.getByRole('button', { name: 'Save' }).click();
+
+    const firstBox = await projects.getByText('First Project').boundingBox();
+    const secondBox = await projects.getByText('Second Project').boundingBox();
+    const addBtnBox = await projects.getByRole('button', { name: 'Add project' }).boundingBox();
+    expect(firstBox).not.toBeNull();
+    expect(secondBox).not.toBeNull();
+    expect(addBtnBox).not.toBeNull();
+    if (firstBox && secondBox && addBtnBox) {
+      expect(firstBox.x).toBeLessThan(secondBox.x);
+      expect(secondBox.x).toBeLessThan(addBtnBox.x);
+    }
+
+    await projects.getByRole('button', { name: 'Delete First Project' }).click();
+    await expect(projects.getByText('First Project')).toHaveCount(0);
+    await expect(projects.getByText('Second Project')).toBeVisible();
   });
 });
 
@@ -86,6 +135,17 @@ test.describe('edge cases', () => {
       await expectNoAxeViolations(page);
     });
   }
+
+  test('at 375px mobile campaign 4. Creatives board has no horizontal overflow and passes axe', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 375, height: 812 });
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
+    await expect(page.getByText('No final ad selected yet.')).toBeVisible();
+    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+    await expectNoAxeViolations(page);
+  });
 });
 
 test.describe('error cases', () => {
@@ -100,5 +160,14 @@ test.describe('error cases', () => {
     await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
     await page.goto('/admin/campaigns/campaign-404');
     await expect(pageHeading(page, 'Page not found')).toBeVisible();
+  });
+
+  test('blank project name shows validation error in Add ad project modal', async ({ page }) => {
+    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
+    await page.getByRole('button', { name: 'Add project' }).click();
+    const dialog = page.getByRole('dialog', { name: 'Add ad project' });
+    await dialog.getByRole('button', { name: 'Save' }).click();
+    await expect(dialog.getByRole('alert')).toHaveText('Enter a project name.');
   });
 });
