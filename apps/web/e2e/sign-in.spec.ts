@@ -57,7 +57,7 @@ test.describe('happy paths', () => {
       await expect(page).toHaveURL('/app');
       await expect(page.getByRole('heading', { name: heading })).toBeVisible();
     }
-    await page.goto('/app/brief');
+    await page.goto('/app/campaigns?org=org-karnafuli-leather&step=brief');
     await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(
       'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
