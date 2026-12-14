@@ -179,7 +179,8 @@ Next to the code (`*.test.ts`), run by `pnpm test:unit`, with delays off and a f
 same storages simulates a reload, a new tab storage a second tab). `store.test.ts` fires fake
 `storage` events on a stubbed `window` to check other tabs' saves. `checkpoints.test.ts` loads every checkpoint and checks
 it against `DemoStateSchema`, against its row of the map's table (one small assertion helper per
-checkpoint), and for consistency (unique ids, every reference resolves). `use-demo-query.test.tsx`
+checkpoint), and for full cross-entity consistency (unique ids, foreign keys across all 14 collections including
+`publishedPosts`, `postAnalytics`, `clientFacts`, and `conversationReads`, run sequences and stage-to-output prerequisites, and conversation/staff invariants, plus negative tests). `use-demo-query.test.tsx`
 runs in happy-dom. `test/demo-images.test.ts` checks that every creative's SVG exists.
 
 ## Later
