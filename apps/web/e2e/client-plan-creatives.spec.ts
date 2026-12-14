@@ -1,8 +1,16 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectNoAxeViolations, horizontalOverflow, pageHeading, seedCheckpoint } from './support';
+import {
+  expectNoAxeViolations,
+  horizontalOverflow,
+  ORGANISATIONS,
+  pageHeading,
+  seedCheckpoint,
+} from './support';
 
-// `/app/plan` and `/app/creatives` (skeleton B2): Approve from their checkpoints, the waiting
-// state (Q1) at the checkpoint before, read-only once approved.
+// Budget plan and Creatives review inside `/app/campaigns?org=...&step=plan|creatives`.
+
+const PLAN_URL = `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=plan`;
+const CREATIVES_URL = `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`;
 
 const WAITING = 'The Alias team is preparing this';
 const dialog = (page: Page) => page.getByRole('dialog');
@@ -12,8 +20,8 @@ test.describe('happy paths', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'plan_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/plan');
-    await expect(pageHeading(page, 'Budget plan')).toBeVisible();
+    await page.goto(PLAN_URL);
+    await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
     await expect(page.getByText('৳30,000.00')).toBeVisible();
     await expect(page.getByText('14 days', { exact: true })).toBeVisible();
     await expect(page.getByText('150–250 message conversations')).toBeVisible();
@@ -34,8 +42,8 @@ test.describe('happy paths', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/creatives');
-    await expect(pageHeading(page, 'Creatives')).toBeVisible();
+    await page.goto(CREATIVES_URL);
+    await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
     const grid = page.getByRole('list', { name: 'Your creatives' });
     await expect(grid.getByRole('listitem')).toHaveCount(4);
     await expect(grid.getByRole('group', { name: /^Feed ad:/ })).toHaveCount(2);
@@ -52,7 +60,7 @@ test.describe('happy paths', () => {
 test.describe('edge cases', () => {
   test('before staff approve the plan: the waiting state on /app/plan', async ({ page }) => {
     await seedCheckpoint(page, 'brief_approved', { persona: 'farzana' });
-    await page.goto('/app/plan');
+    await page.goto(PLAN_URL);
     await expect(page.getByText(WAITING)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
   });
@@ -61,12 +69,12 @@ test.describe('edge cases', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'farzana' });
-    await page.goto('/app/creatives');
+    await page.goto(CREATIVES_URL);
     await expect(page.getByText(WAITING)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve all' })).toHaveCount(0);
   });
 
-  for (const path of ['/app/plan', '/app/creatives']) {
+  for (const path of [PLAN_URL, CREATIVES_URL]) {
     test(`${path} at 375px: nothing scrolls sideways`, async ({ page }) => {
       await page.setViewportSize({ width: 375, height: 812 });
       await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'farzana' });
@@ -86,10 +94,10 @@ test.describe('edge cases', () => {
     }) => {
       await page.emulateMedia({ colorScheme: theme });
       await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'farzana' });
-      await page.goto('/app/plan');
+      await page.goto(PLAN_URL);
       await expect(page.getByRole('link', { name: 'See your next step' })).toBeVisible();
       await expectNoAxeViolations(page);
-      await page.goto('/app/creatives');
+      await page.goto(CREATIVES_URL);
       await expect(page.getByRole('button', { name: 'Approve all' })).toBeVisible();
       await expectNoAxeViolations(page);
     });
@@ -101,7 +109,7 @@ test.describe('error cases', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'farzana' });
-    await page.goto('/app/plan');
+    await page.goto(PLAN_URL);
     await expect(page.getByText('Approved', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'See your next step' })).toHaveAttribute(
@@ -112,7 +120,7 @@ test.describe('error cases', () => {
 
   test('approved creatives can’t be approved again', async ({ page }) => {
     await seedCheckpoint(page, 'creatives_approved', { persona: 'farzana' });
-    await page.goto('/app/creatives');
+    await page.goto(CREATIVES_URL);
     await expect(page.getByText('Approved', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Approve all' })).toHaveCount(0);
   });

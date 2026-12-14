@@ -17,7 +17,7 @@ test.describe('happy paths', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/plan');
+    await page.goto('/app/campaigns?org=org-kanchan-bake-house&step=plan');
 
     await openTrigger(page).click();
     const dialog = chatDialog(page);
@@ -33,9 +33,9 @@ test.describe('happy paths', () => {
     await expect(dialog.getByText('Can we check the Eid timing?')).toBeVisible();
     await expect(dialog.getByRole('log')).toContainText('Alias');
 
-    await clientNav(page).getByRole('link', { name: 'Chat' }).click();
+    await clientNav(page).getByRole('link', { name: 'Inbox' }).click();
     await expect(page).toHaveURL('/app/chat');
-    await expect(pageHeading(page, 'Chat')).toBeVisible();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
     await expect(page.getByText('Can we check the Eid timing?')).toBeVisible();
   });
 
@@ -59,7 +59,7 @@ test.describe('edge cases', () => {
   test('button is hidden on /app/chat and absent on /admin and /', async ({ page, context }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app/chat');
-    await expect(pageHeading(page, 'Chat')).toBeVisible();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
     await expect(openTrigger(page)).toHaveCount(0);
 
     await page.goto('/');
@@ -120,7 +120,7 @@ test.describe('edge cases', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/plan');
+    await page.goto('/app/campaigns?org=org-kanchan-bake-house&step=plan');
 
     await openTrigger(page).click();
     const composer = chatDialog(page).getByRole('textbox', { name: 'Message Alias' });
@@ -165,7 +165,7 @@ test.describe('edge cases', () => {
     page,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto('/app/campaigns?org=org-kanchan-bake-house&step=brief');
 
     const triggerZ = await openTrigger(page).evaluate((el) => Number(getComputedStyle(el).zIndex));
     await openTrigger(page).click();
@@ -213,7 +213,7 @@ test.describe('error cases', () => {
   test('signed out on /app/plan goes to /sign-in without showing the floating button', async ({
     page,
   }) => {
-    await page.goto('/app/plan');
+    await page.goto('/app/campaigns?org=org-kanchan-bake-house&step=plan');
     await expect(page).toHaveURL('/sign-in');
     await expect(openTrigger(page)).toHaveCount(0);
   });

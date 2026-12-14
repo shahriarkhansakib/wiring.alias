@@ -7,13 +7,9 @@ export async function generateMetadata(): Promise<Metadata> {
   return { title: t('metaTitle', { title: t('titles.appChat') }) };
 }
 
-/** The client's conversation with Alias (docs/screen-map.md, `/app/chat`). */
+/** The client's full-screen two-panel campaign inbox (docs/screen-map.md, `/app/chat`). */
 export default async function ClientChatPage() {
   const t = await getTranslations('clientChat');
 
-  return (
-    <div className="mx-auto flex w-full max-w-3xl flex-col gap-4">
-      <ClientChat title={t('title')} />
-    </div>
-  );
+  return <ClientChat title={t('title')} />;
 }

@@ -67,7 +67,7 @@ test.describe('happy paths', () => {
     // The client sees them in client_review, including the edited copy.
     const farzana = await context.newPage();
     await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app/creatives');
+    await farzana.goto('/app/campaigns?org=org-kanchan-bake-house&step=creatives');
     await expect(
       farzana.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
     ).toHaveCount(4);

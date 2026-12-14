@@ -1,15 +1,6 @@
 'use client';
 
-import {
-  BookOpen,
-  FileText,
-  House,
-  Images,
-  Megaphone,
-  MessageCircle,
-  PiggyBank,
-  Settings,
-} from 'lucide-react';
+import { BookOpen, House, Megaphone, MessageCircle, Settings } from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
@@ -19,22 +10,12 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { AppShell } from './app-shell';
 import { CampaignNav } from './campaign-nav';
 import { isCurrentPath, type NavItem } from './nav-link';
-import { WorkspaceSwitcher } from './workspace-switcher';
 
 /** Routes that belong to the Campaign section (D16). */
-export const CAMPAIGN_PREFIXES = [
-  '/app/campaigns',
-  '/app/brief',
-  '/app/plan',
-  '/app/creatives',
-  '/app/history',
-] as const;
+export const CAMPAIGN_PREFIXES = ['/app/campaigns', '/app/history'] as const;
 
-/** The Campaign section's pages in workflow order, shown in `CampaignNav` and `NavSheet`. */
+/** The Campaign section's pages, shown in `CampaignNav` and `NavSheet`. */
 const CAMPAIGN_NAV = [
-  { href: '/app/brief', key: 'brief', icon: FileText },
-  { href: '/app/plan', key: 'plan', icon: PiggyBank },
-  { href: '/app/creatives', key: 'creatives', icon: Images },
   { href: '/app/campaigns', key: 'campaigns', icon: Megaphone },
   { href: '/app/history', key: 'history', icon: BookOpen },
 ] as const;
@@ -59,20 +40,6 @@ async function readShellStatus(): Promise<ClientShellStatus | null> {
   return getClientShellStatus(selectedOrganisationId);
 }
 
-function activeCampaignHref(status: ClientShellStatus | null): string {
-  if (!status || status.hasCampaign) return '/app/campaigns';
-  switch (status.progress.step) {
-    case 'brief':
-      return '/app/brief';
-    case 'plan':
-      return '/app/plan';
-    case 'creatives':
-      return '/app/creatives';
-    default:
-      return '/app/campaigns';
-  }
-}
-
 /**
  * The client area's frame (mobile-first): `AppShell` at `client` width (`max-w-5xl`) with the
  * workspace switcher in the top bar, four top-level tabs with attention indicators, and a
@@ -95,7 +62,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
   const chatNeedsAttention = Boolean(status?.hasStaffReply);
 
   const items: NavItem[] = CLIENT_NAV.map((entry) => {
-    const href = entry.key === 'campaign' ? activeCampaignHref(status) : entry.href;
+    const href = entry.href;
     const indicator =
       entry.key === 'campaign' && campaignNeedsAttention
         ? 'attention'
@@ -116,15 +83,25 @@ export function ClientShell({ children }: { children: ReactNode }) {
     return base;
   });
 
-  const inCampaignSection = isCurrentPath(pathname, {
-    href: '/app/campaigns',
-    matchPrefixes: CAMPAIGN_PREFIXES,
+  const inLegacyCampaignSubpage = isCurrentPath(pathname, {
+    href: '/app/history',
+    matchPrefixes: ['/app/history'],
   });
 
   const campaignHeading =
     status?.runNumber != null
       ? t('runContext', { number: status.runNumber, name: status.organisationName })
       : (status?.organisationName ?? t('nav.campaign'));
+
+  // Full-page Inbox hides main client navigation; DemoToolbar (in root layout) and "Return to
+  // home" inside Inbox remain visible, using full-bleed viewport sizing like Admin Inbox.
+  if (pathname === '/app/chat') {
+    return (
+      <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
+        {children}
+      </main>
+    );
+  }
 
   return (
     <AppShell
@@ -136,9 +113,8 @@ export function ClientShell({ children }: { children: ReactNode }) {
       menuDescription={t('menuDescription')}
       openMenu={t('openMenu')}
       items={items}
-      headerSlot={<WorkspaceSwitcher />}
     >
-      {inCampaignSection ? (
+      {inLegacyCampaignSubpage ? (
         <div className="flex flex-col gap-6 md:flex-row md:gap-8">
           <CampaignNav
             items={campaignItems}

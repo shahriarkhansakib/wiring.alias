@@ -174,7 +174,7 @@ test.describe('edge cases', () => {
   test('at 375px the toolbar pushes the page down instead of covering it', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await prepareDemo(page, 'farzana');
-    for (const path of ['/', '/app/brief']) {
+    for (const path of ['/', '/app/campaigns']) {
       await page.goto(path);
       await waitForDemoReady(page);
       const bar = await toolbar(page).boundingBox();

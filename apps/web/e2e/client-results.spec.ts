@@ -23,7 +23,7 @@ test.describe('happy paths', () => {
     const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
     await page.goto(`/app/campaigns/${storyCampaignId(state)}`);
     await expect(pageHeading(page, CAMPAIGN)).toBeVisible();
-    await expect(page.getByText('Live', { exact: true })).toBeVisible();
+    await expect(page.locator('[data-slot="badge"]', { hasText: 'Live' })).toBeVisible();
 
     await expect(tile(page, 'Spend')).toHaveText('৳28,450.00');
     await expect(tile(page, 'Impressions')).toHaveText('182,400');
@@ -39,11 +39,27 @@ test.describe('happy paths', () => {
     await expect(page).toHaveURL('/app/chat');
   });
 
-  test('the campaigns list opens the campaign', async ({ page }) => {
+  test('the campaigns list opens the campaign and switches 6-stage workspace tabs', async ({
+    page,
+  }) => {
     const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
     await page.goto('/app/campaigns');
-    await page.getByRole('link', { name: CAMPAIGN }).click();
+    await expect(page.getByRole('link', { name: 'Kanchan Catering', exact: true })).toBeVisible();
+    await page.getByRole('link', { name: 'Kanchan Bake House', exact: true }).click();
     await expect(page).toHaveURL(`/app/campaigns/${storyCampaignId(state)}`);
+    await expect(page.getByRole('heading', { name: 'Campaign progress' })).toBeVisible();
+
+    await page.getByRole('button', { name: 'Brief' }).click();
+    await expect(page).toHaveURL(/step=brief/);
+    await page.getByRole('button', { name: 'Budget plan' }).click();
+    await expect(page).toHaveURL(/step=plan/);
+    await page.getByRole('button', { name: 'Creatives' }).click();
+    await expect(page).toHaveURL(/step=creatives/);
+    await page.getByRole('button', { name: 'Connect Meta' }).click();
+    await expect(page).toHaveURL(/step=meta/);
+    await expect(page.getByRole('heading', { name: 'Meta ad account' })).toBeVisible();
+    await page.getByRole('button', { name: 'Live' }).click();
+    await expect(page).toHaveURL(/step=live/);
   });
 
   test('history: the facts with their source, run 1 with its campaign, and Start a new chat', async ({
@@ -83,10 +99,9 @@ test.describe('edge cases', () => {
       organisationId: ORGANISATIONS.kanchanCatering,
     });
     const empties: [string, string][] = [
-      ['/app/brief', 'Nothing here yet'],
-      ['/app/plan', 'Nothing here yet'],
-      ['/app/creatives', 'Nothing here yet'],
-      ['/app/campaigns', 'No campaigns yet'],
+      [`/app/campaigns?org=${ORGANISATIONS.kanchanCatering}&step=brief`, 'Nothing here yet'],
+      [`/app/campaigns?org=${ORGANISATIONS.kanchanCatering}&step=plan`, 'Nothing here yet'],
+      [`/app/campaigns?org=${ORGANISATIONS.kanchanCatering}&step=creatives`, 'Nothing here yet'],
       ['/app/history', 'No campaigns yet'],
     ];
     for (const [path, text] of empties) {
@@ -136,7 +151,10 @@ test.describe('edge cases', () => {
       ]) {
         await page.goto(path);
         await expect(
-          page.getByRole('link', { name: CAMPAIGN }).or(tile(page, 'Messages')),
+          page
+            .getByRole('link', { name: 'Kanchan Bake House', exact: true })
+            .or(page.getByRole('link', { name: CAMPAIGN }))
+            .or(tile(page, 'Messages')),
         ).not.toHaveCount(0);
         await expectNoAxeViolations(page);
       }

@@ -8,8 +8,11 @@ import {
   seedCheckpoint,
 } from './support';
 
-// `/app/brief` (skeleton B2): Approve, Request changes with a required comment (D6), the waiting
-// state (Q1) with the earlier version readable, and v2 coming back after staff approve it.
+// Brief review inside `/app/campaigns?org=...&step=brief`: Approve, Request changes with a
+// required comment (D6), the waiting state (Q1) with the earlier version readable, and v2.
+
+const BRIEF_URL = `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`;
+const CATERING_BRIEF_URL = `/app/campaigns?org=${ORGANISATIONS.kanchanCatering}&step=brief`;
 
 const COMMENT = 'Add cookie boxes for Eid gifts';
 const WAITING = 'The Alias team is preparing this';
@@ -29,8 +32,8 @@ async function requestChanges(page: Page, comment: string) {
 test.describe('happy paths', () => {
   test('Approve: confirm, toast, Home moves on, and the brief is approved', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
-    await expect(pageHeading(page, 'Your brief')).toBeVisible();
+    await page.goto(BRIEF_URL);
+    await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
     await expect(page.getByText('Client review', { exact: true })).toBeVisible();
     await expect(page.getByText('Version 1', { exact: true })).toBeVisible();
 
@@ -42,7 +45,7 @@ test.describe('happy paths', () => {
       page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),
     ).toBeVisible();
 
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await expect(page.getByText('Approved', { exact: true })).toBeVisible();
     await expect(approveButton(page)).toHaveCount(0);
     await expect(page.getByRole('link', { name: 'See your next step' })).toBeVisible();
@@ -53,7 +56,7 @@ test.describe('happy paths', () => {
     context,
   }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await requestChanges(page, COMMENT);
     await expect(
       page.getByText('Your request was sent. Alias is updating your brief.'),
@@ -87,7 +90,7 @@ test.describe('happy paths', () => {
 test.describe('edge cases', () => {
   test('while staff review v1: the waiting state, nothing to approve', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await expect(page.getByText(WAITING)).toBeVisible();
     await expect(approveButton(page)).toHaveCount(0);
     await expect(requestButton(page)).toHaveCount(0);
@@ -98,7 +101,7 @@ test.describe('edge cases', () => {
       persona: 'farzana',
       organisationId: ORGANISATIONS.kanchanCatering,
     });
-    await page.goto('/app/brief');
+    await page.goto(CATERING_BRIEF_URL);
     await expect(page.getByText('Nothing here yet')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go to chat' })).toHaveAttribute(
       'href',
@@ -109,7 +112,7 @@ test.describe('edge cases', () => {
 
   test('cancelling Request changes changes nothing', async ({ page }) => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await requestButton(page).click();
     await commentField(page).fill(COMMENT);
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
@@ -121,7 +124,7 @@ test.describe('edge cases', () => {
   test('a long Bangla and English comment is stored and shown as written', async ({ page }) => {
     const comment = `ঈদের জন্য কুকি বক্স যোগ করুন। ${'Add cookie boxes for Eid gifts. '.repeat(10)}`;
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await requestChanges(page, comment);
     await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(comment.trim());
   });
@@ -129,7 +132,7 @@ test.describe('edge cases', () => {
   test('at 375px nothing scrolls sideways', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-    await page.goto('/app/brief');
+    await page.goto(BRIEF_URL);
     await expect(approveButton(page)).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
@@ -140,7 +143,7 @@ test.describe('edge cases', () => {
     }) => {
       await page.emulateMedia({ colorScheme: theme });
       await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-      await page.goto('/app/brief');
+      await page.goto(BRIEF_URL);
       await expect(approveButton(page)).toBeVisible();
       await expectNoAxeViolations(page);
       await requestButton(page).click();
@@ -158,7 +161,7 @@ test.describe('error cases', () => {
   ] as const) {
     test(`an ${label} comment can't be sent: the field says it is required`, async ({ page }) => {
       await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
-      await page.goto('/app/brief');
+      await page.goto(BRIEF_URL);
       await requestChanges(page, comment);
       await expect(
         dialog(page).getByText("Write what you'd like changed before sending."),
