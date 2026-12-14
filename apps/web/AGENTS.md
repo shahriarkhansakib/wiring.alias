@@ -120,7 +120,7 @@ The same pattern, with the namespaces `adminStudio`, `adminPublishing` and `admi
   Meta status `Badge` and no buttons. For the selected run: not connected → the blocked
   `EmptyState` ("Waiting for the client to connect Meta") and no publish button (D9); connected →
   the ad account and **Publish to Meta** (`loading`); published → **Open the campaign**.
-- **`/admin/campaign`** (`admin-campaign-workspace.tsx`, `creative-board.tsx`): client-grouped campaign directory and 5-step workspace (`Chat`, `Brief`, `Budget`, `Creatives`, `Live`); step `4. Creatives` renders three side-by-side boxes (**Product**, **Background**, **Final Ad**) with source tags and **Add** modals, plus the serial **Ad projects** row with **`+ Add project`** always rightmost and project deletion.
+- **`/admin/campaign`** (`admin-campaign-workspace.tsx`, `creative-board.tsx`): client-grouped campaign directory and 5-step workspace (`Chat`, `Brief`, `Budget`, `Creatives`, `Live`); step `4. Creatives` renders three side-by-side boxes (**Product**, **Background**, **Final Ad**) with campaign stock images, source tags, and **Add** modals, plus the draggable serial **Ad projects** row with click-to-select **Final Ad**, **Edit**, **Delete**, and **`+ Add project`** always rightmost.
 - **`/admin/campaigns/[id]`** (`staff-campaign.tsx`, inside `RecordAccess`): the six
   `MetricTile`s, the insights agent's summary and findings, the **next-run recommendations**
   (staff only, D14), a disabled "Use for next run" labelled "Coming later", and **Open client**

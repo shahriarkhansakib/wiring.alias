@@ -509,6 +509,12 @@
       "projectDescriptionLabel": "Description",
       "projectDescriptionPlaceholder": "Notes or angle for this ad idea…",
       "projectBlankError": "Enter a project name.",
+      "editProject": "Edit {name}",
+      "editProjectTitle": "Edit ad project",
+      "editProjectDescription": "Update the project name, product, background, or description.",
+      "selectFinalAd": "Select {name} as final ad",
+      "selectedFinalBadge": "Final Ad",
+      "dragHint": "Drag projects to reorder · Click a project to set as Final Ad",
       "deleteProject": "Delete {name}",
       "cancel": "Cancel",
       "save": "Save"

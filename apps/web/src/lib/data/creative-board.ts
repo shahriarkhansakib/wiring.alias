@@ -15,29 +15,31 @@ export type { BoardAsset, BoardAssetKind, BoardAssetTag, BoardProject, CreativeB
 const STORAGE_PREFIX = 'alias-demo:v1:creative-board:';
 
 export const BOARD_ASSET_PRESETS: readonly { label: string; imageSrc: string }[] = [
-  { label: 'Custom Birthday Cake (Feed)', imageSrc: '/demo/kanchan-custom-cake-feed.svg' },
-  { label: 'Eid Cookie Gift Box (Feed)', imageSrc: '/demo/kanchan-cookie-box-feed.svg' },
-  { label: 'Custom Birthday Cake (Story)', imageSrc: '/demo/kanchan-custom-cake-story.svg' },
-  { label: 'Eid Cookie Gift Box (Story)', imageSrc: '/demo/kanchan-cookie-box-story.svg' },
-  { label: 'Handloom Saree (Feed)', imageSrc: '/demo/shapla-saree-feed.svg' },
-  { label: 'Woven Scarf (Story)', imageSrc: '/demo/shapla-scarf-story.svg' },
+  { label: 'Custom Birthday Cake', imageSrc: '/demo/board/cake-product.jpg' },
+  { label: 'Eid Cookie Gift Box', imageSrc: '/demo/board/cookie-box-product.jpg' },
+  { label: 'Wedding Banquet Platter', imageSrc: '/demo/board/catering-product.jpg' },
+  { label: 'Handloom Jamdani Saree', imageSrc: '/demo/board/saree-product.jpg' },
+  { label: 'Pastel Bakery Backdrop', imageSrc: '/demo/board/bakery-bg.jpg' },
+  { label: 'Marigold Holud Backdrop', imageSrc: '/demo/board/catering-bg.jpg' },
+  { label: 'Artisanal Linen Backdrop', imageSrc: '/demo/board/textile-bg.jpg' },
+  { label: 'Warm Marble Studio', imageSrc: '/demo/board/studio-bg.jpg' },
 ];
 
-function defaultBoardState(): CreativeBoardState {
-  return {
+const DEFAULT_BOARDS: Record<string, () => CreativeBoardState> = {
+  'org-kanchan-bake-house': () => ({
     products: [
       {
         id: 'board-product-1',
         kind: 'product',
         label: 'Custom Birthday Cake',
-        imageSrc: '/demo/kanchan-custom-cake-feed.svg',
+        imageSrc: '/demo/board/cake-product.jpg',
         tag: 'taken_from_brief',
       },
       {
         id: 'board-product-2',
         kind: 'product',
-        label: 'Eid Cookie Box',
-        imageSrc: '/demo/kanchan-cookie-box-feed.svg',
+        label: 'Eid Cookie Gift Box',
+        imageSrc: '/demo/board/cookie-box-product.jpg',
         tag: 'added_by_us',
       },
     ],
@@ -45,19 +47,136 @@ function defaultBoardState(): CreativeBoardState {
       {
         id: 'board-bg-1',
         kind: 'background',
-        label: 'Festive Pink Backdrop',
-        imageSrc: '/demo/kanchan-custom-cake-story.svg',
+        label: 'Pastel Bakery Counter',
+        imageSrc: '/demo/board/bakery-bg.jpg',
         tag: 'created_by_agents',
       },
       {
         id: 'board-bg-2',
         kind: 'background',
-        label: 'Warm Gift Studio',
-        imageSrc: '/demo/kanchan-cookie-box-story.svg',
+        label: 'Warm Marble Studio',
+        imageSrc: '/demo/board/studio-bg.jpg',
+        tag: 'added_by_us',
+      },
+    ],
+    projects: [
+      {
+        id: 'board-project-1',
+        name: 'Birthday Cake Launch',
+        productId: 'board-product-1',
+        backgroundId: 'board-bg-1',
+        description: 'Custom cakes delivered across Dhanmondi from ৳1,500.',
+      },
+      {
+        id: 'board-project-2',
+        name: 'Eid Cookie Gift Box',
+        productId: 'board-product-2',
+        backgroundId: 'board-bg-2',
+        description: 'Gift-wrapped Eid cookie boxes for family and friends.',
+      },
+    ],
+    selectedProjectId: 'board-project-1',
+  }),
+  'org-kanchan-catering': () => ({
+    products: [
+      {
+        id: 'board-product-1',
+        kind: 'product',
+        label: 'Wedding Banquet Platter',
+        imageSrc: '/demo/board/catering-product.jpg',
+        tag: 'taken_from_brief',
+      },
+    ],
+    backgrounds: [
+      {
+        id: 'board-bg-1',
+        kind: 'background',
+        label: 'Marigold Holud Backdrop',
+        imageSrc: '/demo/board/catering-bg.jpg',
+        tag: 'created_by_agents',
+      },
+      {
+        id: 'board-bg-2',
+        kind: 'background',
+        label: 'Warm Marble Studio',
+        imageSrc: '/demo/board/studio-bg.jpg',
+        tag: 'added_by_us',
+      },
+    ],
+    projects: [
+      {
+        id: 'board-project-1',
+        name: 'Winter Wedding Buffet',
+        productId: 'board-product-1',
+        backgroundId: 'board-bg-1',
+        description: 'Full-service wedding and holud catering across Dhaka.',
+      },
+    ],
+    selectedProjectId: 'board-project-1',
+  }),
+  'org-shapla-weaves': () => ({
+    products: [
+      {
+        id: 'board-product-1',
+        kind: 'product',
+        label: 'Handloom Jamdani Saree',
+        imageSrc: '/demo/board/saree-product.jpg',
+        tag: 'taken_from_brief',
+      },
+    ],
+    backgrounds: [
+      {
+        id: 'board-bg-1',
+        kind: 'background',
+        label: 'Artisanal Linen Backdrop',
+        imageSrc: '/demo/board/textile-bg.jpg',
+        tag: 'created_by_agents',
+      },
+      {
+        id: 'board-bg-2',
+        kind: 'background',
+        label: 'Warm Marble Studio',
+        imageSrc: '/demo/board/studio-bg.jpg',
+        tag: 'added_by_us',
+      },
+    ],
+    projects: [
+      {
+        id: 'board-project-1',
+        name: 'Jamdani Festive Edit',
+        productId: 'board-product-1',
+        backgroundId: 'board-bg-1',
+        description: 'Handwoven cream and gold jamdani sarees from Narayanganj.',
+      },
+    ],
+    selectedProjectId: 'board-project-1',
+  }),
+};
+
+function defaultBoardState(organisationId: string): CreativeBoardState {
+  const factory = DEFAULT_BOARDS[organisationId];
+  if (factory) return factory();
+  return {
+    products: [
+      {
+        id: 'board-product-1',
+        kind: 'product',
+        label: 'Custom Birthday Cake',
+        imageSrc: '/demo/board/cake-product.jpg',
+        tag: 'taken_from_brief',
+      },
+    ],
+    backgrounds: [
+      {
+        id: 'board-bg-1',
+        kind: 'background',
+        label: 'Warm Marble Studio',
+        imageSrc: '/demo/board/studio-bg.jpg',
         tag: 'added_by_us',
       },
     ],
     projects: [],
+    selectedProjectId: null,
   };
 }
 
@@ -68,11 +187,11 @@ function storageKey(organisationId: string): string {
 function readBoard(organisationId: string): CreativeBoardState {
   try {
     const raw = globalThis.localStorage?.getItem(storageKey(organisationId));
-    if (!raw) return defaultBoardState();
+    if (!raw) return defaultBoardState(organisationId);
     const parsed = CreativeBoardStateSchema.safeParse(JSON.parse(raw));
-    return parsed.success ? parsed.data : defaultBoardState();
+    return parsed.success ? parsed.data : defaultBoardState(organisationId);
   } catch {
-    return defaultBoardState();
+    return defaultBoardState(organisationId);
   }
 }
 
@@ -127,26 +246,19 @@ export function addBoardAsset(
   return structuredClone(next);
 }
 
-export function addBoardProject(
-  organisationId: string,
-  input: {
-    name: string;
-    productId: string;
-    backgroundId: string;
-    description: string;
-  },
-): CreativeBoardState {
-  const board = readBoard(organisationId);
-  const productExists = board.products.some((item) => item.id === input.productId);
-  if (!productExists) {
+function validateProjectFields(
+  board: CreativeBoardState,
+  input: { name: string; productId: string; backgroundId: string; description: string },
+  id: string,
+): BoardProject {
+  if (!board.products.some((item) => item.id === input.productId)) {
     throw new DemoError('not_found', `Product "${input.productId}" was not found.`);
   }
-  const backgroundExists = board.backgrounds.some((item) => item.id === input.backgroundId);
-  if (!backgroundExists) {
+  if (!board.backgrounds.some((item) => item.id === input.backgroundId)) {
     throw new DemoError('not_found', `Background "${input.backgroundId}" was not found.`);
   }
   const candidate = BoardProjectSchema.safeParse({
-    id: nextBoardId('board-project', board.projects),
+    id,
     name: input.name.trim(),
     productId: input.productId,
     backgroundId: input.backgroundId,
@@ -158,23 +270,96 @@ export function addBoardProject(
       candidate.error.issues[0]?.message ?? 'Enter a project name.',
     );
   }
+  return candidate.data;
+}
+
+export function addBoardProject(
+  organisationId: string,
+  input: {
+    name: string;
+    productId: string;
+    backgroundId: string;
+    description: string;
+  },
+): CreativeBoardState {
+  const board = readBoard(organisationId);
+  const project = validateProjectFields(board, input, nextBoardId('board-project', board.projects));
   const next: CreativeBoardState = {
     ...board,
-    projects: [...board.projects, candidate.data],
+    projects: [...board.projects, project],
   };
+  writeBoard(organisationId, next);
+  return structuredClone(next);
+}
+
+export function updateBoardProject(
+  organisationId: string,
+  input: {
+    projectId: string;
+    name: string;
+    productId: string;
+    backgroundId: string;
+    description: string;
+  },
+): CreativeBoardState {
+  const board = readBoard(organisationId);
+  if (!board.projects.some((project) => project.id === input.projectId)) {
+    throw new DemoError('not_found', `Project "${input.projectId}" was not found.`);
+  }
+  const updated = validateProjectFields(board, input, input.projectId);
+  const next: CreativeBoardState = {
+    ...board,
+    projects: board.projects.map((project) => (project.id === input.projectId ? updated : project)),
+  };
+  writeBoard(organisationId, next);
+  return structuredClone(next);
+}
+
+export function reorderBoardProjects(
+  organisationId: string,
+  fromProjectId: string,
+  toProjectId: string,
+): CreativeBoardState {
+  const board = readBoard(organisationId);
+  const fromIndex = board.projects.findIndex((project) => project.id === fromProjectId);
+  if (fromIndex === -1) {
+    throw new DemoError('not_found', `Project "${fromProjectId}" was not found.`);
+  }
+  const toIndex = board.projects.findIndex((project) => project.id === toProjectId);
+  if (toIndex === -1) {
+    throw new DemoError('not_found', `Project "${toProjectId}" was not found.`);
+  }
+  if (fromIndex === toIndex) return structuredClone(board);
+
+  const reordered = [...board.projects];
+  const [moved] = reordered.splice(fromIndex, 1);
+  if (moved) {
+    reordered.splice(toIndex, 0, moved);
+  }
+  const next: CreativeBoardState = { ...board, projects: reordered };
+  writeBoard(organisationId, next);
+  return structuredClone(next);
+}
+
+export function selectFinalProject(organisationId: string, projectId: string): CreativeBoardState {
+  const board = readBoard(organisationId);
+  if (!board.projects.some((project) => project.id === projectId)) {
+    throw new DemoError('not_found', `Project "${projectId}" was not found.`);
+  }
+  const next: CreativeBoardState = { ...board, selectedProjectId: projectId };
   writeBoard(organisationId, next);
   return structuredClone(next);
 }
 
 export function deleteBoardProject(organisationId: string, projectId: string): CreativeBoardState {
   const board = readBoard(organisationId);
-  const exists = board.projects.some((project) => project.id === projectId);
-  if (!exists) {
+  if (!board.projects.some((project) => project.id === projectId)) {
     throw new DemoError('not_found', `Project "${projectId}" was not found.`);
   }
   const next: CreativeBoardState = {
     ...board,
     projects: board.projects.filter((project) => project.id !== projectId),
+    selectedProjectId: board.selectedProjectId === projectId ? null : board.selectedProjectId,
   };
   writeBoard(organisationId, next);
   return structuredClone(next);

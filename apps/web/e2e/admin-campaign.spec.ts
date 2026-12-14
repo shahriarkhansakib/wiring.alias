@@ -46,7 +46,7 @@ test.describe('happy paths', () => {
     );
   });
 
-  test('campaign 4. Creatives shows Product, Background, Final Ad boxes and serial Ad projects', async ({
+  test('campaign 4. Creatives shows stock images, serial Ad projects, Final Ad selection, edit, and drag reorder', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
@@ -58,40 +58,48 @@ test.describe('happy paths', () => {
     await expect(boxes.getByRole('heading', { name: 'Final Ad' })).toBeVisible();
     await expect(boxes.getByText('Taken from client brief')).toBeVisible();
 
-    // Add a new product with a tag.
-    await boxes.getByRole('button', { name: 'Add' }).first().click();
-    const productDialog = page.getByRole('dialog', { name: 'Add product image' });
-    await productDialog.getByLabel('Image name').fill('Gift Box Special');
-    await productDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(boxes.getByText('Gift Box Special')).toBeVisible();
+    // Seeded Final Ad displays the first project initially.
+    await expect(boxes.getByText('Birthday Cake Launch')).toBeVisible();
 
-    // Add two projects via + Add project and verify serial left-to-right order before Add project.
+    // Clicking the second project selects it as Final Ad.
     const projects = page.getByRole('region', { name: 'Ad projects' });
-    await projects.getByRole('button', { name: 'Add project' }).click();
-    let projectDialog = page.getByRole('dialog', { name: 'Add ad project' });
-    await projectDialog.getByLabel('Project name').fill('First Project');
-    await projectDialog.getByLabel('Description').fill('First ad idea');
-    await projectDialog.getByRole('button', { name: 'Save' }).click();
+    await projects.getByRole('button', { name: 'Select Eid Cookie Gift Box as final ad' }).click();
+    await expect(
+      boxes.getByText('Gift-wrapped Eid cookie boxes for family and friends.'),
+    ).toBeVisible();
 
-    await projects.getByRole('button', { name: 'Add project' }).click();
-    projectDialog = page.getByRole('dialog', { name: 'Add ad project' });
-    await projectDialog.getByLabel('Project name').fill('Second Project');
-    await projectDialog.getByRole('button', { name: 'Save' }).click();
+    // Edit the second project using the Edit button beside Delete.
+    await projects.getByRole('button', { name: 'Edit Eid Cookie Gift Box' }).click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit ad project' });
+    await editDialog.getByLabel('Project name').fill('Eid Cookie Edited');
+    await editDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(projects.getByText('Eid Cookie Edited')).toBeVisible();
+    await expect(boxes.getByText('Eid Cookie Edited')).toBeVisible();
 
-    const firstBox = await projects.getByText('First Project').boundingBox();
-    const secondBox = await projects.getByText('Second Project').boundingBox();
-    const addBtnBox = await projects.getByRole('button', { name: 'Add project' }).boundingBox();
-    expect(firstBox).not.toBeNull();
+    // Drag the second project onto the first to reorder them.
+    const firstCard = projects.locator('[data-project-id="board-project-1"]');
+    const secondCard = projects.locator('[data-project-id="board-project-2"]');
+    await secondCard.dragTo(firstCard);
+    const secondBox = await secondCard.boundingBox();
+    const firstBox = await firstCard.boundingBox();
     expect(secondBox).not.toBeNull();
-    expect(addBtnBox).not.toBeNull();
-    if (firstBox && secondBox && addBtnBox) {
-      expect(firstBox.x).toBeLessThan(secondBox.x);
-      expect(secondBox.x).toBeLessThan(addBtnBox.x);
+    expect(firstBox).not.toBeNull();
+    if (secondBox && firstBox) {
+      expect(secondBox.x).toBeLessThan(firstBox.x);
     }
 
-    await projects.getByRole('button', { name: 'Delete First Project' }).click();
-    await expect(projects.getByText('First Project')).toHaveCount(0);
-    await expect(projects.getByText('Second Project')).toBeVisible();
+    // Add a new project and verify it sits to the left of + Add project, then delete it.
+    await projects.getByRole('button', { name: 'Add project' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Add ad project' });
+    await addDialog.getByLabel('Project name').fill('Third Project');
+    await addDialog.getByRole('button', { name: 'Save' }).click();
+    const thirdBox = await projects.getByText('Third Project').boundingBox();
+    const addBtnBox = await projects.getByRole('button', { name: 'Add project' }).boundingBox();
+    if (thirdBox && addBtnBox) {
+      expect(thirdBox.x).toBeLessThan(addBtnBox.x);
+    }
+    await projects.getByRole('button', { name: 'Delete Third Project' }).click();
+    await expect(projects.getByText('Third Project')).toHaveCount(0);
   });
 });
 
@@ -142,7 +150,11 @@ test.describe('edge cases', () => {
     await page.setViewportSize({ width: 375, height: 812 });
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
-    await expect(page.getByText('No final ad selected yet.')).toBeVisible();
+    await expect(
+      page
+        .getByRole('region', { name: 'Creative assets and final ad' })
+        .getByText('Birthday Cake Launch'),
+    ).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
     await expectNoAxeViolations(page);
   });

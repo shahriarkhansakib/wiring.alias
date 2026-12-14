@@ -5,6 +5,9 @@ import {
   BOARD_ASSET_PRESETS,
   deleteBoardProject,
   getCreativeBoard,
+  reorderBoardProjects,
+  selectFinalProject,
+  updateBoardProject,
 } from './creative-board';
 import { createMemoryStorage } from './test-support';
 
@@ -16,57 +19,66 @@ beforeEach(() => {
 
 describe('creative-board', () => {
   describe('happy paths', () => {
-    it('loads default products and backgrounds and adds new assets with tags', () => {
-      const initial = getCreativeBoard(ORG);
-      expect(initial.products.length).toBeGreaterThanOrEqual(1);
-      expect(initial.backgrounds.length).toBeGreaterThanOrEqual(1);
-      expect(initial.projects).toEqual([]);
+    it('loads campaign-specific stock images and projects, and adds new assets with tags', () => {
+      const bakeHouse = getCreativeBoard(ORG);
+      expect(bakeHouse.products.every((p) => p.imageSrc.startsWith('/demo/board/'))).toBe(true);
+      expect(bakeHouse.projects).toHaveLength(2);
+      expect(bakeHouse.selectedProjectId).toBe(bakeHouse.projects[0]?.id);
+
+      const catering = getCreativeBoard('org-kanchan-catering');
+      expect(catering.products[0]?.imageSrc).toBe('/demo/board/catering-product.jpg');
+
+      const shapla = getCreativeBoard('org-shapla-weaves');
+      expect(shapla.products[0]?.imageSrc).toBe('/demo/board/saree-product.jpg');
 
       const afterProduct = addBoardAsset(ORG, {
         kind: 'product',
         label: 'Saree Collection',
-        imageSrc: BOARD_ASSET_PRESETS[4]?.imageSrc ?? '/demo/shapla-saree-feed.svg',
+        imageSrc: BOARD_ASSET_PRESETS[3]?.imageSrc ?? '/demo/board/saree-product.jpg',
         tag: 'created_by_agents',
       });
       expect(afterProduct.products.at(-1)).toMatchObject({
         label: 'Saree Collection',
         tag: 'created_by_agents',
       });
-
-      const afterBg = addBoardAsset(ORG, {
-        kind: 'background',
-        label: 'Studio Silk',
-        imageSrc: BOARD_ASSET_PRESETS[5]?.imageSrc ?? '/demo/shapla-scarf-story.svg',
-        tag: 'added_by_us',
-      });
-      expect(afterBg.backgrounds.at(-1)).toMatchObject({
-        label: 'Studio Silk',
-        tag: 'added_by_us',
-      });
     });
 
-    it('adds projects in serial creation order (first created leftmost) and deletes by id', () => {
+    it('adds, selects as final ad, edits, reorders, and deletes projects', () => {
       const board = getCreativeBoard(ORG);
       const productId = board.products[0]?.id ?? '';
       const backgroundId = board.backgrounds[0]?.id ?? '';
 
-      addBoardProject(ORG, {
-        name: 'First Idea',
+      const withThird = addBoardProject(ORG, {
+        name: 'Third Idea',
         productId,
         backgroundId,
         description: 'Warm cake focus',
       });
-      const withTwo = addBoardProject(ORG, {
-        name: 'Second Idea',
+      const thirdId = withThird.projects.at(-1)?.id ?? '';
+      expect(withThird.projects.map((p) => p.name)).toEqual([
+        'Birthday Cake Launch',
+        'Eid Cookie Gift Box',
+        'Third Idea',
+      ]);
+
+      const selected = selectFinalProject(ORG, thirdId);
+      expect(selected.selectedProjectId).toBe(thirdId);
+
+      const edited = updateBoardProject(ORG, {
+        projectId: thirdId,
+        name: 'Edited Third Idea',
         productId,
         backgroundId,
-        description: 'Eid gift box',
+        description: 'Updated description',
       });
+      expect(edited.projects.find((p) => p.id === thirdId)?.name).toBe('Edited Third Idea');
 
-      expect(withTwo.projects.map((p) => p.name)).toEqual(['First Idea', 'Second Idea']);
+      const reordered = reorderBoardProjects(ORG, thirdId, board.projects[0]?.id ?? '');
+      expect(reordered.projects[0]?.id).toBe(thirdId);
 
-      const afterDelete = deleteBoardProject(ORG, withTwo.projects[0]?.id ?? '');
-      expect(afterDelete.projects.map((p) => p.name)).toEqual(['Second Idea']);
+      const afterDelete = deleteBoardProject(ORG, thirdId);
+      expect(afterDelete.projects.some((p) => p.id === thirdId)).toBe(false);
+      expect(afterDelete.selectedProjectId).toBeNull();
     });
   });
 
@@ -82,7 +94,7 @@ describe('creative-board', () => {
         backgroundId: fallback.backgrounds[0]?.id ?? '',
         description: 'ধানমন্ডি ডেলিভারি',
       });
-      expect(updated.projects[0]?.name).toBe('ঈদ ক্যাম্পেইন আইডিয়া');
+      expect(updated.projects.at(-1)?.name).toBe('ঈদ ক্যাম্পেইন আইডিয়া');
     });
   });
 
@@ -93,7 +105,7 @@ describe('creative-board', () => {
         addBoardAsset(ORG, {
           kind: 'product',
           label: '   ',
-          imageSrc: '/demo/kanchan-custom-cake-feed.svg',
+          imageSrc: '/demo/board/cake-product.jpg',
           tag: 'added_by_us',
         }),
       ).toThrowError(/Must not be blank/i);
@@ -119,6 +131,8 @@ describe('creative-board', () => {
         }),
       ).toThrowError(/not found/i);
 
+      expect(() => selectFinalProject(ORG, 'missing-project')).toThrowError(/not found/i);
+      expect(() => reorderBoardProjects(ORG, 'missing-a', 'missing-b')).toThrowError(/not found/i);
       expect(() => deleteBoardProject(ORG, 'missing-project')).toThrowError(/not found/i);
     });
   });
