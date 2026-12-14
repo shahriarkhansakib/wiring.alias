@@ -710,8 +710,9 @@
         "link": "Go to chat"
       },
       "noConversation": {
-        "title": "Your first campaign starts with a chat",
-        "description": "When your conversation with Alias starts, your next step shows here."
+        "title": "Let's plan your first campaign",
+        "description": "Tell Alias about your marketing goals and business.",
+        "link": "Start conversation"
       },
       "preparingBrief": {
         "title": "The Alias team is preparing your brief",
@@ -782,20 +783,107 @@
       "viewAll": "View all"
     },
     "campaigns": {
-      "title": "Your campaigns",
+      "title": "Campaign overview",
+      "subtitle": "Active and upcoming campaigns across your businesses",
       "deliverables": "Approved deliverables",
-      "notStarted": "Not started"
+      "notStarted": "Not started",
+      "platform": "Facebook & Instagram",
+      "budget": "Budget",
+      "duration": "Duration",
+      "progress": "{done} of {total} stages",
+      "viewDetails": "View details",
+      "emptyTitle": "No campaigns yet",
+      "emptyDescription": "Start a chat with Alias to plan your first Meta ad campaign.",
+      "statuses": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "in_review": "In review",
+        "awaiting_approval": "Awaiting approval",
+        "needs_attention": "Needs attention",
+        "active": "Active",
+        "completed": "Completed"
+      }
+    },
+    "header": {
+      "greeting": "Welcome back, {name}",
+      "morning": "Good morning, {name}",
+      "afternoon": "Good afternoon, {name}",
+      "evening": "Good evening, {name}",
+      "subtitle": "Here is what is happening with your marketing and what Alias is working on.",
+      "workspaceLabel": "Switch business"
+    },
+    "kpis": {
+      "totalBudget": "Total campaign budget",
+      "totalSpent": "Total spent",
+      "activeCampaigns": "Active campaigns",
+      "pendingApprovals": "Pending approvals",
+      "noBudgetYet": "Not set yet",
+      "setBudgetLink": "Set in inbox",
+      "noSpendYet": "No spend recorded yet",
+      "ofBusinesses": "Across {count, plural, one {# business} other {# businesses}}",
+      "allCaughtUp": "All caught up",
+      "actionRequired": "Waiting for your review"
+    },
+    "workflow": {
+      "title": "AI marketing workflow",
+      "subtitle": "Live status for {business}",
+      "stages": {
+        "intake": {
+          "code": "S1",
+          "name": "Client Intake",
+          "description": "Business goals, audience, and campaign brief"
+        },
+        "planning": {
+          "code": "AG-4",
+          "name": "Budget Planning",
+          "description": "Placement split, schedule, and expected results"
+        },
+        "creatives": {
+          "code": "S2",
+          "name": "Creative Development",
+          "description": "Feed and Story ad visuals and copy"
+        },
+        "publishing": {
+          "code": "S3",
+          "name": "Publishing & Insights",
+          "description": "Meta launch, delivery tracking, and insights"
+        }
+      },
+      "statuses": {
+        "not_started": "Not started",
+        "in_progress": "In progress",
+        "awaiting_human_review": "Awaiting human review",
+        "awaiting_client_approval": "Awaiting client approval",
+        "completed": "Completed",
+        "needs_attention": "Needs attention"
+      },
+      "actions": {
+        "review": "Review",
+        "connectMeta": "Connect Meta",
+        "viewResults": "View campaign",
+        "openChat": "Open inbox"
+      }
     },
     "activity": {
       "title": "Recent activity",
-      "empty": "Your approvals and campaign milestones appear here.",
+      "viewAll": "View history",
+      "emptyTitle": "No activity yet",
+      "empty": "Your campaign updates and approvals will appear here.",
       "items": {
-        "brief_approved": "Brief approved",
+        "brief_approved": "Business brief approved",
         "plan_approved": "Budget plan approved",
         "creatives_approved": "Creatives approved",
         "meta_connected": "Meta ad account connected",
         "campaign_published": "Campaign published on Meta",
         "results_recorded": "Campaign results recorded"
+      },
+      "descriptions": {
+        "brief_approved": "Confirmed campaign goal, audience, and offer.",
+        "plan_approved": "Approved ad budget split and schedule.",
+        "creatives_approved": "Approved Feed and Story ad creatives.",
+        "meta_connected": "Linked ad account for campaign delivery.",
+        "campaign_published": "Ads launched on Facebook and Instagram.",
+        "results_recorded": "Performance metrics and insights updated."
       }
     },
     "loadError": "We couldn't load your progress."
@@ -834,7 +922,13 @@
     "noMessages": "No messages yet",
     "noSearchResults": "No matching campaigns",
     "backToList": "All campaign chats",
-    "returnToHome": "Return to home",
+    "returnTo": {
+      "home": "Return to home",
+      "campaign": "Return to campaign",
+      "settings": "Return to settings",
+      "history": "Return to history",
+      "default": "Back"
+    },
     "state": {
       "ai_handling": "AI answering",
       "staff_handling": "Staff replying",

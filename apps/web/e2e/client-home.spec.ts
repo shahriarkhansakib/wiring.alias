@@ -118,15 +118,17 @@ test.describe('edge cases', () => {
     await expect(currentStep(page)).toContainText('Chat');
   });
 
-  test('Kanchan Bake House at start (no conversation yet): a waiting card with no link', async ({
+  test('Kanchan Bake House at start (no conversation yet): prompts to start a conversation', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'farzana' });
     await page.goto('/app');
     await expect(
-      nextStep(page).getByRole('heading', { name: 'Your first campaign starts with a chat' }),
+      nextStep(page).getByRole('heading', { name: "Let's plan your first campaign" }),
     ).toBeVisible();
-    await expect(nextStep(page).getByRole('link')).toHaveCount(0);
+    const links = nextStep(page).getByRole('link');
+    await expect(links).toHaveText(['Start conversation']);
+    await expect(links).toHaveAttribute('href', '/app/chat');
   });
 
   test('at 375px nothing scrolls sideways', async ({ page }) => {

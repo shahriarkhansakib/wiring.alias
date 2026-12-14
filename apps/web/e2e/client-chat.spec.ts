@@ -2,6 +2,7 @@ import { expect, type Page, test } from '@playwright/test';
 import { applySendMessage, applyTakeOverConversation } from '@/lib/data/conversations';
 import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
+  clientNav,
   DEMO_STORAGE_KEY,
   expectNoAxeViolations,
   horizontalOverflow,
@@ -38,6 +39,32 @@ test.describe('happy paths', () => {
     await expect(aiMessages(page)).toHaveCount(before + 1);
     await expect(aiMessages(page).last()).toContainText(CANNED_REPLY);
     await expect(composer(page)).toHaveValue('');
+  });
+
+  test('the return button goes back to the exact page the client opened Inbox from', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
+
+    // Coming from a specific campaign stage preserves query parameters.
+    const briefUrl = `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`;
+    await page.goto(briefUrl);
+    await clientNav(page).getByRole('link', { name: 'Inbox' }).click();
+    await expect(page).toHaveURL('/app/chat');
+    const backToCampaign = page.getByRole('link', { name: 'Return to campaign' });
+    await expect(backToCampaign).toHaveAttribute('href', briefUrl);
+    await backToCampaign.click();
+    await expect(page).toHaveURL(briefUrl);
+
+    // Coming from Settings returns to Settings.
+    await clientNav(page).getByRole('link', { name: 'Settings' }).click();
+    await expect(page).toHaveURL('/app/settings');
+    await clientNav(page).getByRole('link', { name: 'Inbox' }).click();
+    await expect(page).toHaveURL('/app/chat');
+    const backToSettings = page.getByRole('link', { name: 'Return to settings' });
+    await expect(backToSettings).toHaveAttribute('href', '/app/settings');
+    await backToSettings.click();
+    await expect(page).toHaveURL('/app/settings');
   });
 });
 

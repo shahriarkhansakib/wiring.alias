@@ -9,6 +9,17 @@ import { cn } from '@/lib/utils';
  * negative number or `NaN`, and so does this component, on purpose: the prototype's data is
  * typed and validated, so a bad amount is a bug, and a loud error beats printing `৳NaN`.
  */
-export function Money({ amount, className }: { amount: BdtAmount; className?: string }) {
-  return <span className={cn('tabular-nums', className)}>{formatBdt(amount)}</span>;
+export function Money({
+  amount,
+  compact = false,
+  className,
+}: {
+  amount: BdtAmount;
+  /** Omits trailing `.00` for whole-taka dashboard KPIs (e.g. `৳30,000`). */
+  compact?: boolean;
+  className?: string;
+}) {
+  const formatted = formatBdt(amount);
+  const display = compact ? formatted.replace(/\.00$/, '') : formatted;
+  return <span className={cn('tabular-nums', className)}>{display}</span>;
 }

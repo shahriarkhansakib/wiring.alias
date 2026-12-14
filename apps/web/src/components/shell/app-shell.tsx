@@ -23,7 +23,7 @@ const WIDTHS = {
 } as const;
 
 const SIDEBAR_STORAGE_KEY = 'alias:sidebar-width';
-const DEFAULT_SIDEBAR_WIDTH = 240;
+const DEFAULT_SIDEBAR_WIDTH = 224;
 const MIN_SIDEBAR_WIDTH = 180;
 const MAX_SIDEBAR_WIDTH = 360;
 const COLLAPSE_SNAP_WIDTH = 110;
