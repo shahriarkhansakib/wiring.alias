@@ -44,10 +44,9 @@ test.describe('happy paths', () => {
     page,
     context,
   }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    // Reached from the dashboard (D4: no briefs list).
-    await page.goto('/admin');
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    const state = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
+    const [v1] = storyBriefs(state);
+    await page.goto(`/admin/briefs/${v1?.id}`);
     await expect(pageHeading(page, 'Brief review')).toBeVisible();
     await expect(page.getByText('Version 1 of 1')).toBeVisible();
     await expect(page.getByText('Staff review')).toBeVisible();
@@ -76,6 +75,34 @@ test.describe('happy paths', () => {
     await approve(page);
     await expect(page.getByText('Client review')).toBeVisible();
   });
+
+  test('dashboard Review the next brief opens oldest-first Sreemangal Leaf Co. v1 for Tanvir', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
+    await page.goto('/admin');
+    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    await expect(page).toHaveURL('/admin/briefs/brief-sreemangal-1-v1');
+    await expect(page.getByText('Sreemangal Leaf Co.')).toBeVisible();
+    await expect(page.getByText('Version 1 of 1')).toBeVisible();
+    await expect(page.getByText('Staff review')).toBeVisible();
+  });
+
+  test('Nusrat opens Karnafuli Leatherworks v2 answering Nadia’s v1 change request', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin');
+    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    await expect(page).toHaveURL('/admin/briefs/brief-karnafuli-1-v2');
+    await expect(page.getByText('Karnafuli Leatherworks', { exact: true })).toHaveText(
+      'Karnafuli Leatherworks',
+    );
+    await expect(page.getByText('Version 2 of 2')).toHaveText('Version 2 of 2');
+    await expect(
+      page.getByText('Please highlight our lifetime stitch warranty and add Chattogram pickup.'),
+    ).toBeVisible();
+  });
 });
 
 test.describe('edge cases', () => {
@@ -94,9 +121,9 @@ test.describe('edge cases', () => {
   });
 
   test('cancelling the dialog changes nothing', async ({ page }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    await page.goto('/admin');
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    const state = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
+    const [v1] = storyBriefs(state);
+    await page.goto(`/admin/briefs/${v1?.id}`);
     await page.getByRole('button', { name: 'Send to client' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
     await expect(page.getByText('Staff review')).toBeVisible();
@@ -116,13 +143,15 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test("as Tanvir, Shapla Weaves' brief shows the no-access state, with no Approve", async ({
+  test("as Tanvir, Shapla Weaves' and Karnafuli's briefs show the no-access state, with no Approve (D2)", async ({
     page,
   }) => {
     await prepareDemo(page, 'tanvir');
-    await page.goto('/admin/briefs/brief-shapla-1-v1');
-    await expect(page.getByText("You don't have access to this client")).toBeVisible();
-    await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
+    for (const briefId of ['brief-shapla-1-v1', 'brief-karnafuli-1-v2']) {
+      await page.goto(`/admin/briefs/${briefId}`);
+      await expect(page.getByText("You don't have access to this client")).toBeVisible();
+      await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
+    }
   });
 
   test('an unknown brief id shows "Page not found"', async ({ page }) => {

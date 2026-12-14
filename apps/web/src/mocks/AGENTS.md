@@ -10,11 +10,14 @@ story") first.
 | File | What it holds |
 | --- | --- |
 | `demo-clock.ts` | `BASE_TIME` (1 Nov 2026, 10:00 Dhaka) and `addMinutes`, which always prints `+06:00`. |
-| `personas.ts` | Farzana Akter (client), Tanvir Hasan (operator), Nusrat Jahan (admin), Rashed Karim (client, not in "View as"). |
-| `organisations.ts` | Kanchan Bake House, Kanchan Catering, Shapla Weaves (D2); the fake ad account each can connect; `emptyClientFacts`. |
+| `personas.ts` | Farzana Akter (client), Tanvir Hasan (operator), Nusrat Jahan (admin), plus hidden client owners Rashed Karim, Tariq Mahmud, Kamrul Islam, and Nadia Chowdhury (not in "View as"). |
+| `organisations.ts` | Six client organisations (Kanchan Bake House, Kanchan Catering, Shapla Weaves, Padma Pottery House, Sreemangal Leaf Co., Karnafuli Leatherworks; D2); the fake ad account each can connect; `emptyClientFacts`. |
 | `kanchan-catering.ts` | Its `whatsapp` conversation, `waiting_for_staff`. No run. |
 | `shapla-weaves.ts` | Its finished run 1: `messenger` conversation, brief, plan, creatives, live campaign, metrics, insight, knowledge facts, Meta connected, `shaplaClientFacts`. |
-| `start-state.ts` | `createStartState()`: the `start` checkpoint, assembled from the files above (including seeded `clientFacts` and empty `conversationReads`). |
+| `padma-pottery.ts` | Client #1 (`website`, `ai_handling`, no run yet, partial `padmaClientFacts`, 1 chat fact). Unassigned. |
+| `sreemangal-leaf.ts` | Client #2 (`website`, `waiting_for_staff`, run 1 at `brief`, Brief v1 `staff_review`, `sreemangalClientFacts`, 1 chat fact). Assigned to Tanvir. |
+| `karnafuli-leather.ts` | Client #3 (`website`, `staff_handling` held/read by Nusrat, run 1 at `brief`, Brief v1 `changes_requested` + v2 `staff_review`, `karnafuliClientFacts`, 1 chat fact). Assigned to Nusrat. |
+| `start-state.ts` | `createStartState()`: the `start` checkpoint, assembled from the files above (including seeded `clientFacts` and Nusrat's read record on Karnafuli). |
 | `intake-script.ts` | The AI's four intake questions and quick replies, and its canned replies. |
 | `scripted-outputs.ts` | What the "AI" produces in the story: brief v1 and v2, `kanchanBakeHouseFactsAfterIntake`, the plan, four creatives, the results, the insight, the knowledge facts. |
 | `story-script.ts` | The ordered story steps with a marker per checkpoint. |

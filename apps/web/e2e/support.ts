@@ -29,6 +29,9 @@ export const ORGANISATIONS = {
   kanchanBakeHouse: 'org-kanchan-bake-house',
   kanchanCatering: 'org-kanchan-catering',
   shaplaWeaves: 'org-shapla-weaves',
+  padmaPottery: 'org-padma-pottery',
+  sreemangalLeaf: 'org-sreemangal-leaf',
+  karnafuliLeather: 'org-karnafuli-leather',
 } as const;
 
 export type PersonaKey = keyof typeof PERSONAS;

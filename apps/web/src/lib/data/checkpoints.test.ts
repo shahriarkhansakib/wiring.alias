@@ -574,7 +574,15 @@ describe('demo checkpoints', () => {
           .map((record: { id?: string }) => record.id),
       );
       const generated = buildCheckpoint('results_in').briefs.filter((b) => !fixtureIds.has(b.id));
-      expect(generated.map((b) => b.id)).toEqual(['brief-2', 'brief-3']);
+      expect(generated.map((b) => b.id)).toEqual(['brief-5', 'brief-6']);
+    });
+
+    it('seed-only check: every seeded ClientFacts.companyName matches organisation.name', () => {
+      const start = createStartState();
+      for (const org of start.organisations) {
+        const facts = start.clientFacts.find((item) => item.organisationId === org.id);
+        expect(facts?.companyName).toBe(org.name);
+      }
     });
 
     it('preserves integrity after real takeover, read, reply, handback, and second-run transitions', () => {
@@ -651,13 +659,16 @@ describe('demo checkpoints', () => {
       const withRead = applyMarkConversationRead(applySignIn(base, { email: TANVIR_EMAIL }), {
         conversationId: 'conversation-kanchan-catering',
       });
-      const firstRead = withRead.conversationReads[0];
-      if (!firstRead) throw new Error('Expected conversationRead');
+      const cateringRead = withRead.conversationReads.find(
+        (r) =>
+          r.conversationId === 'conversation-kanchan-catering' && r.staffId === 'persona-tanvir',
+      );
+      if (!cateringRead) throw new Error('Expected Kanchan Catering conversationRead');
       expectSingleInvariantFailure(
         withRead,
         (s) => ({
           ...s,
-          conversationReads: [...s.conversationReads, { ...firstRead }],
+          conversationReads: [...s.conversationReads, { ...cateringRead }],
         }),
         'conversationReads: duplicate pair conversation-kanchan-catering::persona-tanvir',
       );
@@ -744,6 +755,8 @@ describe('demo checkpoints', () => {
     });
 
     it('catches non-contiguous run numbers and stage-to-output prerequisite violations', () => {
+      const kanchanRun =
+        buildCheckpoint('results_in').runs.find((r) => r.organisationId === KANCHAN)?.id ?? '';
       const secondRunState = applyStartNextRun(
         applySignIn(buildCheckpoint('results_in'), { email: FARZANA_EMAIL }),
         { organisationId: KANCHAN },
@@ -755,7 +768,7 @@ describe('demo checkpoints', () => {
         (s) => ({
           ...s,
           briefs: s.briefs.map((b) =>
-            b.runId === 'run-2' && b.version === 2 ? { ...b, runId: secondRunId } : b,
+            b.runId === kanchanRun && b.version === 2 ? { ...b, runId: secondRunId } : b,
           ),
         }),
         `run ${secondRunId} at intake still has outputs`,
@@ -768,23 +781,28 @@ describe('demo checkpoints', () => {
         }),
         `org ${KANCHAN}: run numbers not contiguous 1..1`,
       );
+      const briefApprovedState = buildCheckpoint('brief_approved');
+      const latestKanchanBriefId =
+        briefApprovedState.briefs
+          .filter((b) => b.runId === kanchanRun)
+          .sort((a, b) => b.version - a.version)[0]?.id ?? '';
       expectSingleInvariantFailure(
-        buildCheckpoint('brief_approved'),
+        briefApprovedState,
         (s) => ({
           ...s,
           briefs: s.briefs.map((b) =>
-            b.id === 'brief-3' ? { ...b, status: 'client_review' as const } : b,
+            b.id === latestKanchanBriefId ? { ...b, status: 'client_review' as const } : b,
           ),
         }),
-        'run run-2 at plan invalid outputs',
+        `run ${kanchanRun} at plan invalid outputs`,
       );
       expectSingleInvariantFailure(
         buildCheckpoint('creatives_approved'),
         (s) => ({
           ...s,
-          creativeSets: s.creativeSets.filter((c) => c.runId !== 'run-2'),
+          creativeSets: s.creativeSets.filter((c) => c.runId !== kanchanRun),
         }),
-        'run run-2 at publishing invalid outputs',
+        `run ${kanchanRun} at publishing invalid outputs`,
       );
       expectSingleInvariantFailure(
         buildCheckpoint('results_in'),
@@ -804,7 +822,7 @@ describe('demo checkpoints', () => {
               : m,
           ),
         }),
-        'run run-2 at results invalid outputs',
+        `run ${kanchanRun} at results invalid outputs`,
       );
       expectSingleInvariantFailure(
         buildCheckpoint('results_in'),
@@ -832,7 +850,7 @@ describe('demo checkpoints', () => {
           ...s,
           campaignMetrics: s.campaignMetrics.filter((m) => m.campaignId !== 'campaign-2'),
         }),
-        'run run-2 at results missing metrics',
+        `run ${kanchanRun} at results missing metrics`,
       );
       expectSingleInvariantFailure(
         buildCheckpoint('results_in'),
@@ -840,7 +858,7 @@ describe('demo checkpoints', () => {
           ...s,
           insights: s.insights.filter((i) => i.campaignId !== 'campaign-2'),
         }),
-        'run run-2 at results missing insight',
+        `run ${kanchanRun} at results missing insight`,
       );
     });
 

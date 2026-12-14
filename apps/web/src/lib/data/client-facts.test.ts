@@ -25,6 +25,9 @@ afterEach(() => {
 const KANCHAN = 'org-kanchan-bake-house';
 const CATERING = 'org-kanchan-catering';
 const SHAPLA = 'org-shapla-weaves';
+const PADMA = 'org-padma-pottery';
+const SREEMANGAL = 'org-sreemangal-leaf';
+const KARNAFULI = 'org-karnafuli-leather';
 
 const allFilledFacts: ClientFacts = {
   organisationId: SHAPLA,
@@ -98,6 +101,32 @@ describe('getClientFacts & countClientFacts', () => {
       if (!catering) throw new Error('Expected Kanchan Catering client facts');
       expect(catering.currency).toBeNull();
       expect(countClientFacts(catering)).toMatchObject({ provided: 2, missing: 43, total: 45 });
+
+      const sreemangal = await getClientFacts(SREEMANGAL);
+      expect(sreemangal).not.toBeNull();
+      if (!sreemangal) throw new Error('Expected Sreemangal Leaf facts');
+      expect(countClientFacts(sreemangal)).toMatchObject({ provided: 17, missing: 28, total: 45 });
+      expect(inboxBriefOf(sreemangal)).toMatchObject({ provided: 12, total: 20, percent: 60 });
+      expect(coreRequirementsOf(sreemangal)).toEqual({ captured: 6, total: 6, missing: [] });
+
+      await signIn({ email: NUSRAT });
+      const padma = await getClientFacts(PADMA);
+      expect(padma).not.toBeNull();
+      if (!padma) throw new Error('Expected Padma Pottery facts');
+      expect(countClientFacts(padma)).toMatchObject({ provided: 7, missing: 38, total: 45 });
+      expect(inboxBriefOf(padma)).toMatchObject({ provided: 6, total: 20, percent: 30 });
+      expect(coreRequirementsOf(padma)).toEqual({
+        captured: 4,
+        total: 6,
+        missing: ['marketingBudget', 'timelineDuration'],
+      });
+
+      const karnafuli = await getClientFacts(KARNAFULI);
+      expect(karnafuli).not.toBeNull();
+      if (!karnafuli) throw new Error('Expected Karnafuli Leatherworks facts');
+      expect(countClientFacts(karnafuli)).toMatchObject({ provided: 17, missing: 28, total: 45 });
+      expect(inboxBriefOf(karnafuli)).toMatchObject({ provided: 12, total: 20, percent: 60 });
+      expect(coreRequirementsOf(karnafuli)).toEqual({ captured: 6, total: 6, missing: [] });
     });
 
     it('at brief_in_staff_review and results_in, Kanchan Bake House has 13 provided / 32 missing matching briefV1', async () => {
@@ -156,9 +185,11 @@ describe('getClientFacts & countClientFacts', () => {
       expect(spy).toHaveBeenCalledTimes(2);
     });
 
-    it('throws forbidden for Tanvir on Shapla Weaves, not_found for unknown org, and not_signed_in when signed out', async () => {
+    it('throws forbidden for Tanvir on Shapla Weaves, Padma Pottery, and Karnafuli Leatherworks, not_found for unknown org, and not_signed_in when signed out', async () => {
       await startAt('start', TANVIR);
-      await expect(getClientFacts(SHAPLA)).rejects.toMatchObject({ code: 'forbidden' });
+      for (const blocked of [SHAPLA, PADMA, KARNAFULI]) {
+        await expect(getClientFacts(blocked)).rejects.toMatchObject({ code: 'forbidden' });
+      }
       await expect(getClientFacts('org-unknown')).rejects.toMatchObject({ code: 'not_found' });
 
       await startAt('start', null);

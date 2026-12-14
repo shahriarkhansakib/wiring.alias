@@ -41,6 +41,28 @@ test.describe('happy paths', () => {
       await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText(role);
     }
   });
+
+  test('new client owners sign in by typed email and see their /app state while Sign in as stays 3', async ({
+    page,
+  }) => {
+    await prepareDemo(page);
+    for (const [email, heading] of [
+      ['tariq@padmapottery.example', 'Chat with Alias about your first campaign'],
+      ['kamrul@sreemangalleaf.example', 'The Alias team is preparing your brief'],
+      ['nadia@karnafulileather.example', 'The Alias team is preparing your brief'],
+    ] as const) {
+      await page.goto('/sign-in');
+      await expect(page.getByRole('button', { name: /Sign in as/ })).toHaveCount(3);
+      await signInByEmail(page, email);
+      await expect(page).toHaveURL('/app');
+      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
+    }
+    await page.goto('/app/brief');
+    await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(
+      'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
+    );
+  });
 });
 
 test.describe('edge cases', () => {

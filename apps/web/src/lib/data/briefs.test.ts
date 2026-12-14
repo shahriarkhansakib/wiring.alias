@@ -11,7 +11,7 @@ import { buildCheckpoint } from './checkpoints';
 import { listKnowledgeFacts } from './knowledge';
 import { getCurrentRun } from './runs';
 import { signIn } from './session';
-import { FARZANA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
+import { FARZANA, KAMRUL, NADIA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -150,7 +150,7 @@ describe('briefs', () => {
 
     it('a client acting on another organisation’s brief is forbidden', async () => {
       await startAt('brief_in_client_review', RASHED);
-      await expect(approveBrief({ runId: 'run-2', side: 'client' })).rejects.toMatchObject({
+      await expect(approveBrief({ runId: 'run-4', side: 'client' })).rejects.toMatchObject({
         code: 'forbidden',
       });
     });
@@ -161,7 +161,7 @@ describe('briefs', () => {
         code: 'not_found',
       });
       await startAt('brief_in_client_review');
-      await expect(approveBrief({ runId: 'run-2', side: 'client' })).rejects.toMatchObject({
+      await expect(approveBrief({ runId: 'run-4', side: 'client' })).rejects.toMatchObject({
         code: 'not_signed_in',
       });
     });
@@ -189,6 +189,33 @@ describe('getAnsweredChangeRequest (the comment a version answers, D6)', () => {
         comment: 'Add cookie boxes for Eid gifts',
       });
     });
+
+    it('Karnafuli Leatherworks brief v2 answers Nadia’s change request for Nusrat while hiding v2 from Nadia (Q1)', async () => {
+      await startAt('start', NUSRAT);
+      const versions = await getBriefVersions('run-karnafuli-1');
+      expect(versions.map((b) => `${b.id}:${b.status}`)).toEqual([
+        'brief-karnafuli-1-v1:changes_requested',
+        'brief-karnafuli-1-v2:staff_review',
+      ]);
+      expect(await getAnsweredChangeRequest('brief-karnafuli-1-v2')).toMatchObject({
+        by: 'persona-nadia',
+        side: 'client',
+        decision: 'changes_requested',
+        comment: 'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
+      });
+
+      await signIn({ email: NADIA });
+      expect((await getBriefVersions('run-karnafuli-1')).map((b) => b.id)).toEqual([
+        'brief-karnafuli-1-v1',
+      ]);
+      expect((await getBrief('run-karnafuli-1'))?.id).toBe('brief-karnafuli-1-v1');
+      expect(await getBriefById('brief-karnafuli-1-v2')).toBeNull();
+
+      await signIn({ email: KAMRUL });
+      expect(await getBriefVersions('run-sreemangal-1')).toEqual([]);
+      expect(await getBrief('run-sreemangal-1')).toBeNull();
+      expect(await getBriefById('brief-sreemangal-1-v1')).toBeNull();
+    });
   });
 
   describe('edge cases', () => {
@@ -210,6 +237,10 @@ describe('getAnsweredChangeRequest (the comment a version answers, D6)', () => {
       const briefs = buildCheckpoint('brief_approved').briefs;
       const kanchanBrief = briefs.find((brief) => brief.businessName === 'Kanchan Bake House');
       await expect(getAnsweredChangeRequest(kanchanBrief?.id ?? '')).rejects.toMatchObject({
+        code: 'forbidden',
+      });
+      await signIn({ email: TANVIR });
+      await expect(getAnsweredChangeRequest('brief-karnafuli-1-v2')).rejects.toMatchObject({
         code: 'forbidden',
       });
     });

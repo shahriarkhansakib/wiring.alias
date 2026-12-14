@@ -4,9 +4,12 @@ import type { ClientFacts, ClientOrganisation, MetaConnection } from '@alias/con
 export const ORG_KANCHAN_BAKE_HOUSE = 'org-kanchan-bake-house';
 export const ORG_KANCHAN_CATERING = 'org-kanchan-catering';
 export const ORG_SHAPLA_WEAVES = 'org-shapla-weaves';
+export const ORG_PADMA_POTTERY = 'org-padma-pottery';
+export const ORG_SREEMANGAL_LEAF = 'org-sreemangal-leaf';
+export const ORG_KARNAFULI_LEATHER = 'org-karnafuli-leather';
 
 /**
- * The three client organisations. Staff ids are written out here rather than imported from
+ * The six client organisations. Staff ids are written out here rather than imported from
  * `personas.ts`, because that file imports this one.
  */
 export const organisations: ClientOrganisation[] = [
@@ -30,6 +33,27 @@ export const organisations: ClientOrganisation[] = [
     city: 'Sylhet',
     industry: 'Handloom sarees and scarves',
     assignedStaffIds: [],
+  },
+  {
+    id: ORG_PADMA_POTTERY,
+    name: 'Padma Pottery House',
+    city: 'Rajshahi',
+    industry: 'Handcrafted terracotta dinnerware and planters',
+    assignedStaffIds: [],
+  },
+  {
+    id: ORG_SREEMANGAL_LEAF,
+    name: 'Sreemangal Leaf Co.',
+    city: 'Sreemangal',
+    industry: 'Single-estate orthodox teas and herbal blends',
+    assignedStaffIds: ['persona-tanvir'],
+  },
+  {
+    id: ORG_KARNAFULI_LEATHER,
+    name: 'Karnafuli Leatherworks',
+    city: 'Chattogram',
+    industry: 'Full-grain stitched leather bags and wallets',
+    assignedStaffIds: ['persona-nusrat'],
   },
 ];
 
@@ -124,5 +148,20 @@ export const fakeAdAccounts: Record<
     adAccountName: 'Shapla Weaves Ads',
     adAccountId: 'act_1000000003',
     pageName: 'Shapla Weaves',
+  },
+  [ORG_PADMA_POTTERY]: {
+    adAccountName: 'Padma Pottery House Ads',
+    adAccountId: 'act_1000000004',
+    pageName: 'Padma Pottery House',
+  },
+  [ORG_SREEMANGAL_LEAF]: {
+    adAccountName: 'Sreemangal Leaf Co. Ads',
+    adAccountId: 'act_1000000005',
+    pageName: 'Sreemangal Leaf Co.',
+  },
+  [ORG_KARNAFULI_LEATHER]: {
+    adAccountName: 'Karnafuli Leatherworks Ads',
+    adAccountId: 'act_1000000006',
+    pageName: 'Karnafuli Leatherworks',
   },
 };
