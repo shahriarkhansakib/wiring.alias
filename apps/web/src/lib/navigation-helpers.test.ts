@@ -37,9 +37,7 @@ describe('happy paths', () => {
 
   it('isCurrentPath with matchPrefixes matches every Campaign route', () => {
     const campaign = { href: '/app/campaigns', matchPrefixes: CAMPAIGN_PREFIXES };
-    expect(isCurrentPath('/app/brief', campaign)).toBe(true);
-    expect(isCurrentPath('/app/plan', campaign)).toBe(true);
-    expect(isCurrentPath('/app/creatives', campaign)).toBe(true);
+    expect(isCurrentPath('/app/campaigns', campaign)).toBe(true);
     expect(isCurrentPath('/app/history', campaign)).toBe(true);
     expect(isCurrentPath('/app/campaigns/campaign-1', campaign)).toBe(true);
   });
@@ -76,7 +74,7 @@ describe('error cases', () => {
   it('a path that only starts with the same letters is not current', () => {
     expect(isCurrentPath('/app/campaignsx', { href: '/app/campaigns' })).toBe(false);
     const campaign = { href: '/app/campaigns', matchPrefixes: CAMPAIGN_PREFIXES };
-    expect(isCurrentPath('/app/briefx', campaign)).toBe(false);
+    expect(isCurrentPath('/app/historyx', campaign)).toBe(false);
     expect(isCurrentPath('/app/settings', campaign)).toBe(false);
   });
 

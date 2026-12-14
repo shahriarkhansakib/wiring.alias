@@ -16,16 +16,7 @@ import {
 // admin (`/admin/*`, max-w-6xl): navigation, current page, workspace switcher, persona menu,
 // mobile Sheet (< md), tablet inline tabs (768px), queue layout (lg+), axe and hydration.
 
-const CLIENT_PATHS = [
-  '/app',
-  '/app/chat',
-  '/app/brief',
-  '/app/plan',
-  '/app/creatives',
-  '/app/campaigns',
-  '/app/history',
-  '/app/settings',
-];
+const CLIENT_PATHS = ['/app', '/app/chat', '/app/campaigns', '/app/history', '/app/settings'];
 
 const ADMIN_PATHS = [
   '/admin',
@@ -43,13 +34,12 @@ test.describe('happy paths', () => {
   }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app');
-    await expect(page.getByRole('button', { name: 'Workspace: Kanchan Bake House' })).toBeVisible();
     await expect(
       page.getByRole('button', { name: 'Account menu for Farzana Akter' }),
     ).toBeVisible();
     await expect(clientNav(page).getByRole('link')).toHaveText([
       'Home',
-      'Chat',
+      'Inbox',
       'Campaign',
       'Settings',
     ]);
@@ -58,53 +48,37 @@ test.describe('happy paths', () => {
     await clientNav(page).getByRole('link', { name: 'Campaign' }).click();
     await expect(page).toHaveURL('/app/campaigns');
     await expect(pageHeading(page, 'Campaigns')).toBeVisible();
-    await expect(campaignNav(page).getByRole('link')).toHaveText([
-      'Brief',
-      'Plan',
-      'Creatives',
-      'Campaigns',
-      'History',
-    ]);
+    await expect(campaignNav(page)).toHaveCount(0);
 
-    for (const [label, path, heading] of [
-      ['Brief', '/app/brief', 'Your brief'],
-      ['Plan', '/app/plan', 'Budget plan'],
-      ['Creatives', '/app/creatives', 'Creatives'],
-      ['History', '/app/history', 'Knowledge and history'],
-    ] as const) {
-      await campaignNav(page).getByRole('link', { name: label }).click();
-      await expect(page).toHaveURL(path);
-      await expect(pageHeading(page, heading)).toBeVisible();
-      await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(campaignNav(page).getByRole('link', { name: label })).toHaveAttribute(
-        'aria-current',
-        'page',
-      );
-      await expect(clientNav(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
-        'aria-current',
-      );
-    }
+    // History keeps CampaignNav when visited directly.
+    await page.goto('/app/history');
+    await expect(campaignNav(page).getByRole('link')).toHaveText(['Campaigns', 'History']);
+    await expect(pageHeading(page, 'Knowledge and history')).toBeVisible();
+    await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(campaignNav(page).getByRole('link', { name: 'History' })).toHaveAttribute(
+      'aria-current',
+      'page',
+    );
+    await expect(clientNav(page).getByRole('link', { name: 'Home' })).not.toHaveAttribute(
+      'aria-current',
+    );
   });
 
-  test("the workspace switcher lists Farzana's two organisations and switches", async ({
+  test("the campaigns table lists Farzana's two organisations and opens each workspace", async ({
     page,
   }) => {
     await prepareDemo(page, 'farzana');
-    await page.goto('/app');
-    const switcher = page.getByRole('button', { name: 'Workspace: Kanchan Bake House' });
-    await switcher.click();
-    const options = page.getByRole('menuitemradio');
-    await expect(options).toHaveText([/^Kanchan Bake House/, /^Kanchan Catering/]);
-    await expect(page.getByRole('menuitemradio', { name: /^Kanchan Bake House/ })).toBeChecked();
+    await page.goto('/app/campaigns');
+    await expect(page.getByRole('link', { name: 'Kanchan Bake House', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Kanchan Catering', exact: true })).toBeVisible();
 
-    await page.getByRole('menuitemradio', { name: /^Kanchan Catering/ }).click();
-    await expect(page.getByRole('button', { name: 'Workspace: Kanchan Catering' })).toBeVisible();
-    // The choice is stored in the session, so it survives a reload.
+    await page.getByRole('link', { name: 'Kanchan Catering', exact: true }).click();
+    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
     await page.reload();
-    await expect(page.getByRole('button', { name: 'Workspace: Kanchan Catering' })).toBeVisible();
+    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
   });
 
   test('the admin top tabs move between sections, omit the workspace switcher, and show Staff only to admins', async ({
@@ -170,7 +144,7 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
-  test('on a campaign detail page, Campaign (top bar) and Campaigns (sidebar) are both current', async ({
+  test('on a campaign detail page, Campaign is current and the 6-stage stepper replaces the inner sidebar', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
@@ -181,10 +155,8 @@ test.describe('edge cases', () => {
       'aria-current',
       'page',
     );
-    await expect(campaignNav(page).getByRole('link', { name: 'Campaigns' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
+    await expect(campaignNav(page)).toHaveCount(0);
+    await expect(page.getByRole('heading', { name: 'Campaign progress' })).toBeVisible();
   });
 
   test('Campaign sections nav does not appear on Home, Chat or Settings', async ({ page }) => {
@@ -225,9 +197,6 @@ test.describe('edge cases', () => {
     const sheet = page.getByRole('dialog', { name: 'Navigation' });
     await expect(sheet.getByText('Campaign', { exact: true })).toBeVisible();
     await expect(sheet.getByRole('link', { name: 'Campaigns' })).toBeVisible();
-    await expect(sheet.getByRole('link', { name: 'Brief' })).toBeVisible();
-    await expect(sheet.getByRole('link', { name: 'Plan' })).toBeVisible();
-    await expect(sheet.getByRole('link', { name: 'Creatives' })).toBeVisible();
     await sheet.getByRole('link', { name: 'History' }).click();
     await expect(page).toHaveURL('/app/history');
     await expect(sheet).toBeHidden();
@@ -280,8 +249,8 @@ test.describe('edge cases', () => {
   }) => {
     const problems = collectConsoleProblems(page);
     await prepareDemo(page, 'farzana');
-    await page.goto('/app/plan');
-    await expect(pageHeading(page, 'Budget plan')).toBeVisible();
+    await page.goto('/app/campaigns');
+    await expect(pageHeading(page, 'Campaigns')).toBeVisible();
     await page.goto('/sign-in');
     await expect(pageHeading(page, 'Sign in')).toBeVisible();
     expect(problems).toEqual([]);
@@ -319,7 +288,7 @@ test.describe('edge cases', () => {
   for (const theme of ['light', 'dark'] as const) {
     for (const [persona, path, title] of [
       ['farzana', '/app', 'Home'],
-      ['farzana', '/app/brief', 'Your brief'],
+      ['farzana', '/app/campaigns', 'Campaigns'],
       ['nusrat', '/admin', 'Dashboard'],
     ] as const) {
       test(`axe finds no WCAG 2.2 AA violations on ${path} in the ${theme} theme`, async ({

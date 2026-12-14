@@ -18,7 +18,7 @@ type RouteCase = {
   path: string;
   title: string;
   persona?: PersonaKey;
-  shell?: 'client' | 'admin' | 'inbox';
+  shell?: 'client' | 'client-inbox' | 'admin' | 'inbox';
 };
 
 const ROUTES: RouteCase[] = [
@@ -26,10 +26,7 @@ const ROUTES: RouteCase[] = [
   { path: '/chat', title: 'Chat with Alias' },
   { path: '/sign-in', title: 'Sign in' },
   { path: '/app', title: 'Home', persona: 'farzana', shell: 'client' },
-  { path: '/app/chat', title: 'Chat', persona: 'farzana', shell: 'client' },
-  { path: '/app/brief', title: 'Your brief', persona: 'farzana', shell: 'client' },
-  { path: '/app/plan', title: 'Budget plan', persona: 'farzana', shell: 'client' },
-  { path: '/app/creatives', title: 'Creatives', persona: 'farzana', shell: 'client' },
+  { path: '/app/chat', title: 'Inbox', persona: 'farzana', shell: 'client-inbox' },
   { path: '/app/campaigns', title: 'Campaigns', persona: 'farzana', shell: 'client' },
   { path: '/app/history', title: 'Knowledge and history', persona: 'farzana', shell: 'client' },
   { path: '/app/settings', title: 'Meta ad account', persona: 'farzana', shell: 'client' },
@@ -74,6 +71,13 @@ test.describe('happy paths', () => {
       await page.goto(path);
       await expect(pageHeading(page, title)).toBeVisible();
       if (shell === 'client') await expect(clientNav(page)).toBeVisible();
+      if (shell === 'client-inbox') {
+        await expect(clientNav(page)).toHaveCount(0);
+        await expect(page.getByRole('link', { name: 'Return to home' })).toHaveAttribute(
+          'href',
+          '/app',
+        );
+      }
       if (shell === 'admin') await expect(adminNav(page)).toBeVisible();
       if (shell === 'inbox') {
         await expect(adminNav(page)).toHaveCount(0);
@@ -165,7 +169,7 @@ test.describe('error cases', () => {
 
   test('an operator opening the client area goes to /sign-in', async ({ page }) => {
     await prepareDemo(page, 'tanvir');
-    await page.goto('/app/brief');
+    await page.goto('/app/campaigns');
     await expect(page).toHaveURL('/sign-in');
   });
 

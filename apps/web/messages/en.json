@@ -307,7 +307,7 @@
     "titles": {
       "chat": "Chat with Alias",
       "appHome": "Home",
-      "appChat": "Chat",
+      "appChat": "Inbox",
       "appBrief": "Your brief",
       "appPlan": "Budget plan",
       "appCreatives": "Creatives",
@@ -361,7 +361,7 @@
     "openMenu": "Open navigation",
     "nav": {
       "home": "Home",
-      "chat": "Chat",
+      "chat": "Inbox",
       "campaign": "Campaign",
       "brief": "Brief",
       "plan": "Plan",
@@ -770,6 +770,22 @@
       "metaConnected": "Connected",
       "metaNotConnected": "Not connected"
     },
+    "overview": {
+      "stage": "Current stage",
+      "runLabel": "Run {number}",
+      "noRun": "Not started",
+      "budget": "Campaign budget",
+      "meta": "Meta account",
+      "manageMeta": "Manage",
+      "campaigns": "Campaigns",
+      "campaignsCount": "{count, plural, one {# business} other {# businesses}}",
+      "viewAll": "View all"
+    },
+    "campaigns": {
+      "title": "Your campaigns",
+      "deliverables": "Approved deliverables",
+      "notStarted": "Not started"
+    },
     "activity": {
       "title": "Recent activity",
       "empty": "Your approvals and campaign milestones appear here.",
@@ -785,7 +801,7 @@
     "loadError": "We couldn't load your progress."
   },
   "clientChat": {
-    "title": "Chat",
+    "title": "Inbox",
     "logLabel": "Conversation with Alias",
     "you": "You",
     "alias": "Alias",
@@ -810,7 +826,21 @@
       "creatives": "I have new product photos to share"
     },
     "loadError": "We couldn't load your conversation.",
-    "sendError": "Your message wasn't sent. Please try again."
+    "sendError": "Your message wasn't sent. Please try again.",
+    "searchLabel": "Search campaign conversations",
+    "searchPlaceholder": "Search campaigns…",
+    "listLabel": "Campaign conversations",
+    "campaignCount": "{count, plural, one {# campaign} other {# campaigns}}",
+    "noMessages": "No messages yet",
+    "noSearchResults": "No matching campaigns",
+    "backToList": "All campaign chats",
+    "returnToHome": "Return to home",
+    "state": {
+      "ai_handling": "AI answering",
+      "staff_handling": "Staff replying",
+      "waiting_for_staff": "Waiting for staff",
+      "not_started": "Not started"
+    }
   },
   "approveDialog": {
     "cancel": "Cancel"
@@ -1054,7 +1084,67 @@
     "published": "Published {date}",
     "budget": "Budget",
     "spend": "Spend",
-    "messages": "Messages"
+    "messages": "Messages",
+    "table": {
+      "label": "Your campaigns",
+      "searchLabel": "Search campaigns",
+      "searchPlaceholder": "Search campaigns…",
+      "statusLabel": "Filter by status",
+      "statuses": {
+        "all": "All statuses",
+        "live": "Live",
+        "in_progress": "In progress",
+        "paused": "Paused",
+        "ended": "Ended"
+      },
+      "count": "{count, plural, one {# Campaign} other {# Campaigns}}",
+      "noMatches": "No campaigns match your filter.",
+      "columns": {
+        "campaign": "Campaign",
+        "status": "Status",
+        "budget": "Budget",
+        "results": "Spend & results",
+        "date": "Date",
+        "action": "Open"
+      },
+      "runBadge": "Run {number}",
+      "runFallback": "Campaign run {number}",
+      "messagesCount": "{count, plural, one {# message} other {# messages}}",
+      "started": "Started {date}",
+      "openCampaign": "Open {name}"
+    }
+  },
+  "clientCampaignWorkspace": {
+    "loadError": "We couldn't load this campaign.",
+    "backToCampaigns": "Back to campaigns",
+    "runBadge": "Run {number}",
+    "metaConnected": "Meta connected",
+    "metaNotConnected": "Meta not connected",
+    "progressTitle": "Campaign progress",
+    "progressSummary": "{workspace} · {step}",
+    "steps": {
+      "chat": "Chat",
+      "brief": "Brief",
+      "plan": "Budget plan",
+      "creatives": "Creatives",
+      "meta": "Connect Meta",
+      "live": "Live"
+    },
+    "metaSection": {
+      "title": "Meta ad account",
+      "description": "Alias publishes and manages ads directly on your own Meta ad account.",
+      "connectedReady": "Your Meta ad account is connected and ready for publishing.",
+      "notConnectedHint": "Connect your Meta ad account so Alias can publish your approved creatives.",
+      "adAccount": "Ad account",
+      "page": "Facebook Page",
+      "connectedAt": "Connected"
+    },
+    "livePending": {
+      "title": "Not live yet",
+      "description": "Once your brief, budget plan, creatives, and Meta account are ready, the Alias team will publish your campaign here.",
+      "publishingTitle": "Ready to go live",
+      "publishingDescription": "Your Meta ad account is connected. The Alias team is preparing to publish your campaign."
+    }
   },
   "clientCampaign": {
     "loadError": "We couldn't load this campaign.",
