@@ -574,7 +574,7 @@ describe('demo checkpoints', () => {
           .map((record: { id?: string }) => record.id),
       );
       const generated = buildCheckpoint('results_in').briefs.filter((b) => !fixtureIds.has(b.id));
-      expect(generated.map((b) => b.id)).toEqual(['brief-5', 'brief-6']);
+      expect(generated.map((b) => b.id)).toEqual(['brief-8', 'brief-9']);
     });
 
     it('seed-only check: every seeded ClientFacts.companyName matches organisation.name', () => {

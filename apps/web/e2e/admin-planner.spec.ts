@@ -64,10 +64,22 @@ test.describe('edge cases', () => {
   });
 
   test('once the client approved the plan, the run leaves the queue', async ({ page }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'nusrat' });
+    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
     await page.goto('/admin/planner');
     await expect(page.getByText('No briefs waiting for a plan')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate plan' })).toHaveCount(0);
+  });
+
+  test('at start, admin sees Uttara Fitwear in Planner while operator sees empty queue', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/planner');
+    await expect(
+      page.getByRole('navigation', { name: 'Briefs waiting for a plan' }).getByRole('link'),
+    ).toContainText(['Uttara Fitwear']);
+    await expect(page.getByRole('heading', { level: 2, name: 'Uttara Fitwear' })).toBeVisible();
+    await expect(page.getByText('Budget plan v1')).toBeVisible();
   });
 
   for (const theme of ['light', 'dark'] as const) {

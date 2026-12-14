@@ -32,6 +32,9 @@ export const ORGANISATIONS = {
   padmaPottery: 'org-padma-pottery',
   sreemangalLeaf: 'org-sreemangal-leaf',
   karnafuliLeather: 'org-karnafuli-leather',
+  bananiBotanicals: 'org-banani-botanicals',
+  uttaraFitwear: 'org-uttara-fitwear',
+  gazipurNursery: 'org-gazipur-nursery',
 } as const;
 
 export type PersonaKey = keyof typeof PERSONAS;

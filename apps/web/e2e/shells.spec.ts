@@ -121,6 +121,7 @@ test.describe('happy paths', () => {
 
     await page.goto('/admin/planner');
     const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
+    await queue.getByRole('link', { name: /Kanchan Bake House/ }).click();
     const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
     await expect(queue).toBeVisible();
     await expect(detail).toBeVisible();
@@ -234,6 +235,7 @@ test.describe('edge cases', () => {
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
 
     const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
+    await queue.getByRole('link', { name: /Kanchan Bake House/ }).click();
     const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
     const queueBox = await queue.boundingBox();
     const detailBox = await detail.boundingBox();

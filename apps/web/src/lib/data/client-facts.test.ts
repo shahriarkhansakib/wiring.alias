@@ -28,6 +28,9 @@ const SHAPLA = 'org-shapla-weaves';
 const PADMA = 'org-padma-pottery';
 const SREEMANGAL = 'org-sreemangal-leaf';
 const KARNAFULI = 'org-karnafuli-leather';
+const BANANI = 'org-banani-botanicals';
+const UTTARA = 'org-uttara-fitwear';
+const GAZIPUR = 'org-gazipur-nursery';
 
 const allFilledFacts: ClientFacts = {
   organisationId: SHAPLA,
@@ -127,6 +130,23 @@ describe('getClientFacts & countClientFacts', () => {
       expect(countClientFacts(karnafuli)).toMatchObject({ provided: 17, missing: 28, total: 45 });
       expect(inboxBriefOf(karnafuli)).toMatchObject({ provided: 12, total: 20, percent: 60 });
       expect(coreRequirementsOf(karnafuli)).toEqual({ captured: 6, total: 6, missing: [] });
+
+      for (const [orgId, expected45, expected20] of [
+        [BANANI, 18, 12],
+        [UTTARA, 19, 13],
+        [GAZIPUR, 19, 13],
+      ] as const) {
+        const facts = await getClientFacts(orgId);
+        expect(facts).not.toBeNull();
+        if (!facts) throw new Error(`Expected ${orgId} facts`);
+        expect(countClientFacts(facts)).toMatchObject({
+          provided: expected45,
+          missing: 45 - expected45,
+          total: 45,
+        });
+        expect(inboxBriefOf(facts)).toMatchObject({ provided: expected20, total: 20 });
+        expect(coreRequirementsOf(facts)).toEqual({ captured: 6, total: 6, missing: [] });
+      }
     });
 
     it('at brief_in_staff_review and results_in, Kanchan Bake House has 13 provided / 32 missing matching briefV1', async () => {

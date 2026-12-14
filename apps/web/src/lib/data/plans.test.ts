@@ -108,8 +108,25 @@ describe('listPlannerQueue (the AG-4 planner)', () => {
     it('keeps a plan in client_review in the queue (waiting for the client)', async () => {
       await startAt('plan_in_client_review', NUSRAT);
       const queue = await listPlannerQueue();
+      expect(queue.map((item) => item.organisation.id)).toEqual([
+        'org-uttara-fitwear',
+        'org-kanchan-bake-house',
+      ]);
+      expect(queue[0]?.plan?.status).toBe('staff_review');
+      expect(queue[1]?.plan?.status).toBe('client_review');
+    });
+
+    it('admin sees Uttara Fitwear (oldest startedAt) in Planner at start while operators do not', async () => {
+      await startAt('start', TANVIR);
+      expect(await listPlannerQueue()).toEqual([]);
+      await signIn({ email: NUSRAT });
+      const queue = await listPlannerQueue();
       expect(queue).toHaveLength(1);
-      expect(queue[0]?.plan?.status).toBe('client_review');
+      expect(queue[0]).toMatchObject({
+        organisation: { id: 'org-uttara-fitwear' },
+        brief: { status: 'approved' },
+        plan: { status: 'staff_review' },
+      });
     });
   });
 
