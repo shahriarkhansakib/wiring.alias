@@ -1,11 +1,21 @@
 import type { Persona } from '@alias/contracts';
-import { ORG_KANCHAN_BAKE_HOUSE, ORG_KANCHAN_CATERING, ORG_SHAPLA_WEAVES } from './organisations';
+import {
+  ORG_KANCHAN_BAKE_HOUSE,
+  ORG_KANCHAN_CATERING,
+  ORG_KARNAFULI_LEATHER,
+  ORG_PADMA_POTTERY,
+  ORG_SHAPLA_WEAVES,
+  ORG_SREEMANGAL_LEAF,
+} from './organisations';
 
 /** Fixture persona ids. Every name is invented (D1). */
 export const PERSONA_FARZANA = 'persona-farzana';
 export const PERSONA_TANVIR = 'persona-tanvir';
 export const PERSONA_NUSRAT = 'persona-nusrat';
 export const PERSONA_RASHED = 'persona-rashed';
+export const PERSONA_TARIQ = 'persona-tariq';
+export const PERSONA_KAMRUL = 'persona-kamrul';
+export const PERSONA_NADIA = 'persona-nadia';
 
 /** The emails the story signs in with. The `.example` domain is reserved: it never delivers. */
 export const FARZANA_EMAIL = 'farzana@kanchanbakehouse.example';
@@ -41,11 +51,33 @@ export const personas: Persona[] = [
     role: 'client',
     organisationIds: [ORG_SHAPLA_WEAVES],
   },
+  {
+    id: PERSONA_TARIQ,
+    name: 'Tariq Mahmud',
+    email: 'tariq@padmapottery.example',
+    role: 'client',
+    organisationIds: [ORG_PADMA_POTTERY],
+  },
+  {
+    id: PERSONA_KAMRUL,
+    name: 'Kamrul Islam',
+    email: 'kamrul@sreemangalleaf.example',
+    role: 'client',
+    organisationIds: [ORG_SREEMANGAL_LEAF],
+  },
+  {
+    id: PERSONA_NADIA,
+    name: 'Nadia Chowdhury',
+    email: 'nadia@karnafulileather.example',
+    role: 'client',
+    organisationIds: [ORG_KARNAFULI_LEATHER],
+  },
 ];
 
 /**
  * The personas in the demo toolbar's "View as" list and on `/sign-in`, in that order: the client
- * owner, the operator, the admin. Rashed Karim exists in the data but is not offered.
+ * owner, the operator, the admin. Rashed, Tariq, Kamrul, and Nadia exist in the data (and can sign
+ * in by typed email) but are not offered in "View as".
  */
 export const VIEW_AS_PERSONA_IDS = [PERSONA_FARZANA, PERSONA_TANVIR, PERSONA_NUSRAT];
 

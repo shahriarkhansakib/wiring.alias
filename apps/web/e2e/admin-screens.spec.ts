@@ -25,8 +25,8 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('2 waiting');
     await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
     await expect(card(page, 'Creatives to generate or review')).toContainText('Nothing waiting');
     await expect(card(page, 'Campaigns ready to publish')).toContainText('Nothing waiting');
@@ -47,29 +47,31 @@ test.describe('happy paths', () => {
       'aria-pressed',
       'true',
     );
-    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
-    await expect(statValue(page, 'Total Clients')).toHaveText('3');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('3');
+    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('3 waiting');
+    await expect(statValue(page, 'Total Clients')).toHaveText('6');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('6');
 
     await filter.getByRole('button', { name: 'My clients' }).click();
     await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
       'aria-pressed',
       'true',
     );
-    await expect(statValue(page, 'Total Clients')).toHaveText('0');
+    await expect(statValue(page, 'Total Clients')).toHaveText('1');
     await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('0');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('1');
     await expect(statValue(page, 'Completed Research')).toHaveText('0');
     await expect(statValue(page, 'Completed Briefs')).toHaveText('0');
     await expect(card(page, 'Chats waiting for staff')).toContainText('Nothing waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
-    await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText('Go to clients');
+    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText(
+      'Review the next brief',
+    );
 
     await filter.getByRole('button', { name: 'All clients' }).click();
-    await expect(statValue(page, 'Total Clients')).toHaveText('3');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(statValue(page, 'Total Clients')).toHaveText('6');
+    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('3 waiting');
   });
 
   test('dashboard at start: operator Tanvir sees no filter and only his assigned clients counts', async ({
@@ -77,22 +79,22 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(statValue(page, 'Total Clients')).toHaveText('2');
+    await expect(statValue(page, 'Total Clients')).toHaveText('3');
     await expect(page.getByRole('group', { name: 'Filter dashboard clients' })).toHaveCount(0);
     await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('1');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
     await expect(statValue(page, 'Completed Research')).toHaveText('0');
     await expect(statValue(page, 'Completed Briefs')).toHaveText('0');
   });
 
-  test('dashboard at start: stat cards show 3, 1, 1, 1, 1 for Nusrat above work cards', async ({
+  test('dashboard at start: stat cards show 6, 1, 5, 1, 1 for Nusrat above work cards', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'nusrat' });
     await page.goto('/admin');
-    await expect(statValue(page, 'Total Clients')).toHaveText('3');
+    await expect(statValue(page, 'Total Clients')).toHaveText('6');
     await expect(statValue(page, 'Total Campaigns')).toHaveText('1');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
+    await expect(statValue(page, 'Active Conversations')).toHaveText('5');
     await expect(statValue(page, 'Completed Research')).toHaveText('1');
     await expect(statValue(page, 'Completed Briefs')).toHaveText('1');
   });
@@ -103,13 +105,18 @@ test.describe('happy paths', () => {
     await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
     await page.goto('/admin/clients');
     const rows = clientsTable(page).getByRole('row');
-    await expect(rows).toHaveCount(3);
+    await expect(rows).toHaveCount(4);
     const bakeHouse = rows.filter({ hasText: 'Kanchan Bake House' });
     await expect(bakeHouse).toContainText('Dhanmondi, Dhaka');
     await expect(bakeHouse).toContainText('Results in');
     await expect(bakeHouse).toContainText('Meta connected');
     await expect(bakeHouse).toContainText('Tanvir Hasan');
     await expect(rows.filter({ hasText: 'Kanchan Catering' })).toContainText('No run yet');
+    const sreemangal = rows.filter({ hasText: 'Sreemangal Leaf Co.' });
+    await expect(sreemangal).toContainText('Sreemangal');
+    await expect(sreemangal).toContainText('Brief');
+    await expect(sreemangal).toContainText('Meta not connected');
+    await expect(sreemangal).toContainText('Tanvir Hasan');
 
     await bakeHouse.getByRole('link', { name: 'Kanchan Bake House', exact: true }).click();
     await expect(pageHeading(page, 'Kanchan Bake House')).toBeVisible();
@@ -171,12 +178,71 @@ test.describe('happy paths', () => {
     await expect(page.getByRole('link', { name: 'Open campaign', exact: true })).toBeVisible();
   });
 
+  test('clients and client facts: Nusrat sees all 6 clients and exact 45-field counts for #1–#3', async ({
+    page,
+  }) => {
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/clients');
+    const rows = clientsTable(page).getByRole('row');
+    await expect(rows).toHaveCount(7);
+
+    const expectedRows = [
+      {
+        orgId: ORGANISATIONS.padmaPottery,
+        name: 'Padma Pottery House',
+        city: 'Rajshahi',
+        stage: 'No run yet',
+        meta: 'Meta not connected',
+        staff: 'Nobody assigned',
+        factsProvided: '7 of 45 provided',
+        factsMissing: '38 facts missing',
+      },
+      {
+        orgId: ORGANISATIONS.sreemangalLeaf,
+        name: 'Sreemangal Leaf Co.',
+        city: 'Sreemangal',
+        stage: 'Brief',
+        meta: 'Meta not connected',
+        staff: 'Tanvir Hasan',
+        factsProvided: '17 of 45 provided',
+        factsMissing: '28 facts missing',
+      },
+      {
+        orgId: ORGANISATIONS.karnafuliLeather,
+        name: 'Karnafuli Leatherworks',
+        city: 'Chattogram',
+        stage: 'Brief',
+        meta: 'Meta not connected',
+        staff: 'Nusrat Jahan',
+        factsProvided: '17 of 45 provided',
+        factsMissing: '28 facts missing',
+      },
+    ] as const;
+
+    for (const item of expectedRows) {
+      const row = rows.filter({ hasText: item.name });
+      await expect(row).toContainText(item.city);
+      await expect(row).toContainText(item.stage);
+      await expect(row).toContainText(item.meta);
+      await expect(row).toContainText(item.staff);
+    }
+
+    for (const item of expectedRows) {
+      await page.goto(`/admin/clients/${item.orgId}`);
+      await expect(pageHeading(page, item.name)).toBeVisible();
+      await page.getByRole('tab', { name: 'Client facts' }).click();
+      const panel = page.getByRole('tabpanel', { name: 'Client facts' });
+      await expect(panel.getByText(item.factsProvided)).toHaveText(item.factsProvided);
+      await expect(panel.getByText(item.factsMissing)).toHaveText(item.factsMissing);
+    }
+  });
+
   test('staff (admins only): roles and assigned clients, and Open inbox', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin/staff');
     const table = page.getByRole('region', { name: 'Alias staff' });
     await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
-      'Kanchan Bake House, Kanchan Catering',
+      'Kanchan Bake House, Kanchan Catering, Sreemangal Leaf Co.',
     );
     await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
       'Operator',
@@ -190,15 +256,19 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
-  test('dashboard at start: only Kanchan Catering’s chat waits; briefs link to the clients', async ({
+  test('dashboard at start: two waiting chats, Sreemangal brief waits, empty planner links to clients/planner', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto('/admin');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('1 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('Nothing waiting');
-    await card(page, 'Briefs to review').getByRole('link', { name: 'Go to clients' }).click();
-    await expect(pageHeading(page, 'Clients')).toBeVisible();
+    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
+    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
+    await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
+    await card(page, 'Briefs to review')
+      .getByRole('link', { name: 'Review the next brief' })
+      .click();
+    await expect(pageHeading(page, 'Brief review')).toBeVisible();
+    await expect(page.getByText('Sreemangal Leaf Co.')).toBeVisible();
   });
 
   test('a client with nothing learned yet: the knowledge empty state', async ({ page }) => {
@@ -376,15 +446,23 @@ test.describe('edge cases', () => {
 test.describe('error cases', () => {
   // The dashboard counts' scoping to Shapla Weaves is checked in work-queue.test.ts (staffWorkOf),
   // where a waiting chat can be added for it.
-  test('as Tanvir, Shapla Weaves is not in the client list, and its URL says "no access"', async ({
+  test('as Tanvir, Shapla Weaves, Padma Pottery, and Karnafuli Leatherworks are excluded and blocked by URL (D2)', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
     await page.goto('/admin/clients');
-    await expect(clientsTable(page).getByRole('row')).toHaveCount(3);
-    await expect(page.getByText('Shapla Weaves')).toHaveCount(0);
-    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
-    await expect(page.getByText("You don't have access to this client")).toBeVisible();
+    await expect(clientsTable(page).getByRole('row')).toHaveCount(4);
+    for (const hiddenName of ['Shapla Weaves', 'Padma Pottery House', 'Karnafuli Leatherworks']) {
+      await expect(page.getByText(hiddenName)).toHaveCount(0);
+    }
+    for (const blockedId of [
+      ORGANISATIONS.shaplaWeaves,
+      ORGANISATIONS.padmaPottery,
+      ORGANISATIONS.karnafuliLeather,
+    ]) {
+      await page.goto(`/admin/clients/${blockedId}`);
+      await expect(page.getByText("You don't have access to this client")).toBeVisible();
+    }
   });
 
   test('as Nusrat, Shapla Weaves is listed and opens', async ({ page }) => {

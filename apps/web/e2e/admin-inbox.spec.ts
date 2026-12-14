@@ -55,7 +55,7 @@ test.describe('happy paths', () => {
     await expect(adminNav(page)).toBeVisible();
   });
 
-  test('at start as Nusrat: no auto-selection, Unread 2, channel counts 2/0/1/1, per-staff read tracking', async ({
+  test('at start as Nusrat: no auto-selection, Unread 4, channel counts 5/3/1/1, per-staff read tracking', async ({
     page,
     context,
   }) => {
@@ -64,18 +64,18 @@ test.describe('happy paths', () => {
 
     await expect(page.getByText('No conversation selected')).toBeVisible();
     await expect(conversationList(page).locator('[aria-current="true"]')).toHaveCount(0);
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('4');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('5');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('3');
     await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('1');
 
-    // Click Shapla Weaves -> marks read for Nusrat only (Unread drops 2 -> 1).
+    // Click Shapla Weaves -> marks read for Nusrat only (Unread drops 4 -> 3).
     await conversationList(page)
       .getByRole('link', { name: /Shapla Weaves/ })
       .click();
     await expect(page.getByRole('heading', { level: 2, name: 'Shapla Weaves' })).toBeVisible();
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('3');
 
     // Unread + Messenger now has zero unread items.
     await unreadToggle(page).click();
@@ -83,18 +83,18 @@ test.describe('happy paths', () => {
     await channelTab(page, 'Messenger').click();
     await expect(page.getByText('No unread Messenger conversations')).toBeVisible();
 
-    // Unread + All shows only Kanchan Catering.
+    // Unread + All shows Padma Pottery House, Kanchan Catering, Sreemangal Leaf Co. (Karnafuli already read).
     await channelTab(page, 'All').click();
-    await expect(conversationList(page).getByRole('link')).toHaveCount(1);
+    await expect(conversationList(page).getByRole('link')).toHaveCount(3);
     await expect(conversationList(page).getByRole('link').first()).toContainText(
-      'Kanchan Catering',
+      'Padma Pottery House',
     );
 
-    // Tanvir in another tab still sees Unread 1 (Kanchan Catering).
+    // Tanvir in another tab sees Unread 2 (Kanchan Catering and Sreemangal Leaf Co.).
     const tanvir = await context.newPage();
     await prepareDemo(tanvir, 'tanvir');
     await tanvir.goto('/admin/inbox');
-    await expect(unreadToggle(tanvir).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(tanvir).locator('[data-slot="badge"]')).toHaveText('2');
   });
 
   test('at results_in: channel counts combine with search for Nusrat and Tanvir', async ({
@@ -104,9 +104,9 @@ test.describe('happy paths', () => {
     await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
     await page.goto('/admin/inbox');
 
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('3');
-    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('3');
-    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('5');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('6');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('4');
     await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('1');
 
@@ -123,9 +123,9 @@ test.describe('happy paths', () => {
     const tanvir = await context.newPage();
     await prepareDemo(tanvir, 'tanvir');
     await tanvir.goto('/admin/inbox');
-    await expect(unreadToggle(tanvir).locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(tanvir, 'All').locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(tanvir, 'Website').locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(tanvir).locator('[data-slot="badge"]')).toHaveText('3');
+    await expect(channelTab(tanvir, 'All').locator('[data-slot="badge"]')).toHaveText('3');
+    await expect(channelTab(tanvir, 'Website').locator('[data-slot="badge"]')).toHaveText('2');
     await expect(channelTab(tanvir, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(tanvir, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
   });
@@ -172,9 +172,9 @@ test.describe('happy paths', () => {
     await seedDemo(page, updated, 'nusrat');
     await page.goto('/admin/inbox');
 
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('2');
-    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('4');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('5');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('3');
     await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
     await expect(channelTab(page, 'Instagram').locator('[data-slot="badge"]')).toHaveText('1');
@@ -202,7 +202,7 @@ test.describe('happy paths', () => {
   }) => {
     await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
     await openInbox(page, 'Kanchan Bake House');
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
 
     const farzana = await context.newPage();
     await prepareDemo(farzana, 'farzana');
@@ -213,18 +213,18 @@ test.describe('happy paths', () => {
     await farzana.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
 
     await expect(staffLog(page)).toContainText('Checking in on the results.');
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
 
-    // Switch to Kanchan Catering -> both are now read (Unread 0). Then Farzana writes again.
+    // Switch to Kanchan Catering -> Unread drops 2 -> 1 (Sreemangal stays unread). Then Farzana writes again.
     await conversationList(page)
       .getByRole('link', { name: /Kanchan Catering/ })
       .click();
     await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Catering' })).toBeVisible();
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
 
     await farzana.getByRole('textbox', { name: 'Message Alias' }).fill('One more question!');
     await farzana.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
   });
 
   test('from intake_in_progress: take over, reply, hand back; the visitor sees each step', async ({
@@ -502,13 +502,16 @@ test.describe('edge cases', () => {
     await seedCheckpoint(page, 'intake_in_progress', { persona: 'tanvir' });
     await page.goto('/admin/inbox');
     const links = conversationList(page).getByRole('link');
-    await expect(links).toHaveCount(2);
+    await expect(links).toHaveCount(3);
     await expect(links.first()).toContainText('New visitor');
     await expect(links.first()).toContainText('Website');
     await expect(links.first()).toContainText('AI answering');
     await expect(links.nth(1)).toContainText('Kanchan Catering');
     await expect(links.nth(1)).toContainText('WhatsApp');
     await expect(links.nth(1)).toContainText('Waiting for staff');
+    await expect(links.nth(2)).toContainText('Sreemangal Leaf Co.');
+    await expect(links.nth(2)).toContainText('Website');
+    await expect(links.nth(2)).toContainText('Waiting for staff');
     await expect(conversationList(page).locator('[aria-current="true"]')).toHaveCount(0);
     await expect(page.getByText('No conversation selected')).toBeVisible();
 
@@ -692,17 +695,97 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test("as Tanvir, Shapla Weaves' conversation is never listed or opened (D2)", async ({
+  test('as Tanvir, Shapla Weaves, Padma Pottery, and Karnafuli conversations are never listed or opened (D2)', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
-    await page.goto('/admin/inbox?conversation=conversation-shapla');
-    await expect(page.getByText('No conversation selected')).toBeVisible();
-    await expect(conversationList(page).getByRole('link')).toHaveCount(1);
-    await expect(conversationList(page).getByRole('link').first()).toContainText(
-      'Kanchan Catering',
-    );
-    await expect(page.getByText('Shapla Weaves')).toHaveCount(0);
+    for (const blockedConv of [
+      'conversation-shapla',
+      'conversation-padma',
+      'conversation-karnafuli',
+    ]) {
+      await page.goto(`/admin/inbox?conversation=${blockedConv}`);
+      await expect(page.getByText('No conversation selected')).toBeVisible();
+      await expect(conversationList(page).getByRole('link')).toHaveCount(2);
+      await expect(conversationList(page).getByRole('link').first()).toContainText(
+        'Kanchan Catering',
+      );
+      await expect(conversationList(page).getByRole('link').nth(1)).toContainText(
+        'Sreemangal Leaf Co.',
+      );
+      for (const hiddenName of ['Shapla Weaves', 'Padma Pottery House', 'Karnafuli Leatherworks']) {
+        await expect(page.getByText(hiddenName)).toHaveCount(0);
+      }
+    }
+  });
+
+  test('at start as Nusrat: #1–#3 render Website rows, Campaign brief counts, and Suggestions states cleanly', async ({
+    page,
+  }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await page.goto('/admin/inbox');
+
+    const scenarios = [
+      {
+        name: 'Padma Pottery House',
+        stateText: 'AI answering',
+        briefProvided: '6 of 20 provided',
+        briefPercent: '30%',
+        coreRatio: '4/6',
+        suggestionHeading: 'Alias AI is answering this conversation. Take over to reply.',
+      },
+      {
+        name: 'Sreemangal Leaf Co.',
+        stateText: 'Waiting for staff',
+        briefProvided: '12 of 20 provided',
+        briefPercent: '60%',
+        coreRatio: '6/6',
+        suggestionHeading: 'Suggested replies (3)',
+      },
+      {
+        name: 'Karnafuli Leatherworks',
+        stateText: 'Staff answering',
+        briefProvided: '12 of 20 provided',
+        briefPercent: '60%',
+        coreRatio: '6/6',
+        suggestionHeading: 'Awaiting client response',
+      },
+    ] as const;
+
+    for (const item of scenarios) {
+      const row = conversationList(page).getByRole('link', { name: new RegExp(item.name) });
+      await expect(row.getByText('Website', { exact: true })).toHaveText('Website');
+      await expect(row.getByText(item.stateText, { exact: true })).toHaveText(item.stateText);
+
+      await row.click();
+      await expect(page.getByRole('heading', { level: 2, name: item.name })).toBeVisible();
+
+      const panel = page.getByRole('complementary', { name: 'About this conversation' });
+      await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+      const briefTab = panel.getByRole('tabpanel', { name: 'Campaign brief' });
+      await expect(briefTab.getByText(item.briefProvided)).toHaveText(item.briefProvided);
+      await expect(briefTab.getByText(item.briefPercent)).toHaveText(item.briefPercent);
+      await expect(briefTab.getByText(item.coreRatio)).toHaveText(item.coreRatio);
+
+      await panel.getByRole('tab', { name: 'Suggestions' }).click();
+      const suggestionsTab = panel.getByRole('tabpanel', { name: 'Suggestions' });
+      await expect(suggestionsTab.getByText(item.suggestionHeading)).toHaveText(
+        item.suggestionHeading,
+      );
+      if (item.name === 'Karnafuli Leatherworks') {
+        await expect(
+          suggestionsTab.getByText('You have answered the latest client message.'),
+        ).toHaveText('You have answered the latest client message.');
+        await expect(
+          suggestionsTab.getByRole('button', { name: 'Use in reply' }).first(),
+        ).toBeEnabled();
+      } else {
+        await expect(
+          suggestionsTab.getByRole('button', { name: 'Use in reply' }).first(),
+        ).toBeDisabled();
+      }
+    }
   });
 
   test('as Tanvir, unassigned Instagram conversation is excluded and deep link does not open (D2)', async ({
@@ -720,9 +803,9 @@ test.describe('error cases', () => {
     await page.goto('/admin/inbox?conversation=conversation-shapla');
 
     await expect(page.getByText('No conversation selected')).toBeVisible();
-    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
-    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('1');
-    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('0');
+    await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
+    await expect(channelTab(page, 'All').locator('[data-slot="badge"]')).toHaveText('2');
+    await expect(channelTab(page, 'Website').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(page, 'WhatsApp').locator('[data-slot="badge"]')).toHaveText('1');
     await expect(channelTab(page, 'Messenger').locator('[data-slot="badge"]')).toHaveText('0');
     await expect(channelTab(page, 'Instagram').locator('[data-slot="badge"]')).toHaveText('0');

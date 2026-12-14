@@ -1,6 +1,6 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { getSession, listDemoPersonas, selectOrganisation, signIn, signOut } from './session';
-import { FARZANA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
+import { FARZANA, KAMRUL, NADIA, NUSRAT, RASHED, startAt, TANVIR, TARIQ } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -41,6 +41,23 @@ describe('session: sign-in, sign-out and the workspace switcher', () => {
       await startAt('start');
       const personas = await listDemoPersonas();
       expect(personas.map((p) => p.name)).toEqual([
+        'Farzana Akter',
+        'Tanvir Hasan',
+        'Nusrat Jahan',
+      ]);
+    });
+
+    it('new client owner emails resolve by signIn while listDemoPersonas stays at three', async () => {
+      await startAt('start');
+      for (const [email, orgId] of [
+        [TARIQ, 'org-padma-pottery'],
+        [KAMRUL, 'org-sreemangal-leaf'],
+        [NADIA, 'org-karnafuli-leather'],
+      ] as const) {
+        await signIn({ email });
+        expect((await getSession()).selectedOrganisationId).toBe(orgId);
+      }
+      expect((await listDemoPersonas()).map((p) => p.name)).toEqual([
         'Farzana Akter',
         'Tanvir Hasan',
         'Nusrat Jahan',

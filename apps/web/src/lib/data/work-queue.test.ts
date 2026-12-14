@@ -27,11 +27,12 @@ describe('getStaffWork (the admin dashboard counts)', () => {
       await startAt('brief_in_staff_review', TANVIR);
       const run = await getCurrentRun(KANCHAN);
       const brief = await getBrief(run?.id ?? '');
+      expect(brief?.status).toBe('staff_review');
       expect(await getStaffWork()).toEqual({
         ...NONE,
-        chatsWaiting: 1,
-        briefsToReview: 1,
-        firstBriefToReviewId: brief?.id,
+        chatsWaiting: 2,
+        briefsToReview: 2,
+        firstBriefToReviewId: 'brief-sreemangal-1-v1',
       });
     });
 
@@ -56,15 +57,15 @@ describe('getStaffWork (the admin dashboard counts)', () => {
             : org,
         ),
       };
-      // All clients: Kanchan Catering (chat waiting) + Kanchan Bake House (brief in staff_review)
+      // All clients: Kanchan Catering + Sreemangal (chats waiting) and Sreemangal + Karnafuli + Bake House (briefs)
       expect(staffWorkOf(withNusratAssigned, nusrat, { scope: 'all' })).toMatchObject({
-        chatsWaiting: 1,
-        briefsToReview: 1,
+        chatsWaiting: 2,
+        briefsToReview: 3,
       });
-      // My clients: only Kanchan Bake House is assigned to Nusrat
+      // My clients: Karnafuli Leatherworks (#3) + Kanchan Bake House assigned to Nusrat
       expect(staffWorkOf(withNusratAssigned, nusrat, { scope: 'mine' })).toMatchObject({
         chatsWaiting: 0,
-        briefsToReview: 1,
+        briefsToReview: 2,
       });
     });
   });
@@ -79,20 +80,26 @@ describe('getStaffWork (the admin dashboard counts)', () => {
       });
       await signIn({ email: TANVIR });
       const [, v2] = await getBriefVersions(run?.id ?? '');
+      expect(v2?.status).toBe('staff_review');
       expect(await getStaffWork()).toMatchObject({
-        briefsToReview: 1,
-        firstBriefToReviewId: v2?.id,
+        briefsToReview: 2,
+        firstBriefToReviewId: 'brief-sreemangal-1-v1',
       });
     });
 
-    it("at start only Kanchan Catering's chat waits for staff", async () => {
+    it('at start Kanchan Catering and Sreemangal Leaf wait for staff, plus Sreemangal brief awaits review', async () => {
       await startAt('start', TANVIR);
-      expect(await getStaffWork()).toEqual({ ...NONE, chatsWaiting: 1 });
+      expect(await getStaffWork()).toEqual({
+        ...NONE,
+        chatsWaiting: 2,
+        briefsToReview: 1,
+        firstBriefToReviewId: 'brief-sreemangal-1-v1',
+      });
     });
 
     it('waits for the client, not staff, while an output is in client_review', async () => {
       await startAt('plan_in_client_review', TANVIR);
-      expect(await getStaffWork()).toMatchObject({ briefsToReview: 0, plansToWork: 0 });
+      expect(await getStaffWork()).toMatchObject({ briefsToReview: 1, plansToWork: 0 });
     });
 
     it('creatives approved without Meta connected are not ready to publish (D9)', async () => {
@@ -122,17 +129,34 @@ describe('getStaffWork (the admin dashboard counts)', () => {
         if (!found) throw new Error(`no persona ${id}`);
         return found;
       };
-      expect(staffWorkOf(withShaplaWaiting, persona('persona-tanvir')).chatsWaiting).toBe(1);
-      expect(staffWorkOf(withShaplaWaiting, persona('persona-nusrat')).chatsWaiting).toBe(2);
+      expect(staffWorkOf(withShaplaWaiting, persona('persona-tanvir')).chatsWaiting).toBe(2);
+      expect(staffWorkOf(withShaplaWaiting, persona('persona-nusrat')).chatsWaiting).toBe(3);
     });
 
-    it('admin with no assigned clients gets zero counts under scope "mine"', async () => {
+    it('admin sees Karnafuli under scope "mine" and gets zero counts when no clients are assigned', async () => {
       await startAt('brief_in_staff_review', NUSRAT);
       expect(await getStaffWork({ scope: 'all' })).toMatchObject({
-        chatsWaiting: 1,
-        briefsToReview: 1,
+        chatsWaiting: 2,
+        briefsToReview: 3,
+        firstBriefToReviewId: 'brief-karnafuli-1-v2',
       });
-      expect(await getStaffWork({ scope: 'mine' })).toEqual(NONE);
+      expect(await getStaffWork({ scope: 'mine' })).toEqual({
+        ...NONE,
+        briefsToReview: 1,
+        firstBriefToReviewId: 'brief-karnafuli-1-v2',
+      });
+
+      const state = buildCheckpoint('brief_in_staff_review');
+      const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
+      if (!nusrat) throw new Error('no persona-nusrat');
+      const unassignedState = {
+        ...state,
+        organisations: state.organisations.map((org) => ({
+          ...org,
+          assignedStaffIds: org.assignedStaffIds.filter((id) => id !== 'persona-nusrat'),
+        })),
+      };
+      expect(staffWorkOf(unassignedState, nusrat, { scope: 'mine' })).toEqual(NONE);
     });
   });
 
@@ -161,18 +185,18 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
     it('at start, returns all-client counts for Nusrat and assigned-client counts for Tanvir', async () => {
       await startAt('start', NUSRAT);
       expect(await getDashboardStats()).toEqual({
-        totalClients: 3,
+        totalClients: 6,
         totalCampaigns: 1,
-        activeConversations: 2,
+        activeConversations: 5,
         completedResearch: 1,
         completedBriefs: 1,
       });
 
       await startAt('start', TANVIR);
       expect(await getDashboardStats()).toEqual({
-        totalClients: 2,
+        totalClients: 3,
         totalCampaigns: 0,
-        activeConversations: 1,
+        activeConversations: 2,
         completedResearch: 0,
         completedBriefs: 0,
       });
@@ -181,15 +205,15 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
     it('at results_in, counts both completed runs for Nusrat under scope "all"', async () => {
       await startAt('results_in', NUSRAT);
       expect(await getDashboardStats({ scope: 'all' })).toEqual({
-        totalClients: 3,
+        totalClients: 6,
         totalCampaigns: 2,
-        activeConversations: 3,
+        activeConversations: 6,
         completedResearch: 2,
         completedBriefs: 2,
       });
     });
 
-    it('when Nusrat is assigned to one organisation, scope "mine" returns that org’s non-zero counts', () => {
+    it('when Nusrat is also assigned to Shapla Weaves, scope "mine" counts Karnafuli plus Shapla Weaves', () => {
       const state = buildCheckpoint('start');
       const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
       if (!nusrat) throw new Error('no persona-nusrat');
@@ -202,9 +226,9 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
         ),
       };
       expect(dashboardStatsOf(withNusratAssigned, nusrat, { scope: 'mine' })).toEqual({
-        totalClients: 1,
+        totalClients: 2,
         totalCampaigns: 1,
-        activeConversations: 1,
+        activeConversations: 2,
         completedResearch: 1,
         completedBriefs: 1,
       });
@@ -212,9 +236,27 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
   });
 
   describe('edge cases', () => {
-    it('Nusrat with zero assigned clients gets all zeros under scope "mine"', async () => {
+    it('Nusrat sees Karnafuli under scope "mine" at start, and zero counts when unassigned', async () => {
       await startAt('start', NUSRAT);
       expect(await getDashboardStats({ scope: 'mine' })).toEqual({
+        totalClients: 1,
+        totalCampaigns: 0,
+        activeConversations: 1,
+        completedResearch: 0,
+        completedBriefs: 0,
+      });
+
+      const state = buildCheckpoint('start');
+      const nusrat = state.personas.find((candidate) => candidate.id === 'persona-nusrat');
+      if (!nusrat) throw new Error('no persona-nusrat');
+      const unassignedState = {
+        ...state,
+        organisations: state.organisations.map((org) => ({
+          ...org,
+          assignedStaffIds: org.assignedStaffIds.filter((id) => id !== 'persona-nusrat'),
+        })),
+      };
+      expect(dashboardStatsOf(unassignedState, nusrat, { scope: 'mine' })).toEqual({
         totalClients: 0,
         totalCampaigns: 0,
         activeConversations: 0,
@@ -226,15 +268,15 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
     it('at intake_in_progress, visitor intake counts under scope "all" and is excluded under "mine" and for Tanvir', async () => {
       await startAt('intake_in_progress', NUSRAT);
       expect(await getDashboardStats({ scope: 'all' })).toMatchObject({
-        activeConversations: 3,
+        activeConversations: 6,
       });
       expect(await getDashboardStats({ scope: 'mine' })).toMatchObject({
-        activeConversations: 0,
+        activeConversations: 1,
       });
 
       await startAt('intake_in_progress', TANVIR);
       expect(await getDashboardStats()).toMatchObject({
-        activeConversations: 1,
+        activeConversations: 2,
       });
     });
 
@@ -279,7 +321,7 @@ describe('getDashboardStats (the admin dashboard overview stats)', () => {
       });
       await expect(getDashboardStats()).rejects.toThrow('storage read failed');
       spy.mockImplementation(() => original());
-      expect(await getDashboardStats()).toMatchObject({ totalClients: 3 });
+      expect(await getDashboardStats()).toMatchObject({ totalClients: 6 });
     });
 
     it('a client is forbidden', async () => {

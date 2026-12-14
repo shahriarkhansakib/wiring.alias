@@ -6,7 +6,7 @@ import { listKnowledgeFacts } from './knowledge';
 import { getMetaConnection } from './meta';
 import { getOrganisation, listClientsFor, listStaff } from './organisations';
 import { getCurrentRun, getRun, listRuns } from './runs';
-import { FARZANA, NUSRAT, RASHED, startAt, TANVIR } from './test-support';
+import { FARZANA, KAMRUL, NADIA, NUSRAT, RASHED, startAt, TANVIR, TARIQ } from './test-support';
 
 afterEach(() => {
   vi.unstubAllGlobals();
@@ -15,6 +15,9 @@ afterEach(() => {
 const KANCHAN = 'org-kanchan-bake-house';
 const CATERING = 'org-kanchan-catering';
 const SHAPLA = 'org-shapla-weaves';
+const PADMA = 'org-padma-pottery';
+const SREEMANGAL = 'org-sreemangal-leaf';
+const KARNAFULI = 'org-karnafuli-leather';
 
 /** Every read of one organisation's data, so a test can check them all at once. */
 const readsOf = (organisationId: string) => [
@@ -36,13 +39,22 @@ describe('access rules in the data layer (D2)', () => {
 
     it('an operator lists only the clients assigned to them', async () => {
       await startAt('start', TANVIR);
-      expect((await listClientsFor()).map((o) => o.id)).toEqual([KANCHAN, CATERING]);
+      expect((await listClientsFor()).map((o) => o.id)).toEqual([KANCHAN, CATERING, SREEMANGAL]);
     });
 
-    it('an admin lists every client and reads Shapla Weaves', async () => {
+    it('an admin lists every client and reads Shapla Weaves plus batch-1 clients', async () => {
       await startAt('results_in', NUSRAT);
-      expect((await listClientsFor()).map((o) => o.id)).toEqual([KANCHAN, CATERING, SHAPLA]);
-      for (const read of readsOf(SHAPLA)) await expect(read()).resolves.toBeDefined();
+      expect((await listClientsFor()).map((o) => o.id)).toEqual([
+        KANCHAN,
+        CATERING,
+        SHAPLA,
+        PADMA,
+        SREEMANGAL,
+        KARNAFULI,
+      ]);
+      for (const orgId of [SHAPLA, PADMA, SREEMANGAL, KARNAFULI]) {
+        for (const read of readsOf(orgId)) await expect(read()).resolves.toBeDefined();
+      }
     });
 
     it('an admin can list an operator’s clients', async () => {
@@ -50,6 +62,7 @@ describe('access rules in the data layer (D2)', () => {
       expect((await listClientsFor('persona-tanvir')).map((o) => o.id)).toEqual([
         KANCHAN,
         CATERING,
+        SREEMANGAL,
       ]);
     });
 
@@ -80,20 +93,38 @@ describe('access rules in the data layer (D2)', () => {
   });
 
   describe('error cases', () => {
-    it('an operator can’t read anything of Shapla Weaves (forbidden)', async () => {
+    it('an operator can’t read anything of Shapla Weaves, Padma Pottery, or Karnafuli Leatherworks (forbidden)', async () => {
       await startAt('results_in', TANVIR);
-      expect((await listClientsFor()).some((o) => o.id === SHAPLA)).toBe(false);
-      for (const read of readsOf(SHAPLA)) {
-        await expect(read()).rejects.toMatchObject({ code: 'forbidden' });
+      for (const blocked of [SHAPLA, PADMA, KARNAFULI]) {
+        expect((await listClientsFor()).some((o) => o.id === blocked)).toBe(false);
+        for (const read of readsOf(blocked)) {
+          await expect(read()).rejects.toMatchObject({ code: 'forbidden' });
+        }
       }
       await expect(getCampaign('campaign-shapla-1')).rejects.toMatchObject({ code: 'forbidden' });
       await expect(getBrief('run-shapla-1')).rejects.toMatchObject({ code: 'forbidden' });
+      await expect(getBrief('run-karnafuli-1')).rejects.toMatchObject({ code: 'forbidden' });
     });
 
     it('a client can’t read another organisation (forbidden)', async () => {
       await startAt('results_in', RASHED);
-      for (const read of readsOf(KANCHAN)) {
-        await expect(read()).rejects.toMatchObject({ code: 'forbidden' });
+      for (const orgId of [KANCHAN, PADMA, SREEMANGAL, KARNAFULI]) {
+        for (const read of readsOf(orgId)) {
+          await expect(read()).rejects.toMatchObject({ code: 'forbidden' });
+        }
+      }
+      for (const ownerEmail of [FARZANA, TARIQ, KAMRUL, NADIA]) {
+        await startAt('start', ownerEmail);
+        for (const blocked of [SHAPLA, PADMA, SREEMANGAL, KARNAFULI].filter(
+          (id) =>
+            !(
+              (ownerEmail === TARIQ && id === PADMA) ||
+              (ownerEmail === KAMRUL && id === SREEMANGAL) ||
+              (ownerEmail === NADIA && id === KARNAFULI)
+            ),
+        )) {
+          await expect(getOrganisation(blocked)).rejects.toMatchObject({ code: 'forbidden' });
+        }
       }
     });
 

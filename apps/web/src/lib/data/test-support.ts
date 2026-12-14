@@ -14,6 +14,9 @@ export const FARZANA = 'farzana@kanchanbakehouse.example';
 export const TANVIR = 'tanvir@alias.example';
 export const NUSRAT = 'nusrat@alias.example';
 export const RASHED = 'rashed@shaplaweaves.example';
+export const TARIQ = 'tariq@padmapottery.example';
+export const KAMRUL = 'kamrul@sreemangalleaf.example';
+export const NADIA = 'nadia@karnafulileather.example';
 
 /** A `Storage` backed by a Map: what `localStorage` does, without a browser. */
 export function createMemoryStorage(initial: Record<string, string> = {}): Storage {

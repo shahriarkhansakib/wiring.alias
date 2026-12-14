@@ -619,21 +619,24 @@ made in the repo (Q4); no real brand's ads or logos.
 
 ### Personas (the "View as" list)
 
-| Persona       | Role     | Sees                                                                              |
-| ------------- | -------- | --------------------------------------------------------------------------------- |
-| Farzana Akter | Client   | Owner of **Kanchan Bake House** and **Kanchan Catering** (workspace switcher, D2) |
-| Tanvir Hasan  | Operator | Assigned to Kanchan Bake House and Kanchan Catering; **not** to Shapla Weaves     |
-| Nusrat Jahan  | Admin    | Every client                                                                      |
+| Persona       | Role     | Sees                                                                                                                                                |
+| ------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Farzana Akter | Client   | Owner of **Kanchan Bake House** and **Kanchan Catering** (workspace switcher, D2)                                                                   |
+| Tanvir Hasan  | Operator | Assigned to Kanchan Bake House, Kanchan Catering, and Sreemangal Leaf Co.; **not** to Shapla Weaves, Padma Pottery House, or Karnafuli Leatherworks |
+| Nusrat Jahan  | Admin    | Every client (also assigned to Karnafuli Leatherworks under **My clients**)                                                                         |
 
-Other people in the fixtures (not in "View as"): Rashed Karim, owner of Shapla Weaves.
+Other people in the fixtures (not in "View as", reachable by typed email on `/sign-in`): Rashed Karim (Shapla Weaves), Tariq Mahmud (Padma Pottery House), Kamrul Islam (Sreemangal Leaf Co.), and Nadia Chowdhury (Karnafuli Leatherworks).
 
 ### Organisations
 
-| Organisation                                 | Role in the demo                                                                                                                                   |
-| -------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a) **Kanchan Bake House**, Dhanmondi, Dhaka | The story: a home bakery selling custom cakes and cookie boxes, taken from first chat to first results.                                            |
-| (b) **Kanchan Catering**, Dhaka              | Farzana's second organisation. One conversation `waiting_for_staff`, no brief, Meta not connected. Shows the switcher and empty states.            |
-| (c) **Shapla Weaves**, Sylhet                | Handloom sarees and scarves. Run 1 finished with a live campaign and insights; Meta connected; assigned to no operator, so only the admin sees it. |
+| Organisation                                    | Role in the demo                                                                                                                                               |
+| ----------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| (a) **Kanchan Bake House**, Dhanmondi, Dhaka    | The story: a home bakery selling custom cakes and cookie boxes, taken from first chat to first results.                                                        |
+| (b) **Kanchan Catering**, Dhaka                 | Farzana's second organisation. One conversation `waiting_for_staff`, no brief, Meta not connected. Shows the switcher and empty states.                        |
+| (c) **Shapla Weaves**, Sylhet                   | Handloom sarees and scarves. Run 1 finished with a live campaign and insights; Meta connected; assigned to no operator, so only the admin sees it.             |
+| (d) **Padma Pottery House**, Rajshahi (#1)      | Handcrafted terracotta dinnerware and planters. Website intake in `ai_handling`, no run yet, partial facts, Meta not connected; unassigned.                    |
+| (e) **Sreemangal Leaf Co.**, Sreemangal (#2)    | Single-estate orthodox teas and herbal blends. Website `waiting_for_staff`, run 1 Brief v1 `staff_review`, Meta not connected; assigned to Tanvir.             |
+| (f) **Karnafuli Leatherworks**, Chattogram (#3) | Full-grain stitched leather bags and wallets. Website `staff_handling` (read by Nusrat), Brief v1 `changes_requested` + v2 `staff_review`; assigned to Nusrat. |
 
 ### The story of run 1 at Kanchan Bake House
 

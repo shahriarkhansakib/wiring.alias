@@ -219,6 +219,14 @@ describe('the demo store', () => {
         'an older schema version',
         JSON.stringify({ ...createStartState(), schemaVersion: DEMO_STATE_SCHEMA_VERSION - 1 }),
       ],
+      [
+        'schema version 5 from 3-client main',
+        JSON.stringify({ ...createStartState(), schemaVersion: 5 }),
+      ],
+      [
+        'schema version 5 from 3-client main',
+        JSON.stringify({ ...createStartState(), schemaVersion: 5 }),
+      ],
       ['an empty string', ''],
       ['the string "null"', 'null'],
     ])('falls back to start when the saved demo is %s', (_label, saved) => {

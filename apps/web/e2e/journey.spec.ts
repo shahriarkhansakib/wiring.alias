@@ -113,9 +113,11 @@ test.describe('happy paths', () => {
       expect.objectContaining({ version: 1, status: 'staff_review' }),
     ]);
 
-    // 2. Tanvir opens brief v1 from the dashboard and sends it to the client.
+    // 2. Tanvir opens Kanchan Bake House brief v1 from the inbox and sends it to the client.
     await asTanvir(page);
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    await openAdmin(page, 'Inbox', 'Inbox');
+    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
+    await page.getByRole('link', { name: 'Open brief v1' }).click();
     await expect(pageHeading(page, 'Brief review')).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
@@ -131,7 +133,9 @@ test.describe('happy paths', () => {
     await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
 
     await asTanvir(page);
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
+    await openAdmin(page, 'Inbox', 'Inbox');
+    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
+    await page.getByRole('link', { name: 'Open brief v2' }).click();
     await expect(page.getByText('Version 2 of 2')).toBeVisible();
     await expect(page.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
