@@ -94,15 +94,12 @@ test.describe('happy paths', () => {
       selectedOrganisationId: ORGANISATIONS.kanchanBakeHouse,
     });
 
-    //    Home: the brief is being prepared, the Stepper is on Brief; brief v1 waits for staff (D8).
-    await page
-      .getByRole('navigation', { name: 'Client area' })
-      .getByRole('link', { name: 'Home' })
-      .click();
+    //    Home: the brief is being prepared, the stage badge is Brief; brief v1 waits for staff (D8).
+    await page.getByRole('link', { name: 'Return to home' }).click();
     await expect(
       page.getByRole('heading', { name: 'The Alias team is preparing your brief' }),
     ).toBeVisible();
-    await expect(page.locator('[aria-current="step"]')).toContainText('Brief');
+    await expect(page.getByTestId('current-stage-badge')).toContainText('Brief');
     const saved = await page.evaluate(
       (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
       DEMO_STORAGE_KEY,
