@@ -53,7 +53,13 @@ async function readCampaign(campaignId: string) {
  * `MetricTile`s (with CTR/CPC plain-language hints), 14-day trend, and insight **summary** only
  * (D14). Primary: **Chat with Alias about these results** (D5).
  */
-export function ClientCampaign({ campaignId }: { campaignId: string }) {
+export function ClientCampaign({
+  campaignId,
+  embedded = false,
+}: {
+  campaignId: string;
+  embedded?: boolean;
+}) {
   const t = useTranslations('clientCampaign');
   const format = useFormatter();
   const router = useRouter();
@@ -104,19 +110,9 @@ export function ClientCampaign({ campaignId }: { campaignId: string }) {
 
   return (
     <div className="flex flex-col gap-6">
-      <div className="flex flex-col gap-3">
-        <Link
-          href="/app/campaigns"
-          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
-        >
-          <ArrowLeft aria-hidden="true" className="size-4" />
-          {t('backToCampaigns')}
-        </Link>
+      {embedded ? (
         <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex flex-col gap-2">
-            <h1 className="text-2xl font-semibold tracking-tight">{campaign.name}</h1>
-            <CampaignStatusBadge status={campaign.status} />
-          </div>
+          <CampaignStatusBadge status={campaign.status} />
           {!metrics && campaign.status !== 'ended' ? (
             <Button
               type="button"
@@ -138,7 +134,43 @@ export function ClientCampaign({ campaignId }: { campaignId: string }) {
             </Button>
           ) : null}
         </div>
-      </div>
+      ) : (
+        <div className="flex flex-col gap-3">
+          <Link
+            href="/app/campaigns"
+            className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+          >
+            <ArrowLeft aria-hidden="true" className="size-4" />
+            {t('backToCampaigns')}
+          </Link>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div className="flex flex-col gap-2">
+              <h1 className="text-2xl font-semibold tracking-tight">{campaign.name}</h1>
+              <CampaignStatusBadge status={campaign.status} />
+            </div>
+            {!metrics && campaign.status !== 'ended' ? (
+              <Button
+                type="button"
+                variant="outline"
+                loading={togglingPause}
+                onClick={() => void handleTogglePause()}
+              >
+                {campaign.status === 'live' ? (
+                  <>
+                    <Pause aria-hidden="true" className="size-4" />
+                    {t('pauseCampaign')}
+                  </>
+                ) : (
+                  <>
+                    <Play aria-hidden="true" className="size-4" />
+                    {t('resumeCampaign')}
+                  </>
+                )}
+              </Button>
+            ) : null}
+          </div>
+        </div>
+      )}
 
       <Card>
         <CardContent className="flex flex-col gap-4">

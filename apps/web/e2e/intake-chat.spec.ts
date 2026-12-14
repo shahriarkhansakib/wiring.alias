@@ -116,7 +116,7 @@ test.describe('edge cases', () => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'farzana' });
     await page.goto('/chat');
     await expect(page).toHaveURL('/app/chat');
-    await expect(pageHeading(page, 'Chat')).toBeVisible();
+    await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
   // AC 3: until skeleton C builds the inbox, the takeover goes through the data layer's own

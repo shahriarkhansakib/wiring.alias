@@ -14,7 +14,7 @@ import {
 // Every test starts from a checkpoint seeded before the page loads (amendment A1 on #11).
 
 const nextStep = (page: Page) => page.getByRole('region', { name: 'Next step' });
-const currentStep = (page: Page) => page.locator('[aria-current="step"]');
+const currentStep = (page: Page) => page.getByTestId('current-stage-badge');
 
 /** AC 2: the card and its link at each checkpoint where the client has something to do. */
 const CLIENT_ACTIONS: {
@@ -29,21 +29,21 @@ const CLIENT_ACTIONS: {
     step: 'Brief',
     title: 'Your brief is ready to review',
     link: 'Review your brief',
-    href: '/app/brief',
+    href: `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`,
   },
   {
     checkpoint: 'plan_in_client_review',
     step: 'Budget plan',
     title: 'Your budget plan is ready to review',
     link: 'Review your budget plan',
-    href: '/app/plan',
+    href: `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=plan`,
   },
   {
     checkpoint: 'creatives_in_client_review',
     step: 'Creatives',
     title: 'Your creatives are ready to review',
     link: 'Review your creatives',
-    href: '/app/creatives',
+    href: `/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`,
   },
   {
     checkpoint: 'creatives_approved',
@@ -81,7 +81,7 @@ test.describe('happy paths', () => {
     await seedCheckpoint(page, 'brief_in_client_review', { persona: 'farzana' });
     await page.goto('/app');
     await nextStep(page).getByRole('link', { name: 'Review your brief' }).click();
-    await expect(page).toHaveURL('/app/brief');
+    await expect(page).toHaveURL(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
   });
 });
 
