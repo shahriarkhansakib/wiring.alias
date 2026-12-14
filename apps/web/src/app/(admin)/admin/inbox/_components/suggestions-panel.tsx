@@ -59,9 +59,7 @@ export function SuggestionsPanel({
     return (
       <div className="flex flex-col gap-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h4 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
-            {heading}
-          </h4>
+          <h4 className="text-xs font-medium text-muted-foreground">{heading}</h4>
           {sublabel ? <span className="text-xs text-muted-foreground">{sublabel}</span> : null}
         </div>
         {!canReply && replyDisabledNote ? (

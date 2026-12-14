@@ -268,23 +268,17 @@ export function FloatingChatDrawer({
           onClick={handleTriggerClick}
           style={clamped ? { left: clamped.x, top: clamped.y } : undefined}
           className={cn(
-            'group fixed z-40 flex size-12 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-lg transition-transform duration-200 hover:scale-105 active:scale-95 active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
+            'group fixed z-40 flex size-12 cursor-grab touch-none items-center justify-center rounded-full bg-primary text-primary-foreground shadow-md transition-[background-color,transform] duration-150 hover:bg-primary/90 active:scale-95 active:cursor-grabbing focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-ring',
             !clamped && 'right-6 bottom-6',
           )}
         >
           {!dragging ? (
             <span
               aria-hidden="true"
-              className="animate-chat-ring pointer-events-none absolute inset-0 rounded-full bg-primary/40"
+              className="animate-chat-ring pointer-events-none absolute inset-0 rounded-full bg-primary/35"
             />
           ) : null}
-          <MessageCircle
-            aria-hidden="true"
-            className={cn(
-              'relative size-5 transition-transform duration-200 group-hover:scale-110 group-hover:-rotate-6',
-              !dragging && 'animate-chat-float',
-            )}
-          />
+          <MessageCircle aria-hidden="true" className="relative size-5" />
         </button>
       )}
     </>

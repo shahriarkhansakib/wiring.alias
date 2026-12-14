@@ -30,7 +30,6 @@ const CLIENT_NAV = [
     key: 'campaign',
     icon: Megaphone,
     matchPrefixes: CAMPAIGN_PREFIXES,
-    hasCampaignChildren: true,
   },
   { href: '/app/settings', key: 'settings', icon: Settings },
 ] as const;
@@ -92,7 +91,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
       label: t(`nav.${entry.key}`),
       exact: 'exact' in entry ? entry.exact : undefined,
       matchPrefixes: 'matchPrefixes' in entry ? entry.matchPrefixes : undefined,
-      children: 'hasCampaignChildren' in entry ? campaignItems : undefined,
       indicator,
     };
     return base;

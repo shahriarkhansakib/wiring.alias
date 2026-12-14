@@ -169,7 +169,7 @@ export function CampaignBriefPanel({
     <div className="flex flex-col gap-4">
       <Card size="sm">
         <CardHeader className="pb-2">
-          <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          <CardTitle className="text-xs font-medium text-muted-foreground">
             <h3>{t('headerEyebrow')}</h3>
           </CardTitle>
         </CardHeader>
@@ -189,7 +189,7 @@ export function CampaignBriefPanel({
             className="h-2 w-full overflow-hidden rounded-full bg-muted"
           >
             <div
-              className="h-full rounded-full bg-success transition-all"
+              className="h-full rounded-full bg-success transition-[width]"
               style={{ width: `${brief.percent}%` }}
             />
           </div>
@@ -198,7 +198,7 @@ export function CampaignBriefPanel({
 
       <Card size="sm">
         <CardHeader className="flex flex-row items-center justify-between gap-2 pb-2">
-          <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+          <CardTitle className="text-xs font-medium text-muted-foreground">
             <h3>{t('coreTitle')}</h3>
           </CardTitle>
           <Badge variant={core.missing.length === 0 ? 'success' : 'neutral'}>
@@ -229,7 +229,7 @@ export function CampaignBriefPanel({
       {brief.sections.map((section) => (
         <Card key={section.id} size="sm">
           <CardHeader className="pb-2">
-            <CardTitle className="text-xs font-semibold tracking-wider text-muted-foreground uppercase">
+            <CardTitle className="text-xs font-medium text-muted-foreground">
               <h3>{t(`sections.${section.id}`)}</h3>
             </CardTitle>
           </CardHeader>
@@ -336,7 +336,7 @@ export function CampaignBriefPanel({
                         </form>
                       ) : (
                         <div className="flex flex-col items-start gap-2">
-                          <p className="italic text-muted-foreground">{t('missingHint')}</p>
+                          <p className="text-xs text-muted-foreground">{t('missingHint')}</p>
                           <div className="flex flex-wrap items-center gap-2">
                             <Button
                               type="button"

@@ -1,5 +1,4 @@
 import type { BdtAmount } from '@alias/contracts';
-import { Gift } from 'lucide-react';
 import type { Metadata } from 'next';
 import Link from 'next/link';
 import { getTranslations } from 'next-intl/server';
@@ -7,7 +6,6 @@ import { Money } from '@/components/money';
 import { Badge } from '@/components/ui/badge';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { Separator } from '@/components/ui/separator';
 
 export async function generateMetadata(): Promise<Metadata> {
   const t = await getTranslations('landing');
@@ -39,7 +37,6 @@ export default async function LandingPage() {
   return (
     <main className="mx-auto flex max-w-5xl flex-col gap-16 px-4 py-12 sm:py-16">
       <section aria-labelledby="hero-title" className="flex flex-col items-start gap-5">
-        <p className="text-sm font-medium text-muted-foreground">{t('hero.eyebrow')}</p>
         <h1
           id="hero-title"
           className="max-w-2xl text-3xl font-semibold tracking-tight text-balance sm:text-4xl"
@@ -62,8 +59,6 @@ export default async function LandingPage() {
           </p>
         </div>
       </section>
-
-      <Separator />
 
       <section aria-labelledby="how-it-works-title" className="flex flex-col gap-6">
         <h2 id="how-it-works-title" className="text-2xl font-semibold tracking-tight">
@@ -89,18 +84,13 @@ export default async function LandingPage() {
         </ol>
       </section>
 
-      <Separator />
-
       <section aria-labelledby="pricing-title" className="flex flex-col gap-6">
         <h2 id="pricing-title" className="text-2xl font-semibold tracking-tight">
           {t('pricing.title')}
         </h2>
-        <div className="flex gap-3 rounded-xl border bg-muted p-4">
-          <Gift aria-hidden="true" className="mt-0.5 size-5 shrink-0" />
-          <div className="flex flex-col gap-1">
-            <p className="font-medium">{t('pricing.bannerTitle')}</p>
-            <p className="text-sm text-muted-foreground">{t('pricing.bannerDescription')}</p>
-          </div>
+        <div className="flex flex-col gap-1 rounded-xl border bg-muted p-4">
+          <p className="font-medium">{t('pricing.bannerTitle')}</p>
+          <p className="text-sm text-muted-foreground">{t('pricing.bannerDescription')}</p>
         </div>
         <ul className="grid gap-4 md:grid-cols-3">
           {TIERS.map(({ key, monthlyFee }) => (
@@ -114,7 +104,11 @@ export default async function LandingPage() {
                     <Badge>{t('pricing.placeholder')}</Badge>
                   </div>
                   <CardDescription>
-                    <Money amount={monthlyFee} className="text-2xl font-semibold text-foreground" />{' '}
+                    <Money
+                      amount={monthlyFee}
+                      compact
+                      className="text-2xl font-semibold text-foreground"
+                    />{' '}
                     {t('pricing.perMonth')}
                   </CardDescription>
                 </CardHeader>

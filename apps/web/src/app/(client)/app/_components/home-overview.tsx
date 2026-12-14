@@ -13,8 +13,6 @@ import type {
 } from '@alias/contracts';
 import {
   AlertCircle,
-  ArrowRight,
-  ArrowUpRight,
   Check,
   Circle,
   Clock,
@@ -596,7 +594,7 @@ export function HomeOverview({ title }: { title: string }) {
   return (
     <div className="flex flex-col gap-6">
       {/* A. Dashboard Header */}
-      <header className="flex flex-col gap-3 border-b border-border pb-4 sm:flex-row sm:items-center sm:justify-between">
+      <header className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
         <div className="flex min-w-0 flex-col gap-1">
           <h1 className="sr-only">{title}</h1>
           <p className="text-xl leading-tight font-semibold tracking-tight text-foreground">
@@ -634,10 +632,7 @@ export function HomeOverview({ title }: { title: string }) {
       {/* B. Priority / Needs Your Attention */}
       <section aria-labelledby="next-step-title" className="flex flex-col gap-2.5">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <h2
-            id="next-step-title"
-            className="text-xs font-medium tracking-wide text-muted-foreground uppercase"
-          >
+          <h2 id="next-step-title" className="text-xs font-medium text-muted-foreground">
             {t('nextStep')}
           </h2>
           <div className="flex items-center gap-2">
@@ -694,7 +689,6 @@ export function HomeOverview({ title }: { title: string }) {
                 {view.link ? (
                   <Link href={view.link.href} className={buttonVariants({ size: 'md' })}>
                     {t(`actions.${view.link.key}.link`)}
-                    <ArrowRight aria-hidden="true" />
                   </Link>
                 ) : null}
                 {view.chatLink ? (
@@ -861,10 +855,9 @@ export function HomeOverview({ title }: { title: string }) {
                         {stage.action ? (
                           <Link
                             href={stage.action.href}
-                            className="inline-flex items-center gap-1 text-xs font-medium text-foreground underline-offset-4 transition-colors hover:underline"
+                            className="text-xs font-medium text-foreground underline-offset-4 transition-colors hover:underline"
                           >
-                            <span>{t(`workflow.actions.${stage.action.key}`)}</span>
-                            <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                            {t(`workflow.actions.${stage.action.key}`)}
                           </Link>
                         ) : null}
                       </div>
@@ -885,12 +878,9 @@ export function HomeOverview({ title }: { title: string }) {
           className="flex flex-col gap-3 lg:col-span-7"
         >
           <div className="flex items-baseline justify-between gap-3">
-            <div>
-              <h2 id="campaign-overview-title" className="text-sm font-semibold text-foreground">
-                {t('campaigns.title')}
-              </h2>
-              <p className="text-xs text-muted-foreground">{t('campaigns.subtitle')}</p>
-            </div>
+            <h2 id="campaign-overview-title" className="text-sm font-semibold text-foreground">
+              {t('campaigns.title')}
+            </h2>
             <Link
               href="/app/campaigns"
               className="text-xs font-medium text-muted-foreground underline-offset-4 transition-colors hover:text-foreground hover:underline"
@@ -938,8 +928,7 @@ export function HomeOverview({ title }: { title: string }) {
                           onClick={() => void openCampaign(item)}
                           className="shrink-0"
                         >
-                          <span>{t('campaigns.viewDetails')}</span>
-                          <ArrowUpRight aria-hidden="true" className="size-3.5" />
+                          {t('campaigns.viewDetails')}
                         </Button>
                       </div>
 

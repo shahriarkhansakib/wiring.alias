@@ -36,7 +36,6 @@ import {
 } from '@/components/ui/dialog';
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
-import { Separator } from '@/components/ui/separator';
 import { Switch } from '@/components/ui/switch';
 import { Textarea } from '@/components/ui/textarea';
 import { disconnectMeta, getMetaConnection, listMetaAdAccounts } from '@/lib/data/meta';
@@ -132,7 +131,7 @@ export function ClientSettings({ title }: { title: string }) {
       >
         <p
           aria-hidden="true"
-          className="hidden px-3 pb-2 text-xs font-medium tracking-wide text-muted-foreground uppercase md:block"
+          className="hidden px-3 pb-2 text-xs font-medium text-muted-foreground md:block"
         >
           {t('navHeading')}
         </p>
@@ -562,8 +561,6 @@ function ProfileSection({
               </p>
             </div>
           </div>
-
-          <Separator />
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
