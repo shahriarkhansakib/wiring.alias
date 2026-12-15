@@ -62,7 +62,7 @@ describe('auth and access contracts', () => {
 
     it('keeps platformRoleKey present: null is valid, a missing key is not', () => {
       const { platformRoleKey: _omitted, ...withoutKey } = accessContext;
-      expect(AccessContextResponseSchema.safeParse({ ...withoutKey }).success).toBe(false);
+      expect(AccessContextResponseSchema.safeParse(withoutKey).success).toBe(false);
       expect(
         AccessContextResponseSchema.safeParse({ ...accessContext, platformRoleKey: null }).success,
       ).toBe(true);

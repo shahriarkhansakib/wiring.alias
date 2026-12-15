@@ -20,10 +20,25 @@ describe('error contracts', () => {
       expect(ApiErrorEnvelopeSchema.parse(envelope)).toEqual(envelope);
     });
 
-    it('accepts every listed error code', () => {
-      for (const code of ErrorCodeSchema.options) {
-        expect(ErrorCodeSchema.safeParse(code).success).toBe(true);
-      }
+    it('lists exactly the error codes the API sends', () => {
+      expect(ErrorCodeSchema.options).toEqual([
+        'VALIDATION_ERROR',
+        'UNAUTHORIZED',
+        'FORBIDDEN',
+        'NOT_FOUND',
+        'CONFLICT',
+        'RATE_LIMITED',
+        'INTERNAL_ERROR',
+        'SERVICE_UNAVAILABLE',
+        'PLATFORM_MFA_REQUIRED',
+        'PLATFORM_ADMIN_CUSTOMER_ACCESS_DENIED',
+        'SUPER_ADMIN_ALREADY_EXISTS',
+        'USER_NOT_VERIFIED',
+        'USER_ALREADY_ADMIN',
+        'MFA_SETUP_REQUIRED_BEFORE_ENFORCEMENT',
+        'CSRF_ORIGIN_INVALID',
+        'PROXY_MISCONFIGURED',
+      ]);
     });
   });
 

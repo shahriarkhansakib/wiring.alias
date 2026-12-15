@@ -125,7 +125,7 @@ describe('platform contracts', () => {
       expect(ProvisionPlatformAdminRequestSchema.safeParse({ email: 'nope' }).success).toBe(false);
     });
 
-    it('rejects a provision email padded with spaces (the format check runs before the trim)', () => {
+    it('rejects a provision email padded with spaces (Zod 4 quirk: the format check runs before the trim)', () => {
       expect(
         ProvisionPlatformAdminRequestSchema.safeParse({ email: ' a@example.com ' }).success,
       ).toBe(false);
