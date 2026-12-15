@@ -30,6 +30,15 @@ Defines the shape of every entity the prototype shows. Today:
   move to the main app.
 - `src/checkpoint-id.ts`: `CheckpointIdSchema`, the 11 demo checkpoints in story order.
 
+- API contracts copied from the `alias` backend repo at commit `b158c95` (ADR 0002), unchanged:
+  `auth.ts` (`AuthenticatedUserSchema`, `MeResponseSchema`), `access.ts` (principal type, platform
+  role, access context), `errors.ts` (`ErrorCodeSchema` and the error envelope), `pagination.ts`
+  (`PaginationQuerySchema`, `createPaginatedResponseSchema`), `health.ts` (the `GET /health`
+  bodies) and `platform.ts` (platform admin status, list, provisioning and security settings).
+  These use `z.uuid()` and `z.email()` rather than `EntityIdSchema`, as in the source; the
+  prototype entities above are untouched and go away in later milestones. `customer.ts` was not
+  copied.
+
 Rules that span fields live in the schema as `.refine`s, so bad data fails at the boundary: a
 budget plan's allocations add up to its total; a staff message names its staff member; a change
 request carries a comment; a connected Meta account has every field and a not-connected one has
