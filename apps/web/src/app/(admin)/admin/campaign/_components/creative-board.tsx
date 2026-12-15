@@ -5,11 +5,13 @@ import {
   type BoardAssetKind,
   type BoardAssetTag,
   BoardAssetTagSchema,
+  type BoardFolder,
   type BoardProject,
+  type BoardTextFile,
   type CreativeBoardState,
   type CreativeSet,
 } from '@alias/contracts';
-import { GripVertical, ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
+import { FileText, Folder, GripVertical, ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useId, useState } from 'react';
@@ -41,14 +43,28 @@ import {
   addBoardAsset,
   addBoardProject,
   BOARD_ASSET_PRESETS,
+  createBoardFolder,
   deleteBoardAsset,
+  deleteBoardFolder,
   deleteBoardProject,
   getCreativeBoard,
+  renameBoardFolder,
+  reorderBoardFolders,
   reorderBoardProjects,
+  saveBoardFolderContents,
   selectFinalProject,
   updateBoardProject,
 } from '@/lib/data/creative-board';
 import { cn } from '@/lib/utils';
+
+const VISIBLE_ROW_LIMIT = 3;
+
+function nextLocalId(prefix: string, items: readonly { id: string }[]): string {
+  const taken = new Set(items.map((item) => item.id));
+  let n = items.length + 1;
+  while (taken.has(`${prefix}-${n}`)) n += 1;
+  return `${prefix}-${n}`;
+}
 
 type CreativeBoardProps = {
   organisationId: string;
@@ -303,21 +319,353 @@ function ProjectFormDialog({
   );
 }
 
+function FolderFormDialog({
+  mode,
+  folder,
+  trigger,
+  onSave,
+}: {
+  mode: 'add' | 'rename';
+  folder?: BoardFolder;
+  trigger: React.ReactNode;
+  onSave: (name: string) => void;
+}) {
+  const t = useTranslations('adminCampaignWorkspace.board');
+  const formId = useId();
+  const [open, setOpen] = useState(false);
+  const [name, setName] = useState(folder?.name ?? '');
+  const [error, setError] = useState<string | null>(null);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (next) {
+      setName(folder?.name ?? '');
+      setError(null);
+    }
+  }
+
+  function handleSubmit(event: FormEvent) {
+    event.preventDefault();
+    if (!name.trim()) {
+      setError(t('folderBlankError'));
+      return;
+    }
+    onSave(name);
+    setOpen(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>{trigger}</DialogTrigger>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{mode === 'add' ? t('addFolderTitle') : t('renameFolderTitle')}</DialogTitle>
+          <DialogDescription>{t('addFolderDescription')}</DialogDescription>
+        </DialogHeader>
+        <form id={formId} noValidate onSubmit={handleSubmit} className="flex flex-col gap-4">
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={`${formId}-folder-name`}>{t('folderNameLabel')}</Label>
+            <Input
+              id={`${formId}-folder-name`}
+              placeholder={t('folderNamePlaceholder')}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              aria-invalid={error ? 'true' : undefined}
+            />
+          </div>
+          {error ? (
+            <p role="alert" className="text-sm text-destructive">
+              {error}
+            </p>
+          ) : null}
+        </form>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {t('cancel')}
+            </Button>
+          </DialogClose>
+          <Button type="submit" form={formId}>
+            {t('save')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FolderWindowDialog({
+  folder,
+  open,
+  onOpenChange,
+  onSave,
+}: {
+  folder: BoardFolder | null;
+  open: boolean;
+  onOpenChange: (next: boolean) => void;
+  onSave: (input: {
+    folderId: string;
+    products: BoardAsset[];
+    backgrounds: BoardAsset[];
+    textFiles: BoardTextFile[];
+  }) => void;
+}) {
+  const t = useTranslations('adminCampaignWorkspace.board');
+  const formId = useId();
+  const [prevFolderKey, setPrevFolderKey] = useState<string | null>(null);
+  const [products, setProducts] = useState<BoardAsset[]>([]);
+  const [backgrounds, setBackgrounds] = useState<BoardAsset[]>([]);
+  const [textFiles, setTextFiles] = useState<BoardTextFile[]>([]);
+  const [textName, setTextName] = useState('');
+  const [textContent, setTextContent] = useState('');
+  const [textError, setTextError] = useState<string | null>(null);
+
+  const currentKey = open && folder ? folder.id : null;
+  if (currentKey !== prevFolderKey) {
+    setPrevFolderKey(currentKey);
+    if (open && folder) {
+      setProducts(folder.products);
+      setBackgrounds(folder.backgrounds);
+      setTextFiles(folder.textFiles);
+      setTextName('');
+      setTextContent('');
+      setTextError(null);
+    }
+  }
+
+  if (!folder) return null;
+
+  function handleAddFolderAsset(
+    kind: BoardAssetKind,
+    input: { label: string; imageSrc: string; tag: BoardAssetTag },
+  ) {
+    if (kind === 'product') {
+      setProducts((prev) => [...prev, { id: nextLocalId('folder-product', prev), kind, ...input }]);
+      return;
+    }
+    setBackgrounds((prev) => [...prev, { id: nextLocalId('folder-bg', prev), kind, ...input }]);
+  }
+
+  function handleAddTextFile() {
+    if (!textName.trim()) {
+      setTextError(t('textFileBlankError'));
+      return;
+    }
+    setTextFiles((prev) => [
+      ...prev,
+      {
+        id: nextLocalId('folder-text', prev),
+        name: textName.trim(),
+        content: textContent,
+      },
+    ]);
+    setTextName('');
+    setTextContent('');
+    setTextError(null);
+  }
+
+  function handleSaveFolder() {
+    if (!folder) return;
+    onSave({
+      folderId: folder.id,
+      products,
+      backgrounds,
+      textFiles,
+    });
+    onOpenChange(false);
+  }
+
+  function renderFolderAssets(kind: BoardAssetKind, title: string, items: readonly BoardAsset[]) {
+    return (
+      <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
+        <div className="flex items-center justify-between gap-2">
+          <h4 className="text-sm font-semibold">{title}</h4>
+          <AddAssetDialog kind={kind} onAdd={(input) => handleAddFolderAsset(kind, input)} />
+        </div>
+        {items.length > 0 ? (
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+            {items.map((item) => (
+              <li
+                key={item.id}
+                className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2"
+              >
+                <div className="relative aspect-square w-full overflow-hidden rounded bg-muted">
+                  <Image
+                    src={item.imageSrc}
+                    alt={item.label}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                </div>
+                <div className="flex items-center justify-between gap-1">
+                  <p className="min-w-0 truncate text-xs font-medium">{item.label}</p>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-6 shrink-0"
+                    aria-label={t('deleteAsset', { name: item.label })}
+                    onClick={() =>
+                      kind === 'product'
+                        ? setProducts((prev) => prev.filter((p) => p.id !== item.id))
+                        : setBackgrounds((prev) => prev.filter((b) => b.id !== item.id))
+                    }
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </Button>
+                </div>
+                <Badge variant="neutral" className="max-w-full truncate">
+                  {t(`tags.${item.tag}`)}
+                </Badge>
+              </li>
+            ))}
+          </ul>
+        ) : (
+          <p className="text-xs text-muted-foreground">{t('emptyAssets')}</p>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle className="flex items-center gap-2">
+            <Folder aria-hidden="true" className="size-4 text-primary" />
+            {folder.name}
+          </DialogTitle>
+          <DialogDescription>{t('folderWindowDescription')}</DialogDescription>
+        </DialogHeader>
+
+        <div className="flex flex-col gap-4">
+          {renderFolderAssets('product', t('productTitle'), products)}
+          {renderFolderAssets('background', t('backgroundTitle'), backgrounds)}
+
+          <div className="flex flex-col gap-3 rounded-lg border border-border p-3">
+            <h4 className="text-sm font-semibold">{t('textFilesTitle')}</h4>
+            {textFiles.length > 0 ? (
+              <ul className="flex flex-col gap-2">
+                {textFiles.map((file) => (
+                  <li
+                    key={file.id}
+                    className="flex items-start justify-between gap-2 rounded-md border border-border bg-muted/20 p-2.5"
+                  >
+                    <div className="flex min-w-0 flex-1 items-start gap-2">
+                      <FileText
+                        aria-hidden="true"
+                        className="mt-0.5 size-4 shrink-0 text-muted-foreground"
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="truncate text-xs font-semibold">{file.name}</p>
+                        {file.content ? (
+                          <p className="mt-0.5 whitespace-pre-wrap text-xs text-muted-foreground">
+                            {file.content}
+                          </p>
+                        ) : null}
+                      </div>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon"
+                      className="size-6 shrink-0"
+                      aria-label={t('deleteTextFile', { name: file.name })}
+                      onClick={() =>
+                        setTextFiles((prev) => prev.filter((item) => item.id !== file.id))
+                      }
+                    >
+                      <Trash2 aria-hidden="true" className="size-3.5" />
+                    </Button>
+                  </li>
+                ))}
+              </ul>
+            ) : (
+              <p className="text-xs text-muted-foreground">{t('emptyTextFiles')}</p>
+            )}
+
+            <div className="flex flex-col gap-2 rounded-md border border-dashed border-border p-2.5">
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${formId}-text-name`} className="text-xs">
+                  {t('textFileNameLabel')}
+                </Label>
+                <Input
+                  id={`${formId}-text-name`}
+                  placeholder={t('textFileNamePlaceholder')}
+                  value={textName}
+                  onChange={(event) => setTextName(event.target.value)}
+                  aria-invalid={textError ? 'true' : undefined}
+                />
+              </div>
+              <div className="flex flex-col gap-1">
+                <Label htmlFor={`${formId}-text-content`} className="text-xs">
+                  {t('textFileContentLabel')}
+                </Label>
+                <Textarea
+                  id={`${formId}-text-content`}
+                  rows={2}
+                  placeholder={t('textFileContentPlaceholder')}
+                  value={textContent}
+                  onChange={(event) => setTextContent(event.target.value)}
+                />
+              </div>
+              {textError ? (
+                <p role="alert" className="text-xs text-destructive">
+                  {textError}
+                </p>
+              ) : null}
+              <div className="flex justify-end">
+                <Button type="button" variant="outline" size="sm" onClick={handleAddTextFile}>
+                  <Plus className="size-3.5" />
+                  {t('addTextFile')}
+                </Button>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {t('cancel')}
+            </Button>
+          </DialogClose>
+          <Button type="button" onClick={handleSaveFolder}>
+            {t('saveProject')}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 /**
  * Campaign Creatives board shown right below **Campaign progress** under step 4 (`Creatives`):
- * three side-by-side boxes (**Product**, **Background**, **Final Ad**) plus a serial, draggable
- * row of saved ad projects with click-to-select **Final Ad**, **Edit**, **Delete**, and **`+ Add project`**.
+ * three side-by-side boxes (**Product**, **Background**, **Final Ad**), folder-style **Ad projects**,
+ * and saved **Ad ideas** with click-to-select **Final Ad**, **Edit**, **Delete**, and **Show more**.
  */
 export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProps) {
   const t = useTranslations('adminCampaignWorkspace.board');
   const [board, setBoard] = useState<CreativeBoardState>(() => getCreativeBoard(organisationId));
   const [prevOrg, setPrevOrg] = useState(organisationId);
   const [draggedId, setDraggedId] = useState<string | null>(null);
+  const [draggedFolderId, setDraggedFolderId] = useState<string | null>(null);
+  const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [showAllFolders, setShowAllFolders] = useState(false);
+  const [showAllIdeas, setShowAllIdeas] = useState(false);
 
   if (organisationId !== prevOrg) {
     setPrevOrg(organisationId);
     setBoard(getCreativeBoard(organisationId));
+    setOpenFolderId(null);
   }
+
+  const openFolder = board.folders.find((folder) => folder.id === openFolderId) ?? null;
+  const visibleFolders = showAllFolders ? board.folders : board.folders.slice(0, VISIBLE_ROW_LIMIT);
+  const hiddenFoldersCount = Math.max(0, board.folders.length - VISIBLE_ROW_LIMIT);
+  const visibleIdeas = showAllIdeas ? board.projects : board.projects.slice(0, VISIBLE_ROW_LIMIT);
+  const hiddenIdeasCount = Math.max(0, board.projects.length - VISIBLE_ROW_LIMIT);
 
   const selectedProject =
     board.projects.find((project) => project.id === board.selectedProjectId) ?? null;
@@ -371,6 +719,39 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
     }
     setBoard(reorderBoardProjects(organisationId, draggedId, targetProjectId));
     setDraggedId(null);
+  }
+
+  function handleCreateFolder(name: string) {
+    setBoard(createBoardFolder(organisationId, name));
+  }
+
+  function handleRenameFolder(folderId: string, name: string) {
+    setBoard(renameBoardFolder(organisationId, folderId, name));
+  }
+
+  function handleDeleteFolder(folderId: string) {
+    setBoard(deleteBoardFolder(organisationId, folderId));
+    if (openFolderId === folderId) {
+      setOpenFolderId(null);
+    }
+  }
+
+  function handleFolderDrop(targetFolderId: string) {
+    if (!draggedFolderId || draggedFolderId === targetFolderId) {
+      setDraggedFolderId(null);
+      return;
+    }
+    setBoard(reorderBoardFolders(organisationId, draggedFolderId, targetFolderId));
+    setDraggedFolderId(null);
+  }
+
+  function handleSaveFolderContents(input: {
+    folderId: string;
+    products: BoardAsset[];
+    backgrounds: BoardAsset[];
+    textFiles: BoardTextFile[];
+  }) {
+    setBoard(saveBoardFolderContents(organisationId, input));
   }
 
   function renderAssetBox(kind: BoardAssetKind, title: string, items: readonly BoardAsset[]) {
@@ -496,13 +877,138 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
         </Card>
       </section>
 
-      <section aria-label={t('projectsTitle')} className="flex flex-col gap-3">
-        <div className="flex flex-col gap-0.5">
-          <h3 className="text-sm font-semibold">{t('projectsTitle')}</h3>
-          <p className="text-xs text-muted-foreground">{t('dragHint')}</p>
+      <section aria-label={t('foldersTitle')} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="text-sm font-semibold">{t('foldersTitle')}</h3>
+            <p className="text-xs text-muted-foreground">{t('foldersHint')}</p>
+          </div>
+          {board.folders.length > VISIBLE_ROW_LIMIT ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAllFolders((prev) => !prev)}
+            >
+              {showAllFolders ? t('showLess') : t('showMore', { count: hiddenFoldersCount })}
+            </Button>
+          ) : null}
         </div>
         <div className="flex flex-wrap items-stretch gap-3">
-          {board.projects.map((project) => {
+          {visibleFolders.map((folder) => (
+            <Card
+              key={folder.id}
+              size="sm"
+              draggable
+              data-folder-id={folder.id}
+              onDragStart={() => setDraggedFolderId(folder.id)}
+              onDragOver={(event) => event.preventDefault()}
+              onDrop={() => handleFolderDrop(folder.id)}
+              onDragEnd={() => setDraggedFolderId(null)}
+              className={cn(
+                'w-64 shrink-0 cursor-grab transition-colors active:cursor-grabbing',
+                draggedFolderId === folder.id && 'opacity-60',
+              )}
+            >
+              <CardHeader className="flex flex-row items-start justify-between gap-2 pb-2">
+                <button
+                  type="button"
+                  aria-label={t('openFolder', { name: folder.name })}
+                  onClick={() => setOpenFolderId(folder.id)}
+                  className="flex min-w-0 flex-1 items-center gap-1.5 text-left"
+                >
+                  <GripVertical
+                    aria-hidden="true"
+                    className="size-3.5 shrink-0 text-muted-foreground"
+                  />
+                  <Folder aria-hidden="true" className="size-4 shrink-0 text-primary" />
+                  <span className="truncate text-sm font-semibold">{folder.name}</span>
+                </button>
+                <div className="flex shrink-0 items-center gap-1">
+                  <FolderFormDialog
+                    mode="rename"
+                    folder={folder}
+                    trigger={
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="icon"
+                        className="size-7"
+                        aria-label={t('renameFolder', { name: folder.name })}
+                      >
+                        <Pencil aria-hidden="true" className="size-3.5" />
+                      </Button>
+                    }
+                    onSave={(name) => handleRenameFolder(folder.id, name)}
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="size-7"
+                    aria-label={t('deleteFolder', { name: folder.name })}
+                    onClick={() => handleDeleteFolder(folder.id)}
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                  </Button>
+                </div>
+              </CardHeader>
+              <CardContent className="text-xs text-muted-foreground">
+                <button
+                  type="button"
+                  onClick={() => setOpenFolderId(folder.id)}
+                  className="w-full text-left hover:text-foreground"
+                >
+                  {t('folderStats', {
+                    products: folder.products.length,
+                    backgrounds: folder.backgrounds.length,
+                    texts: folder.textFiles.length,
+                  })}
+                </button>
+              </CardContent>
+            </Card>
+          ))}
+          <FolderFormDialog
+            mode="add"
+            trigger={
+              <Button type="button" variant="outline" className="h-auto min-h-24 shrink-0 px-5">
+                <Plus className="size-4" />
+                {t('addFolder')}
+              </Button>
+            }
+            onSave={handleCreateFolder}
+          />
+        </div>
+      </section>
+
+      <FolderWindowDialog
+        folder={openFolder}
+        open={openFolder !== null}
+        onOpenChange={(next) => {
+          if (!next) setOpenFolderId(null);
+        }}
+        onSave={handleSaveFolderContents}
+      />
+
+      <section aria-label={t('projectsTitle')} className="flex flex-col gap-3">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div className="flex flex-col gap-0.5">
+            <h3 className="text-sm font-semibold">{t('projectsTitle')}</h3>
+            <p className="text-xs text-muted-foreground">{t('dragHint')}</p>
+          </div>
+          {board.projects.length > VISIBLE_ROW_LIMIT ? (
+            <Button
+              type="button"
+              variant="ghost"
+              size="sm"
+              onClick={() => setShowAllIdeas((prev) => !prev)}
+            >
+              {showAllIdeas ? t('showLess') : t('showMore', { count: hiddenIdeasCount })}
+            </Button>
+          ) : null}
+        </div>
+        <div className="flex flex-wrap items-stretch gap-3">
+          {visibleIdeas.map((project) => {
             const product = board.products.find((p) => p.id === project.productId);
             const background = board.backgrounds.find((b) => b.id === project.backgroundId);
             const isSelected = board.selectedProjectId === project.id;
