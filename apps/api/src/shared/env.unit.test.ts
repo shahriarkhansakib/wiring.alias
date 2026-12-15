@@ -1,19 +1,23 @@
 import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import { describe, expect, it } from 'vitest';
-import { ENV_HINT, parseEnv, resolveEnv } from './env.js';
+import { ENV_HINT, parseEnv } from './env.js';
 
 const VALID = {
   DATABASE_URL: 'postgresql://alias:alias@localhost:5432/alias',
   BETTER_AUTH_SECRET: 'a-test-secret-that-is-at-least-32-characters-long',
 };
 
-/** What production requires beyond VALID: the three https origins. */
+/** A test-only proxy secret (not a real key): 32+ characters, as production requires. */
+const PROXY_SECRET = 'test-proxy-secret-that-is-at-least-32-chars';
+
+/** What production requires beyond VALID: the three https origins and the proxy secret. */
 const PRODUCTION_ORIGINS = {
   NODE_ENV: 'production',
   WEB_ORIGIN: 'https://app.example',
   BETTER_AUTH_URL: 'https://app.example',
   TRUSTED_ORIGINS: 'https://app.example',
+  API_PROXY_SECRET: PROXY_SECRET,
 };
 
 function errorMessage(source: Record<string, string | undefined>): string {
@@ -32,7 +36,6 @@ describe('env validation', () => {
         nodeEnv: 'development',
         apiPort: 4000,
         databaseUrl: VALID.DATABASE_URL,
-        databasePoolMax: 5,
         webOrigin: 'http://localhost:3000',
         trustedOrigins: ['http://localhost:3000'],
         logLevel: 'info',
@@ -45,9 +48,7 @@ describe('env validation', () => {
         ...VALID,
         ...PRODUCTION_ORIGINS,
         API_PORT: '4100',
-        DATABASE_POOL_MAX: '8',
-        DATABASE_URL_DIRECT: 'postgresql://alias:alias@localhost:5432/alias_direct_107',
-        DATABASE_URL_UNPOOLED: 'postgresql://alias:alias@localhost:5432/alias_direct',
+        DATABASE_URL_DIRECT: 'postgresql://alias:alias@localhost:5432/alias_direct',
         ALIAS_DB_ENV: 'staging',
         TRUSTED_ORIGINS: 'https://app.example, https://b.example',
         LOG_LEVEL: 'warn',
@@ -55,13 +56,12 @@ describe('env validation', () => {
       expect(result.ok && result.config).toMatchObject({
         nodeEnv: 'production',
         apiPort: 4100,
-        databasePoolMax: 8,
-        databaseUrlDirect: 'postgresql://alias:alias@localhost:5432/alias_direct_107',
-        databaseUrlUnpooled: 'postgresql://alias:alias@localhost:5432/alias_direct',
+        databaseUrlDirect: 'postgresql://alias:alias@localhost:5432/alias_direct',
         dbEnv: 'staging',
         trustedOrigins: ['https://app.example', 'https://b.example'],
         logLevel: 'warn',
         authRateLimitEnabled: true,
+        apiProxySecret: PROXY_SECRET,
       });
     });
 
@@ -98,30 +98,26 @@ describe('env validation', () => {
         ...VALID,
         GOOGLE_CLIENT_ID: '  ',
         SMTP_USER: '',
-        DATABASE_URL_DIRECT: ' ',
-        DATABASE_URL_UNPOOLED: ' ',
+        API_PROXY_SECRET: ' ',
+        DATABASE_URL_DIRECT: '  ',
         ALIAS_DB_ENV: '',
       });
       expect(result.ok && result.config.googleClientId).toBeUndefined();
       expect(result.ok && result.config.smtpUser).toBeUndefined();
+      expect(result.ok && result.config.apiProxySecret).toBeUndefined();
       expect(result.ok && result.config.databaseUrlDirect).toBeUndefined();
-      expect(result.ok && result.config.databaseUrlUnpooled).toBeUndefined();
       expect(result.ok && result.config.dbEnv).toBeUndefined();
     });
 
-    it('defaults origins to https://<VERCEL_URL> in Vercel preview deployments', () => {
-      const result = parseEnv({
-        ...VALID,
-        NODE_ENV: 'production',
-        VERCEL_ENV: 'preview',
-        VERCEL_URL: 'alias-pr-106.vercel.app',
-      });
-      expect(result.ok && result.config).toMatchObject({
-        nodeEnv: 'production',
-        webOrigin: 'https://alias-pr-106.vercel.app',
-        betterAuthUrl: 'https://alias-pr-106.vercel.app',
-        trustedOrigins: ['https://alias-pr-106.vercel.app'],
-      });
+    it.each(['development', 'test'])('leaves API_PROXY_SECRET optional in %s', (nodeEnv) => {
+      const result = parseEnv({ ...VALID, NODE_ENV: nodeEnv });
+      expect(result.ok).toBe(true);
+      expect(result.ok && result.config.apiProxySecret).toBeUndefined();
+    });
+
+    it('accepts API_PROXY_SECRET in development when it is long enough', () => {
+      const result = parseEnv({ ...VALID, API_PROXY_SECRET: PROXY_SECRET });
+      expect(result.ok && result.config.apiProxySecret).toBe(PROXY_SECRET);
     });
 
     it('falls back to WEB_ORIGIN when TRUSTED_ORIGINS has no entries', () => {
@@ -257,33 +253,47 @@ describe('env validation', () => {
       },
     );
 
-    it('rejects DATABASE_POOL_MAX outside 1..50', () => {
-      expect(errorMessage({ ...VALID, DATABASE_POOL_MAX: '0' })).toContain(
-        '→ at DATABASE_POOL_MAX',
-      );
-      expect(errorMessage({ ...VALID, DATABASE_POOL_MAX: '51' })).toContain(
-        '→ at DATABASE_POOL_MAX',
-      );
+    it('fails in production without API_PROXY_SECRET, and names it', () => {
+      const message = errorMessage({
+        ...VALID,
+        ...PRODUCTION_ORIGINS,
+        API_PROXY_SECRET: undefined,
+      });
+      expect(message).toContain('(1 problem)');
+      expect(message).toContain('Missing: required in production');
+      expect(message).toContain('→ at API_PROXY_SECRET');
     });
+
+    it.each(['development', 'production'])(
+      'rejects a short API_PROXY_SECRET in %s without echoing the value',
+      (nodeEnv) => {
+        const secret = 'short-proxy-secret-value';
+        const message = errorMessage({
+          ...VALID,
+          ...(nodeEnv === 'production' ? PRODUCTION_ORIGINS : {}),
+          NODE_ENV: nodeEnv,
+          API_PROXY_SECRET: secret,
+        });
+        expect(message).toContain('(1 problem)');
+        expect(message).toContain('Too short: use a random string of at least 32 characters');
+        expect(message).toContain('→ at API_PROXY_SECRET');
+        expect(message).not.toContain(secret);
+      },
+    );
 
     it('names every missing origin variable in production alongside other problems', () => {
       const message = errorMessage({ NODE_ENV: 'production' });
-      expect(message).toContain('(5 problems)');
+      expect(message).toContain('(6 problems)');
       for (const name of [
         'DATABASE_URL',
         'BETTER_AUTH_SECRET',
         'WEB_ORIGIN',
         'BETTER_AUTH_URL',
         'TRUSTED_ORIGINS',
+        'API_PROXY_SECRET',
       ]) {
         expect(message).toContain(`→ at ${name}`);
       }
-    });
-
-    it('makes resolveEnv throw an Error instead of exiting on invalid configuration', () => {
-      expect(() => resolveEnv({ DATABASE_URL: '', BETTER_AUTH_SECRET: 'short' })).toThrow(
-        /Invalid environment configuration/,
-      );
     });
 
     it('treats an empty TRUSTED_ORIGINS as missing in production', () => {
