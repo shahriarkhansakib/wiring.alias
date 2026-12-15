@@ -29,6 +29,16 @@ Defines the shape of every entity the prototype shows. Today:
   and the demo clock), and `DEMO_STATE_SCHEMA_VERSION` (currently `5`). Demo-only: it does not
   move to the main app.
 - `src/checkpoint-id.ts`: `CheckpointIdSchema`, the 11 demo checkpoints in story order.
+- API contracts for the real backend ([ADR 0002](../../docs/adr/0002-real-backend.md)), copied
+  unchanged from the `alias` repo at commit `b158c95` (the `customer.ts` stub there was
+  skipped): `auth.ts` (`AuthenticatedUserSchema`, `MeResponseSchema`), `access.ts` (principal
+  type, platform role, access context), `errors.ts` (`ErrorCodeSchema` and the error envelope;
+  `PROXY_MISCONFIGURED` is a code the backend's web proxy sends), `pagination.ts`
+  (`PaginationQuerySchema`, `createPaginatedResponseSchema`), `health.ts` (the `GET /health`
+  bodies) and `platform.ts` (platform admin status, list, provisioning and security settings).
+  They use `z.uuid()` and `z.email()` rather than `EntityIdSchema`, as in the source. They are
+  not part of `DemoState`, and each has tests next to it (`auth-access.test.ts` covers `auth.ts`
+  and `access.ts`). The prototype entities above are untouched.
 
 Rules that span fields live in the schema as `.refine`s, so bad data fails at the boundary: a
 budget plan's allocations add up to its total; a staff message names its staff member; a change
