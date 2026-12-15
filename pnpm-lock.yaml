@@ -266,6 +266,9 @@ importers:
 
   apps/web:
     dependencies:
+      '@alias/api':
+        specifier: workspace:*
+        version: link:../api
       '@alias/contracts':
         specifier: workspace:*
         version: link:../../packages/contracts

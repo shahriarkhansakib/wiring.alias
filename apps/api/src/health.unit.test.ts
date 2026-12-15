@@ -15,11 +15,18 @@ import { isUuidV7 } from './shared/id.js';
 const SECRET_PASSWORD = 'health-test-secret-pw';
 const UNREACHABLE_DATABASE_URL = `postgresql://alias:${SECRET_PASSWORD}@127.0.0.1:1/alias`;
 
-function testEnv(): AppEnvConfig {
+function testEnv(nodeEnv: 'development' | 'test' | 'production' = 'test'): AppEnvConfig {
   const result = parseEnv({
-    NODE_ENV: 'test',
+    NODE_ENV: nodeEnv,
     DATABASE_URL: UNREACHABLE_DATABASE_URL,
     BETTER_AUTH_SECRET: 'a-test-secret-that-is-at-least-32-characters-long',
+    ...(nodeEnv === 'production'
+      ? {
+          WEB_ORIGIN: 'https://app.example',
+          BETTER_AUTH_URL: 'https://app.example',
+          TRUSTED_ORIGINS: 'https://app.example',
+        }
+      : {}),
     LOG_LEVEL: 'silent',
   });
   if (!result.ok) throw new Error(result.message);
@@ -40,8 +47,11 @@ const containers: AppContainer[] = [];
  * Builds the real app on a container whose pool points at port 1. `ping` replaces the real
  * database ping when given. The logger writes JSON lines into arrays instead of stdout.
  */
-function harness(ping?: () => Promise<void>): Harness {
-  const container = createContainer(testEnv());
+function harness(
+  ping?: () => Promise<void>,
+  nodeEnv: 'development' | 'test' | 'production' = 'test',
+): Harness {
+  const container = createContainer(testEnv(nodeEnv));
   containers.push(container);
 
   const rawLogs: string[] = [];
@@ -80,18 +90,28 @@ afterEach(async () => {
   await Promise.all(containers.splice(0).map((container) => container.close()));
 });
 
-describe('GET /health', () => {
+describe('GET /api/health', () => {
   describe('happy paths', () => {
     it('answers 200 with the ok body when the ping resolves', async () => {
       const { app, warnings } = harness(async () => {});
 
-      const res = await app.request('/health');
+      const res = await app.request('/api/health');
 
       expect(res.status).toBe(200);
       const body = HealthOkResponseSchema.parse(await res.json());
       expect(body).toMatchObject({ status: 'ok', service: 'alias-api', database: 'connected' });
       expect(Number.isNaN(Date.parse(body.timestamp))).toBe(false);
       expect(warnings()).toEqual([]);
+    });
+
+    it('serves /api/docs and /api/openapi.json in non-production environments', async () => {
+      const { app } = harness(async () => {}, 'development');
+
+      const docsRes = await app.request('/api/docs');
+      expect(docsRes.status).toBe(200);
+
+      const specRes = await app.request('/api/openapi.json');
+      expect(specRes.status).toBe(200);
     });
   });
 
@@ -101,7 +121,7 @@ describe('GET /health', () => {
       const { app, warnings } = harness(never);
 
       let settled = false;
-      const pending = Promise.resolve(app.request('/health')).then((res) => {
+      const pending = Promise.resolve(app.request('/api/health')).then((res) => {
         settled = true;
         return res;
       });
@@ -125,7 +145,7 @@ describe('GET /health', () => {
       vi.useFakeTimers();
       const { app } = harness(() => new Promise<void>((resolve) => setTimeout(resolve, 1_900)));
 
-      const pending = app.request('/health');
+      const pending = app.request('/api/health');
       await vi.advanceTimersByTimeAsync(1_900);
       const res = await pending;
 
@@ -140,7 +160,7 @@ describe('GET /health', () => {
         throw new Error('ping failed');
       });
 
-      const res = await app.request('/health', {
+      const res = await app.request('/api/health', {
         headers: { 'x-request-id': 'health-503-req-1' },
       });
 
@@ -155,9 +175,9 @@ describe('GET /health', () => {
       const ping = vi.fn(never);
       const { app } = harness(ping);
 
-      const first = Promise.resolve(app.request('/health'));
+      const first = Promise.resolve(app.request('/api/health'));
       await vi.advanceTimersByTimeAsync(1_000);
-      const second = Promise.resolve(app.request('/health'));
+      const second = Promise.resolve(app.request('/api/health'));
       await vi.advanceTimersByTimeAsync(HEALTH_PING_TIMEOUT_MS);
 
       // Each request still gets its own 2 s answer, but only one ping holds a pool slot.
@@ -173,12 +193,12 @@ describe('GET /health', () => {
         .mockResolvedValueOnce(undefined);
       const { app } = harness(ping);
 
-      expect((await app.request('/health')).status).toBe(503);
-      expect((await app.request('/health')).status).toBe(200);
+      expect((await app.request('/api/health')).status).toBe(503);
+      expect((await app.request('/api/health')).status).toBe(200);
       expect(ping).toHaveBeenCalledTimes(2);
     });
 
-    it('declares 200 and 503 for /health in the OpenAPI document, and no 500', async () => {
+    it('declares 200 and 503 for /api/health in the OpenAPI document, and no 500', async () => {
       const { app } = harness(async () => {});
 
       const res = await app.request('/api/openapi.json');
@@ -186,7 +206,18 @@ describe('GET /health', () => {
         paths: Record<string, { get: { responses: Record<string, unknown> } }>;
       };
 
-      expect(Object.keys(doc.paths['/health']?.get.responses ?? {}).sort()).toEqual(['200', '503']);
+      expect(Object.keys(doc.paths['/api/health']?.get.responses ?? {}).sort()).toEqual([
+        '200',
+        '503',
+      ]);
+    });
+
+    it('returns 404 for /api/docs in production while keeping /api/health and /api/openapi.json', async () => {
+      const { app } = harness(async () => {}, 'production');
+
+      expect((await app.request('/api/docs')).status).toBe(404);
+      expect((await app.request('/api/health')).status).toBe(200);
+      expect((await app.request('/api/openapi.json')).status).toBe(200);
     });
   });
 
@@ -194,7 +225,7 @@ describe('GET /health', () => {
     it('answers 503 with the unavailable body, not the error envelope, when the database refuses connections', async () => {
       const { app, warnings } = harness(() => Promise.reject(refusedConnection()));
 
-      const res = await app.request('/health');
+      const res = await app.request('/api/health');
 
       expect(res.status).toBe(503);
       const json = (await res.json()) as Record<string, unknown>;
@@ -219,7 +250,7 @@ describe('GET /health', () => {
     it('keeps the connection string, the password and the dev hint out of the 503 and its log line', async () => {
       const { app, rawLogs } = harness();
 
-      const res = await app.request('/health');
+      const res = await app.request('/api/health');
       const text = await res.text();
 
       expect(res.status).toBe(503);
@@ -235,7 +266,7 @@ describe('GET /health', () => {
     it('answers 503 when the ping throws a value that is not an Error', async () => {
       const { app, warnings } = harness(() => Promise.reject('plain string failure'));
 
-      const res = await app.request('/health');
+      const res = await app.request('/api/health');
 
       expect(res.status).toBe(503);
       expect(warnings()[0]).toMatchObject({ reason: 'plain string failure' });

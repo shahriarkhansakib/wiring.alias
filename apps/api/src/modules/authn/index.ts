@@ -47,15 +47,13 @@ export function createAuthnInfrastructure(config: {
   googleClientSecret?: string;
   rateLimitEnabled: boolean;
   auditLog: AuditLogPort;
-  /** `API_PROXY_SECRET`: proves a request comes from the web proxy. Optional outside production. */
-  proxySecret?: string;
 }): AuthnInfrastructure {
   const auth = createBetterAuth(config);
   const sessionResolver = createBetterAuthSessionResolver(auth);
   const userLookup = createDrizzleAuthUserLookup(config.db);
   const prepareAuthRequest = createClientIpGuard({
-    proxySecret: config.proxySecret,
     logger: config.logger,
+    nodeEnv: config.nodeEnv,
   });
 
   return {

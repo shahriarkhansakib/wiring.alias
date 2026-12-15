@@ -22,9 +22,14 @@ import tseslint from 'typescript-eslint';
 /** Server-only packages: database drivers, ORMs, HTTP servers, auth servers, mail, logging. */
 const serverLibraryPattern = {
   regex:
-    '^(?:@alias/api|pg|drizzle-orm|hono|@hono/[^/]+|better-auth|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
+    '^(?:pg|drizzle-orm|hono|@hono/[^/]+|better-auth|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
   message:
     'Server libraries (hono, drizzle-orm, pg, better-auth, …) may only be imported inside apps/api.',
+};
+
+const apiPackagePattern = {
+  regex: '^@alias/api(?:/|$)',
+  message: '@alias/api may only be imported inside apps/api or apps/web/src/app/api.',
 };
 
 /** Node built-ins that touch the file system, other processes or the network. */
@@ -84,9 +89,9 @@ export default [
   },
   {
     files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
-    ignores: ['apps/api/**'],
+    ignores: ['apps/api/**', 'apps/web/src/app/api/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [serverLibraryPattern] }],
+      'no-restricted-imports': ['error', { patterns: [apiPackagePattern, serverLibraryPattern] }],
     },
   },
   {
@@ -112,12 +117,29 @@ export default [
     files: ['apps/web/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
     ignores: ['apps/web/src/**'],
     rules: {
-      'no-restricted-imports': ['error', { patterns: [serverLibraryPattern] }],
+      'no-restricted-imports': ['error', { patterns: [apiPackagePattern, serverLibraryPattern] }],
     },
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
-    ignores: ['apps/web/src/lib/data/**', 'apps/web/src/mocks/**'],
+    ignores: ['apps/web/src/lib/data/**', 'apps/web/src/mocks/**', 'apps/web/src/app/api/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            apiPackagePattern,
+            serverLibraryPattern,
+            nodeServerBuiltinPattern,
+            mocksPattern,
+          ],
+        },
+      ],
+      'no-restricted-syntax': ['error', ...mocksDynamicImportSelectors],
+    },
+  },
+  {
+    files: ['apps/web/src/app/api/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -134,7 +156,7 @@ export default [
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [serverLibraryPattern, nodeServerBuiltinPattern] },
+        { patterns: [apiPackagePattern, serverLibraryPattern, nodeServerBuiltinPattern] },
       ],
     },
   },

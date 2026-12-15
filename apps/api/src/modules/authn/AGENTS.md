@@ -76,18 +76,15 @@ contain a wildcard (`*` or `?`), so a bad entry fails at startup instead of reje
 
 The policy rests on these assumptions. Each one breaks it silently if forgotten:
 
-- **Browsers talk only to the web origin.** `/api/*` goes through the Next.js proxy
-  (`apps/web/src/app/api/[...path]/route.ts`), which forwards `origin`, `referer`, `cookie` and
-  `sec-fetch-site`, so `Sec-Fetch-Site` is judged against the web origin. (It also passes
-  `sec-fetch-dest` and `sec-fetch-mode`, but Node's `fetch` replaces `sec-fetch-mode` with `cors`;
-  the middleware reads only `sec-fetch-site`.) If a browser ever calls the API host directly from another site (say
-  `*.vercel.app` → `*.up.railway.app`), every state-changing request is `cross-site` and gets 403.
+- **Browsers talk only to the web origin.** `/api/*` is served directly by the Next.js route
+  handler (`apps/web/src/app/api/[...path]/route.ts`) in the same process, so `Sec-Fetch-Site`
+  is `same-origin` for browser requests.
 - **Server-side web code that sends a state-changing request with the user's cookie must send a
-  trusted `Origin`.** Otherwise rule 5 rejects it. Today `apps/web/src/lib/server-api.ts` sends
-  only `GET`s; this applies to any future server action or route handler.
+  trusted `Origin`.** Otherwise rule 5 rejects it.
 - **Every other deployed web origin must be listed in `TRUSTED_ORIGINS`, Vercel preview URLs
-  included.** `WEB_ORIGIN` is added automatically; any other origin that is not listed gets 403
-  on every `POST`. `.env.example` says so too.
+  included (when not using `VERCEL_ENV=preview` + `VERCEL_URL` auto-origin).** `WEB_ORIGIN` is
+  added automatically; any other origin that is not listed gets 403 on every `POST`. `.env.example`
+  says so too.
 
 Forwarding `sec-fetch-*` through the proxy is safe: pages cannot set these headers, and a
 non-browser client that sets them carries no victim's cookies.
@@ -170,7 +167,7 @@ in step:
 Our rules replace Better Auth's built-in rule for the same path; the two built-in rows above
 still apply because we do not override them. Over the limit → 429.
 
-**How the client IP is resolved** (#20, [ADR 0002](../../../../../docs/adr/0002-client-ip-proxy-secret.md)).
+**How the client IP is resolved** (single-process Next.js hosting).
 Better Auth 1.7.26 (`getIP` in `@better-auth/core/dist/utils/ip.mjs`) reads only the headers in
 `advanced.ipAddress.ipAddressHeaders` and accepts a value only when it is **exactly one valid IP**.
 With none it falls back to `127.0.0.1` when its own `process.env.NODE_ENV` (read at import, not our
@@ -179,34 +176,16 @@ one bucket per path** (`no-trusted-ip`). So we never let it read a header a call
 
 - `better-auth.ts` sets `ipAddressHeaders: ['x-alias-client-ip']`.
 - `handleAuthRequest` first runs `createClientIpGuard` (`infrastructure/client-ip.ts`), which
-  resolves one IP, strips `x-alias-proxy-secret`, `x-alias-client-ip`, `x-real-ip` and
-  `x-forwarded-for` from the request, and sets `x-alias-client-ip` to the resolved IP (or leaves
-  it unset). `x-alias-proxy-secret` is compared with `API_PROXY_SECRET` in constant time
-  (`timingSafeEqual` on SHA-256 digests).
-
-| `x-alias-proxy-secret` | Resolved IP | Log |
-| --- | --- | --- |
-| matches | `x-alias-client-ip`, or **none** if missing or invalid. Never `x-real-ip`: for the proxy that is Vercel's egress | `warn` when none (throttled) |
-| absent (a direct caller) | `x-real-ip`, set by Railway's edge; `x-alias-client-ip` ignored | none |
-| wrong (or any value when no secret is configured) | `x-real-ip`; `x-alias-client-ip` ignored | `warn` "does not match API_PROXY_SECRET" (throttled) |
-
-- **A wrong secret falls back to `x-real-ip`, not to "no IP"** on purpose: "no IP" is the one
-  shared production bucket, which any caller could then fill by sending a junk secret.
+  resolves one IP from `x-real-ip` (set by Vercel's edge), strips `x-alias-client-ip`,
+  `x-real-ip`, `x-forwarded-for`, `x-vercel-forwarded-for` and `x-alias-proxy-secret` from the
+  request, and sets `x-alias-client-ip` to the resolved IP (or leaves it unset).
 - Valid IPs are what Zod's `ipv4()` / `ipv6()` accept, the same check as Better Auth's
   `isValidIP`: no lists, ports, CIDR ranges or IPv6 zone ids.
 - Better Auth groups **IPv6 by /64** (`ipv6Subnet` default): two addresses in one /64 share a
   bucket.
-- Every auth request logs `{ requestId, source: proxy | real-ip | none, clientIp }` at `debug`
-  (an IP is personal data: never at `info` or above). Both warnings are throttled to one per
-  minute per process (`CLIENT_IP_WARN_INTERVAL_MS`) and never carry the secret, the sent value or
-  an IP.
-- `API_PROXY_SECRET` is required in production (`shared/env.ts`) and optional elsewhere. Without
-  it locally, the web proxy sends no `x-alias-*` headers and Better Auth uses `127.0.0.1`. The
-  web side is described in `apps/web/AGENTS.md`.
-- **Assumptions, to verify on the first deploy and after any platform change:** Vercel overwrites
-  `x-real-ip` with the visitor's IP; Railway's edge overwrites `x-real-ip` on every request and
-  passes `x-alias-*` through untouched. A CDN in front (Cloudflare) would break the first; revisit
-  then. Rotation order for the secret is in ADR 0002.
+- Every auth request logs `{ requestId, source: real-ip | none, clientIp }` at `debug`
+  (an IP is personal data: never at `info` or above). Missing `x-real-ip` in production logs a
+  throttled `warn` once per minute per process (`CLIENT_IP_WARN_INTERVAL_MS`), never carrying an IP.
 
 **Two-factor lockout.** `twoFactor({ accountLockout: TWO_FACTOR_LOCKOUT })`: 10 failed verifications
 in a row, across challenges and factors, lock the account's 2FA for 15 minutes

@@ -151,6 +151,7 @@ The guards are client components:
 
 ## How it works
 
+- **API mount (`src/app/api/[...path]/route.ts`):** mounts `@alias/api`'s `createApiApp(container)` on the Node.js runtime for `GET`, `POST`, `PUT`, `PATCH`, `DELETE`, `OPTIONS` and `HEAD`. `runtime.ts` creates the container lazily once per process (via `Symbol.for('alias.api.runtime')` on `globalThis`), so `next build` requires no database connection and HMR reuses the pool. `pnpm lint:arch` allows `@alias/api` only in `src/app/api/**` and still bans server libraries (`pg`, `drizzle-orm`, `hono`, `better-auth`, etc.) and Node server built-ins everywhere in `apps/web/src`.
 - **Next.js docs:** Next 16 differs from what most AI tools were trained on. Before writing
   Next.js code, read the matching guide in `node_modules/next/dist/docs/` (the docs for the
   installed version, from this folder). `next.config.ts` turns off `next dev`'s own generated

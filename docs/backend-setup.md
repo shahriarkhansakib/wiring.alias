@@ -47,25 +47,27 @@ Set these in **Vercel → Project → Settings → Environment Variables**. Emai
 off at launch (B1.5), so no SMTP provider is required yet. Google OAuth (`GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET`) is optional.
 
-| Variable                  | Production                                      | Preview                                                      | Local development (`.env`)                      |
-| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
-| `NODE_ENV`                | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                               | `development`                                   |
-| `ALIAS_DB_ENV`            | _(unset, or `production`)_                      | `staging`                                                    | `dev`                                           |
-| `DATABASE_URL`            | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                                | `postgresql://alias:alias@localhost:5433/alias` |
-| `DATABASE_URL_DIRECT`     | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                                | `postgresql://alias:alias@localhost:5433/alias` |
-| `BETTER_AUTH_SECRET`      | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                              | Any 32+ char local string                       |
-| `BETTER_AUTH_URL`         | `https://app.example.com`                       | Preview `https://...` URL                                    | `http://localhost:3000`                         |
-| `WEB_ORIGIN`              | `https://app.example.com`                       | Preview `https://...` URL                                    | `http://localhost:3000`                         |
-| `TRUSTED_ORIGINS`         | `https://app.example.com`                       | Comma-separated preview `https://...` origins (no wildcards) | `http://localhost:3000`                         |
-| `API_PROXY_SECRET`        | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                              | Optional locally                                |
-| `AUTH_RATE_LIMIT_ENABLED` | `true`                                          | `true`                                                       | `false`                                         |
-| `LOG_LEVEL`               | `info`                                          | `info`                                                       | `info`                                          |
-| `GOOGLE_CLIENT_ID`        | _(optional)_                                    | _(optional)_                                                 | _(optional)_                                    |
-| `GOOGLE_CLIENT_SECRET`    | _(optional)_                                    | _(optional)_                                                 | _(optional)_                                    |
+| Variable                  | Production                                      | Preview                                         | Local development (`.env`)                      |
+| ------------------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `NODE_ENV`                | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                  | `development`                                   |
+| `ALIAS_DB_ENV`            | _(unset, or `production`)_                      | `staging`                                       | `dev`                                           |
+| `DATABASE_URL`            | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_URL_DIRECT`     | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_POOL_MAX`       | _(optional, default `5`)_                       | _(optional, default `5`)_                       | _(optional, default `5`)_                       |
+| `BETTER_AUTH_SECRET`      | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                 | Any 32+ char local string                       |
+| `BETTER_AUTH_URL`         | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `WEB_ORIGIN`              | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `TRUSTED_ORIGINS`         | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `AUTH_RATE_LIMIT_ENABLED` | `true`                                          | `true`                                          | `false`                                         |
+| `LOG_LEVEL`               | `info`                                          | `info`                                          | `info`                                          |
+| `GOOGLE_CLIENT_ID`        | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
+| `GOOGLE_CLIENT_SECRET`    | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
 
-> **Note:** In `apps/api/src/shared/env.ts`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, `TRUSTED_ORIGINS`,
-> and `API_PROXY_SECRET` are **required** whenever `NODE_ENV=production` (which Vercel sets for
-> both Production and Preview builds), and `TRUSTED_ORIGINS` rejects `*` or `?` wildcards.
+> **Note:** In `apps/api/src/shared/env.ts`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS`
+> are **required** whenever `NODE_ENV=production` (which Vercel sets for both Production and
+> Preview builds), except in Vercel Preview deployments (`VERCEL_ENV=preview` with a valid
+> `VERCEL_URL`) where unset origins default to `https://<VERCEL_URL>`. `TRUSTED_ORIGINS` rejects `*`
+> or `?` wildcards.
 
 ## 5. Migrate on production deploy
 
@@ -104,7 +106,7 @@ Destructive scripts (`pnpm db:reset`, `pnpm db:reset:schema`) and the demo seed
    connect the Neon Vercel integration).
 2. Copy the `preview` branch's **pooled** connection string to Vercel **Preview** `DATABASE_URL`,
    and its **direct** connection string to Vercel **Preview** `DATABASE_URL_DIRECT`.
-3. Set Vercel **Preview** `ALIAS_DB_ENV=staging`, plus `BETTER_AUTH_SECRET`, `API_PROXY_SECRET`,
-   `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS`.
+3. Set Vercel **Preview** `ALIAS_DB_ENV=staging`, plus `BETTER_AUTH_SECRET` (and optionally
+   `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS` if using a custom preview domain).
 4. Confirm none of the Preview database URLs match the Production `main` branch endpoint.
 5. Push a PR branch and confirm the Vercel preview deploys cleanly without touching `main`.

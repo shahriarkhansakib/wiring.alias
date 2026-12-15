@@ -65,7 +65,11 @@ export function createContainer(
   const logger = createLogger(env.logLevel, {
     pretty: env.nodeEnv === 'development' && env.logLevel !== 'silent',
   });
-  const database = createDatabase(env.databaseUrl, { ...overrides.database, logger });
+  const database = createDatabase(env.databaseUrl, {
+    max: env.databasePoolMax,
+    ...overrides.database,
+    logger,
+  });
 
   const mailer =
     overrides.mailer ??
@@ -94,7 +98,6 @@ export function createContainer(
     googleClientSecret: env.googleClientSecret,
     rateLimitEnabled: overrides.rateLimitEnabled ?? env.authRateLimitEnabled,
     auditLog,
-    proxySecret: env.apiProxySecret,
   });
 
   const authz = createAuthzInfrastructure(database.db, {

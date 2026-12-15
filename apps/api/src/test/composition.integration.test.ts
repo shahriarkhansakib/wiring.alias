@@ -50,8 +50,8 @@ describe('composition root against PostgreSQL', () => {
   });
 
   describe('happy paths', () => {
-    it('answers GET /health with 200 and the connected body', async () => {
-      const res = await api.app.request('/health');
+    it('answers GET /api/health with 200 and the connected body', async () => {
+      const res = await api.app.request('/api/health');
 
       expect(res.status).toBe(200);
       const json = await res.json();
@@ -90,12 +90,12 @@ describe('composition root against PostgreSQL', () => {
   });
 
   describe('error cases', () => {
-    it('answers GET /health with 503 and the unavailable body once the container is closed', async () => {
+    it('answers GET /api/health with 503 and the unavailable body once the container is closed', async () => {
       const closed = createContainer(env, { mailer: captureMailer });
       const { app } = createApiApp(closed);
       await closed.close();
 
-      const res = await app.request('/health', {
+      const res = await app.request('/api/health', {
         headers: { 'x-request-id': 'closed-pool-req-1' },
       });
 
