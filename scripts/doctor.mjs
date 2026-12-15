@@ -4,7 +4,8 @@
  * per check, with a hint for each failure. Exits with code 1 if any check fails.
  *
  * Checks: Node satisfies `engines.node`, pnpm matches `packageManager`, dependencies are
- * installed, the Husky git hooks are installed, and the web port (3000) is free.
+ * installed, the Husky git hooks are installed, Docker is running, the Postgres port (5433 by
+ * default, or POSTGRES_PORT) is free or held by this project, and the web port (3000) is free.
  *
  * Each check takes its inputs as arguments, so the tests (scripts/doctor.test.mjs) can run it
  * without depending on this machine. `runChecks()` gathers the real inputs.
@@ -17,6 +18,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const WEB_PORT = 3000;
+const DEFAULT_POSTGRES_PORT = 5433;
+const COMPOSE_PROJECT = 'alias';
+const DOCKER_PS_FORMAT = '{{.Names}}\t{{.Ports}}\t{{.Label "com.docker.compose.project"}}';
 
 const pass = (label) => ({ ok: true, label });
 const fail = (label, hint) => ({ ok: false, label, hint });
@@ -130,6 +134,95 @@ export async function checkPortFree(
   );
 }
 
+/** Checks that Docker is installed and the daemon is reachable. */
+export function checkDocker(dockerVersion, dockerInfo) {
+  if (!dockerVersion) {
+    return fail(
+      'Docker: not found',
+      'Install Docker Desktop (or Docker Engine) and make sure `docker` is on your PATH.',
+    );
+  }
+  const serverVersion = String(dockerInfo ?? '').trim();
+  if (!serverVersion) {
+    return fail(
+      'Docker daemon is not running',
+      'Start Docker Desktop (or the docker service), then run pnpm dev:doctor again.',
+    );
+  }
+  return pass(`Docker ${serverVersion} is running`);
+}
+
+/** Parses `POSTGRES_PORT` (or falls back to 5433 when unset/blank). */
+export function parsePostgresPort(raw, fallback = DEFAULT_POSTGRES_PORT) {
+  const trimmed = raw === undefined ? '' : String(raw).trim();
+  if (!trimmed) return { ok: true, port: fallback };
+  const port = Number(trimmed);
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    return {
+      ok: false,
+      result: fail(
+        `POSTGRES_PORT is invalid (${JSON.stringify(raw)})`,
+        'Set POSTGRES_PORT to an integer from 1 to 65535 (default 5433).',
+      ),
+    };
+  }
+  return { ok: true, port };
+}
+
+/** Host ports in a `docker ps` Ports column: "0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp". */
+export function publishedHostPorts(ports) {
+  const result = new Set();
+  for (const match of String(ports ?? '').matchAll(/:(\d+)(?:-(\d+))?->/g)) {
+    const first = Number(match[1]);
+    const last = Number(match[2] ?? match[1]);
+    for (let port = first; port <= last; port += 1) result.add(port);
+  }
+  return result;
+}
+
+/** Finds the container in `docker ps --format ...` output publishing `port`, if any. */
+export function findContainerOnPort(dockerPs, port) {
+  if (!dockerPs) return null;
+  for (const line of String(dockerPs).split(/\r?\n/)) {
+    if (!line.trim()) continue;
+    const [name = '', ports = '', project = ''] = line.split('\t');
+    if (publishedHostPorts(ports).has(port)) {
+      return { name: name.trim(), project: project.trim() };
+    }
+  }
+  return null;
+}
+
+export async function checkPostgresPort(
+  port,
+  {
+    timeoutMs = 1000,
+    platform = process.platform,
+    composeProject = COMPOSE_PROJECT,
+    dockerPs = null,
+  } = {},
+) {
+  const holder = findContainerOnPort(dockerPs, port);
+  if (holder) {
+    if (holder.project === composeProject) {
+      return pass(`Port ${port} (Postgres) is held by ${holder.name} (this project)`);
+    }
+    return fail(
+      `Port ${port} (Postgres) is in use by container ${holder.name}`,
+      `Stop it with \`docker stop ${holder.name}\`, or set POSTGRES_PORT in .env (and match DATABASE_URL).`,
+    );
+  }
+  if (!(await isListening(port, timeoutMs))) return pass(`Port ${port} (Postgres) is free`);
+  const find =
+    platform === 'win32'
+      ? `netstat -ano | findstr :${port}`
+      : `lsof -nP -iTCP:${port} -sTCP:LISTEN`;
+  return fail(
+    `Port ${port} (Postgres) is in use`,
+    `Find the process with: ${find} (or set POSTGRES_PORT in .env and match DATABASE_URL).`,
+  );
+}
+
 /** Runs a command and returns its trimmed output, or null if it fails. */
 function tryRun(command, args, cwd) {
   try {
@@ -137,8 +230,9 @@ function tryRun(command, args, cwd) {
       cwd,
       encoding: 'utf8',
       stdio: ['ignore', 'pipe', 'ignore'],
-      // On Windows, pnpm is a .cmd file, which only a shell can start.
-      shell: process.platform === 'win32',
+      // On Windows, pnpm is a .cmd file, which only a shell can start; docker/git are .exe files
+      // and passing shell: true would strip quotes inside docker's --format template.
+      shell: process.platform === 'win32' && command === 'pnpm',
     }).trim();
   } catch {
     return null;
@@ -150,11 +244,23 @@ export async function runChecks({ root = ROOT, processEnv = process.env } = {}) 
   const pnpmVersion =
     pnpmVersionFromUserAgent(processEnv.npm_config_user_agent) ??
     tryRun('pnpm', ['--version'], root);
+  const dockerVersion = tryRun('docker', ['--version'], root);
+  const dockerInfo = dockerVersion
+    ? tryRun('docker', ['info', '--format', '{{.ServerVersion}}'], root)
+    : null;
+  const dockerPs = dockerInfo ? tryRun('docker', ['ps', '--format', DOCKER_PS_FORMAT], root) : null;
+  const parsedPgPort = parsePostgresPort(processEnv.POSTGRES_PORT);
+  const postgresPortCheck = parsedPgPort.ok
+    ? await checkPostgresPort(parsedPgPort.port, { dockerPs })
+    : parsedPgPort.result;
+
   return [
     checkNodeVersion(process.version, pkg.engines?.node),
     checkPnpmVersion(pnpmVersion, pkg.packageManager),
     checkDependencies(root),
     checkHuskyHooks(tryRun('git', ['config', 'core.hooksPath'], root)),
+    checkDocker(dockerVersion, dockerInfo),
+    postgresPortCheck,
     await checkPortFree(WEB_PORT, 'web'),
   ];
 }

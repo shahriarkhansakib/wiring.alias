@@ -61,6 +61,7 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 
 | Path | What it is |
 | --- | --- |
+| `apps/api` | Hono + OpenAPI backend (`@alias/api`), Drizzle on Postgres, Better Auth, authz, platform-admin, audit logs, migrations and mandatory seeds. Copied from `alias` in B1.2; `apps/web` still serves mock data until later B-milestones wire it up. |
 | `apps/web` | Next.js 16 (App Router) app. Today: every screen of the map, built by skeletons A–D (the walking skeleton is complete), the client and admin shells, the demo toolbar, `/sign-in` and the internal style guide at `/design`. |
 | `apps/web/src/app` | Routes, in route groups: `(marketing)` (`/`, `/chat`, `/sign-in`), `(client)` (`/app/*`) and `(admin)` (`/admin/*`), plus `/design`, `not-found` and `error`. |
 | `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and access guards (`shell/`) and the demo toolbar (`demo-toolbar/`). |
@@ -72,6 +73,8 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 | `packages/contracts` | Zod v4 schemas and inferred types: money (BDT in poisha), every entity in the screen map's Contracts table, `DemoState` and the checkpoint ids. |
 | `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
 | `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
+| `docker-compose.yml` | Local Postgres 18 and Mailpit services for `apps/api` (`pnpm dev:services`). |
+| `.env.example` | Environment variable template for local development. Never read or commit `.env*` other than `.env.example`. |
 | `docs/adr` | Architecture Decision Records (0001: styling system). |
 | `docs/design-system.md` | Design principles, tokens, accent rules, and how to add a token or a shadcn component. |
 | `docs/agents` | How each AI tool finds its instructions; the guardrails in detail. |
@@ -87,16 +90,24 @@ Use **pnpm** only (never npm or yarn). Node ≥ 22.14.
 
 ```sh
 pnpm install
-pnpm dev:doctor          # check Node, pnpm, installed dependencies, git hooks, free port 3000
+pnpm dev:doctor          # check Node, pnpm, installed dependencies, git hooks, Docker, Postgres port, web port 3000
+pnpm dev:services        # start local Docker Postgres + Mailpit, apply migrations and mandatory seeds
 pnpm dev                 # web app on http://localhost:3000
 pnpm build
 pnpm check               # Biome format + lint
 pnpm format              # Biome format, writes files
-pnpm lint:arch           # architecture boundaries (ESLint): data layer, contracts, no server code
+pnpm lint:arch           # architecture boundaries (ESLint): data layer, contracts, server packages only in apps/api
 pnpm typecheck
 pnpm test:unit           # Vitest
+pnpm test:integration    # Vitest integration tests (requires local Docker Postgres)
 pnpm test:e2e            # Playwright smoke tests (builds the app first)
 pnpm test:scripts        # tests for scripts/ (agent sync, guard hook, doctor, lint rules)
+pnpm db:generate         # generate Drizzle migrations in apps/api
+pnpm db:migrate          # apply migrations and mandatory seeds
+pnpm db:reset            # reset local Docker volumes, migrate and seed
+pnpm db:reset:schema     # drop/recreate local schemas, migrate and seed
+pnpm db:studio           # open Drizzle Studio
+pnpm bootstrap:admin     # create the first super_admin user
 pnpm agents:sync         # regenerate tool-specific agent files after editing .agents/ or AGENTS.md
 pnpm agents:check        # fail if generated agent files are out of date (CI runs this)
 ```

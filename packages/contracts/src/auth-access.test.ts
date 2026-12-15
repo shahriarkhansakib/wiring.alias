@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import {
   AccessContextResponseSchema,
   AuthenticatedUserSchema,
+  CustomerWorkspaceResponseSchema,
   MeResponseSchema,
   PlatformRoleKeySchema,
   PrincipalTypeSchema,
@@ -46,6 +47,11 @@ describe('auth and access contracts', () => {
     it('accepts every principal type and platform role', () => {
       expect(PrincipalTypeSchema.options).toEqual(['admin', 'user']);
       expect(PlatformRoleKeySchema.options).toEqual(['super_admin', 'platform_admin']);
+    });
+
+    it('parses a customer workspace response', () => {
+      const workspace = { principalType: 'user', user };
+      expect(CustomerWorkspaceResponseSchema.parse(workspace)).toEqual(workspace);
     });
   });
 
@@ -103,6 +109,15 @@ describe('auth and access contracts', () => {
         AccessContextResponseSchema.safeParse({ ...accessContext, platformRoleKey: 'root' })
           .success,
       ).toBe(false);
+    });
+
+    it('rejects a customer workspace response with admin principalType or missing user', () => {
+      expect(
+        CustomerWorkspaceResponseSchema.safeParse({ principalType: 'admin', user }).success,
+      ).toBe(false);
+      expect(CustomerWorkspaceResponseSchema.safeParse({ principalType: 'user' }).success).toBe(
+        false,
+      );
     });
   });
 });

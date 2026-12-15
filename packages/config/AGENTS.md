@@ -6,6 +6,8 @@ Shared configuration for the workspace (`@alias/config`). Read the root `AGENTS.
 
 - `tsconfig.base.json`: the strict TypeScript settings every package extends (`strict`,
   `noUncheckedIndexedAccess`, `verbatimModuleSyntax`, …). Exported as `@alias/config/tsconfig/base`.
+- `tsconfig.node.json`: the base plus the Node.js settings (`NodeNext`, `ES2022`, `node` types).
+  Exported as `@alias/config/tsconfig/node`; `apps/api/tsconfig.json` extends it.
 - `tsconfig.nextjs.json`: the base plus the Next.js settings (bundler resolution, JSX, the `next`
   plugin). Exported as `@alias/config/tsconfig/nextjs`; `apps/web/tsconfig.json` extends it.
 - `eslint-arch.mjs`: the architecture boundary rules run by `pnpm lint:arch` through the root
@@ -19,9 +21,10 @@ Shared configuration for the workspace (`@alias/config`). Read the root `AGENTS.
 text, not the resolved file:
 
 1. `packages/contracts/src` imports only `zod` and its own files (tests may import `vitest`).
-2. `apps/web` never imports server libraries (`pg`, `drizzle-orm`, `hono`, `better-auth`,
-   `nodemailer`, `pino`, …); `apps/web/src` also never imports Node's `fs`, `child_process`, `net`,
-   `http` and similar built-ins.
+2. Server libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, `nodemailer`, `pino`, …) may only
+   be imported inside `apps/api`; `apps/web` and all other packages cannot import them.
+   `apps/web/src` also never imports Node's `fs`, `child_process`, `net`, `http` and similar
+   built-ins.
 3. In `apps/web/src`, only `src/lib/data` (and `src/mocks` itself) may import a path with a `mocks`
    segment: `@/mocks/briefs`, `../mocks/x` and `../../mocks/briefs` all fail elsewhere, in static
    imports, `export … from`, `import('…')` and `require('…')`. A path built from a variable or a
