@@ -6,9 +6,11 @@ import tseslint from 'typescript-eslint';
  * `require()` of mock data; all general linting and formatting is Biome's job.
  *
  * 1. packages/contracts/src imports only `zod` and its own files (its tests may import vitest).
- * 2. apps/web never imports server-only libraries; apps/web/src also never imports Node built-ins
- *    that read files, start processes or open network connections (the prototype has no backend).
- * 3. Only apps/web/src/lib/data (the data-access layer) may import the mock data in
+ * 2. Server-only libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, etc.) may only be imported
+ *    inside `apps/api`; `apps/web` and other packages cannot import them.
+ * 3. `apps/web/src` also never imports Node built-ins that read files, start processes or open
+ *    network connections (the prototype has no backend).
+ * 4. Only apps/web/src/lib/data (the data-access layer) may import the mock data in
  *    apps/web/src/mocks. Fixture files in src/mocks may import each other.
  *
  * Rules match the import string, not the resolved file, so rule 3 catches the `@/mocks/…` alias
@@ -22,7 +24,7 @@ const serverLibraryPattern = {
   regex:
     '^(?:@alias/api|pg|drizzle-orm|hono|@hono/[^/]+|better-auth|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
   message:
-    'apps/web is a frontend-only prototype: it cannot import backend packages or server libraries.',
+    'Server libraries (hono, drizzle-orm, pg, better-auth, …) may only be imported inside apps/api.',
 };
 
 /** Node built-ins that touch the file system, other processes or the network. */
@@ -78,6 +80,13 @@ export default [
         sourceType: 'module',
         ecmaFeatures: { jsx: true },
       },
+    },
+  },
+  {
+    files: ['**/*.{ts,tsx,js,jsx,mjs,cjs}'],
+    ignores: ['apps/api/**'],
+    rules: {
+      'no-restricted-imports': ['error', { patterns: [serverLibraryPattern] }],
     },
   },
   {

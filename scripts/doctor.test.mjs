@@ -7,12 +7,17 @@ import os from 'node:os';
 import path from 'node:path';
 import {
   checkDependencies,
+  checkDocker,
   checkHuskyHooks,
   checkNodeVersion,
   checkPnpmVersion,
   checkPortFree,
+  checkPostgresPort,
+  findContainerOnPort,
   formatResult,
+  parsePostgresPort,
   pnpmVersionFromUserAgent,
+  publishedHostPorts,
 } from './doctor.mjs';
 
 const servers = [];
@@ -93,6 +98,29 @@ describe('doctor', () => {
         '✗ broken\n    → fix it',
       );
     });
+
+    it('accepts a running Docker daemon', () => {
+      expect(checkDocker('Docker version 29.0.1', '29.0.1\n')).toEqual({
+        ok: true,
+        label: 'Docker 29.0.1 is running',
+      });
+    });
+
+    it('reports a free Postgres port', async () => {
+      const port = await freePort();
+      expect(await checkPostgresPort(port)).toEqual({
+        ok: true,
+        label: `Port ${port} (Postgres) is free`,
+      });
+    });
+
+    it('accepts a Postgres port held by this Compose project', async () => {
+      const dockerPs = 'alias-postgres-1\t0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp\talias\n';
+      expect(await checkPostgresPort(5433, { dockerPs })).toEqual({
+        ok: true,
+        label: 'Port 5433 (Postgres) is held by alias-postgres-1 (this project)',
+      });
+    });
   });
 
   describe('edge cases', () => {
@@ -118,6 +146,22 @@ describe('doctor', () => {
 
     it('accepts a hooks path written with Windows backslashes', () => {
       expect(checkHuskyHooks('.husky\\_').ok).toBe(true);
+    });
+
+    it('parses POSTGRES_PORT or falls back to 5433 when unset or blank', () => {
+      expect(parsePostgresPort(undefined)).toEqual({ ok: true, port: 5433 });
+      expect(parsePostgresPort('  ')).toEqual({ ok: true, port: 5433 });
+      expect(parsePostgresPort('5434')).toEqual({ ok: true, port: 5434 });
+    });
+
+    it('parses published host ports and port ranges from docker ps output', () => {
+      expect([...publishedHostPorts('0.0.0.0:5433->5432/tcp, [::]:5433->5432/tcp')]).toEqual([
+        5433,
+      ]);
+      expect([...publishedHostPorts('0.0.0.0:5432-5434->5432-5434/tcp')]).toEqual([
+        5432, 5433, 5434,
+      ]);
+      expect(findContainerOnPort('other-pg\t0.0.0.0:5432->5432/tcp\tother', 5433)).toBeNull();
     });
   });
 
@@ -172,6 +216,44 @@ describe('doctor', () => {
       expect((await checkPortFree(port, 'web', { platform: 'win32' })).hint).toContain(
         `netstat -ano | findstr :${port}`,
       );
+    });
+
+    it('fails when Docker is missing or the daemon is stopped', () => {
+      expect(checkDocker(null, null)).toEqual({
+        ok: false,
+        label: 'Docker: not found',
+        hint: 'Install Docker Desktop (or Docker Engine) and make sure `docker` is on your PATH.',
+      });
+      expect(checkDocker('Docker version 29.0.1', '')).toEqual({
+        ok: false,
+        label: 'Docker daemon is not running',
+        hint: 'Start Docker Desktop (or the docker service), then run pnpm dev:doctor again.',
+      });
+    });
+
+    it('fails an invalid POSTGRES_PORT', () => {
+      const parsed = parsePostgresPort('not-a-port');
+      expect(parsed.ok).toBe(false);
+      expect(parsed.result.label).toBe('POSTGRES_PORT is invalid ("not-a-port")');
+    });
+
+    it('fails when another Docker container holds the Postgres port', async () => {
+      const dockerPs = 'other-pg\t0.0.0.0:5433->5432/tcp\tother-project\n';
+      const result = await checkPostgresPort(5433, { dockerPs });
+      expect(result.ok).toBe(false);
+      expect(result.label).toBe('Port 5433 (Postgres) is in use by container other-pg');
+      expect(result.hint).toContain('docker stop other-pg');
+    });
+
+    it('fails when a non-Docker process listens on the Postgres port', async () => {
+      const port = await tcpServer();
+      const linux = await checkPostgresPort(port, { platform: 'linux' });
+      expect(linux.ok).toBe(false);
+      expect(linux.label).toBe(`Port ${port} (Postgres) is in use`);
+      expect(linux.hint).toContain(`lsof -nP -iTCP:${port} -sTCP:LISTEN`);
+
+      const win = await checkPostgresPort(port, { platform: 'win32' });
+      expect(win.hint).toContain(`netstat -ano | findstr :${port}`);
     });
   });
 });

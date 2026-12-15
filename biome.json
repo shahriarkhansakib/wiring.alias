@@ -16,6 +16,7 @@
       "!**/coverage",
       "!**/playwright-report",
       "!**/test-results",
+      "!apps/api/drizzle",
       "!pnpm-lock.yaml",
       "!**/next-env.d.ts",
       "!**/.agents",

@@ -44,6 +44,15 @@ describe('eslint-arch', () => {
       const code = "import { z } from 'zod';\nimport { formatBdt } from './money.js';";
       expect(await violations('packages/contracts/src/brief.ts', code)).toEqual([]);
     });
+
+    it.each([
+      "import { Hono } from 'hono';",
+      "import { drizzle } from 'drizzle-orm/node-postgres';",
+      "import { Pool } from 'pg';",
+      "import { betterAuth } from 'better-auth';",
+    ])('lets apps/api import server libraries: %s', async (code) => {
+      expect(await violations('apps/api/src/app.ts', code)).toEqual([]);
+    });
   });
 
   describe('edge cases', () => {
@@ -80,6 +89,15 @@ describe('eslint-arch', () => {
       const code = "import path from 'node:path';\nimport fs from 'node:fs';";
       expect(await violations('apps/web/playwright.config.ts', code)).toEqual([]);
     });
+
+    it.each([
+      "import { cors } from 'hono/cors';",
+      "import { OpenAPIHono } from '@hono/zod-openapi';",
+      "import { drizzleAdapter } from 'better-auth/adapters/drizzle';",
+      "import { pgTable } from 'drizzle-orm/pg-core';",
+    ])('lets apps/api import server library subpaths: %s', async (code) => {
+      expect(await violations('apps/api/src/modules/authn/http/routes.ts', code)).toEqual([]);
+    });
   });
 
   describe('error cases', () => {
@@ -113,13 +131,28 @@ describe('eslint-arch', () => {
       expect(await violations('apps/web/src/app/clients/page.tsx', code)).toHaveLength(1);
     });
 
-    it.each(["import pg from 'pg';", "import { drizzle } from 'drizzle-orm/node-postgres';"])(
-      'blocks a server library anywhere in apps/web: %s',
-      async (code) => {
-        expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
-        expect(await violations(DATA_FILE, code)).toHaveLength(1);
-      },
-    );
+    it.each([
+      "import pg from 'pg';",
+      "import { drizzle } from 'drizzle-orm/node-postgres';",
+      "import { Hono } from 'hono';",
+      "import { betterAuth } from 'better-auth';",
+      "import { OpenAPIHono } from '@hono/zod-openapi';",
+      "import { drizzleAdapter } from 'better-auth/adapters/drizzle';",
+    ])('blocks a server library anywhere in apps/web: %s', async (code) => {
+      expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
+      expect(await violations(COMPONENT, code)).toHaveLength(1);
+      expect(await violations(DATA_FILE, code)).toHaveLength(1);
+    });
+
+    it.each([
+      "import { Hono } from 'hono';",
+      "import { drizzle } from 'drizzle-orm';",
+      "import pg from 'pg';",
+      "import { betterAuth } from 'better-auth';",
+    ])('blocks a server library in other non-API files: %s', async (code) => {
+      expect(await violations('scripts/check.mjs', code)).toHaveLength(1);
+      expect(await violations('packages/config/helper.mjs', code)).toHaveLength(1);
+    });
 
     it.each(["import fs from 'node:fs';", "import { exec } from 'child_process';"])(
       'blocks Node server built-ins in apps/web/src: %s',
