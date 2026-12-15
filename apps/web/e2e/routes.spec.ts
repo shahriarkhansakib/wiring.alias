@@ -25,6 +25,7 @@ const ROUTES: RouteCase[] = [
   { path: '/', title: 'More customers from your Facebook and Instagram ads' },
   { path: '/chat', title: 'Chat with Alias' },
   { path: '/sign-in', title: 'Sign in' },
+  { path: '/sign-up', title: 'Create an account' },
   { path: '/app', title: 'Home', persona: 'farzana', shell: 'client' },
   { path: '/app/chat', title: 'Inbox', persona: 'farzana', shell: 'client-inbox' },
   { path: '/app/campaigns', title: 'Campaigns', persona: 'farzana', shell: 'client' },
@@ -161,16 +162,20 @@ test.describe('error cases', () => {
     }
   });
 
-  test('a client opening the admin panel goes to /sign-in', async ({ page }) => {
+  test('a client opening the admin panel is refused', async ({ page }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/admin/inbox');
-    await expect(page).toHaveURL('/sign-in');
+    await expect(page).toHaveURL('/admin/inbox');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
+    await expect(adminNav(page)).toHaveCount(0);
   });
 
-  test('an operator opening the client area goes to /sign-in', async ({ page }) => {
+  test('an operator opening the client area is refused', async ({ page }) => {
     await prepareDemo(page, 'tanvir');
     await page.goto('/app/campaigns');
-    await expect(page).toHaveURL('/sign-in');
+    await expect(page).toHaveURL('/app/campaigns');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
+    await expect(clientNav(page)).toHaveCount(0);
   });
 
   test('an unknown id inside a shell shows "Page not found" with Go home to the shell’s home', async ({

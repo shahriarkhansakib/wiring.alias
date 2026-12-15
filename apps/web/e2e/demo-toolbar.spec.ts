@@ -2,11 +2,8 @@ import type { DemoState } from '@alias/contracts';
 import { expect, type Page, test } from '@playwright/test';
 import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
-  adminNav,
-  clientNav,
   DEMO_STORAGE_KEY,
   horizontalOverflow,
-  pageHeading,
   prepareDemo,
   seedCheckpoint,
   seedDemo,
@@ -31,12 +28,6 @@ function liveCampaignState(): { state: DemoState; campaignId: string } {
 // Design system link.
 
 const toolbar = (page: Page) => page.getByRole('region', { name: 'Demo' });
-const viewAs = (page: Page) => page.getByRole('combobox', { name: 'View as' });
-
-async function chooseViewAs(page: Page, name: string) {
-  await viewAs(page).click();
-  await page.getByRole('option', { name }).click();
-}
 
 async function resetDemoTo(page: Page, checkpoint: string) {
   await page.getByRole('combobox', { name: 'Checkpoint' }).click();
@@ -56,34 +47,6 @@ async function savedCampaignCount(page: Page): Promise<number> {
 }
 
 test.describe('happy paths', () => {
-  test('View as signs in as each persona and goes to their home, then signs out to /', async ({
-    page,
-  }) => {
-    await prepareDemo(page);
-    await page.goto('/');
-    await waitForDemoReady(page);
-
-    await chooseViewAs(page, 'Client');
-    await expect(page).toHaveURL('/app');
-    await expect(clientNav(page)).toBeVisible();
-
-    // From inside the client area: the page being left must not send Tanvir to /sign-in.
-    await chooseViewAs(page, 'Operator');
-    await expect(page).toHaveURL('/admin');
-    await expect(adminNav(page)).toBeVisible();
-    await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
-
-    await chooseViewAs(page, 'Admin');
-    await expect(page).toHaveURL('/admin');
-    await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
-
-    await chooseViewAs(page, 'Signed out');
-    await expect(page).toHaveURL('/');
-    await expect(
-      pageHeading(page, 'More customers from your Facebook and Instagram ads'),
-    ).toBeVisible();
-  });
-
   test('Reset demo to a checkpoint survives a reload, and the Select starts at Start again', async ({
     page,
   }) => {
@@ -93,8 +56,6 @@ test.describe('happy paths', () => {
 
     await resetDemoTo(page, 'Results in');
     expect(await savedCampaignCount(page)).toBe(2);
-    // The viewer stays signed in as Farzana.
-    await expect(viewAs(page)).toHaveText('Client');
 
     await page.reload();
     await waitForDemoReady(page);
@@ -117,13 +78,13 @@ test.describe('happy paths', () => {
 
     const show = toolbar(page).getByRole('button', { name: 'Show demo tools' });
     await expect(show).toHaveAttribute('aria-expanded', 'false');
-    await expect(viewAs(page)).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeHidden();
 
     await page.reload();
     await expect(show).toBeVisible();
-    await expect(viewAs(page)).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeHidden();
     await show.click();
-    await expect(viewAs(page)).toBeVisible();
+    await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeVisible();
   });
 
   test('Design system in the toolbar opens /design and is marked current there', async ({
@@ -192,8 +153,6 @@ test.describe('edge cases', () => {
     await page.goto('/');
     await waitForDemoReady(page);
     await page.keyboard.press('Tab');
-    await expect(viewAs(page)).toBeFocused();
-    await page.keyboard.press('Tab');
     await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeFocused();
     await page.keyboard.press('Tab');
     await expect(page.getByRole('button', { name: 'Reset demo' })).toBeFocused();
@@ -231,6 +190,6 @@ test.describe('error cases', () => {
     await page.goto('/');
     await waitForDemoReady(page);
     await toolbar(page).getByRole('button', { name: 'Hide demo tools' }).click();
-    await expect(viewAs(page)).toBeHidden();
+    await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeHidden();
   });
 });

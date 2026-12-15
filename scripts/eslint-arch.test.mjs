@@ -40,6 +40,13 @@ describe('eslint-arch', () => {
       );
     });
 
+    it.each([
+      "import { createAuthClient } from 'better-auth/react';",
+      "import { twoFactorClient } from 'better-auth/client/plugins';",
+    ])('lets apps/web/src import Better Auth client subpaths: %s', async (code) => {
+      expect(await violations(COMPONENT, code)).toEqual([]);
+    });
+
     it('lets contracts import zod and their own files', async () => {
       const code = "import { z } from 'zod';\nimport { formatBdt } from './money.js';";
       expect(await violations('packages/contracts/src/brief.ts', code)).toEqual([]);

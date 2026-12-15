@@ -6,6 +6,7 @@ const webOrigin = `http://localhost:${webPort}`;
 
 export default defineConfig({
   testDir: './e2e',
+  globalSetup: './e2e/global-setup.ts',
   fullyParallel: false,
   // Two workers on CI to shorten the step; one locally so a run stays easy to follow. Each spec
   // seeds its own demo state per tab (`e2e/support.ts`), so workers share nothing.
@@ -34,5 +35,18 @@ export default defineConfig({
     url: webOrigin,
     reuseExistingServer: false,
     timeout: 60_000,
+    env: {
+      NODE_ENV: 'test',
+      ALIAS_DB_ENV: process.env.ALIAS_DB_ENV ?? 'dev',
+      DATABASE_URL: process.env.DATABASE_URL ?? 'postgresql://alias:alias@127.0.0.1:5433/alias',
+      BETTER_AUTH_SECRET:
+        process.env.BETTER_AUTH_SECRET ?? 'e2e-test-only-better-auth-secret-at-least-32-chars',
+      WEB_ORIGIN: webOrigin,
+      BETTER_AUTH_URL: webOrigin,
+      TRUSTED_ORIGINS: webOrigin,
+      AUTH_RATE_LIMIT_ENABLED: 'false',
+      AUTH_REQUIRE_EMAIL_VERIFICATION: 'false',
+      LOG_LEVEL: 'silent',
+    },
   },
 });

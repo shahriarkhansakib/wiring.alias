@@ -21,7 +21,7 @@ export interface BetterAuthConfig {
   db: NodePgDatabase<Record<string, unknown>>;
   secret: string;
   baseUrl: string;
-  /** The web app's origin; Better Auth's error redirects go to its `/login` page. */
+  /** The web app's origin; Better Auth's error redirects go to its `/sign-in` page. */
   webOrigin: string;
   trustedOrigins: string[];
   nodeEnv: 'development' | 'test' | 'production';
@@ -30,6 +30,7 @@ export interface BetterAuthConfig {
   googleClientId?: string;
   googleClientSecret?: string;
   rateLimitEnabled: boolean;
+  requireEmailVerification: boolean;
   /** The shared audit log; security events are appended after Better Auth commits. */
   auditLog: AuditLogPort;
 }
@@ -179,7 +180,8 @@ export function createBetterAuth(config: BetterAuthConfig) {
     },
     emailAndPassword: {
       enabled: true,
-      requireEmailVerification: true,
+      requireEmailVerification: config.requireEmailVerification,
+      autoSignIn: !config.requireEmailVerification,
       revokeSessionsOnPasswordReset: true,
       // Runs after the token is consumed and the password changed (`api/routes/password.mjs`).
       async onPasswordReset({ user }) {
@@ -201,7 +203,7 @@ export function createBetterAuth(config: BetterAuthConfig) {
       },
     },
     emailVerification: {
-      sendOnSignUp: true,
+      sendOnSignUp: config.requireEmailVerification,
       autoSignInAfterVerification: true,
       // Not called for an already verified user (a repeated link), so one row per verification.
       async afterEmailVerification(user) {
@@ -225,11 +227,11 @@ export function createBetterAuth(config: BetterAuthConfig) {
     socialProviders: google ? { google } : undefined,
     // Errors Better Auth cannot send to the caller's `errorCallbackURL` (a Google callback with
     // no or a bad `state`, account-linking failures) and its own `/api/auth/error` page redirect
-    // to the web login page, which maps `?error=` to fixed text. Without this, development renders
+    // to the web sign-in page, which maps `?error=` to fixed text. Without this, development renders
     // Better Auth's error page, which shows `error_description` taken from the URL, and production
     // redirects to `/?error=…`, where nothing reads it.
     onAPIError: {
-      errorURL: `${config.webOrigin}/login`,
+      errorURL: `${config.webOrigin}/sign-in`,
     },
     // Better Auth's own log lines go to our pino logger. A custom `log` replaces its console
     // output, so every line is forwarded at the same level, with the message only: its extra

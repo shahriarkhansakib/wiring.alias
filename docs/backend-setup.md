@@ -44,24 +44,26 @@ Neon provides two connection strings for each branch:
 ## 4. Vercel environment variables per environment
 
 Set these in **Vercel → Project → Settings → Environment Variables**. Email verification is turned
-off at launch (B1.5), so no SMTP provider is required yet. Google OAuth (`GOOGLE_CLIENT_ID` /
+off at launch (B1.5), so no SMTP provider is required yet. Self-service password reset screens are
+not built at launch; a locked-out user is reset by a super admin. Google OAuth (`GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET`) is optional.
 
-| Variable                  | Production                                      | Preview                                         | Local development (`.env`)                      |
-| ------------------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| `NODE_ENV`                | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                  | `development`                                   |
-| `ALIAS_DB_ENV`            | _(unset, or `production`)_                      | `staging`                                       | `dev`                                           |
-| `DATABASE_URL`            | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
-| `DATABASE_URL_DIRECT`     | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
-| `DATABASE_POOL_MAX`       | _(optional, default `5`)_                       | _(optional, default `5`)_                       | _(optional, default `5`)_                       |
-| `BETTER_AUTH_SECRET`      | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                 | Any 32+ char local string                       |
-| `BETTER_AUTH_URL`         | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `WEB_ORIGIN`              | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `TRUSTED_ORIGINS`         | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `AUTH_RATE_LIMIT_ENABLED` | `true`                                          | `true`                                          | `false`                                         |
-| `LOG_LEVEL`               | `info`                                          | `info`                                          | `info`                                          |
-| `GOOGLE_CLIENT_ID`        | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
-| `GOOGLE_CLIENT_SECRET`    | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
+| Variable                          | Production                                      | Preview                                         | Local development (`.env`)                      |
+| --------------------------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `NODE_ENV`                        | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                  | `development`                                   |
+| `ALIAS_DB_ENV`                    | _(unset, or `production`)_                      | `staging`                                       | `dev`                                           |
+| `DATABASE_URL`                    | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_URL_DIRECT`             | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_POOL_MAX`               | _(optional, default `5`)_                       | _(optional, default `5`)_                       | _(optional, default `5`)_                       |
+| `BETTER_AUTH_SECRET`              | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                 | Any 32+ char local string                       |
+| `BETTER_AUTH_URL`                 | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `WEB_ORIGIN`                      | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `TRUSTED_ORIGINS`                 | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
+| `AUTH_RATE_LIMIT_ENABLED`         | `true`                                          | `true`                                          | `false`                                         |
+| `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` _(default at launch)_                   | `false` _(default at launch)_                   | `false` _(default at launch)_                   |
+| `LOG_LEVEL`                       | `info`                                          | `info`                                          | `info`                                          |
+| `GOOGLE_CLIENT_ID`                | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
+| `GOOGLE_CLIENT_SECRET`            | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
 
 > **Note:** In `apps/api/src/shared/env.ts`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS`
 > are **required** whenever `NODE_ENV=production` (which Vercel sets for both Production and

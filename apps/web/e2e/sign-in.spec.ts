@@ -1,139 +1,182 @@
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { adminNav, clientNav, pageHeading, prepareDemo, WCAG_22_AA } from './support';
+import {
+  adminNav,
+  clientNav,
+  E2E_ACCOUNTS,
+  E2E_PASSWORD,
+  pageHeading,
+  prepareDemo,
+  WCAG_22_AA,
+} from './support';
 
-// /sign-in: by email and Continue (the one test that signs in through the form), or by the
-// persona list; the inline error for an email no persona has; axe in both themes.
-
+const nameField = (page: Page) => page.getByRole('textbox', { name: 'Full name' });
 const emailField = (page: Page) => page.getByRole('textbox', { name: 'Email' });
+const passwordField = (page: Page) => page.getByRole('textbox', { name: 'Password' });
 
-async function signInByEmail(page: Page, email: string) {
+function uniqueEmail(prefix: string): string {
+  return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@e2e.alias.local`;
+}
+
+async function signUp(page: Page, name: string, email: string, password: string) {
+  await page.goto('/sign-up');
+  await nameField(page).fill(name);
   await emailField(page).fill(email);
-  await page.getByRole('button', { name: 'Continue' }).click();
+  await passwordField(page).fill(password);
+  await page.getByRole('button', { name: 'Create account' }).click();
+}
+
+async function signIn(page: Page, email: string, password: string) {
+  await page.goto('/sign-in');
+  await emailField(page).fill(email);
+  await passwordField(page).fill(password);
+  await page.getByRole('button', { name: 'Sign in' }).click();
 }
 
 test.describe('happy paths', () => {
-  test('each persona signs in by email and lands on their home', async ({ page }) => {
-    await prepareDemo(page);
-    for (const [email, home] of [
-      ['farzana@kanchanbakehouse.example', '/app'],
-      ['tanvir@alias.example', '/admin'],
-      ['nusrat@alias.example', '/admin'],
-    ] as const) {
-      await page.goto('/sign-in');
-      await expect(page.getByRole('button', { name: /Sign in as/ })).toHaveCount(3);
-      await signInByEmail(page, email);
-      await expect(page).toHaveURL(home);
-      await expect(home === '/app' ? clientNav(page) : adminNav(page)).toBeVisible();
-    }
-  });
-
-  test('the persona list signs in as each persona', async ({ page }) => {
-    await prepareDemo(page);
-    for (const [name, role, home] of [
-      ['Farzana Akter', 'Client', '/app'],
-      ['Tanvir Hasan', 'Operator', '/admin'],
-      ['Nusrat Jahan', 'Admin', '/admin'],
-    ] as const) {
-      await page.goto('/sign-in');
-      await page.getByRole('button', { name: `Sign in as ${name}` }).click();
-      await expect(page).toHaveURL(home);
-      await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText(role);
-    }
-  });
-
-  test('new client owners sign in by typed email and see their /app state while Sign in as stays 3', async ({
+  test('a new user signs up and lands in /app with no email step, then signs out and signs in again', async ({
     page,
   }) => {
     await prepareDemo(page);
-    for (const [email, heading] of [
-      ['tariq@padmapottery.example', 'Chat with Alias about your first campaign'],
-      ['kamrul@sreemangalleaf.example', 'The Alias team is preparing your brief'],
-      ['nadia@karnafulileather.example', 'The Alias team is preparing your brief'],
-      ['samira@bananibotanicals.example', 'Your brief is ready to review'],
-      ['fahim@uttarafitwear.example', 'The Alias team is preparing your budget plan'],
-      ['mahmud@gazipurnursery.example', 'The Alias team is preparing your creatives'],
-    ] as const) {
-      await page.goto('/sign-in');
-      await expect(page.getByRole('button', { name: /Sign in as/ })).toHaveCount(3);
-      await signInByEmail(page, email);
-      await expect(page).toHaveURL('/app');
-      await expect(page.getByRole('heading', { name: heading })).toBeVisible();
-      if (email === 'nadia@karnafulileather.example') {
-        await page.goto('/app/campaigns?org=org-karnafuli-leather&step=brief');
-        await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
-        await expect(page.getByRole('region', { name: 'Version 1' })).toContainText(
-          'Please highlight our lifetime stitch warranty and add Chattogram pickup.',
-        );
-      }
-    }
-  });
-});
+    const email = uniqueEmail('new-client');
+    const name = 'Rashed Karim';
 
-test.describe('edge cases', () => {
-  test('the email is matched without case or surrounding spaces', async ({ page }) => {
-    await prepareDemo(page);
-    await page.goto('/sign-in');
-    await signInByEmail(page, '  Tanvir@Alias.EXAMPLE ');
-    await expect(page).toHaveURL('/admin');
+    await signUp(page, name, email, 'StrongPass123!');
+    await expect(page).toHaveURL('/app');
+    await expect(clientNav(page)).toBeVisible();
+
+    await page.getByRole('button', { name: `Account menu for ${name}` }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/sign-in');
+
+    await signIn(page, email, 'StrongPass123!');
+    await expect(page).toHaveURL('/app');
+    await expect(clientNav(page)).toBeVisible();
   });
 
-  test('Enter in the email field submits the form', async ({ page }) => {
+  test('a platform staff member signs in and lands in /admin', async ({ page }) => {
     await prepareDemo(page);
-    await page.goto('/sign-in');
-    await emailField(page).fill('nusrat@alias.example');
-    await emailField(page).press('Enter');
+    await signIn(page, E2E_ACCOUNTS.tanvir.email, E2E_PASSWORD);
     await expect(page).toHaveURL('/admin');
+    await expect(adminNav(page)).toBeVisible();
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`axe finds no WCAG 2.2 AA violations on /sign-in (with the error showing) in the ${theme} theme`, async ({
+    test(`axe finds no WCAG 2.2 AA violations on /sign-in and /sign-up in the ${theme} theme`, async ({
       page,
     }) => {
       await page.emulateMedia({ colorScheme: theme });
       await prepareDemo(page);
-      await page.goto('/sign-in');
-      await expect(page.getByRole('button', { name: /Sign in as/ })).toHaveCount(3);
-      await signInByEmail(page, 'nobody@example.com');
-      await expect(page.getByText('No demo account uses this email.')).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
-      expect(results.violations).toEqual([]);
-    });
 
-    test(`axe finds no WCAG 2.2 AA violations on the 404 page in the ${theme} theme`, async ({
-      page,
-    }) => {
-      await page.emulateMedia({ colorScheme: theme });
-      await prepareDemo(page);
-      await page.goto('/no-such-page');
-      await expect(pageHeading(page, 'Page not found')).toBeVisible();
-      const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
-      expect(results.violations).toEqual([]);
+      await page.goto('/sign-in');
+      await expect(pageHeading(page, 'Sign in')).toBeVisible();
+      const signInResults = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+      expect(signInResults.violations).toEqual([]);
+
+      await page.goto('/sign-up');
+      await expect(pageHeading(page, 'Create an account')).toBeVisible();
+      const signUpResults = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
+      expect(signUpResults.violations).toEqual([]);
     });
   }
 });
 
-test.describe('error cases', () => {
-  test('an email no persona has shows an inline error tied to the field', async ({ page }) => {
+test.describe('edge cases', () => {
+  test('sign-up with an existing email gives a safe, generic message', async ({ page }) => {
     await prepareDemo(page);
-    await page.goto('/sign-in');
-    await signInByEmail(page, 'rashed@example.com');
-    await expect(page).toHaveURL('/sign-in');
-    await expect(emailField(page)).toHaveAttribute('aria-invalid', 'true');
-    await expect(emailField(page)).toHaveAccessibleDescription(
-      'No demo account uses this email. Pick one of the personas below.',
+    await signUp(page, 'Duplicate User', E2E_ACCOUNTS.farzana.email, 'StrongPass123!');
+    await expect(page).toHaveURL('/sign-up');
+    await expect(page.locator('form [role="alert"]')).toHaveText(
+      'We could not create an account with this email. Try signing in instead.',
     );
-
-    // Typing again clears the error.
-    await emailField(page).fill('t');
-    await expect(emailField(page)).toHaveAttribute('aria-invalid', 'false');
   });
 
-  test('an empty email asks for one and signs nobody in', async ({ page }) => {
+  test('very long and Unicode names and emails can sign up and land in /app', async ({ page }) => {
+    await prepareDemo(page);
+    const longName = `ফারজানা আক্তার ${'ন'.repeat(80)}`;
+    const longLocal = `unicode.${'a'.repeat(45)}.${Date.now()}`;
+    const email = `${longLocal}@e2e.alias.local`;
+
+    await signUp(page, longName, email, 'StrongPass123!');
+    await expect(page).toHaveURL('/app');
+    await expect(clientNav(page)).toBeVisible();
+  });
+
+  test('/sign-in has no password reset link and points locked-out users to a super admin', async ({
+    page,
+  }) => {
     await prepareDemo(page);
     await page.goto('/sign-in');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page.getByText('Enter an email address.')).toBeVisible();
-    await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText('Signed out');
+    await expect(page.getByRole('link', { name: /forgot|reset/i })).toHaveCount(0);
+    await expect(
+      page.getByText('Locked out? Ask an Alias super admin to reset your access.'),
+    ).toBeVisible();
+  });
+});
+
+test.describe('error cases', () => {
+  test('signed-out visitor is sent to /sign-in from /app and /admin', async ({ page }) => {
+    await prepareDemo(page);
+    for (const path of ['/app', '/admin']) {
+      await page.goto(path);
+      await expect(page).toHaveURL('/sign-in');
+      await expect(pageHeading(page, 'Sign in')).toBeVisible();
+    }
+  });
+
+  test('a client user opening /admin is refused', async ({ page }) => {
+    await prepareDemo(page, 'farzana');
+    await page.goto('/admin');
+    await expect(page).toHaveURL('/admin');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
+    await expect(adminNav(page)).toHaveCount(0);
+    await expect(page.getByRole('link', { name: 'Go to your home' })).toHaveAttribute(
+      'href',
+      '/app',
+    );
+  });
+
+  test('sign-up never grants platform access; only an invite does', async ({ page }) => {
+    await prepareDemo(page);
+    const email = uniqueEmail('no-admin');
+    await signUp(page, 'Normal Client', email, 'StrongPass123!');
+    await expect(page).toHaveURL('/app');
+
+    await page.goto('/admin');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
+    await expect(adminNav(page)).toHaveCount(0);
+  });
+
+  test('wrong password and unknown email give the exact same message', async ({ page }) => {
+    await prepareDemo(page);
+
+    await signIn(page, E2E_ACCOUNTS.farzana.email, 'WrongPassword999!');
+    const wrongPasswordAlert = page.locator('form [role="alert"]');
+    await expect(wrongPasswordAlert).toBeVisible();
+    const wrongPasswordMessage = await wrongPasswordAlert.textContent();
+
+    await signIn(page, uniqueEmail('unknown'), 'WrongPassword999!');
+    const unknownEmailAlert = page.locator('form [role="alert"]');
+    await expect(unknownEmailAlert).toBeVisible();
+    const unknownEmailMessage = await unknownEmailAlert.textContent();
+
+    expect(wrongPasswordMessage).toBe('Invalid email or password.');
+    expect(unknownEmailMessage).toBe(wrongPasswordMessage);
+  });
+
+  test('sign-in rate limit shows a clear message', async ({ page }) => {
+    await prepareDemo(page);
+    await page.route('**/api/auth/sign-in/email', (route) =>
+      route.fulfill({
+        status: 429,
+        contentType: 'application/json',
+        body: JSON.stringify({ code: 'TOO_MANY_REQUESTS', message: 'Too many requests' }),
+      }),
+    );
+
+    await signIn(page, E2E_ACCOUNTS.farzana.email, E2E_PASSWORD);
+    await expect(page.locator('form [role="alert"]')).toHaveText(
+      'Too many sign-in attempts. Please wait a minute and try again.',
+    );
   });
 });

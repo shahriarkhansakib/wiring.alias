@@ -13,8 +13,7 @@ import {
 import { usePathname } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import type { ReactNode } from 'react';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { useSession } from '@/components/session-provider';
 import { AppShell } from './app-shell';
 import type { NavItem } from './nav-link';
 
@@ -53,8 +52,9 @@ const ADMIN_NAV: AdminNavEntry[] = [
 export function AdminShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
   const t = useTranslations('adminShell');
-  const session = useDemoQuery(getSession, []);
-  const isAdmin = session.status === 'success' && session.data.persona?.role === 'admin';
+  const session = useSession();
+  const isAdmin =
+    session.status === 'authenticated' && session.access.platformRoleKey === 'super_admin';
   const items: NavItem[] = ADMIN_NAV.filter((entry) => !entry.adminsOnly || isAdmin).map(
     ({ key, groupKey, adminsOnly: _adminsOnly, ...item }) => ({
       ...item,

@@ -55,6 +55,7 @@ describe('authn: Better Auth flows against PostgreSQL', () => {
     WEB_ORIGIN,
     TRUSTED_ORIGINS: WEB_ORIGIN,
     AUTH_RATE_LIMIT_ENABLED: 'false',
+    AUTH_REQUIRE_EMAIL_VERIFICATION: 'true',
     GOOGLE_CLIENT_ID,
     GOOGLE_CLIENT_SECRET: 'test-google-client-secret',
     LOG_LEVEL: 'silent',
@@ -681,7 +682,7 @@ describe('authn: Better Auth flows against PostgreSQL', () => {
       const res = await app.request('/api/auth/callback/google?code=some-code');
 
       expect(res.status).toBe(302);
-      expect(res.headers.get('location')).toBe(`${WEB_ORIGIN}/login?error=state_not_found`);
+      expect(res.headers.get('location')).toBe(`${WEB_ORIGIN}/sign-in?error=state_not_found`);
     });
 
     it("redirects Better Auth's error page to the web login page instead of rendering it", async () => {
@@ -692,7 +693,7 @@ describe('authn: Better Auth flows against PostgreSQL', () => {
 
       expect(res.status).toBe(302);
       const location = new URL(res.headers.get('location') ?? '');
-      expect(location.origin + location.pathname).toBe(`${WEB_ORIGIN}/login`);
+      expect(location.origin + location.pathname).toBe(`${WEB_ORIGIN}/sign-in`);
       expect(location.searchParams.get('error')).toBe('whatever');
       expect(await res.text()).toBe('');
     });
@@ -1038,6 +1039,58 @@ describe('authn: Better Auth flows against PostgreSQL', () => {
         const serialized = JSON.stringify(row.metadata ?? {});
         expect(serialized).not.toContain('@');
         expect(serialized).not.toContain(email);
+      }
+    });
+  });
+
+  describe('when email verification is off (launch default)', () => {
+    it('auto-signs in on sign-up without sending a verification email and returns user access context', async () => {
+      const offEnv = loadEnv({
+        NODE_ENV: 'test',
+        BETTER_AUTH_URL: WEB_ORIGIN,
+        WEB_ORIGIN,
+        TRUSTED_ORIGINS: WEB_ORIGIN,
+        AUTH_RATE_LIMIT_ENABLED: 'false',
+        LOG_LEVEL: 'silent',
+      });
+      expect(offEnv.requireEmailVerification).toBe(false);
+
+      const offEmails: EmailMessage[] = [];
+      const offContainer = createContainer(offEnv, {
+        mailer: {
+          async sendEmail(message) {
+            offEmails.push(message);
+          },
+        },
+      });
+      const offApp = createApiApp(offContainer).app;
+
+      try {
+        const email = 'no-verify-signup@example.com';
+        const signUpRes = await post(
+          '/api/auth/sign-up/email',
+          { name: 'No Verify User', email, password: PASSWORD },
+          { target: offApp },
+        );
+        expect(signUpRes.status).toBe(200);
+        const cookie = mergeCookies('', signUpRes);
+        expect(cookie).toContain('session_token=');
+        expect(offEmails).toHaveLength(0);
+
+        const accessRes = await offApp.request('/api/v1/access-context', {
+          headers: { cookie },
+        });
+        expect(accessRes.status).toBe(200);
+        const access = (await accessRes.json()) as {
+          principalType: string;
+          platformRoleKey: string | null;
+          user: { email: string };
+        };
+        expect(access.principalType).toBe('user');
+        expect(access.platformRoleKey).toBeNull();
+        expect(access.user.email).toBe(email);
+      } finally {
+        await offContainer.close();
       }
     });
   });

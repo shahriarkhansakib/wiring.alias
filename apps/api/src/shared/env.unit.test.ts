@@ -37,6 +37,7 @@ describe('env validation', () => {
         trustedOrigins: ['http://localhost:3000'],
         logLevel: 'info',
         authRateLimitEnabled: false,
+        requireEmailVerification: false,
       });
     });
 
@@ -49,6 +50,7 @@ describe('env validation', () => {
         DATABASE_POOL_MAX: '12',
         ALIAS_DB_ENV: 'staging',
         TRUSTED_ORIGINS: 'https://app.example, https://b.example',
+        AUTH_REQUIRE_EMAIL_VERIFICATION: 'true',
         LOG_LEVEL: 'warn',
       });
       expect(result.ok && result.config).toMatchObject({
@@ -60,6 +62,7 @@ describe('env validation', () => {
         trustedOrigins: ['https://app.example', 'https://b.example'],
         logLevel: 'warn',
         authRateLimitEnabled: true,
+        requireEmailVerification: true,
       });
     });
 
@@ -174,6 +177,17 @@ describe('env validation', () => {
       expect(errorMessage({ ...VALID, DATABASE_URL: undefined })).toMatch(
         /^Invalid environment configuration \(1 problem\):/,
       );
+    });
+
+    it.each([
+      ['1', true],
+      ['true', true],
+      ['0', false],
+      ['false', false],
+      ['', false],
+    ])('parses AUTH_REQUIRE_EMAIL_VERIFICATION=%s as %s', (raw, expected) => {
+      const result = parseEnv({ ...VALID, AUTH_REQUIRE_EMAIL_VERIFICATION: raw });
+      expect(result.ok && result.config.requireEmailVerification).toBe(expected);
     });
   });
 

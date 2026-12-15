@@ -22,7 +22,7 @@ import tseslint from 'typescript-eslint';
 /** Server-only packages: database drivers, ORMs, HTTP servers, auth servers, mail, logging. */
 const serverLibraryPattern = {
   regex:
-    '^(?:pg|drizzle-orm|hono|@hono/[^/]+|better-auth|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
+    '^(?:pg|drizzle-orm|hono|@hono/[^/]+|better-auth(?!/react$|/client(?:/|$))|@better-auth/[^/]+|@scalar/[^/]+|nodemailer|pino)(?:/|$)',
   message:
     'Server libraries (hono, drizzle-orm, pg, better-auth, …) may only be imported inside apps/api.',
 };
