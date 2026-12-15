@@ -13,9 +13,12 @@ each tool finds these files.
 
 ## What this repository is
 
-A **frontend-only Next.js prototype** of Alias, a B2B marketing agency and its AI multi-agent
-platform. It runs entirely on **typed mock data**: no backend, no database, no real AI, no network
-calls. Read `README.md` for the product, the journey and the MVP scope.
+The main repository of Alias, a B2B marketing agency and its AI multi-agent platform. Today it is
+a Next.js app on **typed mock data**: no backend, no database, no real AI, no network calls. By
+[ADR 0002](docs/adr/0002-real-backend.md) it is moving to a real backend (Hono API, Postgres,
+Better Auth) in milestones B1 to B5; the AI, Meta and publishing stay simulated on the server.
+_(planned)_ Until a milestone issue makes a piece real, the mock-data rules below still apply to
+that piece. Read `README.md` for the product, the journey and the MVP scope.
 
 It has three goals, and every decision should serve them:
 
@@ -23,9 +26,8 @@ It has three goals, and every decision should serve them:
 2. Teach the team a professional workflow, where everyone **understands and owns** their code.
 3. Produce UI that can move into the main Alias app later with little rework.
 
-This repository is independent of the main Alias repository (`shahriarkhansakib/alias`). It
-borrowed that repo's structure, stack and workflow at the start. Do not add code that depends on
-the main repo, and do not try to keep the two in sync.
+`shahriarkhansakib/alias` is now a reference, not a dependency. Backend code is copied from it into
+this repository by issue (ADR 0002); do not import from it and do not try to keep the two in sync.
 
 ## Scope rules (read before building anything)
 

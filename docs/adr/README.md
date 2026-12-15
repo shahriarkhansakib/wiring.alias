@@ -11,3 +11,4 @@ rewritten; a new ADR supersedes it.
 ## Decisions
 
 - [0001. Styling system: Tailwind CSS v4 + shadcn/ui](0001-styling-system.md)
+- [0002. Real backend: a Hono API in this repo, Postgres, Better Auth](0002-real-backend.md)
