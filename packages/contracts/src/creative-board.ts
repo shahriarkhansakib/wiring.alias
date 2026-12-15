@@ -28,10 +28,27 @@ export const BoardProjectSchema = z.object({
 });
 export type BoardProject = z.infer<typeof BoardProjectSchema>;
 
+export const BoardTextFileSchema = z.object({
+  id: EntityIdSchema,
+  name: NonBlankTextSchema,
+  content: z.string(),
+});
+export type BoardTextFile = z.infer<typeof BoardTextFileSchema>;
+
+export const BoardFolderSchema = z.object({
+  id: EntityIdSchema,
+  name: NonBlankTextSchema,
+  products: z.array(BoardAssetSchema).default([]),
+  backgrounds: z.array(BoardAssetSchema).default([]),
+  textFiles: z.array(BoardTextFileSchema).default([]),
+});
+export type BoardFolder = z.infer<typeof BoardFolderSchema>;
+
 export const CreativeBoardStateSchema = z.object({
   products: z.array(BoardAssetSchema),
   backgrounds: z.array(BoardAssetSchema),
   projects: z.array(BoardProjectSchema),
+  folders: z.array(BoardFolderSchema).default([]),
   selectedProjectId: EntityIdSchema.nullable().optional(),
 });
 export type CreativeBoardState = z.infer<typeof CreativeBoardStateSchema>;

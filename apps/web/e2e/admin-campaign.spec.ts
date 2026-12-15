@@ -46,7 +46,7 @@ test.describe('happy paths', () => {
     );
   });
 
-  test('campaign 4. Creatives shows stock images, serial Ad projects, Final Ad selection, edit, and drag reorder', async ({
+  test('campaign 4. Creatives shows stock images, folder Ad projects, serial Ad ideas, Final Ad selection, edit, drag reorder, and Show more', async ({
     page,
   }) => {
     await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
@@ -58,27 +58,66 @@ test.describe('happy paths', () => {
     await expect(boxes.getByRole('heading', { name: 'Final Ad' })).toBeVisible();
     await expect(boxes.getByText('Taken from client brief')).toBeVisible();
 
-    // Seeded Final Ad displays the first project initially.
+    // Seeded Final Ad displays the first idea initially.
     await expect(boxes.getByText('Birthday Cake Launch')).toBeVisible();
 
-    // Clicking the second project selects it as Final Ad.
-    const projects = page.getByRole('region', { name: 'Ad projects' });
-    await projects.getByRole('button', { name: 'Select Eid Cookie Gift Box as final ad' }).click();
+    // Ad projects (folders): create a folder by name, open it, add a text file, save, reorder, and show more.
+    const folders = page.getByRole('region', { name: 'Ad projects' });
+    await folders.getByRole('button', { name: 'Add project' }).click();
+    const newFolderDialog = page.getByRole('dialog', { name: 'New ad project' });
+    await newFolderDialog.getByLabel('Project name').fill('Eid Folder');
+    await newFolderDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(folders.getByText('Eid Folder')).toBeVisible();
+
+    // Open the folder window, add a text file, and save.
+    await folders.getByRole('button', { name: 'Open project Eid Folder' }).click();
+    const folderWindow = page.getByRole('dialog', { name: 'Eid Folder' });
+    await folderWindow.getByLabel('File name').fill('promo-copy.txt');
+    await folderWindow.getByLabel('Content').fill('Eid special 15% off.');
+    await folderWindow.getByRole('button', { name: 'Add text file' }).click();
+    await expect(folderWindow.getByText('promo-copy.txt')).toBeVisible();
+    await folderWindow.getByRole('button', { name: 'Save project' }).click();
+    await expect(folders.getByText('0 products · 0 backgrounds · 1 text files')).toBeVisible();
+
+    // Add a 4th folder to verify single-line cap + Show more / Show less toggle.
+    await folders.getByRole('button', { name: 'Add project' }).click();
+    const fourthFolderDialog = page.getByRole('dialog', { name: 'New ad project' });
+    await fourthFolderDialog.getByLabel('Project name').fill('Fourth Folder');
+    await fourthFolderDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(folders.getByText('Fourth Folder')).toHaveCount(0);
+    await folders.getByRole('button', { name: 'Show more (1)' }).click();
+    await expect(folders.getByText('Fourth Folder')).toBeVisible();
+    await folders.getByRole('button', { name: 'Show less' }).click();
+    await expect(folders.getByText('Fourth Folder')).toHaveCount(0);
+
+    // Drag the second folder onto the first to reorder them.
+    const firstFolder = folders.locator('[data-folder-id="board-folder-1"]');
+    const secondFolder = folders.locator('[data-folder-id="board-folder-2"]');
+    await secondFolder.dragTo(firstFolder);
+    const secondFolderBox = await secondFolder.boundingBox();
+    const firstFolderBox = await firstFolder.boundingBox();
+    if (secondFolderBox && firstFolderBox) {
+      expect(secondFolderBox.x).toBeLessThan(firstFolderBox.x);
+    }
+
+    // Ad ideas: clicking the second idea selects it as Final Ad.
+    const ideas = page.getByRole('region', { name: 'Ad ideas' });
+    await ideas.getByRole('button', { name: 'Select Eid Cookie Gift Box as final ad' }).click();
     await expect(
       boxes.getByText('Gift-wrapped Eid cookie boxes for family and friends.'),
     ).toBeVisible();
 
-    // Edit the second project using the Edit button beside Delete.
-    await projects.getByRole('button', { name: 'Edit Eid Cookie Gift Box' }).click();
-    const editDialog = page.getByRole('dialog', { name: 'Edit ad project' });
-    await editDialog.getByLabel('Project name').fill('Eid Cookie Edited');
+    // Edit the second idea using the Edit button beside Delete.
+    await ideas.getByRole('button', { name: 'Edit Eid Cookie Gift Box' }).click();
+    const editDialog = page.getByRole('dialog', { name: 'Edit ad idea' });
+    await editDialog.getByLabel('Idea name').fill('Eid Cookie Edited');
     await editDialog.getByRole('button', { name: 'Save' }).click();
-    await expect(projects.getByText('Eid Cookie Edited')).toBeVisible();
+    await expect(ideas.getByText('Eid Cookie Edited')).toBeVisible();
     await expect(boxes.getByText('Eid Cookie Edited')).toBeVisible();
 
-    // Drag the second project onto the first to reorder them.
-    const firstCard = projects.locator('[data-project-id="board-project-1"]');
-    const secondCard = projects.locator('[data-project-id="board-project-2"]');
+    // Drag the second idea onto the first to reorder them.
+    const firstCard = ideas.locator('[data-project-id="board-project-1"]');
+    const secondCard = ideas.locator('[data-project-id="board-project-2"]');
     await secondCard.dragTo(firstCard);
     const secondBox = await secondCard.boundingBox();
     const firstBox = await firstCard.boundingBox();
@@ -88,18 +127,18 @@ test.describe('happy paths', () => {
       expect(secondBox.x).toBeLessThan(firstBox.x);
     }
 
-    // Add a new project and verify it sits to the left of + Add project, then delete it.
-    await projects.getByRole('button', { name: 'Add project' }).click();
-    const addDialog = page.getByRole('dialog', { name: 'Add ad project' });
-    await addDialog.getByLabel('Project name').fill('Third Project');
+    // Add a new idea and verify it sits to the left of + Add idea, then delete it.
+    await ideas.getByRole('button', { name: 'Add idea' }).click();
+    const addDialog = page.getByRole('dialog', { name: 'Add ad idea' });
+    await addDialog.getByLabel('Idea name').fill('Third Idea');
     await addDialog.getByRole('button', { name: 'Save' }).click();
-    const thirdBox = await projects.getByText('Third Project').boundingBox();
-    const addBtnBox = await projects.getByRole('button', { name: 'Add project' }).boundingBox();
+    const thirdBox = await ideas.getByText('Third Idea').boundingBox();
+    const addBtnBox = await ideas.getByRole('button', { name: 'Add idea' }).boundingBox();
     if (thirdBox && addBtnBox) {
       expect(thirdBox.x).toBeLessThan(addBtnBox.x);
     }
-    await projects.getByRole('button', { name: 'Delete Third Project' }).click();
-    await expect(projects.getByText('Third Project')).toHaveCount(0);
+    await ideas.getByRole('button', { name: 'Delete Third Idea' }).click();
+    await expect(ideas.getByText('Third Idea')).toHaveCount(0);
 
     // Delete a product and a background image from the board.
     await boxes.getByRole('button', { name: 'Delete Custom Birthday Cake' }).click();
@@ -180,12 +219,18 @@ test.describe('error cases', () => {
     await expect(pageHeading(page, 'Page not found')).toBeVisible();
   });
 
-  test('blank project name shows validation error in Add ad project modal', async ({ page }) => {
+  test('blank project or idea name shows validation error in modals', async ({ page }) => {
     await seedCheckpoint(page, 'start', { persona: 'tanvir' });
     await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
     await page.getByRole('button', { name: 'Add project' }).click();
-    const dialog = page.getByRole('dialog', { name: 'Add ad project' });
-    await dialog.getByRole('button', { name: 'Save' }).click();
-    await expect(dialog.getByRole('alert')).toHaveText('Enter a project name.');
+    const folderDialog = page.getByRole('dialog', { name: 'New ad project' });
+    await folderDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(folderDialog.getByRole('alert')).toHaveText('Enter a project name.');
+    await folderDialog.getByRole('button', { name: 'Cancel' }).click();
+
+    await page.getByRole('button', { name: 'Add idea' }).click();
+    const ideaDialog = page.getByRole('dialog', { name: 'Add ad idea' });
+    await ideaDialog.getByRole('button', { name: 'Save' }).click();
+    await expect(ideaDialog.getByRole('alert')).toHaveText('Enter an idea name.');
   });
 });

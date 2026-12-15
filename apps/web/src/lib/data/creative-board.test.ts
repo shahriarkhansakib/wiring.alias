@@ -3,10 +3,15 @@ import {
   addBoardAsset,
   addBoardProject,
   BOARD_ASSET_PRESETS,
+  createBoardFolder,
   deleteBoardAsset,
+  deleteBoardFolder,
   deleteBoardProject,
   getCreativeBoard,
+  renameBoardFolder,
+  reorderBoardFolders,
   reorderBoardProjects,
+  saveBoardFolderContents,
   selectFinalProject,
   updateBoardProject,
 } from './creative-board';
@@ -95,6 +100,62 @@ describe('creative-board', () => {
       const afterBgDelete = deleteBoardAsset(ORG, 'background', firstBgId);
       expect(afterBgDelete.backgrounds.some((b) => b.id === firstBgId)).toBe(false);
     });
+
+    it('creates, opens/saves contents, renames, reorders, and deletes project folders', () => {
+      const created = createBoardFolder(ORG, 'Summer Sale Folder');
+      const createdFolder = created.folders.at(-1);
+      expect(createdFolder).toMatchObject({
+        name: 'Summer Sale Folder',
+        products: [],
+        backgrounds: [],
+        textFiles: [],
+      });
+
+      const folderId = createdFolder?.id ?? '';
+      const saved = saveBoardFolderContents(ORG, {
+        folderId,
+        products: [
+          {
+            id: 'folder-prod-1',
+            kind: 'product',
+            label: 'Cake Box',
+            imageSrc: '/demo/board/cake-product.jpg',
+            tag: 'added_by_us',
+          },
+        ],
+        backgrounds: [
+          {
+            id: 'folder-bg-1',
+            kind: 'background',
+            label: 'Marble Studio',
+            imageSrc: '/demo/board/studio-bg.jpg',
+            tag: 'created_by_agents',
+          },
+        ],
+        textFiles: [
+          {
+            id: 'folder-txt-1',
+            name: 'brief-notes.txt',
+            content: 'Focus on same-day delivery.',
+          },
+        ],
+      });
+      expect(saved.folders.find((f) => f.id === folderId)).toMatchObject({
+        products: [{ label: 'Cake Box' }],
+        backgrounds: [{ label: 'Marble Studio' }],
+        textFiles: [{ name: 'brief-notes.txt', content: 'Focus on same-day delivery.' }],
+      });
+
+      const renamed = renameBoardFolder(ORG, folderId, 'Summer Sale Final');
+      expect(renamed.folders.find((f) => f.id === folderId)?.name).toBe('Summer Sale Final');
+
+      const firstFolderId = renamed.folders[0]?.id ?? '';
+      const reordered = reorderBoardFolders(ORG, folderId, firstFolderId);
+      expect(reordered.folders[0]?.id).toBe(folderId);
+
+      const afterDelete = deleteBoardFolder(ORG, folderId);
+      expect(afterDelete.folders.some((f) => f.id === folderId)).toBe(false);
+    });
   });
 
   describe('edge cases', () => {
@@ -110,6 +171,18 @@ describe('creative-board', () => {
         description: 'ধানমন্ডি ডেলিভারি',
       });
       expect(updated.projects.at(-1)?.name).toBe('ঈদ ক্যাম্পেইন আইডিয়া');
+
+      // Legacy stored state without folders field defaults folders to []
+      localStorage.setItem(
+        `alias-demo:v1:creative-board:${ORG}`,
+        JSON.stringify({
+          products: fallback.products,
+          backgrounds: fallback.backgrounds,
+          projects: fallback.projects,
+          selectedProjectId: fallback.selectedProjectId,
+        }),
+      );
+      expect(getCreativeBoard(ORG).folders).toEqual([]);
     });
   });
 
@@ -150,6 +223,19 @@ describe('creative-board', () => {
       expect(() => reorderBoardProjects(ORG, 'missing-a', 'missing-b')).toThrowError(/not found/i);
       expect(() => deleteBoardAsset(ORG, 'product', 'missing-asset')).toThrowError(/not found/i);
       expect(() => deleteBoardProject(ORG, 'missing-project')).toThrowError(/not found/i);
+
+      expect(() => createBoardFolder(ORG, '   ')).toThrowError(/Must not be blank/i);
+      expect(() => renameBoardFolder(ORG, 'missing-folder', 'New Name')).toThrowError(/not found/i);
+      expect(() => deleteBoardFolder(ORG, 'missing-folder')).toThrowError(/not found/i);
+      expect(() => reorderBoardFolders(ORG, 'missing-a', 'missing-b')).toThrowError(/not found/i);
+      expect(() =>
+        saveBoardFolderContents(ORG, {
+          folderId: 'missing-folder',
+          products: [],
+          backgrounds: [],
+          textFiles: [],
+        }),
+      ).toThrowError(/not found/i);
     });
   });
 });
