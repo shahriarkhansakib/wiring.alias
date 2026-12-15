@@ -11,7 +11,16 @@ import {
   type CreativeBoardState,
   type CreativeSet,
 } from '@alias/contracts';
-import { FileText, Folder, GripVertical, ImageIcon, Pencil, Plus, Trash2 } from 'lucide-react';
+import {
+  Check,
+  FileText,
+  Folder,
+  GripVertical,
+  ImageIcon,
+  Pencil,
+  Plus,
+  Trash2,
+} from 'lucide-react';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { type FormEvent, useId, useState } from 'react';
@@ -394,15 +403,156 @@ function FolderFormDialog({
   );
 }
 
+function ImagePreviewDialog({
+  asset,
+  open,
+  onOpenChange,
+}: {
+  asset: BoardAsset | null;
+  open: boolean;
+  onOpenChange: (next: boolean) => void;
+}) {
+  const t = useTranslations('adminCampaignWorkspace.board');
+  if (!asset) return null;
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="sm:max-w-xl">
+        <DialogHeader>
+          <DialogTitle>{asset.label}</DialogTitle>
+          <DialogDescription>
+            <Badge variant="neutral">{t(`tags.${asset.tag}`)}</Badge>
+          </DialogDescription>
+        </DialogHeader>
+        <div className="relative aspect-square w-full overflow-hidden rounded-lg border border-border bg-muted">
+          <Image src={asset.imageSrc} alt={asset.label} fill unoptimized className="object-cover" />
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {t('close')}
+            </Button>
+          </DialogClose>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
+function FolderAssetPickerDialog({
+  kind,
+  onAddMany,
+}: {
+  kind: BoardAssetKind;
+  onAddMany: (items: { label: string; imageSrc: string; tag: BoardAssetTag }[]) => void;
+}) {
+  const t = useTranslations('adminCampaignWorkspace.board');
+  const [open, setOpen] = useState(false);
+  const [selectedSrcs, setSelectedSrcs] = useState<string[]>([]);
+
+  function handleOpenChange(next: boolean) {
+    setOpen(next);
+    if (next) {
+      setSelectedSrcs([]);
+    }
+  }
+
+  function toggleImage(imageSrc: string) {
+    setSelectedSrcs((prev) =>
+      prev.includes(imageSrc) ? prev.filter((src) => src !== imageSrc) : [...prev, imageSrc],
+    );
+  }
+
+  function handleAddSelected() {
+    const picked = BOARD_ASSET_PRESETS.filter((preset) =>
+      selectedSrcs.includes(preset.imageSrc),
+    ).map((preset) => ({
+      label: preset.label,
+      imageSrc: preset.imageSrc,
+      tag: 'added_by_us' as const,
+    }));
+    if (picked.length === 0) return;
+    onAddMany(picked);
+    setOpen(false);
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={handleOpenChange}>
+      <DialogTrigger asChild>
+        <Button type="button" variant="outline" size="sm">
+          <Plus className="size-3.5" />
+          {t('addAsset')}
+        </Button>
+      </DialogTrigger>
+      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+        <DialogHeader>
+          <DialogTitle>
+            {kind === 'product' ? t('pickProductTitle') : t('pickBackgroundTitle')}
+          </DialogTitle>
+          <DialogDescription>{t('pickImagesDescription')}</DialogDescription>
+        </DialogHeader>
+        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          {BOARD_ASSET_PRESETS.map((preset) => {
+            const isSelected = selectedSrcs.includes(preset.imageSrc);
+            return (
+              <button
+                key={preset.imageSrc}
+                type="button"
+                aria-pressed={isSelected}
+                aria-label={t('selectImage', { name: preset.label })}
+                onClick={() => toggleImage(preset.imageSrc)}
+                className={cn(
+                  'group relative flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors',
+                  isSelected
+                    ? 'border-primary bg-muted/40'
+                    : 'border-border bg-muted/10 hover:bg-muted/30',
+                )}
+              >
+                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+                  <Image
+                    src={preset.imageSrc}
+                    alt={preset.label}
+                    fill
+                    unoptimized
+                    className="object-cover"
+                  />
+                  {isSelected ? (
+                    <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                      <Check aria-hidden="true" className="size-3" />
+                    </span>
+                  ) : null}
+                </div>
+                <span className="truncate text-xs font-medium">{preset.label}</span>
+              </button>
+            );
+          })}
+        </div>
+        <DialogFooter>
+          <DialogClose asChild>
+            <Button type="button" variant="outline">
+              {t('cancel')}
+            </Button>
+          </DialogClose>
+          <Button type="button" disabled={selectedSrcs.length === 0} onClick={handleAddSelected}>
+            {t('addSelectedImages', { count: selectedSrcs.length })}
+          </Button>
+        </DialogFooter>
+      </DialogContent>
+    </Dialog>
+  );
+}
+
 function FolderWindowDialog({
   folder,
   open,
   onOpenChange,
+  onPreview,
   onSave,
 }: {
   folder: BoardFolder | null;
   open: boolean;
   onOpenChange: (next: boolean) => void;
+  onPreview: (asset: BoardAsset) => void;
   onSave: (input: {
     folderId: string;
     products: BoardAsset[];
@@ -435,15 +585,27 @@ function FolderWindowDialog({
 
   if (!folder) return null;
 
-  function handleAddFolderAsset(
+  function handleAddFolderAssets(
     kind: BoardAssetKind,
-    input: { label: string; imageSrc: string; tag: BoardAssetTag },
+    items: { label: string; imageSrc: string; tag: BoardAssetTag }[],
   ) {
     if (kind === 'product') {
-      setProducts((prev) => [...prev, { id: nextLocalId('folder-product', prev), kind, ...input }]);
+      setProducts((prev) => {
+        const next = [...prev];
+        for (const item of items) {
+          next.push({ id: nextLocalId('folder-product', next), kind, ...item });
+        }
+        return next;
+      });
       return;
     }
-    setBackgrounds((prev) => [...prev, { id: nextLocalId('folder-bg', prev), kind, ...input }]);
+    setBackgrounds((prev) => {
+      const next = [...prev];
+      for (const item of items) {
+        next.push({ id: nextLocalId('folder-bg', next), kind, ...item });
+      }
+      return next;
+    });
   }
 
   function handleAddTextFile() {
@@ -480,16 +642,24 @@ function FolderWindowDialog({
       <div className="flex flex-col gap-2 rounded-lg border border-border p-3">
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">{title}</h4>
-          <AddAssetDialog kind={kind} onAdd={(input) => handleAddFolderAsset(kind, input)} />
+          <FolderAssetPickerDialog
+            kind={kind}
+            onAddMany={(picked) => handleAddFolderAssets(kind, picked)}
+          />
         </div>
         {items.length > 0 ? (
-          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+          <ul className="grid grid-cols-2 gap-2 sm:grid-cols-3 md:grid-cols-4">
             {items.map((item) => (
               <li
                 key={item.id}
                 className="flex flex-col gap-1.5 rounded-md border border-border bg-muted/20 p-2"
               >
-                <div className="relative aspect-square w-full overflow-hidden rounded bg-muted">
+                <button
+                  type="button"
+                  aria-label={t('previewImage', { name: item.label })}
+                  onClick={() => onPreview(item)}
+                  className="relative aspect-square w-full cursor-zoom-in overflow-hidden rounded bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
                   <Image
                     src={item.imageSrc}
                     alt={item.label}
@@ -497,7 +667,7 @@ function FolderWindowDialog({
                     unoptimized
                     className="object-cover"
                   />
-                </div>
+                </button>
                 <div className="flex items-center justify-between gap-1">
                   <p className="min-w-0 truncate text-xs font-medium">{item.label}</p>
                   <Button
@@ -530,7 +700,7 @@ function FolderWindowDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="max-h-[85vh] overflow-y-auto sm:max-w-2xl">
+      <DialogContent className="max-h-[90vh] w-[calc(100%-2rem)] overflow-y-auto sm:max-w-4xl">
         <DialogHeader>
           <DialogTitle className="flex items-center gap-2">
             <Folder aria-hidden="true" className="size-4 text-primary" />
@@ -652,6 +822,7 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
   const [draggedId, setDraggedId] = useState<string | null>(null);
   const [draggedFolderId, setDraggedFolderId] = useState<string | null>(null);
   const [openFolderId, setOpenFolderId] = useState<string | null>(null);
+  const [previewAsset, setPreviewAsset] = useState<BoardAsset | null>(null);
   const [showAllFolders, setShowAllFolders] = useState(false);
   const [showAllIdeas, setShowAllIdeas] = useState(false);
 
@@ -771,7 +942,12 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
                   key={item.id}
                   className="flex flex-col gap-2 rounded-lg border border-border bg-muted/20 p-2"
                 >
-                  <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+                  <button
+                    type="button"
+                    aria-label={t('previewImage', { name: item.label })}
+                    onClick={() => setPreviewAsset(item)}
+                    className="relative aspect-square w-full cursor-zoom-in overflow-hidden rounded-md bg-muted focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  >
                     <Image
                       src={item.imageSrc}
                       alt={item.label}
@@ -779,7 +955,7 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
                       unoptimized
                       className="object-cover"
                     />
-                  </div>
+                  </button>
                   <div className="flex items-center justify-between gap-1">
                     <p className="min-w-0 truncate text-xs font-medium">{item.label}</p>
                     <Button
@@ -987,7 +1163,16 @@ export function CreativeBoard({ organisationId, creativeSet }: CreativeBoardProp
         onOpenChange={(next) => {
           if (!next) setOpenFolderId(null);
         }}
+        onPreview={setPreviewAsset}
         onSave={handleSaveFolderContents}
+      />
+
+      <ImagePreviewDialog
+        asset={previewAsset}
+        open={previewAsset !== null}
+        onOpenChange={(next) => {
+          if (!next) setPreviewAsset(null);
+        }}
       />
 
       <section aria-label={t('projectsTitle')} className="flex flex-col gap-3">

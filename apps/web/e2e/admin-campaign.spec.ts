@@ -61,6 +61,13 @@ test.describe('happy paths', () => {
     // Seeded Final Ad displays the first idea initially.
     await expect(boxes.getByText('Birthday Cake Launch')).toBeVisible();
 
+    // Clicking a Product image opens it in a larger preview dialog.
+    await boxes.getByRole('button', { name: 'View Custom Birthday Cake larger' }).click();
+    const previewDialog = page.getByRole('dialog', { name: 'Custom Birthday Cake' });
+    await expect(previewDialog).toBeVisible();
+    await previewDialog.getByRole('button', { name: 'Close' }).first().click();
+    await expect(previewDialog).toHaveCount(0);
+
     // Ad projects (folders): create a folder by name, open it, add a text file, save, reorder, and show more.
     const folders = page.getByRole('region', { name: 'Ad projects' });
     await folders.getByRole('button', { name: 'Add project' }).click();
@@ -69,15 +76,20 @@ test.describe('happy paths', () => {
     await newFolderDialog.getByRole('button', { name: 'Save' }).click();
     await expect(folders.getByText('Eid Folder')).toBeVisible();
 
-    // Open the folder window, add a text file, and save.
+    // Open the folder window, add 2 product images via visual multi-select picker, add a text file, and save.
     await folders.getByRole('button', { name: 'Open project Eid Folder' }).click();
     const folderWindow = page.getByRole('dialog', { name: 'Eid Folder' });
+    await folderWindow.getByRole('button', { name: 'Add' }).first().click();
+    const pickerDialog = page.getByRole('dialog', { name: 'Select product images' });
+    await pickerDialog.getByRole('button', { name: 'Select Custom Birthday Cake' }).click();
+    await pickerDialog.getByRole('button', { name: 'Select Eid Cookie Gift Box' }).click();
+    await pickerDialog.getByRole('button', { name: 'Add 2 selected' }).click();
     await folderWindow.getByLabel('File name').fill('promo-copy.txt');
     await folderWindow.getByLabel('Content').fill('Eid special 15% off.');
     await folderWindow.getByRole('button', { name: 'Add text file' }).click();
     await expect(folderWindow.getByText('promo-copy.txt')).toBeVisible();
     await folderWindow.getByRole('button', { name: 'Save project' }).click();
-    await expect(folders.getByText('0 products · 0 backgrounds · 1 text files')).toBeVisible();
+    await expect(folders.getByText('2 products · 0 backgrounds · 1 text files')).toBeVisible();
 
     // Add a 4th folder to verify single-line cap + Show more / Show less toggle.
     await folders.getByRole('button', { name: 'Add project' }).click();
