@@ -3,9 +3,9 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-function findRootEnvPath(startDir: string): string | null {
+function findEnvInParents(startDir: string): string | null {
   let current = startDir;
-  for (let depth = 0; depth < 6; depth += 1) {
+  for (let depth = 0; depth < 8; depth += 1) {
     const candidate = path.join(current, '.env');
     if (fs.existsSync(candidate)) {
       return candidate;
@@ -17,6 +17,10 @@ function findRootEnvPath(startDir: string): string | null {
     current = parent;
   }
   return null;
+}
+
+function findRootEnvPath(startDir: string): string | null {
+  return findEnvInParents(startDir) ?? findEnvInParents(process.cwd());
 }
 
 const optionalNonEmptyString = z
@@ -59,11 +63,15 @@ function toHttpOrigin(value: string): string | null {
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    ALIAS_DB_ENV: optionalNonEmptyString,
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_HOST: z.string().min(1).default('0.0.0.0'),
     DATABASE_URL: z
       .string('Missing: set it to your Postgres connection URL')
       .min(1, 'Missing: set it to your Postgres connection URL'),
+    DATABASE_URL_DIRECT: optionalNonEmptyString,
+    DATABASE_URL_UNPOOLED: optionalNonEmptyString,
+    DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(50).default(5),
     BETTER_AUTH_SECRET: z
       .string('Missing: set it to a random string of at least 32 characters')
       .min(32, 'Too short: use a random string of at least 32 characters'),
@@ -120,26 +128,38 @@ const EnvSchema = z
     GOOGLE_CLIENT_ID: optionalNonEmptyString,
     GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
     AUTH_RATE_LIMIT_ENABLED: booleanFlagSchema,
-    // Shared with the web app's proxy; proves a request's x-alias-client-ip comes from it.
-    // Required in production (requireProductionProxySecret). Messages never include the value.
-    API_PROXY_SECRET: optionalNonEmptyString.pipe(
-      z.string().min(32, 'Too short: use a random string of at least 32 characters').optional(),
-    ),
+    VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
+    VERCEL_URL: optionalNonEmptyString,
     LOG_LEVEL: z
       .enum(['fatal', 'error', 'warn', 'info', 'debug', 'trace', 'silent'])
       .default('info'),
   })
   // `when` runs this even when another variable failed, so the report lists every problem at once.
-  .superRefine(requireProductionOrigins, { when: () => true })
-  .superRefine(requireProductionProxySecret, { when: () => true });
+  .superRefine(requireProductionOrigins, { when: () => true });
 
 /** Where the web app runs locally; the default for the three origin variables outside production. */
 export const LOCAL_WEB_ORIGIN = 'http://localhost:3000';
 
 /**
+ * Resolves `https://<VERCEL_URL>` when running in a Vercel preview (`VERCEL_ENV === 'preview'`),
+ * or null if unavailable or invalid. Wildcards are rejected.
+ */
+function resolveVercelPreviewOrigin(vercelEnv: unknown, vercelUrl: unknown): string | null {
+  if (vercelEnv !== 'preview' || typeof vercelUrl !== 'string') {
+    return null;
+  }
+  if (/[*?]/.test(vercelUrl)) {
+    return null;
+  }
+  return toHttpOrigin(`https://${vercelUrl}`);
+}
+
+/**
  * In production, `WEB_ORIGIN`, `BETTER_AUTH_URL` and `TRUSTED_ORIGINS` must be set explicitly and
  * use https: a localhost default there starts the API, then fails every sign-in and state-changing
- * request with 403, which is hard to diagnose on a first deploy.
+ * request with 403, which is hard to diagnose on a first deploy. In a Vercel preview
+ * (`VERCEL_ENV === 'preview'` with a valid `VERCEL_URL`), unset origin variables default to
+ * `https://<VERCEL_URL>`.
  */
 function requireProductionOrigins(
   data: {
@@ -147,20 +167,25 @@ function requireProductionOrigins(
     BETTER_AUTH_URL?: unknown;
     WEB_ORIGIN?: unknown;
     TRUSTED_ORIGINS?: unknown;
+    VERCEL_ENV?: unknown;
+    VERCEL_URL?: unknown;
   },
   ctx: z.RefinementCtx,
 ): void {
   if (data.NODE_ENV !== 'production') {
     return;
   }
+  const previewOrigin = resolveVercelPreviewOrigin(data.VERCEL_ENV, data.VERCEL_URL);
   for (const key of ['WEB_ORIGIN', 'BETTER_AUTH_URL'] as const) {
     const value = data[key];
     if (value === undefined) {
-      ctx.addIssue({
-        code: 'custom',
-        path: [key],
-        message: 'Missing: required in production; set it to an https URL',
-      });
+      if (previewOrigin === null) {
+        ctx.addIssue({
+          code: 'custom',
+          path: [key],
+          message: 'Missing: required in production; set it to an https URL',
+        });
+      }
     } else if (typeof value === 'string' && isHttpOnlyUrl(value)) {
       ctx.addIssue({
         code: 'custom',
@@ -174,11 +199,13 @@ function requireProductionOrigins(
     return; // An invalid entry was already reported.
   }
   if (trusted === undefined || (Array.isArray(trusted) && trusted.length === 0)) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['TRUSTED_ORIGINS'],
-      message: 'Missing: required in production; list every deployed web origin (https)',
-    });
+    if (previewOrigin === null) {
+      ctx.addIssue({
+        code: 'custom',
+        path: ['TRUSTED_ORIGINS'],
+        message: 'Missing: required in production; list every deployed web origin (https)',
+      });
+    }
   } else if (Array.isArray(trusted)) {
     for (const origin of trusted) {
       if (typeof origin === 'string' && isHttpOnlyUrl(origin)) {
@@ -189,24 +216,6 @@ function requireProductionOrigins(
         });
       }
     }
-  }
-}
-
-/**
- * In production, `API_PROXY_SECRET` must be set: without it the API cannot tell the web proxy from
- * a direct caller, so it never learns the visitor's IP and rate limits share Vercel's buckets.
- */
-function requireProductionProxySecret(
-  data: { NODE_ENV?: unknown; API_PROXY_SECRET?: unknown },
-  ctx: z.RefinementCtx,
-): void {
-  if (data.NODE_ENV === 'production' && data.API_PROXY_SECRET === undefined) {
-    ctx.addIssue({
-      code: 'custom',
-      path: ['API_PROXY_SECRET'],
-      message:
-        'Missing: required in production; set the same random string (at least 32 characters) on the API and the web app',
-    });
   }
 }
 
@@ -224,9 +233,13 @@ function isHttpOnlyUrl(value: string): boolean {
 
 export interface AppEnvConfig {
   nodeEnv: 'development' | 'test' | 'production';
+  dbEnv?: string;
   apiPort: number;
   apiHost: string;
   databaseUrl: string;
+  databaseUrlDirect?: string;
+  databaseUrlUnpooled?: string;
+  databasePoolMax: number;
   betterAuthSecret: string;
   betterAuthUrl: string;
   webOrigin: string;
@@ -244,8 +257,6 @@ export interface AppEnvConfig {
   googleClientId?: string;
   googleClientSecret?: string;
   authRateLimitEnabled: boolean;
-  /** `API_PROXY_SECRET`: the web proxy's shared secret. Always set in production. */
-  apiProxySecret?: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 }
 
@@ -278,21 +289,38 @@ export function parseEnv(source: Record<string, string | undefined>): ParseEnvRe
   return { ok: true, config: toAppEnvConfig(result.data) };
 }
 
+function parseLoadedEnv(overrides?: Partial<NodeJS.ProcessEnv>): ParseEnvResult {
+  const rootEnvPath = findRootEnvPath(import.meta.dirname);
+  if (rootEnvPath) {
+    dotenv.config({ path: rootEnvPath, override: false, quiet: true });
+  }
+
+  return parseEnv({
+    ...process.env,
+    ...overrides,
+  });
+}
+
+/**
+ * Loads the root `.env` (without overriding variables already set), validates the environment
+ * and returns the config. On invalid configuration it throws an `Error` with the formatted report,
+ * suitable for in-process servers (like Next.js Route Handlers) that must not call `process.exit`.
+ */
+export function resolveEnv(overrides?: Partial<NodeJS.ProcessEnv>): AppEnvConfig {
+  const result = parseLoadedEnv(overrides);
+  if (!result.ok) {
+    throw new Error(result.message);
+  }
+  return result.config;
+}
+
 /**
  * Loads the root `.env` (without overriding variables already set), validates the environment
  * and returns the config. On invalid configuration it prints the report to stderr and exits
  * with code 1.
  */
 export function loadEnv(overrides?: Partial<NodeJS.ProcessEnv>): AppEnvConfig {
-  const rootEnvPath = findRootEnvPath(import.meta.dirname);
-  if (rootEnvPath) {
-    dotenv.config({ path: rootEnvPath, override: false, quiet: true });
-  }
-
-  const result = parseEnv({
-    ...process.env,
-    ...overrides,
-  });
+  const result = parseLoadedEnv(overrides);
   if (!result.ok) {
     process.stderr.write(`${result.message}\n`);
     process.exit(1);
@@ -301,21 +329,39 @@ export function loadEnv(overrides?: Partial<NodeJS.ProcessEnv>): AppEnvConfig {
 }
 
 function toAppEnvConfig(parsed: z.output<typeof EnvSchema>): AppEnvConfig {
-  // Production cannot reach the fallbacks: requireProductionOrigins rejects missing values.
-  const webOrigin = new URL(parsed.WEB_ORIGIN ?? LOCAL_WEB_ORIGIN).origin;
-  // The web app's own origin is trusted by definition.
-  const trustedOrigins = [...(parsed.TRUSTED_ORIGINS ?? [LOCAL_WEB_ORIGIN])];
+  const previewOrigin =
+    parsed.NODE_ENV === 'production'
+      ? resolveVercelPreviewOrigin(parsed.VERCEL_ENV, parsed.VERCEL_URL)
+      : null;
+  const fallbackOrigin = previewOrigin ?? LOCAL_WEB_ORIGIN;
+
+  // Production cannot reach LOCAL_WEB_ORIGIN: requireProductionOrigins rejects missing values
+  // unless running in a Vercel preview with a valid VERCEL_URL.
+  const webOrigin = new URL(parsed.WEB_ORIGIN ?? fallbackOrigin).origin;
+  // The web app's own origin (and Vercel preview origin, when present) is trusted by definition.
+  const trustedOrigins = [
+    ...(parsed.TRUSTED_ORIGINS && parsed.TRUSTED_ORIGINS.length > 0
+      ? parsed.TRUSTED_ORIGINS
+      : [webOrigin]),
+  ];
   if (!trustedOrigins.includes(webOrigin)) {
     trustedOrigins.push(webOrigin);
+  }
+  if (previewOrigin && !trustedOrigins.includes(previewOrigin)) {
+    trustedOrigins.push(previewOrigin);
   }
 
   return {
     nodeEnv: parsed.NODE_ENV,
+    dbEnv: parsed.ALIAS_DB_ENV,
     apiPort: parsed.API_PORT,
     apiHost: parsed.API_HOST,
     databaseUrl: parsed.DATABASE_URL,
+    databaseUrlDirect: parsed.DATABASE_URL_DIRECT,
+    databaseUrlUnpooled: parsed.DATABASE_URL_UNPOOLED,
+    databasePoolMax: parsed.DATABASE_POOL_MAX,
     betterAuthSecret: parsed.BETTER_AUTH_SECRET,
-    betterAuthUrl: parsed.BETTER_AUTH_URL ?? LOCAL_WEB_ORIGIN,
+    betterAuthUrl: parsed.BETTER_AUTH_URL ?? fallbackOrigin,
     webOrigin,
     trustedOrigins,
     smtpHost: parsed.SMTP_HOST,
@@ -327,7 +373,6 @@ function toAppEnvConfig(parsed: z.output<typeof EnvSchema>): AppEnvConfig {
     googleClientId: parsed.GOOGLE_CLIENT_ID,
     googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
     authRateLimitEnabled: parsed.AUTH_RATE_LIMIT_ENABLED ?? parsed.NODE_ENV === 'production',
-    apiProxySecret: parsed.API_PROXY_SECRET,
     logLevel: parsed.LOG_LEVEL,
   };
 }

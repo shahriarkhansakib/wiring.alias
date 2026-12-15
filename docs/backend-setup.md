@@ -1,0 +1,110 @@
+# Backend setup: Neon, Vercel and local Postgres
+
+This guide walks through setting up the PostgreSQL database on Neon, configuring Vercel
+environment variables per environment, and keeping preview and production data strictly separated.
+
+> **Security rule:** Never commit `.env*` files (except `.env.example`) or paste real connection
+> strings or secrets into issues, pull requests, or docs.
+
+## 1. Create the Neon project
+
+1. Sign in to the [Neon Console](https://console.neon.tech) and click **New Project**.
+2. Choose:
+   - **Project name:** `alias`
+   - **Postgres version:** `18` (matches `postgres:18-alpine` in `docker-compose.yml` and CI)
+   - **Region:** `AWS Asia Pacific (Singapore) — ap-southeast-1` (closest to Bangladesh)
+3. Neon creates a default `main` branch and database (`neondb` or `alias`). Keep `main` as the
+   **production** branch.
+
+## 2. Production database and preview branch strategy
+
+Preview deployments must **never** share a database with production.
+
+1. In the Neon Console, open **Branches** and create a long-lived `preview` (or `staging`) branch
+   from `main`, **or** enable the official **Neon + Vercel Integration** so Neon automatically
+   creates an isolated branch per pull request from `main`.
+2. Verify that the production and preview branches have **different** endpoints and credentials:
+
+| Environment    | Neon branch              | Pooled `DATABASE_URL` (example)                                                                                                  | Direct `DATABASE_URL_DIRECT` (example)                                                                                    |
+| -------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Production** | `main`                   | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456-pooler.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       |
+| **Preview**    | `preview` (or PR branch) | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321-pooler.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` |
+
+## 3. Pooled vs direct URLs
+
+Neon provides two connection strings for each branch:
+
+- **`DATABASE_URL` (pooled, `-pooler` hostname):** Used by the API at runtime inside serverless
+  functions (`apps/api`). Connection pooling prevents exhausting Postgres connections under
+  concurrent Vercel invocations.
+- **`DATABASE_URL_DIRECT` (direct / unpooled hostname):** Used by Drizzle migrations (`pnpm db:migrate`,
+  `pnpm db:migrate:deploy`, `drizzle-kit`) because schema migrations and advisory locks require a
+  direct session rather than PgBouncer transaction pooling.
+
+## 4. Vercel environment variables per environment
+
+Set these in **Vercel → Project → Settings → Environment Variables**. Email verification is turned
+off at launch (B1.5), so no SMTP provider is required yet. Google OAuth (`GOOGLE_CLIENT_ID` /
+`GOOGLE_CLIENT_SECRET`) is optional.
+
+| Variable                  | Production                                      | Preview                                                      | Local development (`.env`)                      |
+| ------------------------- | ----------------------------------------------- | ------------------------------------------------------------ | ----------------------------------------------- |
+| `NODE_ENV`                | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                               | `development`                                   |
+| `ALIAS_DB_ENV`            | _(unset, or `production`)_                      | `staging`                                                    | `dev`                                           |
+| `DATABASE_URL`            | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                                | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_URL_DIRECT`     | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                                | `postgresql://alias:alias@localhost:5433/alias` |
+| `BETTER_AUTH_SECRET`      | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                              | Any 32+ char local string                       |
+| `BETTER_AUTH_URL`         | `https://app.example.com`                       | Preview `https://...` URL                                    | `http://localhost:3000`                         |
+| `WEB_ORIGIN`              | `https://app.example.com`                       | Preview `https://...` URL                                    | `http://localhost:3000`                         |
+| `TRUSTED_ORIGINS`         | `https://app.example.com`                       | Comma-separated preview `https://...` origins (no wildcards) | `http://localhost:3000`                         |
+| `API_PROXY_SECRET`        | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                              | Optional locally                                |
+| `AUTH_RATE_LIMIT_ENABLED` | `true`                                          | `true`                                                       | `false`                                         |
+| `LOG_LEVEL`               | `info`                                          | `info`                                                       | `info`                                          |
+| `GOOGLE_CLIENT_ID`        | _(optional)_                                    | _(optional)_                                                 | _(optional)_                                    |
+| `GOOGLE_CLIENT_SECRET`    | _(optional)_                                    | _(optional)_                                                 | _(optional)_                                    |
+
+> **Note:** In `apps/api/src/shared/env.ts`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, `TRUSTED_ORIGINS`,
+> and `API_PROXY_SECRET` are **required** whenever `NODE_ENV=production` (which Vercel sets for
+> both Production and Preview builds), and `TRUSTED_ORIGINS` rejects `*` or `?` wildcards.
+
+## 5. Migrate on production deploy
+
+In **Vercel → Project → Settings → Build & Deployment**, set the **Build Command** to:
+
+```sh
+pnpm db:migrate:deploy && pnpm build
+```
+
+How `pnpm db:migrate:deploy` (`apps/api/src/db/migrate-on-deploy.ts`) behaves:
+
+1. **Production (`VERCEL_ENV=production`):** Requires `DATABASE_URL_DIRECT` and runs
+   `runMigrations(DATABASE_URL_DIRECT)` (pending Drizzle migrations + idempotent mandatory seeds)
+   before `pnpm build`. If `DATABASE_URL_DIRECT` is missing, the deploy fails immediately and names
+   `DATABASE_URL_DIRECT`.
+2. **Preview (`VERCEL_ENV=preview`):** Skips automatic migrations so a preview deploy **never**
+   migrates the production database. It also refuses to proceed if `ALIAS_DB_ENV=production` or if
+   `DATABASE_URL` / `DATABASE_URL_DIRECT` looks like a production URL.
+   To migrate a long-lived `preview` Neon branch manually, run `pnpm db:migrate` locally with the
+   preview `DATABASE_URL_DIRECT` in your shell, or use Neon's per-PR branching integration.
+
+## 6. Database safety guard (`ALIAS_DB_ENV`)
+
+Destructive scripts (`pnpm db:reset`, `pnpm db:reset:schema`) and the demo seed
+(`pnpm db:seed:demo`) are protected by `apps/api/src/db/env-guard.ts`. They refuse to run unless:
+
+1. `NODE_ENV` is not `production`.
+2. `ALIAS_DB_ENV` is explicitly set to `dev` or `staging`.
+3. `DATABASE_URL` (and `DATABASE_URL_DIRECT`) does not contain production tokens (`prod`,
+   `production`, `live`) in its hostname or database name.
+4. For `pnpm db:reset`, the host is on this machine (`localhost`, `127.0.0.1`, or `::1`).
+
+## 7. Checklist: setting up a preview environment from scratch
+
+1. Create the Neon project (`alias`, Postgres 18) and create a `preview` branch from `main` (or
+   connect the Neon Vercel integration).
+2. Copy the `preview` branch's **pooled** connection string to Vercel **Preview** `DATABASE_URL`,
+   and its **direct** connection string to Vercel **Preview** `DATABASE_URL_DIRECT`.
+3. Set Vercel **Preview** `ALIAS_DB_ENV=staging`, plus `BETTER_AUTH_SECRET`, `API_PROXY_SECRET`,
+   `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS`.
+4. Confirm none of the Preview database URLs match the Production `main` branch endpoint.
+5. Push a PR branch and confirm the Vercel preview deploys cleanly without touching `main`.

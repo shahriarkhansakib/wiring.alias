@@ -29,7 +29,7 @@ export async function runMigrations(databaseUrl: string): Promise<void> {
 
 async function main() {
   const env = loadEnv();
-  await runMigrations(env.databaseUrl);
+  await runMigrations(env.databaseUrlDirect ?? env.databaseUrl);
   console.log('Database migrations and mandatory seed data completed.');
 }
 

@@ -5,12 +5,12 @@ rules for the API. Each module has its own `AGENTS.md`; read it before changing 
 
 ## What it does
 
-Serves the web app, which proxies `/api/*` to it:
+Serves the web app from a single Next.js process (mounted at `apps/web/src/app/api/[...path]/route.ts`), or standalone via `src/server.ts`:
 
 - `/api/auth/*`: Better Auth (sign-up, sign-in, verification, password reset, 2FA, Google).
 - `/api/v1/*`: the application API.
-- `/health` (see "Health check"), `/api/openapi.json` (OpenAPI 3.1) and `/api/docs` (Scalar API
-  reference).
+- `/api/health` (see "Health check"), `/api/openapi.json` (OpenAPI 3.1) and `/api/docs` (Scalar API
+  reference, mounted in non-production environments only).
 
 Owns authentication, authorization and the platform admin control plane today. Planned: intake
 (S1), budget (AG-4), campaigns and publishing (S3).
@@ -22,7 +22,7 @@ src/
   app.ts                 createApiApp(container): middleware (request id, then authn's CSRF
                          middleware on /api/v1/*), auth guards, routers, OpenAPI docs, and
                          onError (shared/http/error-handler.ts). Constructs nothing else
-  health.ts              registerHealthRoute(app, deps): GET /health, 200 or 503, with the ping
+  health.ts              registerHealthRoute(app, deps): GET /api/health, 200 or 503, with the ping
                          bounded by HEALTH_PING_TIMEOUT_MS (see "Health check")
   server.ts              loadEnv(), createContainer(env), startup ping, HTTP server, shutdown
   composition/
@@ -38,10 +38,16 @@ src/
     schema.ts            aggregator: re-exports every module's tables and the shared ones
                          (drizzle-kit reads this)
     migrate.ts           pnpm db:migrate: applyMigrations(), then the mandatory seeds
+    migrate-on-deploy.ts pnpm db:migrate:deploy: runs migrations using DATABASE_URL_DIRECT when
+                         VERCEL_ENV=production; skips preview and refuses production URLs in preview
+    check-migrations.ts  pnpm db:check: verifies meta/_journal.json and .sql files match
+    env-guard.ts         assertSafeNonProductionDatabase(): requires ALIAS_DB_ENV=dev|staging and
+                         rejects production-looking URLs for reset and demo-seed scripts
     mandatory-seeds.ts   MANDATORY_SEEDS: data the app cannot run without (idempotent;
                          never demo data). Add new mandatory seeds here
+    seed-demo.ts         pnpm db:seed:demo: guarded demo seed entrypoint (business rows land in B2+)
     seed-roles.ts        system roles and their permissions (a mandatory seed)
-    reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (local only;
+    reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (dev/staging only;
                          used by E2E); assertSafeLocalReset()
     rebuild.ts           pnpm db:reset: port preflight, docker compose down -v / up, migrate,
                          seed (local only, asks "Type yes", --yes skips)
@@ -69,11 +75,13 @@ src/
     bootstrap-admin.ts   pnpm bootstrap:admin -- --email <email>: create the first super_admin
                          (createContainer, then platformAdmin.bootstrapSuperAdmin)
   shared/
-    env.ts               loadEnv(): validated environment config; read env vars through it.
+    env.ts               loadEnv() / resolveEnv(): validated environment config; read env vars through it.
                          parseEnv() / formatEnvError() for the readable error report.
                          TRUSTED_ORIGINS is validated and normalised to origins here; production
-                         requires https WEB_ORIGIN, BETTER_AUTH_URL and TRUSTED_ORIGINS, and
-                         API_PROXY_SECRET (the web proxy's shared secret, see authn AGENTS.md)
+                         requires https WEB_ORIGIN, BETTER_AUTH_URL and TRUSTED_ORIGINS (in Vercel
+                         previews with VERCEL_ENV=preview and VERCEL_URL, unset origins default to
+                         https://<VERCEL_URL>). DATABASE_POOL_MAX defaults to 5; DATABASE_URL_UNPOOLED
+                         is used by migrations when set.
     errors.ts            AppError and its subclasses: ValidationError, UnauthorizedError,
                          ForbiddenError, NotFoundError, ConflictError, RateLimitError, InternalError
     id.ts                generateId(): UUIDv7 primary keys
@@ -191,7 +199,7 @@ module may take it, `authn` included, without importing another module.
 
 ## Health check
 
-`GET /health` (`src/health.ts`) is the readiness check: Playwright waits on it, and deploy health
+`GET /api/health` (`src/health.ts`) is the readiness check: Playwright waits on it, and deploy health
 checks and uptime monitors read it. It pings PostgreSQL (`SELECT 1`) and answers:
 
 | Status | Body (`packages/contracts/src/health.ts`) | When |
@@ -283,11 +291,14 @@ Run steps: copy `.env.example` to `.env` (root), then `pnpm dev`. It runs `pnpm 
 (containers, migrations, mandatory seeds) and starts the API on `API_PORT` (default 4000), the web
 app and Drizzle Studio (`pnpm db:studio`, which reads `drizzle.config.ts`). See the root `README.md`.
 
-- **Environment.** `loadEnv()` validates with the Zod schema in `shared/env.ts`. If anything is
-  missing or invalid it prints one line per problem (`z.prettifyError`) and a hint to copy
-  `.env.example`, then exits with code 1, without a stack trace. With `NODE_ENV=production`,
+- **Environment.** `loadEnv()` (CLI) and `resolveEnv()` (in-process server) validate with the Zod schema in `shared/env.ts`. If anything is
+  missing or invalid `loadEnv()` prints one line per problem (`z.prettifyError`) and a hint to copy
+  `.env.example`, then exits with code 1, without a stack trace (`resolveEnv()` throws an Error). `DATABASE_URL_UNPOOLED` is used for
+  migrations (`db:migrate`, `drizzle-kit`) when set. With
+  `NODE_ENV=production`,
   `WEB_ORIGIN`, `BETTER_AUTH_URL` and `TRUSTED_ORIGINS` must be set and https (no localhost
-  default), and `API_PROXY_SECRET` must be set (at least 32 characters); this applies to
+  default, except in Vercel previews where `VERCEL_ENV=preview` and `VERCEL_URL` default unset origins
+  to `https://<VERCEL_URL>`); this applies to
   everything that calls `loadEnv`, `pnpm bootstrap:admin` included, so a production bootstrap
   without them stops and names the variable. Add new variables to the schema,
   to `.env.example`, and to `globalPassThroughEnv` in `turbo.json` (Turborepo strips variables it
