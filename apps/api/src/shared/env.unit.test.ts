@@ -48,12 +48,16 @@ describe('env validation', () => {
         ...VALID,
         ...PRODUCTION_ORIGINS,
         API_PORT: '4100',
+        DATABASE_URL_DIRECT: 'postgresql://alias:alias@localhost:5432/alias_direct',
+        ALIAS_DB_ENV: 'staging',
         TRUSTED_ORIGINS: 'https://app.example, https://b.example',
         LOG_LEVEL: 'warn',
       });
       expect(result.ok && result.config).toMatchObject({
         nodeEnv: 'production',
         apiPort: 4100,
+        databaseUrlDirect: 'postgresql://alias:alias@localhost:5432/alias_direct',
+        dbEnv: 'staging',
         trustedOrigins: ['https://app.example', 'https://b.example'],
         logLevel: 'warn',
         authRateLimitEnabled: true,
@@ -95,10 +99,14 @@ describe('env validation', () => {
         GOOGLE_CLIENT_ID: '  ',
         SMTP_USER: '',
         API_PROXY_SECRET: ' ',
+        DATABASE_URL_DIRECT: '  ',
+        ALIAS_DB_ENV: '',
       });
       expect(result.ok && result.config.googleClientId).toBeUndefined();
       expect(result.ok && result.config.smtpUser).toBeUndefined();
       expect(result.ok && result.config.apiProxySecret).toBeUndefined();
+      expect(result.ok && result.config.databaseUrlDirect).toBeUndefined();
+      expect(result.ok && result.config.dbEnv).toBeUndefined();
     });
 
     it.each(['development', 'test'])('leaves API_PROXY_SECRET optional in %s', (nodeEnv) => {

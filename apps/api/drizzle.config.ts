@@ -19,7 +19,10 @@ export default defineConfig({
   schema: './src/db/schema.ts',
   out: './drizzle',
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? 'postgresql://alias:alias@localhost:5433/alias',
+    url:
+      process.env.DATABASE_URL_DIRECT ??
+      process.env.DATABASE_URL ??
+      'postgresql://alias:alias@localhost:5433/alias',
   },
   strict: true,
   verbose: true,

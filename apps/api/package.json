@@ -14,10 +14,13 @@
     "test": "vitest run",
     "test:unit": "vitest run --project unit",
     "test:integration": "vitest run --project integration",
+    "db:check": "tsx src/db/check-migrations.ts && drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "tsx src/db/migrate.ts",
+    "db:migrate:deploy": "tsx src/db/migrate-on-deploy.ts",
     "db:reset": "tsx src/db/rebuild.ts",
     "db:reset:schema": "tsx src/db/reset-schema.ts",
+    "db:seed:demo": "tsx src/db/seed-demo.ts",
     "db:studio": "drizzle-kit studio",
     "dev:services": "tsx src/db/up.ts",
     "bootstrap:admin": "tsx src/scripts/bootstrap-admin.ts"
