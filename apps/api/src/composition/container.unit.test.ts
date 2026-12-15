@@ -137,10 +137,10 @@ describe('createContainer', () => {
       expect(() => build(testEnv())).not.toThrow();
     });
 
-    it('answers GET /health with 503 and the unavailable body when the database is unreachable', async () => {
+    it('answers GET /api/health with 503 and the unavailable body when the database is unreachable', async () => {
       const { app } = createApiApp(build(testEnv()));
 
-      const res = await app.request('/health', {
+      const res = await app.request('/api/health', {
         headers: { 'x-request-id': 'health-check-req-1' },
       });
 

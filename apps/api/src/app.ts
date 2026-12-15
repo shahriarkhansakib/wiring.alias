@@ -100,13 +100,15 @@ export function createApiApp(container: AppContainer) {
     },
   });
 
-  app.get(
-    '/api/docs',
-    Scalar({
-      url: '/api/openapi.json',
-      pageTitle: 'Alias API Reference',
-    }),
-  );
+  if (env.nodeEnv !== 'production') {
+    app.get(
+      '/api/docs',
+      Scalar({
+        url: '/api/openapi.json',
+        pageTitle: 'Alias API Reference',
+      }),
+    );
+  }
 
   app.notFound((c) => {
     const requestId = c.get('requestId') ?? generateId();

@@ -23,7 +23,7 @@ class HealthPingTimeoutError extends Error {
 
 export const healthRoute = createRoute({
   method: 'get',
-  path: '/health',
+  path: '/api/health',
   tags: ['System'],
   summary: 'API and PostgreSQL readiness check',
   responses: {
@@ -63,8 +63,8 @@ async function pingWithin(ping: () => Promise<void>, timeoutMs: number): Promise
 }
 
 /**
- * Registers `GET /health`: 200 when the database answers the ping in time, otherwise 503 with the
- * `unavailable` body. A failure is logged at `warn` and never reaches `onError`.
+ * Registers `GET /api/health`: 200 when the database answers the ping in time, otherwise 503 with
+ * the `unavailable` body. A failure is logged at `warn` and never reaches `onError`.
  */
 export function registerHealthRoute(app: OpenAPIHono<AppEnv>, deps: HealthDependencies): void {
   // One ping at a time, shared by every request that arrives while it runs. A ping that outlives

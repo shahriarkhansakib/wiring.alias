@@ -1,4 +1,4 @@
-import { randomBytes, randomInt } from 'node:crypto';
+import { randomInt } from 'node:crypto';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { createApiApp } from '../app.js';
 import { type AppContainer, createContainer } from '../composition/container.js';
@@ -35,16 +35,13 @@ function twoIpv4(): [string, string] {
   return [`198.51.100.${first}`, `198.51.100.${first + 1}`];
 }
 
-describe('client IP for rate limits (proxy secret)', () => {
-  // Random per run: never a hard-coded secret, even in tests.
-  const proxySecret = randomBytes(32).toString('hex');
+describe('client IP for rate limits (single process)', () => {
   const env = loadEnv({
     NODE_ENV: 'test',
     BETTER_AUTH_URL: WEB_ORIGIN,
     WEB_ORIGIN,
     TRUSTED_ORIGINS: WEB_ORIGIN,
     AUTH_RATE_LIMIT_ENABLED: 'false',
-    API_PROXY_SECRET: proxySecret,
     LOG_LEVEL: 'silent',
   });
   const mailer: MailerPort = { async sendEmail() {} };
@@ -70,11 +67,6 @@ describe('client IP for rate limits (proxy secret)', () => {
     });
   }
 
-  /** Headers the web proxy sends: the secret and the visitor's IP. */
-  function viaProxy(clientIp: string): Record<string, string> {
-    return { 'x-alias-proxy-secret': proxySecret, 'x-alias-client-ip': clientIp };
-  }
-
   async function statuses(count: number, headers: (attempt: number) => Record<string, string>) {
     const result: number[] = [];
     for (let attempt = 0; attempt < count; attempt += 1) {
@@ -91,66 +83,37 @@ describe('client IP for rate limits (proxy secret)', () => {
   }
 
   describe('happy paths', () => {
-    it('gives two client IPs sent through the proxy their own sign-in buckets', async () => {
+    it('gives two client IPs on x-real-ip their own sign-in buckets', async () => {
       const [first, second] = twoIpv4();
-      await expectOwnBucket(viaProxy(first));
+      await expectOwnBucket({ 'x-real-ip': first });
       // The first client is limited; the second still has its full allowance.
-      expect((await signIn(viaProxy(first))).status).toBe(429);
-      await expectOwnBucket(viaProxy(second));
-    });
-
-    it("keys a direct caller on Railway's x-real-ip", async () => {
-      await expectOwnBucket({ 'x-real-ip': randomIpv4() });
+      expect((await signIn({ 'x-real-ip': first })).status).toBe(429);
+      await expectOwnBucket({ 'x-real-ip': second });
     });
   });
 
   describe('edge cases', () => {
     it('gives an IPv6 client its own bucket', async () => {
-      await expectOwnBucket(viaProxy(`${randomIpv6Network()}::1`));
+      await expectOwnBucket({ 'x-real-ip': `${randomIpv6Network()}::1` });
     });
 
     it('puts two IPv6 addresses of the same /64 in one bucket (Better Auth default)', async () => {
       const network = randomIpv6Network();
-      await statuses(SIGN_IN_MAX, () => viaProxy(`${network}::1`));
-      expect((await signIn(viaProxy(`${network}::2`))).status).toBe(429);
-    });
-
-    it("does not let x-real-ip (Vercel's egress) key a proxied request without a client IP", async () => {
-      const vercelEgress = randomIpv4();
-      await statuses(SIGN_IN_MAX, () => ({
-        'x-alias-proxy-secret': proxySecret,
-        'x-real-ip': vercelEgress,
-      }));
-      // Those requests did not use the egress IP's bucket, so a direct caller from it is not limited.
-      expect((await signIn({ 'x-real-ip': vercelEgress })).status).not.toBe(429);
+      await statuses(SIGN_IN_MAX, () => ({ 'x-real-ip': `${network}::1` }));
+      expect((await signIn({ 'x-real-ip': `${network}::2` })).status).toBe(429);
     });
   });
 
   describe('error cases', () => {
-    it.each([
-      ['a wrong secret', { 'x-alias-proxy-secret': 'not-the-proxy-secret' }],
-      ['no secret', {}],
-    ])(
-      'ignores a forged x-alias-client-ip with %s: rotating it 20 times still hits 429',
-      async (_label, secretHeaders: Record<string, string>) => {
-        const callerIp = randomIpv4();
-        const answers = await statuses(20, (attempt) => ({
-          ...secretHeaders,
-          'x-alias-client-ip': `192.0.2.${attempt + 1}`,
-          'x-real-ip': callerIp,
-        }));
-        expect(answers.slice(0, SIGN_IN_MAX)).not.toContain(429);
-        expect(answers.slice(SIGN_IN_MAX)).toEqual(Array(20 - SIGN_IN_MAX).fill(429));
-      },
-    );
-
-    it('never echoes the proxy secret in a response', async () => {
-      const response = await signIn({
-        ...viaProxy(randomIpv4()),
-        'x-alias-proxy-secret': proxySecret,
-      });
-      const text = `${JSON.stringify([...response.headers])}${await response.text()}`;
-      expect(text).not.toContain(proxySecret);
+    it('ignores forged x-alias-client-ip and x-forwarded-for: rotating them 20 times still hits 429', async () => {
+      const callerIp = randomIpv4();
+      const answers = await statuses(20, (attempt) => ({
+        'x-alias-client-ip': `192.0.2.${attempt + 1}`,
+        'x-forwarded-for': `192.0.2.${attempt + 100}`,
+        'x-real-ip': callerIp,
+      }));
+      expect(answers.slice(0, SIGN_IN_MAX)).not.toContain(429);
+      expect(answers.slice(SIGN_IN_MAX)).toEqual(Array(20 - SIGN_IN_MAX).fill(429));
     });
   });
 });

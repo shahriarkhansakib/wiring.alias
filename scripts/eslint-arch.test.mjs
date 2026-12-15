@@ -53,6 +53,14 @@ describe('eslint-arch', () => {
     ])('lets apps/api import server libraries: %s', async (code) => {
       expect(await violations('apps/api/src/app.ts', code)).toEqual([]);
     });
+    it('lets apps/web/src/app/api import @alias/api', async () => {
+      expect(
+        await violations(
+          'apps/web/src/app/api/[...path]/runtime.ts',
+          "import { createApiApp } from '@alias/api';",
+        ),
+      ).toEqual([]);
+    });
   });
 
   describe('edge cases', () => {
@@ -138,10 +146,19 @@ describe('eslint-arch', () => {
       "import { betterAuth } from 'better-auth';",
       "import { OpenAPIHono } from '@hono/zod-openapi';",
       "import { drizzleAdapter } from 'better-auth/adapters/drizzle';",
-    ])('blocks a server library anywhere in apps/web: %s', async (code) => {
+    ])('blocks a server library anywhere in apps/web (including src/app/api): %s', async (code) => {
       expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
       expect(await violations(COMPONENT, code)).toHaveLength(1);
       expect(await violations(DATA_FILE, code)).toHaveLength(1);
+      expect(await violations('apps/web/src/app/api/[...path]/route.ts', code)).toHaveLength(1);
+    });
+
+    it('blocks @alias/api outside apps/api and apps/web/src/app/api', async () => {
+      const code = "import { createApiApp } from '@alias/api';";
+      expect(await violations(COMPONENT, code)).toHaveLength(1);
+      expect(await violations(DATA_FILE, code)).toHaveLength(1);
+      expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
+      expect(await violations('scripts/check.mjs', code)).toHaveLength(1);
     });
 
     it.each([
