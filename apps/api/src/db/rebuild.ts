@@ -66,6 +66,7 @@ export interface RebuildDeps {
 export interface RebuildOptions {
   databaseUrl: string;
   nodeEnv: string | undefined;
+  dbEnv?: string;
   yes: boolean;
   smtpPort: number;
   mailpitApiUrl: string | undefined;
@@ -92,7 +93,7 @@ export async function rebuildLocalDatabase(
 
   // 1. Safety
   try {
-    assertSafeLocalReset(options.databaseUrl, options.nodeEnv, 'db:reset');
+    assertSafeLocalReset(options.databaseUrl, options.nodeEnv, 'db:reset', options.dbEnv, true);
   } catch (error) {
     throw new RebuildError((error as Error).message);
   }
@@ -220,6 +221,7 @@ async function main() {
     {
       databaseUrl: env.databaseUrl,
       nodeEnv: process.env.NODE_ENV ?? env.nodeEnv,
+      dbEnv: process.env.ALIAS_DB_ENV ?? env.dbEnv,
       yes: process.argv.includes('--yes') || process.argv.includes('-y'),
       smtpPort: env.smtpPort,
       mailpitApiUrl: process.env.MAILPIT_API_URL,

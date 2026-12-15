@@ -10,6 +10,7 @@ import {
 const OPTIONS: RebuildOptions = {
   databaseUrl: 'postgresql://alias:secret@localhost:5433/alias',
   nodeEnv: 'development',
+  dbEnv: 'dev',
   yes: false,
   smtpPort: 12025,
   mailpitApiUrl: 'http://127.0.0.1:18025',
@@ -262,6 +263,23 @@ describe('rebuildLocalDatabase (pnpm db:reset)', () => {
       await expect(
         rebuildLocalDatabase({ ...OPTIONS, nodeEnv: 'production' }, deps),
       ).rejects.toThrow(new RebuildError('Refusing db:reset when NODE_ENV=production'));
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses unset ALIAS_DB_ENV before touching Docker', async () => {
+      const { deps, calls } = fakeDeps();
+      await expect(rebuildLocalDatabase({ ...OPTIONS, dbEnv: undefined }, deps)).rejects.toThrow(
+        new RebuildError('Refusing db:reset: ALIAS_DB_ENV must be "dev" or "staging" (got unset).'),
+      );
+      expect(calls).toEqual([]);
+    });
+
+    it('refuses a production-looking DATABASE_URL before touching Docker', async () => {
+      const { deps, calls } = fakeDeps();
+      const prodUrl = 'postgresql://alias:alias@localhost:5433/alias_prod';
+      await expect(
+        rebuildLocalDatabase({ ...OPTIONS, databaseUrl: prodUrl }, deps),
+      ).rejects.toThrow(/looks like a production database/);
       expect(calls).toEqual([]);
     });
 

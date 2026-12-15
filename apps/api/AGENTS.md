@@ -38,10 +38,16 @@ src/
     schema.ts            aggregator: re-exports every module's tables and the shared ones
                          (drizzle-kit reads this)
     migrate.ts           pnpm db:migrate: applyMigrations(), then the mandatory seeds
+    migrate-on-deploy.ts pnpm db:migrate:deploy: runs migrations using DATABASE_URL_DIRECT when
+                         VERCEL_ENV=production; skips preview and refuses production URLs in preview
+    check-migrations.ts  pnpm db:check: verifies meta/_journal.json and .sql files match
+    env-guard.ts         assertSafeNonProductionDatabase(): requires ALIAS_DB_ENV=dev|staging and
+                         rejects production-looking URLs for reset and demo-seed scripts
     mandatory-seeds.ts   MANDATORY_SEEDS: data the app cannot run without (idempotent;
                          never demo data). Add new mandatory seeds here
+    seed-demo.ts         pnpm db:seed:demo: guarded demo seed entrypoint (business rows land in B2+)
     seed-roles.ts        system roles and their permissions (a mandatory seed)
-    reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (local only;
+    reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (dev/staging only;
                          used by E2E); assertSafeLocalReset()
     rebuild.ts           pnpm db:reset: port preflight, docker compose down -v / up, migrate,
                          seed (local only, asks "Type yes", --yes skips)
@@ -285,7 +291,10 @@ app and Drizzle Studio (`pnpm db:studio`, which reads `drizzle.config.ts`). See 
 
 - **Environment.** `loadEnv()` validates with the Zod schema in `shared/env.ts`. If anything is
   missing or invalid it prints one line per problem (`z.prettifyError`) and a hint to copy
-  `.env.example`, then exits with code 1, without a stack trace. With `NODE_ENV=production`,
+  `.env.example`, then exits with code 1, without a stack trace. `DATABASE_URL_DIRECT` is used for
+  migrations (`db:migrate`, `db:migrate:deploy`, `drizzle-kit`) and `ALIAS_DB_ENV` (`dev` or
+  `staging`) is required by `db:reset`, `db:reset:schema`, and `db:seed:demo`. With
+  `NODE_ENV=production`,
   `WEB_ORIGIN`, `BETTER_AUTH_URL` and `TRUSTED_ORIGINS` must be set and https (no localhost
   default), and `API_PROXY_SECRET` must be set (at least 32 characters); this applies to
   everything that calls `loadEnv`, `pnpm bootstrap:admin` included, so a production bootstrap

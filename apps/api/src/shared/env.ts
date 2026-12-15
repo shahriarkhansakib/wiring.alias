@@ -59,11 +59,13 @@ function toHttpOrigin(value: string): string | null {
 const EnvSchema = z
   .object({
     NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+    ALIAS_DB_ENV: optionalNonEmptyString,
     API_PORT: z.coerce.number().int().min(1).max(65535).default(4000),
     API_HOST: z.string().min(1).default('0.0.0.0'),
     DATABASE_URL: z
       .string('Missing: set it to your Postgres connection URL')
       .min(1, 'Missing: set it to your Postgres connection URL'),
+    DATABASE_URL_DIRECT: optionalNonEmptyString,
     BETTER_AUTH_SECRET: z
       .string('Missing: set it to a random string of at least 32 characters')
       .min(32, 'Too short: use a random string of at least 32 characters'),
@@ -224,9 +226,11 @@ function isHttpOnlyUrl(value: string): boolean {
 
 export interface AppEnvConfig {
   nodeEnv: 'development' | 'test' | 'production';
+  dbEnv?: string;
   apiPort: number;
   apiHost: string;
   databaseUrl: string;
+  databaseUrlDirect?: string;
   betterAuthSecret: string;
   betterAuthUrl: string;
   webOrigin: string;
@@ -311,9 +315,11 @@ function toAppEnvConfig(parsed: z.output<typeof EnvSchema>): AppEnvConfig {
 
   return {
     nodeEnv: parsed.NODE_ENV,
+    dbEnv: parsed.ALIAS_DB_ENV,
     apiPort: parsed.API_PORT,
     apiHost: parsed.API_HOST,
     databaseUrl: parsed.DATABASE_URL,
+    databaseUrlDirect: parsed.DATABASE_URL_DIRECT,
     betterAuthSecret: parsed.BETTER_AUTH_SECRET,
     betterAuthUrl: parsed.BETTER_AUTH_URL ?? LOCAL_WEB_ORIGIN,
     webOrigin,

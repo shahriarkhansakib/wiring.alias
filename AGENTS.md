@@ -76,6 +76,7 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 | `docker-compose.yml` | Local Postgres 18 and Mailpit services for `apps/api` (`pnpm dev:services`). |
 | `.env.example` | Environment variable template for local development. Never read or commit `.env*` other than `.env.example`. |
 | `docs/adr` | Architecture Decision Records (0001: styling system). |
+| `docs/backend-setup.md` | Neon Postgres, pooled vs direct URLs, Vercel env vars per environment, and migrate-on-deploy setup. |
 | `docs/design-system.md` | Design principles, tokens, accent rules, and how to add a token or a shadcn component. |
 | `docs/agents` | How each AI tool finds its instructions; the guardrails in detail. |
 | [`docs/screen-map.md`](docs/screen-map.md) | Every screen, what is on it, and how users move between them; the decisions and the split into skeleton issues A–D. Read it before building a screen. |
@@ -102,10 +103,13 @@ pnpm test:unit           # Vitest
 pnpm test:integration    # Vitest integration tests (requires local Docker Postgres)
 pnpm test:e2e            # Playwright smoke tests (builds the app first)
 pnpm test:scripts        # tests for scripts/ (agent sync, guard hook, doctor, lint rules)
+pnpm db:check           # verify Drizzle migrations journal and SQL files
 pnpm db:generate         # generate Drizzle migrations in apps/api
 pnpm db:migrate          # apply migrations and mandatory seeds
+pnpm db:migrate:deploy   # run migrations on Vercel production deploys only (uses DATABASE_URL_DIRECT)
 pnpm db:reset            # reset local Docker volumes, migrate and seed
 pnpm db:reset:schema     # drop/recreate local schemas, migrate and seed
+pnpm db:seed:demo        # seed demo data (refuses any database not marked dev or staging)
 pnpm db:studio           # open Drizzle Studio
 pnpm bootstrap:admin     # create the first super_admin user
 pnpm agents:sync         # regenerate tool-specific agent files after editing .agents/ or AGENTS.md
