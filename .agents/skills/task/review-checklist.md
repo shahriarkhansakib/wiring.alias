@@ -20,7 +20,7 @@ generated agent files in sync (`pnpm agents:check`) and hard-coded colours
 
 ## Scope (`README.md` → MVP)
 
-- Only MVP features: Bangladesh, English, Meta only, images and posts, website chat, BDT.
+- Only MVP features: Bangladesh, English, Meta only, images and posts, chat on the website, Instagram, Messenger and WhatsApp, BDT.
   Anything else is at most a disabled control labelled "Coming later".
 - No product decision was guessed; open questions are asked in the issue.
 
