@@ -14,7 +14,9 @@ export function createBootstrapSuperAdminUseCase(deps: {
   authorizationRepository: AuthorizationRepositoryPort;
   authUserLookup: AuthUserLookupPort;
   auditLog: AuditLogPort;
+  requireEmailVerification?: boolean;
 }) {
+  const requireEmailVerification = deps.requireEmailVerification ?? true;
   return async function bootstrapSuperAdmin(email: string): Promise<BootstrapSuperAdminResult> {
     const normalizedEmail = email.trim().toLowerCase();
 
@@ -40,7 +42,7 @@ export function createBootstrapSuperAdminUseCase(deps: {
           );
         }
 
-        if (!targetUser.emailVerified) {
+        if (requireEmailVerification && !targetUser.emailVerified) {
           throw new AuditRejectedError(
             {
               actorUserId: null,

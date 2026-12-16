@@ -1,12 +1,22 @@
 import { describe, expect, it } from 'vitest';
 import {
+  AcceptPlatformInviteResponseSchema,
+  CreatePlatformInviteRequestSchema,
+  CreatePlatformInviteResponseSchema,
   ListPlatformAdminsResponseSchema,
+  ListPlatformInvitesResponseSchema,
   PlatformAdminItemSchema,
   PlatformAdminStatusSchema,
+  PlatformInviteItemSchema,
+  PlatformInviteStatusSchema,
+  PlatformInviteTokenRequestSchema,
   PlatformSecuritySettingsDtoSchema,
   PlatformStatusResponseSchema,
+  PreviewPlatformInviteResponseSchema,
   ProvisionPlatformAdminRequestSchema,
   ProvisionPlatformAdminResponseSchema,
+  RevokePlatformInviteParamsSchema,
+  RevokePlatformInviteResponseSchema,
   UpdatePlatformSecuritySettingsRequestSchema,
 } from './index.js';
 
@@ -63,6 +73,49 @@ describe('platform contracts', () => {
       };
       expect(PlatformSecuritySettingsDtoSchema.parse(dto)).toEqual(dto);
     });
+
+    it('parses staff invite create, list, revoke, preview and accept schemas', () => {
+      const invite = {
+        id: '2b4e28ba-2fa1-4d3b-a2a4-7d2c1f3e5a61',
+        roleKey: 'platform_admin',
+        status: 'pending',
+        expiresAt: '2026-12-22T10:00:00.000Z',
+        usedAt: null,
+        usedByUser: null,
+        revokedAt: null,
+        createdByUser: { id: admin.userId, name: admin.name, email: admin.email },
+        createdAt: '2026-12-15T10:00:00.000Z',
+      };
+      expect(PlatformInviteItemSchema.parse(invite)).toEqual(invite);
+      expect(ListPlatformInvitesResponseSchema.parse({ invites: [invite] }).invites).toHaveLength(
+        1,
+      );
+      expect(
+        CreatePlatformInviteRequestSchema.parse({
+          roleKey: 'platform_admin',
+          expiresInHours: 48,
+        }),
+      ).toEqual({ roleKey: 'platform_admin', expiresInHours: 48 });
+      expect(
+        CreatePlatformInviteResponseSchema.parse({ invite, token: 'raw-invite-token' }).token,
+      ).toBe('raw-invite-token');
+      expect(RevokePlatformInviteParamsSchema.parse({ id: invite.id }).id).toBe(invite.id);
+      expect(RevokePlatformInviteResponseSchema.parse({ invite }).invite).toEqual(invite);
+      expect(PlatformInviteTokenRequestSchema.parse({ token: '  abc  ' }).token).toBe('abc');
+      expect(
+        PreviewPlatformInviteResponseSchema.parse({
+          valid: true,
+          roleKey: 'platform_admin',
+          expiresAt: invite.expiresAt,
+        }).valid,
+      ).toBe(true);
+      expect(
+        AcceptPlatformInviteResponseSchema.parse({
+          assignmentId: admin.assignmentId,
+          roleKey: 'platform_admin',
+        }).roleKey,
+      ).toBe('platform_admin');
+    });
   });
 
   describe('edge cases', () => {
@@ -104,6 +157,18 @@ describe('platform contracts', () => {
           updatedByUserId: null,
         }).updatedByUserId,
       ).toBeNull();
+    });
+
+    it('defaults invite creation to platform_admin and 168 hours and accepts boundary hours', () => {
+      expect(CreatePlatformInviteRequestSchema.parse({})).toEqual({
+        roleKey: 'platform_admin',
+        expiresInHours: 168,
+      });
+      expect(CreatePlatformInviteRequestSchema.parse({ expiresInHours: 1 }).expiresInHours).toBe(1);
+      expect(CreatePlatformInviteRequestSchema.parse({ expiresInHours: 720 }).expiresInHours).toBe(
+        720,
+      );
+      expect(PlatformInviteStatusSchema.parse('expired')).toBe('expired');
     });
   });
 
@@ -167,6 +232,21 @@ describe('platform contracts', () => {
         UpdatePlatformSecuritySettingsRequestSchema.safeParse({ requirePlatformMfa: 'true' })
           .success,
       ).toBe(false);
+    });
+
+    it('rejects invalid invite creation, status, and token payloads', () => {
+      expect(CreatePlatformInviteRequestSchema.safeParse({ roleKey: 'super_admin' }).success).toBe(
+        false,
+      );
+      expect(CreatePlatformInviteRequestSchema.safeParse({ expiresInHours: 0 }).success).toBe(
+        false,
+      );
+      expect(CreatePlatformInviteRequestSchema.safeParse({ expiresInHours: 721 }).success).toBe(
+        false,
+      );
+      expect(PlatformInviteStatusSchema.safeParse('cancelled').success).toBe(false);
+      expect(PlatformInviteTokenRequestSchema.safeParse({ token: '   ' }).success).toBe(false);
+      expect(RevokePlatformInviteParamsSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
     });
   });
 });

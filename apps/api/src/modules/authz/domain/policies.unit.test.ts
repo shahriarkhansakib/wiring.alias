@@ -143,6 +143,12 @@ describe('authz domain policies', () => {
       expect((error as ForbiddenError).code).toBe('USER_NOT_VERIFIED');
     }
 
+    expect(() =>
+      assertPlatformAccess(unverifiedAdminState, 'platform:status:read', {
+        requireEmailVerification: false,
+      }),
+    ).not.toThrow();
+
     const noMfaAdminRequiredState: ResolvedAccessState = {
       accessContext: resolveAccessContext(
         { ...baseIdentity, emailVerified: true, mfaEnabled: false },

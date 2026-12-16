@@ -112,3 +112,22 @@ Destructive scripts (`pnpm db:reset`, `pnpm db:reset:schema`) and the demo seed
    `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS` if using a custom preview domain).
 4. Confirm none of the Preview database URLs match the Production `main` branch endpoint.
 5. Push a PR branch and confirm the Vercel preview deploys cleanly without touching `main`.
+
+## 8. First super admin (`bootstrap:admin`) and staff invites
+
+1. Register the first user account through `/sign-up` (email verification is off at launch by
+   default, so sign-up creates the account immediately; if `AUTH_REQUIRE_EMAIL_VERIFICATION=true`,
+   verify the email first).
+2. From your machine, with `DATABASE_URL` and `BETTER_AUTH_SECRET` pointing at the target
+   environment, promote that user to `super_admin`:
+
+   ```sh
+   pnpm bootstrap:admin -- --email founder@example.com
+   ```
+
+   This command runs only from the CLI (never over HTTP) and enforces at most one active
+   `super_admin` (`uq_platform_role_assignments_single_active_super_admin`).
+3. Sign in at `/sign-in` and open `/admin`. In production (or whenever platform 2FA is required),
+   you will be prompted to set up TOTP two-factor authentication before accessing admin features.
+4. Additional staff (`platform_admin`) join only through single-use, expiring invite links created
+   by the `super_admin` on `/admin/staff` (never matched by email).

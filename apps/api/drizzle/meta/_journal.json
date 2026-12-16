@@ -15,6 +15,13 @@
       "when": 1795170716305,
       "tag": "0001_rainy_pet_avengers",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797438146421,
+      "tag": "0002_silky_electro",
+      "breakpoints": true
     }
   ]
 }

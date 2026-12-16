@@ -15,7 +15,7 @@ skeleton. The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
-| `(marketing)` | `/`, `/chat`, `/sign-in`, `/sign-up` | The slim `SiteHeader` (wordmark, Sign in) |
+| `(marketing)` | `/`, `/chat`, `/sign-in`, `/sign-up`, `/invite/[token]` | The slim `SiteHeader` (wordmark, Sign in) |
 | `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` (wraps `AppShell`, D15) |
 | `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` (wraps `AppShell`, D15) |
 
@@ -104,7 +104,7 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
   `?run=<id>`; one primary per state: **Generate plan** (`loading`, "Generating the plan…"),
   **Approve → send to client**, then "Waiting for the client".
 - **`/admin/clients`** and **`[id]`**: the `Table` (a named region) with an **Inspect** action link per row (`Inspect <Client Name>`), and the detail's header (**Back to clients** link, `<h1>` client's name, current run `Badge`, **Open conversation**) and `Tabs` (Overview with summary cards plus **Overview & Lifecycle** 7-stage cards or `"No run yet"` empty state, **Client facts** read-only 8-section / 45-field intake facts with **Ask in chat** when missing, Knowledge base, Meta connection).
-- **`/admin/staff`** (admins only, Q2): the staff `Table` and **Open inbox**.
+- **`/admin/staff`** (admins only, Q2): the staff `Table`, **Open inbox**, and the **Staff invites** panel (`StaffInvites`) to create, copy, list, and revoke single-use invite links. **`/invite/[token]`** is the public accept page (sends signed-out visitors to `/sign-in?next=...`, then back to accept).
 
 ### The D screens (admin panel)
 
@@ -133,7 +133,7 @@ The campaign's 14 days pass with the demo toolbar's **Skip to results** (see
 
 Authentication uses Better Auth (`/api/auth/*`, `src/lib/auth-client.ts`) and `SessionProvider` (`src/components/session-provider.tsx`), which reads `GET /api/v1/access-context` and syncs the demo store persona until B2–B5 replace mock data:
 
-- `RoleGuard` (in each group's layout): `/app/*` needs a client (`principalType: 'user'`), `/admin/*` a platform admin (`principalType: 'admin'`); signed-out visitors go to `/sign-in`, and authenticated users in the wrong area see an access-refused state with a link back to their home. `/admin/staff` has its own `RoleGuard` for `super_admin` only (Q2), which shows "This page is for admins" to a `platform_admin`.
+- `RoleGuard` (in each group's layout): `/app/*` needs a client (`principalType: 'user'`), `/admin/*` a platform admin (`principalType: 'admin'`); signed-out visitors go to `/sign-in`, and authenticated users in the wrong area see an access-refused state with a link back to their home. When `principalType === 'admin'` and `mfaRequired` is `true`, `RoleGuard` renders `MfaSetupGate` (`src/components/shell/mfa-setup-gate.tsx`) to require TOTP enrollment before showing admin features. `/admin/staff` has its own `RoleGuard` for `super_admin` only (Q2), which shows "This page is for admins" to a `platform_admin`.
 - `RecordAccess` (in each `[id]` page): asks the data layer for the record. `forbidden` shows
   "You don't have access to this client"; `null` shows "Page not found" inside the shell
   (Next's `notFound()` is documented for Server Components only, so it isn't used here).

@@ -19,7 +19,9 @@ export function createProvisionPlatformAdminUseCase(deps: {
   authorizationRepository: AuthorizationRepositoryPort;
   authUserLookup: AuthUserLookupPort;
   auditLog: AuditLogPort;
+  requireEmailVerification?: boolean;
 }) {
+  const requireEmailVerification = deps.requireEmailVerification ?? true;
   return async function provisionPlatformAdmin(
     input: ProvisionPlatformAdminInput,
   ): Promise<PlatformAdminRosterItem> {
@@ -66,7 +68,7 @@ export function createProvisionPlatformAdminUseCase(deps: {
           );
         }
 
-        if (!targetUser.emailVerified) {
+        if (requireEmailVerification && !targetUser.emailVerified) {
           throw new AuditRejectedError(
             {
               actorUserId: input.actorUserId,

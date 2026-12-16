@@ -9,6 +9,7 @@ export {
 } from '../modules/authn/infrastructure/schema.js';
 export {
   authzSchema,
+  platformInvites,
   platformRoleAssignments,
   platformSecuritySettings,
   rolePermissions,

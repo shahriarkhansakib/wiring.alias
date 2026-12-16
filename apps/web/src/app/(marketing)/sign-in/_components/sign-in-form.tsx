@@ -18,12 +18,14 @@ import {
   type TwoFactorErrorKey,
 } from '@/lib/auth-errors';
 import { homeForPrincipal, SIGN_UP_PATH } from '@/lib/persona-home';
+import { sanitizeNextPath, withNextParam } from '@/lib/safe-redirect';
 
 type SignInFormProps = {
   initialError?: string;
+  nextPath?: string | null;
 };
 
-export function SignInForm({ initialError }: SignInFormProps) {
+export function SignInForm({ initialError, nextPath }: SignInFormProps) {
   const t = useTranslations('signIn');
   const router = useRouter();
   const session = useSession();
@@ -52,15 +54,17 @@ export function SignInForm({ initialError }: SignInFormProps) {
     null,
   );
 
+  const safeNextPath = sanitizeNextPath(nextPath);
+
   useEffect(() => {
     if (session.status === 'authenticated') {
-      router.replace(homeForPrincipal(session.access.principalType));
+      router.replace(safeNextPath ?? homeForPrincipal(session.access.principalType));
     }
-  }, [session.status, session.access, router]);
+  }, [session.status, session.access, safeNextPath, router]);
 
   async function completeSignIn() {
     const access = await session.refresh();
-    router.push(homeForPrincipal(access?.principalType ?? null));
+    router.push(safeNextPath ?? homeForPrincipal(access?.principalType ?? null));
   }
 
   async function handleCredentialsSubmit(event: FormEvent<HTMLFormElement>) {
@@ -267,7 +271,7 @@ export function SignInForm({ initialError }: SignInFormProps) {
           <p className="text-sm text-muted-foreground">
             {t('noAccountPrompt')}{' '}
             <Link
-              href={SIGN_UP_PATH}
+              href={withNextParam(SIGN_UP_PATH, safeNextPath)}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               {t('createAccount')}

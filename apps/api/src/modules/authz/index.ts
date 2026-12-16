@@ -9,6 +9,7 @@ export type { AuthorizationEnginePort, AuthorizationRepositoryPort } from './dom
 export type {
   AccessContext,
   AuthorizationScope,
+  PlatformInviteRecord,
   PlatformPermission,
   PlatformRoleAssignmentRecord,
   PlatformRoleAssignmentStatus,
@@ -31,11 +32,12 @@ export interface AuthzInfrastructure {
 
 export function createAuthzInfrastructure(
   db: NodePgDatabase<Record<string, unknown>>,
-  options?: { defaultRequirePlatformMfa?: boolean },
+  options?: { defaultRequirePlatformMfa?: boolean; requireEmailVerification?: boolean },
 ): AuthzInfrastructure {
   const authorizationRepository = createDrizzleAuthorizationRepository(db);
   const authorizationEngine = createAuthorizationEngine(authorizationRepository, {
     defaultRequirePlatformMfa: options?.defaultRequirePlatformMfa ?? true,
+    requireEmailVerification: options?.requireEmailVerification ?? true,
   });
 
   return {

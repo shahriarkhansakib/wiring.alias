@@ -49,6 +49,7 @@ export function assertCustomerAccess(context: AccessContext): void {
 export function assertPlatformAccess(
   state: ResolvedAccessState,
   requiredPermission: PlatformPermission,
+  options?: { requireEmailVerification?: boolean },
 ): void {
   const { accessContext, permissions } = state;
 
@@ -56,7 +57,8 @@ export function assertPlatformAccess(
     throw new ForbiddenError('Platform administrator access required');
   }
 
-  if (!accessContext.user.emailVerified) {
+  const requireEmailVerification = options?.requireEmailVerification ?? true;
+  if (requireEmailVerification && !accessContext.user.emailVerified) {
     throw new ForbiddenError(
       'Verified email address is required for platform administration',
       'USER_NOT_VERIFIED',

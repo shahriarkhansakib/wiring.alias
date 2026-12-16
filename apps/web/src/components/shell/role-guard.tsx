@@ -12,6 +12,7 @@ import { LoadingState } from '@/components/loading-state';
 import { useSession } from '@/components/session-provider';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { homeForPrincipal, roleFromAccess, SIGN_IN_PATH } from '@/lib/persona-home';
+import { MfaSetupGate } from './mfa-setup-gate';
 
 type RoleGuardProps = {
   /** The roles that may see `children`. */
@@ -49,7 +50,18 @@ export function RoleGuard({ allow, whenDenied, standalone = false, children }: R
     if (shouldRedirect) router.replace(SIGN_IN_PATH);
   }, [shouldRedirect, router]);
 
-  if (session.status === 'authenticated' && isAllowed) return children;
+  if (session.status === 'authenticated' && isAllowed) {
+    if (
+      whenDenied === 'sign-in' &&
+      session.access.principalType === 'admin' &&
+      session.access.mfaRequired
+    ) {
+      const gate = <MfaSetupGate />;
+      if (!standalone) return gate;
+      return <main className="mx-auto w-full max-w-5xl px-4 py-8">{gate}</main>;
+    }
+    return children;
+  }
 
   let state: ReactNode;
   if (session.status === 'error') {
