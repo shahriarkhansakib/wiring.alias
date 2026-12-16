@@ -2,16 +2,16 @@
 
 import type { Persona } from '@alias/contracts';
 import { ShieldAlert } from 'lucide-react';
-import { usePathname, useRouter } from 'next/navigation';
+import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, useEffect } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
-import { SIGN_IN_PATH } from '@/lib/persona-home';
-import { isSessionNavigationPending } from '@/lib/session-navigation';
+import { useSession } from '@/components/session-provider';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { homeForPrincipal, roleFromAccess, SIGN_IN_PATH } from '@/lib/persona-home';
 
 type RoleGuardProps = {
   /** The roles that may see `children`. */
@@ -39,32 +39,43 @@ type RoleGuardProps = {
 export function RoleGuard({ allow, whenDenied, standalone = false, children }: RoleGuardProps) {
   const t = useTranslations('access');
   const router = useRouter();
-  const pathname = usePathname();
-  const session = useDemoQuery(getSession, []);
+  const session = useSession();
 
-  const role = session.status === 'success' ? (session.data.persona?.role ?? null) : null;
+  const role = session.status === 'authenticated' ? roleFromAccess(session.access) : null;
   const isAllowed = role !== null && allow.includes(role);
-  const isLeaving = isSessionNavigationPending(pathname);
-  const shouldRedirect =
-    session.status === 'success' && !isAllowed && !isLeaving && whenDenied === 'sign-in';
+  const shouldRedirect = session.status === 'unauthenticated';
 
   useEffect(() => {
     if (shouldRedirect) router.replace(SIGN_IN_PATH);
   }, [shouldRedirect, router]);
 
-  if (session.status === 'success' && isAllowed) return children;
+  if (session.status === 'authenticated' && isAllowed) return children;
 
   let state: ReactNode;
   if (session.status === 'error') {
     state = <ErrorState message={t('loadError')} onRetry={session.retry} />;
-  } else if (session.status === 'loading' || shouldRedirect || isLeaving) {
+  } else if (session.status === 'loading' || shouldRedirect) {
     state = <LoadingState label={t('checking')} />;
-  } else {
+  } else if (whenDenied === 'admins-only') {
     state = (
       <EmptyState
         icon={ShieldAlert}
         title={t('adminsOnlyTitle')}
         description={t('adminsOnlyDescription')}
+      />
+    );
+  } else {
+    const homeHref = homeForPrincipal(session.access?.principalType ?? null);
+    state = (
+      <EmptyState
+        icon={ShieldAlert}
+        title={t('wrongAreaTitle')}
+        description={t('wrongAreaDescription')}
+        action={
+          <Link href={homeHref} className={buttonVariants()}>
+            {t('goToYourHome')}
+          </Link>
+        }
       />
     );
   }

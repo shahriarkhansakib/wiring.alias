@@ -15,7 +15,7 @@ skeleton. The route groups in `src/app`:
 
 | Group | Routes | Frame |
 | --- | --- | --- |
-| `(marketing)` | `/`, `/chat`, `/sign-in` | The slim `SiteHeader` (wordmark, Sign in) |
+| `(marketing)` | `/`, `/chat`, `/sign-in`, `/sign-up` | The slim `SiteHeader` (wordmark, Sign in) |
 | `(client)` | `/app`, `/app/chat`, `/app/brief`, `/app/plan`, `/app/creatives`, `/app/campaigns` and `[id]`, `/app/history`, `/app/settings` | `RoleGuard` (clients) + `ClientShell` (wraps `AppShell`, D15) |
 | `(admin)` | `/admin`, `/admin/inbox`, `/admin/clients` and `[id]`, `/admin/briefs/[id]`, `/admin/planner`, `/admin/studio`, `/admin/publishing`, `/admin/campaigns/[id]`, `/admin/staff` | `RoleGuard` (operators, admins) + `AdminShell` (wraps `AppShell`, D15) |
 
@@ -131,22 +131,16 @@ The campaign's 14 days pass with the demo toolbar's **Skip to results** (see
 
 ### Access in the browser
 
-The session lives in the browser (`sessionStorage`), so the server can't check who is signed in.
-The guards are client components:
+Authentication uses Better Auth (`/api/auth/*`, `src/lib/auth-client.ts`) and `SessionProvider` (`src/components/session-provider.tsx`), which reads `GET /api/v1/access-context` and syncs the demo store persona until B2–B5 replace mock data:
 
-- `RoleGuard` (in each group's layout): `/app/*` needs a client, `/admin/*` an operator or
-  admin; anyone else goes to `/sign-in`. `/admin/staff` has its own `RoleGuard` for admins only
-  (Q2), which shows "This page is for admins" to an operator instead of redirecting.
+- `RoleGuard` (in each group's layout): `/app/*` needs a client (`principalType: 'user'`), `/admin/*` a platform admin (`principalType: 'admin'`); signed-out visitors go to `/sign-in`, and authenticated users in the wrong area see an access-refused state with a link back to their home. `/admin/staff` has its own `RoleGuard` for `super_admin` only (Q2), which shows "This page is for admins" to a `platform_admin`.
 - `RecordAccess` (in each `[id]` page): asks the data layer for the record. `forbidden` shows
   "You don't have access to this client"; `null` shows "Page not found" inside the shell
   (Next's `notFound()` is documented for Server Components only, so it isn't used here).
-- Both show `LoadingState` until the session is known (it is always `loading` on the server), so
-  the wrong screen never flashes. The data layer enforces the same rules on every read; the guards
-  only decide what to show.
-- **View as** changes the session and then the page. `src/lib/session-navigation.ts` lets the
-  page being left wait instead of redirecting the new persona to `/sign-in` on the way.
+- Both show `LoadingState` until the session is known (`loading` on the server and during hydration), so
+  the wrong screen never flashes.
 
-`src/lib` also holds `persona-home.ts` (`homeFor(role)`: `/app`, `/admin` or `/`) and
+`src/lib` also holds `persona-home.ts` (`homeForPrincipal`, `roleFromAccess`, `homeFor`) and
 `initials.ts` (people are shown by initials).
 
 ## How it works

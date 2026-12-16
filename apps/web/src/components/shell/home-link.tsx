@@ -2,10 +2,9 @@
 
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
+import { useSession } from '@/components/session-provider';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
-import { homeFor } from '@/lib/persona-home';
+import { homeForPrincipal } from '@/lib/persona-home';
 
 /**
  * "Go home" on the 404 page: `/app` for a client, `/admin` for staff, `/` when signed out. The
@@ -13,11 +12,11 @@ import { homeFor } from '@/lib/persona-home';
  */
 export function HomeLink() {
   const t = useTranslations('notFound');
-  const session = useDemoQuery(getSession, []);
-  const role = session.status === 'success' ? (session.data.persona?.role ?? null) : null;
+  const session = useSession();
+  const principalType = session.status === 'authenticated' ? session.access.principalType : null;
 
   return (
-    <Link href={homeFor(role)} className={buttonVariants()}>
+    <Link href={homeForPrincipal(principalType)} className={buttonVariants()}>
       {t('goHome')}
     </Link>
   );

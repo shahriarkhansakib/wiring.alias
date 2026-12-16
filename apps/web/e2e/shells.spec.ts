@@ -83,7 +83,7 @@ test.describe('happy paths', () => {
 
   test('the admin top tabs move between sections, omit the workspace switcher, and show Staff only to admins', async ({
     page,
-    context,
+    browser,
   }) => {
     await prepareDemo(page, 'tanvir');
     await page.goto('/admin');
@@ -101,10 +101,12 @@ test.describe('happy paths', () => {
       'aria-current',
     );
 
-    const admin = await context.newPage();
+    const adminContext = await browser.newContext();
+    const admin = await adminContext.newPage();
     await prepareDemo(admin, 'nusrat');
     await admin.goto('/admin');
     await expect(adminNav(admin).getByRole('link', { name: 'Staff' })).toBeVisible();
+    await adminContext.close();
   });
 
   test('queue screens show their own left list column on lg+ without a second global sidebar', async ({
@@ -140,7 +142,7 @@ test.describe('happy paths', () => {
     await page.getByRole('button', { name: 'Account menu for Tanvir Hasan' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
     await expect(page).toHaveURL('/sign-in');
-    await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText('Signed out');
+    await expect(pageHeading(page, 'Sign in')).toBeVisible();
   });
 });
 
@@ -252,7 +254,9 @@ test.describe('edge cases', () => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app/campaigns');
     await expect(pageHeading(page, 'Campaigns')).toBeVisible();
-    await page.goto('/sign-in');
+    await page.getByRole('button', { name: 'Account menu for Farzana Akter' }).click();
+    await page.getByRole('menuitem', { name: 'Sign out' }).click();
+    await expect(page).toHaveURL('/sign-in');
     await expect(pageHeading(page, 'Sign in')).toBeVisible();
     expect(problems).toEqual([]);
   });

@@ -23,6 +23,8 @@ export interface ContainerOverrides {
   auditLog?: AuditLogPort;
   /** Better Auth rate limiting. Default: `env.authRateLimitEnabled`. */
   rateLimitEnabled?: boolean;
+  /** Whether email verification is required before sign-in. Default: `env.requireEmailVerification`. */
+  requireEmailVerification?: boolean;
   /** Platform 2FA policy when no settings row exists. Default: on, except in development. */
   defaultRequirePlatformMfa?: boolean;
   /** Shorter database bounds or a smaller pool, for the timeout tests. Default: production values. */
@@ -97,6 +99,7 @@ export function createContainer(
     googleClientId: env.googleClientId,
     googleClientSecret: env.googleClientSecret,
     rateLimitEnabled: overrides.rateLimitEnabled ?? env.authRateLimitEnabled,
+    requireEmailVerification: overrides.requireEmailVerification ?? env.requireEmailVerification,
     auditLog,
   });
 

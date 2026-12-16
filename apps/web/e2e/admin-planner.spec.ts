@@ -94,10 +94,10 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('a client opening the planner goes to /sign-in', async ({ page }) => {
+  test('a client opening the planner is refused', async ({ page }) => {
     await seedCheckpoint(page, 'brief_approved', { persona: 'farzana' });
     await page.goto('/admin/planner');
-    await expect(page).toHaveURL('/sign-in');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate plan' })).toHaveCount(0);
   });
 });

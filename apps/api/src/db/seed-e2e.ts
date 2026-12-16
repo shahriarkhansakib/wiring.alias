@@ -1,0 +1,152 @@
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+import { eq } from 'drizzle-orm';
+import { createApiApp } from '../app.js';
+import { createContainer } from '../composition/container.js';
+import { loadEnv } from '../shared/env.js';
+import { generateId } from '../shared/id.js';
+import { createDatabase } from './client.js';
+import { assertSafeNonProductionDatabase } from './env-guard.js';
+import { seedMandatoryData } from './mandatory-seeds.js';
+import { platformRoleAssignments, platformSecuritySettings, roles, user } from './schema.js';
+
+export const E2E_PASSWORD = 'E2eTestPassword123!';
+
+export const E2E_USERS = {
+  farzana: {
+    name: 'Farzana Akter',
+    email: 'farzana@e2e.alias.local',
+    platformRoleKey: null,
+  },
+  tanvir: {
+    name: 'Tanvir Hasan',
+    email: 'tanvir@e2e.alias.local',
+    platformRoleKey: 'platform_admin',
+  },
+  nusrat: {
+    name: 'Nusrat Jahan',
+    email: 'nusrat@e2e.alias.local',
+    platformRoleKey: 'super_admin',
+  },
+} as const;
+
+export async function seedE2eUsers(): Promise<void> {
+  const env = loadEnv({
+    NODE_ENV: process.env.NODE_ENV ?? 'test',
+    AUTH_RATE_LIMIT_ENABLED: 'false',
+    AUTH_REQUIRE_EMAIL_VERIFICATION: 'false',
+    LOG_LEVEL: 'silent',
+  });
+  const dbEnv = process.env.ALIAS_DB_ENV ?? env.dbEnv ?? 'dev';
+  assertSafeNonProductionDatabase({
+    databaseUrl: env.databaseUrl,
+    nodeEnv: env.nodeEnv,
+    dbEnv,
+    command: 'seed-e2e',
+    requireLocalHost: false,
+  });
+
+  const database = createDatabase(env.databaseUrl, { queryTimeouts: 'none' });
+  const container = createContainer(env, {
+    rateLimitEnabled: false,
+    requireEmailVerification: false,
+    defaultRequirePlatformMfa: false,
+    mailer: { async sendEmail() {} },
+  });
+  const { app } = createApiApp(container);
+
+  try {
+    await seedMandatoryData(database.db);
+
+    await database.db
+      .insert(platformSecuritySettings)
+      .values({ id: 'default', requirePlatformMfa: false })
+      .onConflictDoUpdate({
+        target: platformSecuritySettings.id,
+        set: { requirePlatformMfa: false },
+      });
+
+    for (const def of Object.values(E2E_USERS)) {
+      const existing = await database.db
+        .select({ id: user.id })
+        .from(user)
+        .where(eq(user.email, def.email))
+        .limit(1);
+
+      let userId = existing[0]?.id;
+      if (!userId) {
+        const res = await app.request('/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: env.webOrigin,
+          },
+          body: JSON.stringify({
+            name: def.name,
+            email: def.email,
+            password: E2E_PASSWORD,
+          }),
+        });
+        if (!res.ok) {
+          throw new Error(
+            `Failed to seed E2E user ${def.email}: ${res.status} ${await res.text()}`,
+          );
+        }
+        const created = await database.db
+          .select({ id: user.id })
+          .from(user)
+          .where(eq(user.email, def.email))
+          .limit(1);
+        userId = created[0]?.id;
+      }
+
+      if (!userId) {
+        throw new Error(`E2E user ${def.email} not found after sign-up`);
+      }
+
+      if (def.platformRoleKey) {
+        await database.db.update(user).set({ emailVerified: true }).where(eq(user.id, userId));
+
+        const [roleRow] = await database.db
+          .select({ id: roles.id })
+          .from(roles)
+          .where(eq(roles.key, def.platformRoleKey))
+          .limit(1);
+        if (!roleRow) {
+          throw new Error(`System role ${def.platformRoleKey} not seeded`);
+        }
+
+        const existingAssignment = await database.db
+          .select({ id: platformRoleAssignments.id })
+          .from(platformRoleAssignments)
+          .where(eq(platformRoleAssignments.userId, userId))
+          .limit(1);
+
+        if (!existingAssignment[0]) {
+          await database.db.insert(platformRoleAssignments).values({
+            id: generateId(),
+            userId,
+            roleId: roleRow.id,
+            roleKey: def.platformRoleKey,
+            status: 'active',
+            grantedReason: 'E2E test seed',
+          });
+        }
+      }
+    }
+  } finally {
+    await container.close();
+    await database.close();
+  }
+}
+
+const isEntryPoint =
+  typeof process.argv[1] === 'string' &&
+  import.meta.url === pathToFileURL(path.resolve(process.argv[1])).href;
+
+if (isEntryPoint) {
+  seedE2eUsers().catch((error) => {
+    console.error('E2E seed failed:', error);
+    process.exit(1);
+  });
+}

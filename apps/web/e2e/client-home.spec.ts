@@ -7,6 +7,7 @@ import {
   pageHeading,
   SESSION_STORAGE_KEY,
   seedCheckpoint,
+  signInViaApi,
   storyCampaignId,
 } from './support';
 
@@ -162,6 +163,8 @@ test.describe('error cases', () => {
       },
       { key: SESSION_STORAGE_KEY, organisationId: ORGANISATIONS.shaplaWeaves },
     );
+    // The guard reads the real session; the demo session above only picks the workspace.
+    await signInViaApi(page, 'farzana');
     await page.goto('/app');
     await expect(pageHeading(page, 'Home')).toBeVisible();
     await expect(nextStep(page).getByRole('link', { name: 'Review your brief' })).toBeVisible();

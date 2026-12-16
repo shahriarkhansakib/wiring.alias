@@ -187,7 +187,7 @@ test.describe('error cases', () => {
         await emailField(page).evaluate((input: HTMLInputElement) => input.validity.valid),
       ).toBe(false);
       await expect(page).toHaveURL('/chat');
-      await expect(page.getByRole('combobox', { name: 'View as' })).toHaveText(/Signed out/);
+      await expect(emailField(page)).toBeVisible();
     });
   }
 });

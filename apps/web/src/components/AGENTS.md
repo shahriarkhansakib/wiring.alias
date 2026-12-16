@@ -22,8 +22,10 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   Next `<Link>`, icon only below `sm`). A client component only because `aria-current="page"`
   needs `usePathname`.
 - `demo-toolbar/` (D10): `DemoToolbar`, rendered by the root layout above every page, with
-  `ViewAsSelect` (sign in as a persona and go to their home), `ResetDemoControl` (a checkpoint
-  `Select` and a confirm `Dialog`), `SkipToResultsControl`, `DesignSystemLink` and `ThemeToggle`.
+  `ResetDemoControl` (a checkpoint `Select` and a confirm `Dialog`), `SkipToResultsControl`,
+  `DesignSystemLink` and `ThemeToggle`.
+- `session-provider.tsx`: `SessionProvider` and `useSession()`, reading `/api/v1/access-context` and
+  bridging the demo store until B2–B5 replace mock data.
 - `CreativePreview` shows the local SVG through `next/image` with `unoptimized` (nothing to
   optimise in an SVG illustration, Q4) and `fill` inside the frame's `aspect-square` /
   `aspect-9/16` box. Its few fixed words (placement, call to action) come from `creativePreview`.

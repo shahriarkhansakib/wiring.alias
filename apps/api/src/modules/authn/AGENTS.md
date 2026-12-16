@@ -104,8 +104,7 @@ logging).
 In development Nodemailer uses short timeouts (`DEVELOPMENT_SMTP_TIMEOUTS`: 5 s connect, 5 s
 greeting, 10 s socket).
 
-**Configuration** (from `shared/env.ts`): email verification is required to sign in; Google
-sign-in is on only when both Google client variables are set; cookies are `httpOnly`,
+**Configuration** (from `shared/env.ts`): email verification is controlled by `AUTH_REQUIRE_EMAIL_VERIFICATION` (default `false` at launch, so sign-up auto-signs in without sending mail; switching it on requires verification without code changes). Password reset screens are not built at launch; a locked-out user is reset by a super admin. Google sign-in is on only when both Google client variables are set; cookies are `httpOnly`,
 `sameSite=lax`, and `secure` in production. `advanced.disableOriginCheck` and
 `advanced.disableCSRFCheck` are set to `false` explicitly (Better Auth's defaults), so a change of
 default cannot turn them off. Options are checked against the installed `better-auth` 1.7.26.
@@ -132,13 +131,13 @@ cookies).
   that never send a verified flag. Decided on #10.
   `requireLocalEmailVerified` is deprecated in 1.7.26: the next minor removes the option and makes
   the check permanent.
-- **Where OAuth errors go.** The web app's Google sign-in sets `errorCallbackURL: '/login'`.
+- **Where OAuth errors go.** The web app's Google sign-in sets `errorCallbackURL: '/sign-in'`.
   Failures Better Auth cannot route to it (a callback with no or a bad `state`:
   `state_not_found`, `state_mismatch`, `invalid_callback_request`; linking failures) use
-  `onAPIError.errorURL`, set to `<WEB_ORIGIN>/login` (the `webOrigin` config field). Better
+  `onAPIError.errorURL`, set to `<WEB_ORIGIN>/sign-in` (the `webOrigin` config field). Better
   Auth's own `/api/auth/error` page also redirects there instead of rendering. Without it,
   development rendered that page with `error_description` taken from the URL, and production
-  redirected to `/?error=…`, which nothing reads. `/login` maps `?error=` to fixed text
+  redirected to `/?error=…`, which nothing reads. `/sign-in` maps `?error=` to fixed text
   (`apps/web/src/lib/auth-errors.ts`) and ignores `error_description`.
 - The last sign-in method cannot be unlinked (`allowUnlinkingAll: false`): `/unlink-account`
   answers 400 `FAILED_TO_UNLINK_LAST_ACCOUNT`.

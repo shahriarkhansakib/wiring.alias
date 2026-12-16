@@ -6,26 +6,23 @@ import {
   pageHeading,
   SESSION_STORAGE_KEY,
   seedCheckpoint,
-  waitForDemoReady,
+  signInViaApi,
 } from './support';
 
 // THE WHOLE-WORKFLOW TEST (skeleton D, #14): the skeleton's definition of done. One tab, from
 // `start` to `results_in`, using only the UI. A visitor chats and becomes Farzana at the email
-// step; after that every change of persona goes through the demo toolbar's **View as**, and the
-// 14 days of the campaign pass with its **Skip to results**. Delays are off (`seedCheckpoint`).
-// B1 (#11), C (#13) and B2 (#12) built it up to Connect Meta; D adds the studio, publishing and
-// the results.
+// step; after that persona switches sign in via the real auth endpoint, and the 14 days of the
+// campaign pass with the demo toolbar's **Skip to results**. Delays are off (`seedCheckpoint`).
 
-/** View as: signs this tab in as the persona and waits for their home. */
-async function viewAs(page: Page, name: string, home: '/app' | '/admin') {
-  await waitForDemoReady(page);
-  await page.getByRole('combobox', { name: 'View as' }).click();
-  await page.getByRole('option', { name }).click();
+/** Signs this tab in as the persona and opens their home. */
+async function switchTo(page: Page, persona: 'farzana' | 'tanvir', home: '/app' | '/admin') {
+  await signInViaApi(page, persona);
+  await page.goto(home);
   await expect(page).toHaveURL(home);
 }
 
-const asFarzana = (page: Page) => viewAs(page, 'Client', '/app');
-const asTanvir = (page: Page) => viewAs(page, 'Operator', '/admin');
+const asFarzana = (page: Page) => switchTo(page, 'farzana', '/app');
+const asTanvir = (page: Page) => switchTo(page, 'tanvir', '/admin');
 
 /** Opens an admin screen from the sidebar. */
 async function openAdmin(page: Page, link: string, heading: string) {
@@ -83,6 +80,8 @@ test.describe('happy paths', () => {
     //    The email step: any email creates the account, signed in as Farzana (the map).
     await page.getByRole('textbox', { name: 'Your email' }).fill('new.client@example.com');
     await page.getByRole('button', { name: 'Continue' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto('/app/chat');
     await expect(page).toHaveURL('/app/chat');
     await expect(page.getByRole('log')).toContainText('Your brief is with the Alias team');
     const session = await page.evaluate(

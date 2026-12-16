@@ -46,6 +46,7 @@ export function createAuthnInfrastructure(config: {
   googleClientId?: string;
   googleClientSecret?: string;
   rateLimitEnabled: boolean;
+  requireEmailVerification: boolean;
   auditLog: AuditLogPort;
 }): AuthnInfrastructure {
   const auth = createBetterAuth(config);

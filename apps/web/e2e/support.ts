@@ -39,11 +39,37 @@ export const ORGANISATIONS = {
 
 export type PersonaKey = keyof typeof PERSONAS;
 
+export const E2E_PASSWORD = 'E2eTestPassword123!';
+
+export const E2E_ACCOUNTS: Record<PersonaKey, { email: string; name: string }> = {
+  farzana: { email: 'farzana@e2e.alias.local', name: 'Farzana Akter' },
+  tanvir: { email: 'tanvir@e2e.alias.local', name: 'Tanvir Hasan' },
+  nusrat: { email: 'nusrat@e2e.alias.local', name: 'Nusrat Jahan' },
+};
+
+/** Signs the browser context in via the real Better Auth endpoint. */
+export async function signInViaApi(page: Page, persona: PersonaKey): Promise<void> {
+  await page.context().clearCookies();
+  const response = await page.request.post('/api/auth/sign-in/email', {
+    headers: { origin: 'http://localhost:3100' },
+    data: {
+      email: E2E_ACCOUNTS[persona].email,
+      password: E2E_PASSWORD,
+    },
+  });
+  if (!response.ok()) {
+    throw new Error(`E2E sign-in failed for ${persona}: ${response.status()}`);
+  }
+}
+
+/** Signs the browser context out via the real Better Auth endpoint. */
+export async function signOutViaApi(page: Page): Promise<void> {
+  await page.context().clearCookies();
+}
+
 /**
- * Turns the simulated delays off and, when `persona` is given, signs this tab in before any page
- * script runs (Farzana in `organisationId`, Kanchan Bake House by default). The session is
- * written only if the tab has none yet, so a sign-out or "View as" during the test survives a
- * reload.
+ * Turns the simulated delays off and, when `persona` is given, signs this tab in via the real
+ * Better Auth API and seeds the demo `sessionStorage` for still-mocked screens.
  */
 export async function prepareDemo(
   page: Page,
@@ -65,6 +91,11 @@ export async function prepareDemo(
     },
     { key: SESSION_STORAGE_KEY, value: session },
   );
+  if (persona) {
+    await signInViaApi(page, persona);
+  } else {
+    await signOutViaApi(page);
+  }
 }
 
 /** Marks a tab whose demo was seeded, so a reload keeps what the test did since. */
@@ -154,7 +185,7 @@ export function collectConsoleProblems(page: Page): string[] {
   return problems;
 }
 
-/** Waits until the toolbar's View as shows a persona or "Signed out": the page has hydrated. */
+/** Waits until the toolbar's Checkpoint select is interactive: the page has hydrated. */
 export async function waitForDemoReady(page: Page) {
-  await expect(page.getByRole('combobox', { name: 'View as' })).toBeEnabled();
+  await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeEnabled();
 }

@@ -3,7 +3,10 @@ import path from 'node:path';
 import dotenv from 'dotenv';
 import { z } from 'zod';
 
-function findEnvInParents(startDir: string): string | null {
+function findEnvInParents(startDir: string | undefined): string | null {
+  if (!startDir) {
+    return null;
+  }
   let current = startDir;
   for (let depth = 0; depth < 8; depth += 1) {
     const candidate = path.join(current, '.env');
@@ -19,7 +22,7 @@ function findEnvInParents(startDir: string): string | null {
   return null;
 }
 
-function findRootEnvPath(startDir: string): string | null {
+function findRootEnvPath(startDir: string | undefined): string | null {
   return findEnvInParents(startDir) ?? findEnvInParents(process.cwd());
 }
 
@@ -127,6 +130,7 @@ const EnvSchema = z
     GOOGLE_CLIENT_ID: optionalNonEmptyString,
     GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
     AUTH_RATE_LIMIT_ENABLED: booleanFlagSchema,
+    AUTH_REQUIRE_EMAIL_VERIFICATION: booleanFlagSchema,
     VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
     VERCEL_URL: optionalNonEmptyString,
     LOG_LEVEL: z
@@ -255,6 +259,7 @@ export interface AppEnvConfig {
   googleClientId?: string;
   googleClientSecret?: string;
   authRateLimitEnabled: boolean;
+  requireEmailVerification: boolean;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 }
 
@@ -370,6 +375,7 @@ function toAppEnvConfig(parsed: z.output<typeof EnvSchema>): AppEnvConfig {
     googleClientId: parsed.GOOGLE_CLIENT_ID,
     googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
     authRateLimitEnabled: parsed.AUTH_RATE_LIMIT_ENABLED ?? parsed.NODE_ENV === 'production',
+    requireEmailVerification: parsed.AUTH_REQUIRE_EMAIL_VERIFICATION ?? false,
     logLevel: parsed.LOG_LEVEL,
   };
 }

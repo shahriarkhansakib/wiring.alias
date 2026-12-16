@@ -2,8 +2,10 @@
 
 import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
 import Link from 'next/link';
+import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { toast } from 'sonner';
+import { useSession } from '@/components/session-provider';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
 import {
@@ -14,9 +16,8 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { getSession, signOut } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { initialsOf } from '@/lib/initials';
+import { roleFromAccess, SIGN_IN_PATH } from '@/lib/persona-home';
 
 type PersonaMenuProps = {
   /** Renders the persona's name and role alongside the avatar (used in the expanded sidebar). */
@@ -29,12 +30,14 @@ type PersonaMenuProps = {
  */
 export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
   const t = useTranslations('personaMenu');
-  const session = useDemoQuery(getSession, []);
-  // Only rendered inside a guard that has a signed-in persona; nothing to show otherwise.
-  const persona = session.status === 'success' ? session.data.persona : null;
-  if (!persona) return null;
+  const router = useRouter();
+  const session = useSession();
+  // Only rendered inside a guard that has an authenticated session; nothing to show otherwise.
+  if (session.status !== 'authenticated') return null;
 
-  const roleLabel = t('role', { role: persona.role });
+  const { user } = session.access;
+  const role = roleFromAccess(session.access);
+  const roleLabel = t('role', { role });
 
   return (
     <DropdownMenu>
@@ -46,12 +49,12 @@ export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
           >
             {/* Named by sr-only text so the accessible name matches "Account menu for {name}"
                 while still containing the visible name (WCAG 2.5.3). */}
-            <span className="sr-only">{t('trigger', { name: persona.name })}</span>
+            <span className="sr-only">{t('trigger', { name: user.name })}</span>
             <Avatar size="sm" aria-hidden="true" className="shrink-0">
-              <AvatarFallback>{initialsOf(persona.name)}</AvatarFallback>
+              <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
             </Avatar>
             <span aria-hidden="true" className="flex min-w-0 flex-1 flex-col leading-tight">
-              <span className="truncate text-sm font-medium text-foreground">{persona.name}</span>
+              <span className="truncate text-sm font-medium text-foreground">{user.name}</span>
               <span className="truncate text-xs font-normal text-muted-foreground">
                 {roleLabel}
               </span>
@@ -62,9 +65,9 @@ export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
           <Button variant="ghost" size="icon" className="rounded-full">
             {/* Named by text, not aria-label: a visible label ("FA") must be part of the name
                 (WCAG 2.5.3), and the initials alone say little, so they are hidden instead. */}
-            <span className="sr-only">{t('trigger', { name: persona.name })}</span>
+            <span className="sr-only">{t('trigger', { name: user.name })}</span>
             <Avatar size="sm" aria-hidden="true">
-              <AvatarFallback>{initialsOf(persona.name)}</AvatarFallback>
+              <AvatarFallback>{initialsOf(user.name)}</AvatarFallback>
             </Avatar>
           </Button>
         )}
@@ -75,12 +78,12 @@ export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
         className="min-w-56"
       >
         <DropdownMenuLabel className="flex flex-col gap-0.5">
-          <span className="text-sm text-foreground">{persona.name}</span>
-          <span className="text-xs font-normal text-muted-foreground">{persona.email}</span>
+          <span className="text-sm text-foreground">{user.name}</span>
+          <span className="text-xs font-normal text-muted-foreground">{user.email}</span>
           <span className="text-xs font-normal text-muted-foreground">{roleLabel}</span>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
-        {persona.role === 'client' ? (
+        {role === 'client' ? (
           <DropdownMenuItem asChild>
             <Link href="/app/settings">
               <Settings aria-hidden="true" />
@@ -90,7 +93,10 @@ export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
         ) : null}
         <DropdownMenuItem
           onSelect={() => {
-            signOut().catch(() => toast.error(t('signOutFailed')));
+            session
+              .signOut()
+              .then(() => router.push(SIGN_IN_PATH))
+              .catch(() => toast.error(t('signOutFailed')));
           }}
         >
           <LogOut aria-hidden="true" />

@@ -1,5 +1,5 @@
-import type { DemoState, Persona } from '@alias/contracts';
-import { VIEW_AS_PERSONA_IDS } from '@/mocks/personas';
+import type { DemoState, Persona, PrincipalType } from '@alias/contracts';
+import { FARZANA_EMAIL, NUSRAT_EMAIL, TANVIR_EMAIL, VIEW_AS_PERSONA_IDS } from '@/mocks/personas';
 import { requireOrganisationAccess, requireSignedIn, sessionPersona } from './access';
 import { DemoError } from './errors';
 import { copy, replaceById } from './records';
@@ -45,6 +45,32 @@ export async function signIn(input: { email: string }): Promise<void> {
 
 export async function signOut(): Promise<void> {
   commit(applySignOut);
+}
+
+/**
+ * Keeps the demo store's active persona aligned with the real backend session until B2–B5
+ * replace mock data with database tables.
+ */
+export async function syncDemoSessionForPrincipal(
+  principalType: PrincipalType | null,
+  platformRoleKey: string | null = null,
+): Promise<void> {
+  const current = sessionPersona(readState());
+  if (principalType === null) {
+    if (current !== null) commit(applySignOut);
+    return;
+  }
+  if (principalType === 'user') {
+    if (current?.role !== 'client') {
+      commit((state) => applySignIn(state, { email: FARZANA_EMAIL }));
+    }
+    return;
+  }
+  const targetRole = platformRoleKey === 'super_admin' ? 'admin' : 'operator';
+  const targetEmail = platformRoleKey === 'super_admin' ? NUSRAT_EMAIL : TANVIR_EMAIL;
+  if (current?.role !== targetRole) {
+    commit((state) => applySignIn(state, { email: targetEmail }));
+  }
 }
 
 /** The workspace switcher: pick one of the signed-in persona's organisations. */

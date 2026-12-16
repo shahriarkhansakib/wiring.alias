@@ -108,4 +108,9 @@ jobs:
 
       - name: Run Playwright E2E tests
         timeout-minutes: 10
+        env:
+          DATABASE_URL: postgresql://alias:alias@127.0.0.1:5432/alias
+          DATABASE_URL_DIRECT: postgresql://alias:alias@127.0.0.1:5432/alias
+          ALIAS_DB_ENV: dev
+          BETTER_AUTH_SECRET: ci-test-only-better-auth-secret-at-least-32-chars
         run: pnpm test:e2e
