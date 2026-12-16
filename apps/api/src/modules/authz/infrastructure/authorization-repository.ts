@@ -1,14 +1,16 @@
-import { and, count, desc, eq } from 'drizzle-orm';
+import { and, count, desc, eq, gt, isNull } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { resolveExecutor } from '../../../db/executor.js';
 import { generateId } from '../../../shared/id.js';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type {
   AuthorizationRepositoryPort,
+  CreatePlatformInviteInput,
   CreatePlatformRoleAssignmentInput,
   UpsertPlatformSecuritySettingsInput,
 } from '../domain/ports.js';
 import type {
+  PlatformInviteRecord,
   PlatformPermission,
   PlatformRoleAssignmentRecord,
   PlatformRoleAssignmentStatus,
@@ -17,11 +19,28 @@ import type {
   RoleRecord,
 } from '../domain/types.js';
 import {
+  platformInvites,
   platformRoleAssignments,
   platformSecuritySettings,
   rolePermissions,
   roles,
 } from './schema.js';
+
+function mapInviteRow(row: typeof platformInvites.$inferSelect): PlatformInviteRecord {
+  return {
+    id: row.id,
+    tokenHash: row.tokenHash,
+    roleId: row.roleId,
+    roleKey: row.roleKey as PlatformRoleKey,
+    expiresAt: row.expiresAt,
+    usedAt: row.usedAt,
+    usedByUserId: row.usedByUserId,
+    revokedAt: row.revokedAt,
+    revokedByUserId: row.revokedByUserId,
+    createdByUserId: row.createdByUserId,
+    createdAt: row.createdAt,
+  };
+}
 
 function mapAssignmentRow(
   row: typeof platformRoleAssignments.$inferSelect,
@@ -217,6 +236,119 @@ export function createDrizzleAuthorizationRepository(
         updatedByUserId: row.updatedByUserId,
         updatedAt: row.updatedAt,
       };
+    },
+
+    async createPlatformInvite(
+      input: CreatePlatformInviteInput,
+      tx?: TransactionContext,
+    ): Promise<PlatformInviteRecord> {
+      const executor = resolveExecutor(db, tx);
+      const now = new Date();
+      const rows = await executor
+        .insert(platformInvites)
+        .values({
+          id: generateId(),
+          tokenHash: input.tokenHash,
+          roleId: input.roleId,
+          roleKey: input.roleKey,
+          expiresAt: input.expiresAt,
+          usedAt: null,
+          usedByUserId: null,
+          revokedAt: null,
+          revokedByUserId: null,
+          createdByUserId: input.createdByUserId,
+          createdAt: now,
+        })
+        .returning();
+      const row = rows[0];
+      if (!row) {
+        throw new Error('Failed to insert platform invite');
+      }
+      return mapInviteRow(row);
+    },
+
+    async listPlatformInvites(tx?: TransactionContext): Promise<PlatformInviteRecord[]> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .select()
+        .from(platformInvites)
+        .orderBy(desc(platformInvites.createdAt));
+      return rows.map(mapInviteRow);
+    },
+
+    async findPlatformInviteById(
+      id: string,
+      tx?: TransactionContext,
+    ): Promise<PlatformInviteRecord | null> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .select()
+        .from(platformInvites)
+        .where(eq(platformInvites.id, id))
+        .limit(1);
+      const row = rows[0];
+      return row ? mapInviteRow(row) : null;
+    },
+
+    async findPlatformInviteByTokenHash(
+      tokenHash: string,
+      tx?: TransactionContext,
+    ): Promise<PlatformInviteRecord | null> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .select()
+        .from(platformInvites)
+        .where(eq(platformInvites.tokenHash, tokenHash))
+        .limit(1);
+      const row = rows[0];
+      return row ? mapInviteRow(row) : null;
+    },
+
+    async consumePlatformInvite(
+      input: { tokenHash: string; usedByUserId: string; now: Date },
+      tx?: TransactionContext,
+    ): Promise<PlatformInviteRecord | null> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .update(platformInvites)
+        .set({
+          usedAt: input.now,
+          usedByUserId: input.usedByUserId,
+        })
+        .where(
+          and(
+            eq(platformInvites.tokenHash, input.tokenHash),
+            isNull(platformInvites.usedAt),
+            isNull(platformInvites.revokedAt),
+            gt(platformInvites.expiresAt, input.now),
+          ),
+        )
+        .returning();
+      const row = rows[0];
+      return row ? mapInviteRow(row) : null;
+    },
+
+    async revokePlatformInvite(
+      input: { id: string; revokedByUserId: string; now: Date },
+      tx?: TransactionContext,
+    ): Promise<PlatformInviteRecord | null> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .update(platformInvites)
+        .set({
+          revokedAt: input.now,
+          revokedByUserId: input.revokedByUserId,
+        })
+        .where(
+          and(
+            eq(platformInvites.id, input.id),
+            isNull(platformInvites.usedAt),
+            isNull(platformInvites.revokedAt),
+          ),
+        )
+        .returning();
+      const row = rows[0];
+      return row ? mapInviteRow(row) : null;
     },
   };
 }

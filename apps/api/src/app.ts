@@ -85,6 +85,11 @@ export function createApiApp(container: AppContainer) {
     listPlatformAdmins: platformAdmin.listPlatformAdmins,
     provisionPlatformAdmin: platformAdmin.provisionPlatformAdmin,
     updatePlatformSecuritySettings: platformAdmin.updatePlatformSecuritySettings,
+    listStaffInvites: platformAdmin.listStaffInvites,
+    createStaffInvite: platformAdmin.createStaffInvite,
+    revokeStaffInvite: platformAdmin.revokeStaffInvite,
+    previewStaffInvite: platformAdmin.previewStaffInvite,
+    acceptStaffInvite: platformAdmin.acceptStaffInvite,
   });
 
   app.route('/', authRouter);

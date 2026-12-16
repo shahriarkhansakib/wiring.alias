@@ -15,6 +15,7 @@ import type {
 
 export interface AuthorizationEngineOptions {
   defaultRequirePlatformMfa: boolean;
+  requireEmailVerification?: boolean;
 }
 
 export function createAuthorizationEngine(
@@ -76,7 +77,9 @@ export function createAuthorizationEngine(
       accessContext,
       permissions,
     };
-    assertPlatformAccess(state, scope.permission);
+    assertPlatformAccess(state, scope.permission, {
+      requireEmailVerification: options.requireEmailVerification,
+    });
     return state;
   }
 

@@ -68,10 +68,15 @@ describe('createContainer', () => {
       expect(typeof container.authn.handleAuthRequest).toBe('function');
       expect(container.authz.authorizationEngine).toBeDefined();
       expect(Object.keys(container.platformAdmin).sort()).toEqual([
+        'acceptStaffInvite',
         'bootstrapSuperAdmin',
+        'createStaffInvite',
         'getPlatformStatus',
         'listPlatformAdmins',
+        'listStaffInvites',
+        'previewStaffInvite',
         'provisionPlatformAdmin',
+        'revokeStaffInvite',
         'updatePlatformSecuritySettings',
       ]);
     });
@@ -84,6 +89,7 @@ describe('createContainer', () => {
       );
       expect(authzBarrel.createAuthzInfrastructure).toHaveBeenCalledWith(expect.anything(), {
         defaultRequirePlatformMfa: true,
+        requireEmailVerification: false,
       });
     });
   });
@@ -118,8 +124,8 @@ describe('createContainer', () => {
       build(testEnv({ NODE_ENV: 'development' }), { defaultRequirePlatformMfa: true });
 
       expect(vi.mocked(authzBarrel.createAuthzInfrastructure).mock.calls.map((c) => c[1])).toEqual([
-        { defaultRequirePlatformMfa: false },
-        { defaultRequirePlatformMfa: true },
+        { defaultRequirePlatformMfa: false, requireEmailVerification: false },
+        { defaultRequirePlatformMfa: true, requireEmailVerification: false },
       ]);
     });
 

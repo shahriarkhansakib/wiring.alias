@@ -21,6 +21,7 @@ describe('transactions and the shared audit log against PostgreSQL', () => {
     WEB_ORIGIN: TRUSTED_ORIGIN,
     TRUSTED_ORIGINS: TRUSTED_ORIGIN,
     AUTH_RATE_LIMIT_ENABLED: 'false',
+    AUTH_REQUIRE_EMAIL_VERIFICATION: 'true',
     LOG_LEVEL: 'silent',
   });
 

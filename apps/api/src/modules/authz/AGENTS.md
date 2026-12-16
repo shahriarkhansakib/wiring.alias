@@ -47,6 +47,7 @@ can run them inside `UnitOfWork`; the repository picks its executor with `db/exe
 | `role_permissions` | `platform:status:read` (both roles), `platform:admins:manage` (`super_admin` only). |
 | `platform_role_assignments` | One active assignment per user; at most one active `super_admin` (partial unique indexes). |
 | `platform_security_settings` | Single row `id = 'default'` with `require_platform_mfa`. |
+| `platform_invites` | Single-use expiring staff invite links (`token_hash` unique, `role_key`, `expires_at`, `used_at`, `revoked_at`). |
 
 **Endpoints**
 

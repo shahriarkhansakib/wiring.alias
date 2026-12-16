@@ -38,6 +38,20 @@ export interface PlatformSecuritySettingsRecord {
   updatedAt: Date;
 }
 
+export interface PlatformInviteRecord {
+  id: string;
+  tokenHash: string;
+  roleId: string;
+  roleKey: PlatformRoleKey;
+  expiresAt: Date;
+  usedAt: Date | null;
+  usedByUserId: string | null;
+  revokedAt: Date | null;
+  revokedByUserId: string | null;
+  createdByUserId: string | null;
+  createdAt: Date;
+}
+
 export type AuthorizationScope =
   | { kind: 'customer' }
   | { kind: 'platform'; permission: PlatformPermission };

@@ -343,6 +343,26 @@
     "wrongAreaDescription": "Your account does not have permission to view this page.",
     "goToYourHome": "Go to your home"
   },
+  "mfaSetup": {
+    "title": "Set up two-factor authentication",
+    "description": "Platform staff must enable two-factor authentication before using admin features.",
+    "passwordLabel": "Confirm your password",
+    "continue": "Continue",
+    "emptyPassword": "Enter your password.",
+    "enableError": "Could not start two-factor setup. Check your password and try again.",
+    "setupKeyLabel": "Authenticator setup key",
+    "setupKeyHint": "Add this key to your authenticator app, then enter the 6-digit code below.",
+    "copyKey": "Copy key",
+    "keyCopied": "Setup key copied.",
+    "copyFailed": "Could not copy to clipboard.",
+    "backupCodesTitle": "Backup codes",
+    "backupCodesHint": "Save these single-use backup codes in a safe place.",
+    "codeLabel": "Verification code",
+    "emptyCode": "Enter the 6-digit verification code.",
+    "verify": "Verify and continue",
+    "verifyError": "That code did not match. Check it and try again.",
+    "signOut": "Sign out"
+  },
   "notFound": {
     "metaTitle": "Page not found · Alias prototype",
     "title": "Page not found",
@@ -671,6 +691,26 @@
     "signInLink": "Sign in",
     "checkEmailTitle": "Check your email",
     "checkEmailDescription": "We sent a verification link to {email}. Verify your address before signing in."
+  },
+  "staffInvite": {
+    "metaTitle": "Staff invite · Alias",
+    "title": "Staff invitation",
+    "description": "Accept this invitation to join the Alias platform team.",
+    "checking": "Checking invitation…",
+    "redirectingToSignIn": "Redirecting to sign in…",
+    "invitedRoleLabel": "Invited role",
+    "expiresLabel": "Expires",
+    "accept": "Accept invitation",
+    "acceptedTitle": "You're now on the team",
+    "acceptedToast": "Invitation accepted.",
+    "goToAdmin": "Open admin panel",
+    "invalidTitle": "Invitation unavailable",
+    "invalidDescription": "This invite link is invalid, expired, or has already been used.",
+    "alreadyAdminTitle": "Already a staff member",
+    "alreadyAdminDescription": "Your account already has active platform staff access.",
+    "verifyEmailDescription": "Verify your email address before accepting this invitation.",
+    "acceptError": "Could not accept the invitation. Please try again.",
+    "goHome": "Go home"
   },
   "chatComposer": {
     "send": "Send",
@@ -1929,7 +1969,44 @@
     "noClients": "None",
     "emptyTitle": "No staff yet",
     "emptyDescription": "Alias staff appear here.",
-    "loadError": "We couldn't load the staff."
+    "loadError": "We couldn't load the staff.",
+    "invites": {
+      "title": "Staff invites",
+      "description": "Create a single-use, expiring link to invite a platform operator. Anyone signed in who opens the link receives the role.",
+      "expiryLabel": "Link expires in",
+      "expiry24h": "24 hours",
+      "expiry7d": "7 days",
+      "expiry30d": "30 days",
+      "create": "Create invite link",
+      "createdToast": "Invite link created.",
+      "createError": "Could not create the invite link. Please try again.",
+      "latestLinkLabel": "New invite link (shown once)",
+      "copyLink": "Copy link",
+      "copiedToast": "Invite link copied.",
+      "copyError": "Could not copy the invite link.",
+      "tableLabel": "Staff invite links",
+      "columns": {
+        "role": "Role",
+        "status": "Status",
+        "expires": "Expires",
+        "usedBy": "Used by",
+        "actions": "Actions"
+      },
+      "status": {
+        "pending": "Pending",
+        "used": "Used",
+        "revoked": "Revoked",
+        "expired": "Expired"
+      },
+      "revoke": "Revoke",
+      "revoking": "Revoking…",
+      "revokedToast": "Invite link revoked.",
+      "revokeError": "Could not revoke the invite link.",
+      "emptyTitle": "No invite links yet",
+      "emptyDescription": "Create an invite link above to add a platform operator.",
+      "loadError": "We couldn't load the invite links.",
+      "notUsedYet": "—"
+    }
   },
   "adminStudio": {
     "title": "Creative studio",

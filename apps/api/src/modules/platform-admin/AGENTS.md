@@ -5,8 +5,9 @@ The platform control plane. Read `apps/api/AGENTS.md` first.
 ## What it does
 
 Lets platform administrators see platform status and the admin roster, lets the `super_admin`
-add `platform_admin` users and switch the platform-wide 2FA requirement, and provides the CLI that
-creates the first `super_admin`.
+add `platform_admin` users, create/list/revoke single-use staff invite links, and switch the
+platform-wide 2FA requirement, lets any signed-in user preview/accept an invite link, and provides
+the CLI that creates the first `super_admin`.
 
 ## How it works
 
@@ -29,6 +30,11 @@ use cases from those ports; the composition root calls it (`container.platformAd
 | `createProvisionPlatformAdminUseCase` | Makes a verified, registered user a `platform_admin` in one transaction with a success audit row. |
 | `createUpdatePlatformSecuritySettingsUseCase` | Upserts `require_platform_mfa` and appends `platform.security.mfa_policy_updated` in one transaction. Refuses to turn the policy on if the caller has no 2FA (409 `MFA_SETUP_REQUIRED_BEFORE_ENFORCEMENT`). |
 | `createBootstrapSuperAdminUseCase` | Makes the first `super_admin` under a Postgres advisory lock. Idempotent for the same user; rejects a second `super_admin`. |
+| `createCreateStaffInviteUseCase` | Generates a random token, stores only its SHA-256 hash (`platform_invites`), and appends `platform.invite.created`. |
+| `createListStaffInvitesUseCase` | Lists invites with derived status (`pending`, `used`, `revoked`, `expired`) and resolved user summaries. |
+| `createRevokeStaffInviteUseCase` | Revokes a pending invite atomically and appends `platform.invite.revoked` (or `.rejected`). |
+| `createPreviewStaffInviteUseCase` | Checks whether a token is valid and pending; refuses guessed, altered, expired, used, or revoked tokens with a generic error. |
+| `createAcceptStaffInviteUseCase` | Atomically consumes a valid invite (`WHERE used_at IS NULL AND revoked_at IS NULL AND expires_at > now()`), assigns the invited role, and appends `platform.invite.accepted`. |
 
 **Rejection auditing.** `shared/audit.ts` (`AuditRejectedError`, `runWithRejectionAudit`; see
 "Transactions and audit" in `apps/api/AGENTS.md`): a use case throws `AuditRejectedError` inside
@@ -44,6 +50,11 @@ attempts are still recorded.
 | `GET /api/v1/platform/admins` | `platform:status:read` |
 | `POST /api/v1/platform/admins` | `platform:admins:manage`, and the role hierarchy (`canManagePlatformRole`) |
 | `PATCH /api/v1/platform/security-settings` | `platform:admins:manage` |
+| `GET /api/v1/platform/invites` | `platform:admins:manage` |
+| `POST /api/v1/platform/invites` | `platform:admins:manage` |
+| `POST /api/v1/platform/invites/:id/revoke` | `platform:admins:manage` |
+| `POST /api/v1/platform/invites/preview` | `requireAuth` only (token in JSON body) |
+| `POST /api/v1/platform/invites/accept` | `requireAuth` only (token in JSON body) |
 
 Only `super_admin` holds `platform:admins:manage`. The provision request accepts only
 `roleKey: 'platform_admin'` (`ProvisionPlatformAdminRequestSchema`).
@@ -54,7 +65,9 @@ Only `super_admin` holds `platform:admins:manage`. The provision request accepts
 
 **Audit actions:** `platform.admin.provision.succeeded` / `.rejected`,
 `platform.super_admin.bootstrap.succeeded` / `.idempotent` / `.rejected`,
-`platform.security.mfa_policy_updated`.
+`platform.security.mfa_policy_updated`,
+`platform.invite.created` / `.create.rejected`, `platform.invite.accepted` / `.accept.rejected`,
+`platform.invite.revoked` / `.revoke.rejected`.
 
 ## Why
 

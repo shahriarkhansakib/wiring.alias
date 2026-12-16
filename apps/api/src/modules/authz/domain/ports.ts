@@ -3,6 +3,7 @@ import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type {
   AccessContext,
   AuthorizationScope,
+  PlatformInviteRecord,
   PlatformPermission,
   PlatformRoleAssignmentRecord,
   PlatformRoleKey,
@@ -22,6 +23,14 @@ export interface CreatePlatformRoleAssignmentInput {
 export interface UpsertPlatformSecuritySettingsInput {
   requirePlatformMfa: boolean;
   updatedByUserId: string | null;
+}
+
+export interface CreatePlatformInviteInput {
+  tokenHash: string;
+  roleId: string;
+  roleKey: PlatformRoleKey;
+  expiresAt: Date;
+  createdByUserId: string | null;
 }
 
 export interface AuthorizationRepositoryPort {
@@ -45,6 +54,24 @@ export interface AuthorizationRepositoryPort {
     input: UpsertPlatformSecuritySettingsInput,
     tx?: TransactionContext,
   ): Promise<PlatformSecuritySettingsRecord>;
+  createPlatformInvite(
+    input: CreatePlatformInviteInput,
+    tx?: TransactionContext,
+  ): Promise<PlatformInviteRecord>;
+  listPlatformInvites(tx?: TransactionContext): Promise<PlatformInviteRecord[]>;
+  findPlatformInviteById(id: string, tx?: TransactionContext): Promise<PlatformInviteRecord | null>;
+  findPlatformInviteByTokenHash(
+    tokenHash: string,
+    tx?: TransactionContext,
+  ): Promise<PlatformInviteRecord | null>;
+  consumePlatformInvite(
+    input: { tokenHash: string; usedByUserId: string; now: Date },
+    tx?: TransactionContext,
+  ): Promise<PlatformInviteRecord | null>;
+  revokePlatformInvite(
+    input: { id: string; revokedByUserId: string; now: Date },
+    tx?: TransactionContext,
+  ): Promise<PlatformInviteRecord | null>;
 }
 
 export interface AuthorizationEnginePort {

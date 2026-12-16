@@ -84,9 +84,42 @@ export const platformSecuritySettings = pgTable(
   (table) => [index('idx_platform_security_settings_updated_by_user_id').on(table.updatedByUserId)],
 );
 
+export const platformInvites = pgTable(
+  'platform_invites',
+  {
+    id: uuid('id').primaryKey(),
+    tokenHash: text('token_hash').notNull(),
+    roleId: uuid('role_id')
+      .notNull()
+      .references(() => roles.id, { onDelete: 'restrict' }),
+    roleKey: text('role_key')
+      .notNull()
+      .references(() => roles.key, { onDelete: 'restrict' }),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    usedAt: timestamp('used_at', { withTimezone: true }),
+    usedByUserId: uuid('used_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    revokedAt: timestamp('revoked_at', { withTimezone: true }),
+    revokedByUserId: uuid('revoked_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdByUserId: uuid('created_by_user_id').references(() => user.id, {
+      onDelete: 'set null',
+    }),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex('uq_platform_invites_token_hash').on(table.tokenHash),
+    index('idx_platform_invites_created_by_user_id').on(table.createdByUserId),
+    index('idx_platform_invites_created_at').on(table.createdAt),
+  ],
+);
+
 export const authzSchema = {
   roles,
   rolePermissions,
   platformRoleAssignments,
   platformSecuritySettings,
+  platformInvites,
 };

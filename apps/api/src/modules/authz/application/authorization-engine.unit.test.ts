@@ -42,6 +42,24 @@ function createStubRepository(options: {
     async upsertPlatformSecuritySettings() {
       throw new Error('Not implemented in unit stub');
     },
+    async createPlatformInvite() {
+      throw new Error('Not implemented in unit stub');
+    },
+    async listPlatformInvites() {
+      return [];
+    },
+    async findPlatformInviteById() {
+      return null;
+    },
+    async findPlatformInviteByTokenHash() {
+      return null;
+    },
+    async consumePlatformInvite() {
+      return null;
+    },
+    async revokePlatformInvite() {
+      return null;
+    },
   };
 }
 
@@ -171,5 +189,40 @@ describe('AuthorizationEngine platform 2FA policy', () => {
     expect(context.principalType).toBe('user');
     expect(context.requirePlatformMfa).toBe(true);
     expect(context.mfaRequired).toBe(false);
+  });
+
+  it('enforces email verification when requireEmailVerification is true and skips it when false', async () => {
+    const unverifiedAdmin: AuthenticatedIdentity = {
+      ...adminIdentityNoMfa,
+      emailVerified: false,
+      mfaEnabled: true,
+    };
+
+    const strictEngine = createAuthorizationEngine(
+      createStubRepository({ assignment: adminAssignment }),
+      { defaultRequirePlatformMfa: true, requireEmailVerification: true },
+    );
+    await expect(
+      strictEngine.authorize(unverifiedAdmin, {
+        kind: 'platform',
+        permission: 'platform:status:read',
+      }),
+    ).rejects.toMatchObject({ code: 'USER_NOT_VERIFIED' });
+
+    const relaxedEngine = createAuthorizationEngine(
+      createStubRepository({ assignment: adminAssignment }),
+      { defaultRequirePlatformMfa: true, requireEmailVerification: false },
+    );
+    await expect(
+      relaxedEngine.authorize(unverifiedAdmin, {
+        kind: 'platform',
+        permission: 'platform:status:read',
+      }),
+    ).resolves.toMatchObject({
+      accessContext: {
+        principalType: 'admin',
+        platformRoleKey: 'super_admin',
+      },
+    });
   });
 });

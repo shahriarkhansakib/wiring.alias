@@ -87,6 +87,9 @@ export function createContainer(
 
   const auditLog = overrides.auditLog ?? createDrizzleAuditLog(database.db);
 
+  const requireEmailVerification =
+    overrides.requireEmailVerification ?? env.requireEmailVerification;
+
   const authn = createAuthnInfrastructure({
     db: database.db,
     secret: env.betterAuthSecret,
@@ -99,12 +102,13 @@ export function createContainer(
     googleClientId: env.googleClientId,
     googleClientSecret: env.googleClientSecret,
     rateLimitEnabled: overrides.rateLimitEnabled ?? env.authRateLimitEnabled,
-    requireEmailVerification: overrides.requireEmailVerification ?? env.requireEmailVerification,
+    requireEmailVerification,
     auditLog,
   });
 
   const authz = createAuthzInfrastructure(database.db, {
     defaultRequirePlatformMfa: overrides.defaultRequirePlatformMfa ?? env.nodeEnv !== 'development',
+    requireEmailVerification,
   });
 
   const platformAdmin = createPlatformAdminUseCases({
@@ -113,6 +117,7 @@ export function createContainer(
     authUserLookup: authn.userLookup,
     auditLog,
     isPlatformMfaRequired: authz.authorizationEngine.isPlatformMfaRequired,
+    requireEmailVerification,
   });
 
   let closing: Promise<void> | undefined;

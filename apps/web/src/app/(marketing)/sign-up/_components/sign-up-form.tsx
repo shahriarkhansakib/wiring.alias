@@ -12,10 +12,15 @@ import { Label } from '@/components/ui/label';
 import { authClient } from '@/lib/auth-client';
 import { mapSignUpError, type SignUpErrorKey } from '@/lib/auth-errors';
 import { homeForPrincipal, SIGN_IN_PATH } from '@/lib/persona-home';
+import { sanitizeNextPath, withNextParam } from '@/lib/safe-redirect';
 
 const MIN_PASSWORD_LENGTH = 8;
 
-export function SignUpForm() {
+type SignUpFormProps = {
+  nextPath?: string | null;
+};
+
+export function SignUpForm({ nextPath }: SignUpFormProps) {
   const t = useTranslations('signUp');
   const router = useRouter();
   const session = useSession();
@@ -39,11 +44,13 @@ export function SignUpForm() {
   const [submitting, setSubmitting] = useState(false);
   const [verificationSentTo, setVerificationSentTo] = useState<string | null>(null);
 
+  const safeNextPath = sanitizeNextPath(nextPath);
+
   useEffect(() => {
     if (session.status === 'authenticated') {
-      router.replace(homeForPrincipal(session.access.principalType));
+      router.replace(safeNextPath ?? homeForPrincipal(session.access.principalType));
     }
-  }, [session.status, session.access, router]);
+  }, [session.status, session.access, safeNextPath, router]);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -81,7 +88,7 @@ export function SignUpForm() {
 
       const access = await session.refresh();
       if (access) {
-        router.push(homeForPrincipal(access.principalType));
+        router.push(safeNextPath ?? homeForPrincipal(access.principalType));
       } else {
         setVerificationSentTo(trimmedEmail);
       }
@@ -103,7 +110,7 @@ export function SignUpForm() {
         </CardHeader>
         <CardContent>
           <Link
-            href={SIGN_IN_PATH}
+            href={withNextParam(SIGN_IN_PATH, safeNextPath)}
             className="text-sm font-medium text-foreground underline-offset-4 hover:underline"
           >
             {t('signInLink')}
@@ -201,7 +208,7 @@ export function SignUpForm() {
           <p className="text-sm text-muted-foreground">
             {t('haveAccountPrompt')}{' '}
             <Link
-              href={SIGN_IN_PATH}
+              href={withNextParam(SIGN_IN_PATH, safeNextPath)}
               className="font-medium text-foreground underline-offset-4 hover:underline"
             >
               {t('signInLink')}

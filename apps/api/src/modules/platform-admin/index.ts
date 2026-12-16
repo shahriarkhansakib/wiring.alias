@@ -6,14 +6,30 @@ import { createBootstrapSuperAdminUseCase } from './application/bootstrap-super-
 import { createGetPlatformStatusUseCase } from './application/get-platform-status.js';
 import { createListPlatformAdminsUseCase } from './application/list-platform-admins.js';
 import { createProvisionPlatformAdminUseCase } from './application/provision-platform-admin.js';
+import {
+  createAcceptStaffInviteUseCase,
+  createCreateStaffInviteUseCase,
+  createListStaffInvitesUseCase,
+  createPreviewStaffInviteUseCase,
+  createRevokeStaffInviteUseCase,
+} from './application/staff-invites.js';
 import { createUpdatePlatformSecuritySettingsUseCase } from './application/update-platform-security-settings.js';
 
 export type {
+  AcceptStaffInviteInput,
+  AcceptStaffInviteResult,
   BootstrapSuperAdminResult,
+  CreateStaffInviteInput,
+  CreateStaffInviteResult,
   PlatformAdminRosterItem,
+  PlatformInviteSummary,
+  PlatformInviteUserSummary,
   PlatformSecuritySettingsResult,
   PlatformStatusSummary,
+  PreviewStaffInviteInput,
+  PreviewStaffInviteResult,
   ProvisionPlatformAdminInput,
+  RevokeStaffInviteInput,
   UpdatePlatformSecuritySettingsInput,
 } from './domain/types.js';
 export { createPlatformAdminRouter } from './http/routes.js';
@@ -24,6 +40,7 @@ export interface PlatformAdminUseCasesDeps {
   authUserLookup: AuthUserLookupPort;
   auditLog: AuditLogPort;
   isPlatformMfaRequired: (tx?: TransactionContext) => Promise<boolean>;
+  requireEmailVerification?: boolean;
 }
 
 export type PlatformAdminUseCases = ReturnType<typeof createPlatformAdminUseCases>;
@@ -44,18 +61,45 @@ export function createPlatformAdminUseCases(deps: PlatformAdminUseCasesDeps) {
       authorizationRepository: deps.authorizationRepository,
       authUserLookup: deps.authUserLookup,
       auditLog: deps.auditLog,
+      requireEmailVerification: deps.requireEmailVerification,
     }),
     bootstrapSuperAdmin: createBootstrapSuperAdminUseCase({
       unitOfWork: deps.unitOfWork,
       authorizationRepository: deps.authorizationRepository,
       authUserLookup: deps.authUserLookup,
       auditLog: deps.auditLog,
+      requireEmailVerification: deps.requireEmailVerification,
     }),
     updatePlatformSecuritySettings: createUpdatePlatformSecuritySettingsUseCase({
       unitOfWork: deps.unitOfWork,
       authorizationRepository: deps.authorizationRepository,
       auditLog: deps.auditLog,
       isPlatformMfaRequired: deps.isPlatformMfaRequired,
+    }),
+    createStaffInvite: createCreateStaffInviteUseCase({
+      unitOfWork: deps.unitOfWork,
+      authorizationRepository: deps.authorizationRepository,
+      authUserLookup: deps.authUserLookup,
+      auditLog: deps.auditLog,
+    }),
+    listStaffInvites: createListStaffInvitesUseCase({
+      authorizationRepository: deps.authorizationRepository,
+      authUserLookup: deps.authUserLookup,
+    }),
+    revokeStaffInvite: createRevokeStaffInviteUseCase({
+      unitOfWork: deps.unitOfWork,
+      authorizationRepository: deps.authorizationRepository,
+      authUserLookup: deps.authUserLookup,
+      auditLog: deps.auditLog,
+    }),
+    previewStaffInvite: createPreviewStaffInviteUseCase({
+      authorizationRepository: deps.authorizationRepository,
+    }),
+    acceptStaffInvite: createAcceptStaffInviteUseCase({
+      unitOfWork: deps.unitOfWork,
+      authorizationRepository: deps.authorizationRepository,
+      auditLog: deps.auditLog,
+      requireEmailVerification: deps.requireEmailVerification,
     }),
   };
 }
