@@ -547,6 +547,13 @@
       "saveProject": "Save project",
       "showMore": "Show more ({count})",
       "showLess": "Show less",
+      "previewImage": "View {name} larger",
+      "close": "Close",
+      "pickProductTitle": "Select product images",
+      "pickBackgroundTitle": "Select background images",
+      "pickImagesDescription": "Click one or more images to select them, then add them to this project.",
+      "addSelectedImages": "Add {count} selected",
+      "selectImage": "Select {name}",
       "cancel": "Cancel",
       "save": "Save"
     }
