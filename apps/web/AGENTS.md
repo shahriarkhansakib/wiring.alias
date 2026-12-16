@@ -176,11 +176,14 @@ Authentication uses Better Auth (`/api/auth/*`, `src/lib/auth-client.ts`) and `S
 
 ## Rules
 
-- No backend and no network calls. All data goes through `src/lib/data`; nothing else in `src/`
-  imports `src/mocks` (fixtures in `src/mocks` may import each other). `pnpm lint:arch` enforces
-  this, and also rejects server libraries anywhere in `apps/web` and Node's file, process and
-  network built-ins in `src/`. Config files (`next.config.ts`, `playwright.config.ts`) may use
-  Node.
+- **Real B1 API + no external calls.** Auth (`/api/auth/*`), access context
+  (`/api/v1/access-context`), and platform-admin/staff-invite flows call the mounted same-origin
+  Hono API (`/api/*`). Never call external LLM or Meta endpoints. Business data still mocked until
+  B2–B5 goes through `src/lib/data`; nothing else in `src/` imports `src/mocks` (fixtures in
+  `src/mocks` may import each other). `pnpm lint:arch` enforces this, allows `@alias/api` only in
+  `src/app/api/**`, and rejects server libraries anywhere else in `apps/web` and Node's file,
+  process and network built-ins in `src/`. Config files (`next.config.ts`, `playwright.config.ts`)
+  may use Node.
 - Server Components by default; `'use client'` only where interaction needs it.
 - Every interactive element is keyboard-reachable, has an accessible name and a visible focus
   state. Layouts leave room for longer text (Bangla later).
@@ -199,7 +202,7 @@ text, focus-ring and input-outline pairs in both themes; `hard-coded-values.test
 `react-dom/server` (no DOM) to check `Money`, `ChatBubble`, `CreativePreview`, `MetricTile` and
 `DesignSystemLink`
 (`next/navigation` mocked). `src/lib/navigation-helpers.test.ts` covers the shells' pure helpers
-(`homeFor`, `initialsOf`, `isCurrentPath`, the View as move); `src/lib/floating-position.test.ts`
+(`homeFor`, `initialsOf`, `isCurrentPath`, the session-navigation move); `src/lib/floating-position.test.ts`
 covers floating chat clamping, drag detection and safe storage; `src/lib/campaign-rates.test.ts`
 the derived CTR and CPC.
 
@@ -213,7 +216,7 @@ transitions (for example a live campaign without its results). Start new specs t
 the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
 whole-workflow test**, the skeleton's definition of done: one tab from `start` to `results_in`
 using only the UI. A visitor's intake becomes Farzana at the email step; every later change of
-persona goes through the toolbar's **View as**, and the campaign's 14 days through **Skip to
+persona changes in tests, and the campaign's 14 days through **Skip to
 results**. Keep it passing and under about a minute. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
 rule), `admin-inbox.spec.ts` (takeover, reply and hand back seen from the visitor's and the
 client's tabs), `admin-brief.spec.ts` and `admin-planner.spec.ts` cover the C screens, with axe in
@@ -228,9 +231,9 @@ history, Kanchan Catering's empty states) cover B2's, the same way. `routes.spec
 persona who should see it, then the guards (signed out on every route, the wrong role once per
 shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
 current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on
-both shells. `demo-toolbar.spec.ts` covers View as (the one test that signs in through it, besides the
-journey), Reset demo, Skip to results, collapsing, pushing the page down at 375px and Tab order. `sign-in.spec.ts` covers both ways
-in, the inline error and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the landing page
+both shells. `demo-toolbar.spec.ts` covers Reset demo, Skip to results, collapsing, pushing the
+page down at 375px and Tab order. `sign-in.spec.ts` covers real Better Auth sign-in, inline
+errors, and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the landing page
 and 404), `header.spec.ts` (the slim header's wordmark and Sign in links, working without
 JavaScript), `theme.spec.ts` (the toggle, system default,
 persistence, no flash, keyboard),

@@ -88,8 +88,9 @@ again.
   tools and, in shell commands it can analyse, to `<` redirects and to commands it recognises such
   as `cat`, `head`, `tail`, `sed` and `tee`.
 - `deny`: Bash and PowerShell rules for any command that names one of those files as an argument
-  (`cat .env`, `source apps/web/.env`, `Get-Content .env.local`). The prototype has no env files;
-  the rules stay so that one added by mistake is never read.
+  (`cat .env`, `source apps/web/.env`, `Get-Content .env.local`). Local development uses a
+  gitignored `.env` for Postgres and Better Auth, and cloud secrets live in Vercel and Neon, so
+  these rules actively protect local credentials.
 
 What these rules do **not** block: commands that read a file without naming it (`grep -r SECRET .`),
 programs that open files themselves (a Node or Python script), the same command written another way
@@ -146,6 +147,12 @@ isolation for shell commands) with the unsandboxed retry turned off.
   `scripts/agent-guard.test.mjs`.
 - Checked on Windows 11 in the Claude Code desktop app: `$CLAUDE_PROJECT_DIR` resolves in the
   hook shell, and the hook blocks commands from both the Bash and the PowerShell tool.
+- **Database commands (`pnpm db:*`, `pnpm dev:services`):** deliberately **not** denied in
+  `.claude/settings.json` or `scripts/agent-guard.mjs`, because agents need `db:check`,
+  `db:migrate`, `db:reset:schema`, and `dev:services` locally for development and integration tests.
+  Safety against production databases is enforced in code by `apps/api/src/db/env-guard.ts`
+  (`ALIAS_DB_ENV=dev|staging`, `NODE_ENV !== 'production'`, production-URL token checks, and
+  localhost-only host check for `db:reset`) and `apps/api/src/db/migrate-on-deploy.ts`.
 
 Both layers are a **best-effort speed bump**. Known gaps: a git or gh alias that already exists,
 a script file (`bash deploy.sh`, `pwsh -File x.ps1`, `node x.js`) that runs git itself, `cd` into

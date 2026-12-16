@@ -286,9 +286,11 @@ constants, no env vars:
 
 ## Running and logging
 
-Run steps: copy `.env.example` to `.env` (root), then `pnpm dev`. It runs `pnpm dev:services`
-(containers, migrations, mandatory seeds) and starts the API on `API_PORT` (default 4000), the web
-app and Drizzle Studio (`pnpm db:studio`, which reads `drizzle.config.ts`). See the root `README.md`.
+Run steps: create `.env` (root; see `README.md` for the minimal local block), run
+`pnpm dev:services` (starts Docker Postgres + Mailpit, applies migrations and mandatory seeds), and
+run `pnpm dev` (starts the web app on http://localhost:3000 with `/api/*` mounted). Running
+`src/server.ts` standalone on `API_PORT` (default 4000) is optional. Drizzle Studio
+(`pnpm db:studio`) reads `drizzle.config.ts`. See the root `README.md`.
 
 - **Environment.** `loadEnv()` (CLI) and `resolveEnv()` (in-process server) validate with the Zod schema in `shared/env.ts`. If anything is
   missing or invalid `loadEnv()` prints one line per problem (`z.prettifyError`) and a hint to copy

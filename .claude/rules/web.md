@@ -6,10 +6,15 @@ paths:
 
 # Web app conventions
 
-- **No backend and no network.** Never call a real API, LLM or Meta endpoint; no `fetch` to an
-  external host. `pnpm lint:arch` rejects server libraries anywhere in `apps/web` and Node's file,
-  process and network built-ins in `apps/web/src`.
-- **All data goes through the data-access layer** (`src/lib/data/<entity>.ts`): `async` functions
+- **Real B1 API + no external calls.** Auth (`/api/auth/*`), access context
+  (`GET /api/v1/access-context`), and platform-admin/staff-invite flows call the same-origin Hono
+  API mounted at `src/app/api/[...path]/route.ts`. Never call external LLM or Meta endpoints or
+  `fetch` external hosts. `pnpm lint:arch` allows `@alias/api` only in `src/app/api/**` and rejects
+  server libraries and Node's file, process and network built-ins everywhere else in `apps/web/src`.
+- **Still mocked until B2–B5:** Client organisations and workspace switching, runs/campaigns,
+  intake and operator inbox conversations/messages, briefs, budget plans, creative sets and
+  creative board, Meta connections, published campaigns/metrics/insights, client facts, and
+  knowledge base go through the data-access layer (`src/lib/data/<entity>.ts`): `async` functions
   that return `@alias/contracts` types. Components and pages never import `src/mocks/`;
   `pnpm lint:arch` enforces it. Import app code through the `@/` alias (`@/lib/data/briefs`).
 - Shared types come only from `@alias/contracts` (`z.infer` of a schema). Money is an integer in

@@ -6,13 +6,15 @@ description: "Public repo, secrets, real data and destructive commands."
 # Security
 
 - This repository is **public**. Never commit secrets, tokens, passwords, real personal data or
-  real client data. The prototype needs no secrets and has no env files; if a task seems to need
-  one, stop and ask.
+  real client data. Real secrets live in Vercel and Neon (and locally in gitignored `.env`); if a
+  task needs a new secret, document it in `.env.example` and `docs/backend-setup.md` and ask the
+  owner to provision it.
 - Never read, print, copy or commit any env file other than `.env.example` (`.env`, `.env.local`,
   `.env.development`, `.env.test`, `.env.staging`, `.env.production` and their `.local` forms).
 - Mock data is fictional: invented Bangladeshi businesses, people and numbers. No real people's
   photos, real brands' ads or logos.
-- No network calls: never call a real API, LLM or Meta endpoint, in code or in tests.
+- No external third-party API calls: never call a real LLM or Meta endpoint, in code or in tests.
+  Same-origin calls to the app's own Hono API (`/api/*`) are real.
 - Ask before running anything destructive or irreversible: `rm -rf`, deleting branches, or
   discarding someone's local work.
 - Follow the hard rules in the root `AGENTS.md` (Git): never merge, approve or mark a PR ready,
