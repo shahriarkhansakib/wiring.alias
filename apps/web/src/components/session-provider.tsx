@@ -27,15 +27,20 @@ export type SessionContextValue = SessionActions &
 
 const SessionContext = createContext<SessionContextValue | null>(null);
 
+/**
+ * Asks Better Auth first (`/api/auth/get-session` answers 200 with `null` when signed out), so a
+ * signed-out visitor never makes a 401 request that the browser would log as a console error.
+ * The demo store is only synced for a signed-in user; a signed-out visitor keeps whatever demo
+ * session the still-mocked screens (the intake, `/design/demo-data`) set. `signOut` clears it.
+ */
 async function fetchAccessContext(): Promise<AccessContextResponse | null> {
+  const { data: authSession } = await authClient.getSession();
+  if (!authSession) return null;
   const response = await fetch('/api/v1/access-context', {
     credentials: 'same-origin',
     cache: 'no-store',
   });
-  if (response.status === 401) {
-    await syncDemoSessionForPrincipal(null);
-    return null;
-  }
+  if (response.status === 401) return null;
   if (!response.ok) {
     throw new Error(`Failed to load session (${response.status})`);
   }

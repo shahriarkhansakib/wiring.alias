@@ -66,9 +66,9 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('a client opening the publishing queue goes to /sign-in', async ({ page }) => {
+  test('a client opening the publishing queue is refused', async ({ page }) => {
     await seedCheckpoint(page, 'meta_connected', { persona: 'farzana' });
     await page.goto('/admin/publishing');
-    await expect(page).toHaveURL('/sign-in');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
   });
 });

@@ -233,10 +233,10 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
-  test('a client opening the studio goes to /sign-in', async ({ page }) => {
+  test('a client opening the studio is refused', async ({ page }) => {
     await seedCheckpoint(page, 'plan_approved', { persona: 'farzana' });
     await page.goto('/admin/studio');
-    await expect(page).toHaveURL('/sign-in');
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
     await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
   });
 
