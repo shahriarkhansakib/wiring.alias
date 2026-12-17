@@ -18,6 +18,7 @@ macOS and Linux.
    - **Git for Windows** (it includes Git Bash) from https://git-scm.com. Keep the default
      "Checkout Windows-style, commit Unix-style line endings"; `.gitattributes` keeps files LF.
    - The **GitHub CLI** from https://cli.github.com, then sign in: `gh auth login`.
+   - **Docker Desktop** (for local PostgreSQL 18 and Mailpit).
 2. Turn on pnpm at the version the repo expects (`packageManager` in `package.json`):
 
    ```sh
@@ -35,16 +36,17 @@ macOS and Linux.
    pnpm install
    ```
 
-4. Check your setup, then start the app at http://localhost:3000:
+4. Create `.env` in the repo root (see [`README.md`](README.md#getting-started) for the minimal
+   local block), check your setup, start local services, and start the app at
+   http://localhost:3000:
 
    ```sh
    pnpm dev:doctor
+   pnpm dev:services
    pnpm dev
    ```
 
 5. Once, for the end-to-end tests: `pnpm --filter @alias/web exec playwright install chromium`.
-
-The prototype has no backend, database, Docker or env files: there is nothing else to configure.
 
 ## The task loop
 

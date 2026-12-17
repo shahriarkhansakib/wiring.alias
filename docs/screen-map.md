@@ -114,18 +114,38 @@ Route group `(marketing)`. No sign-in needed. Mobile-first.
   message for a malformed email. (Internal staff takeover/handoff `system` messages are shown only
   in the staff inbox, never to clients.)
 
-#### `/sign-in`: Fake sign-in
+#### `/sign-in`: Real sign-in (Better Auth)
 
 | Who sees it | Primary action |
 | ----------- | -------------- |
-| Anyone      | **Continue**   |
+| Anyone      | **Sign in**    |
 
-- **Main content:** email field and Continue; below it, the demo personas as a list ("Sign in as
-  …"). Clients land on `/app`, staff and admin on `/admin`.
-- **Components:** `Input`, `Label`, `Button`, `Card`, `Avatar`.
-- **Reads:** `Persona`.
-- **Skeleton now (A):** both ways in. An email that matches no persona shows an inline error.
-- **Later:** nothing (stays a fake).
+- **Main content:** email and password form (with optional Google OAuth), TOTP 2FA verification
+  step when required, `?next=` redirect support, and a link to `/sign-up`. Clients land on `/app`,
+  platform admins on `/admin`.
+- **Components:** `Input`, `Label`, `Button`, `Card`.
+- **Calls:** Better Auth (`/api/auth/*`) and `GET /api/v1/access-context`.
+- **Built in B1:** real authentication, no persona picker or fake sign-in.
+
+#### `/sign-up`: Account registration (Better Auth)
+
+| Who sees it | Primary action     |
+| ----------- | ------------------ |
+| Anyone      | **Create account** |
+
+- **Main content:** name, email, and password registration form, plus a link to `/sign-in`.
+  Email verification is off at launch (`AUTH_REQUIRE_EMAIL_VERIFICATION=false`), so sign-up creates
+  the session immediately.
+
+#### `/invite/[token]`: Staff invite acceptance
+
+| Who sees it | Primary action    |
+| ----------- | ----------------- |
+| Anyone      | **Accept invite** |
+
+- **Main content:** validates and accepts a single-use `platform_admin` invite link created on
+  `/admin/staff`. Signed-out visitors are sent to `/sign-in?next=/invite/<token>` and returned here
+  after signing in.
 
 ### Client area
 
@@ -404,26 +424,26 @@ Shell components: shared left-sidebar shell (`AppShell`, **new (A)**, D17).
 
 #### `/admin/staff`: Staff
 
-| Who sees it | Primary action                       |
-| ----------- | ------------------------------------ |
-| Admins (Q2) | **Open inbox** → `/admin/inbox` (D5) |
+| Who sees it        | Primary action                       |
+| ------------------ | ------------------------------------ |
+| `super_admin` (Q2) | **Open inbox** → `/admin/inbox` (D5) |
 
-- **Main content:** a read-only `Table` of staff: name, role (admin / operator), assigned
-  clients. "Operator" is the issue's "staff" role, named as in the README's "View as" list; both
-  roles are Alias staff.
-- **Components:** `Table`, `Badge`, `Avatar`.
-- **Reads:** `Persona`, `ClientOrganisation`.
-- **Skeleton now (C):** the list.
-- **Later:** invite a staff member; assign clients; admin settings (D12).
+- **Main content:** a read-only `Table` of staff (name, role, assigned clients) plus the **Staff
+  invites** panel (`StaffInvites`) to create, copy, list, and revoke single-use `platform_admin`
+  invite links (`/invite/[token]`). "Operator" and "Admin" are Alias staff roles.
+- **Components:** `Table`, `Badge`, `Avatar`, `Button`, `Input`, `Card`.
+- **Reads:** `Persona`, `ClientOrganisation`, and `/api/v1/platform/invites`.
+- **Built:** staff list and real single-use staff invites.
+- **Later:** assign clients; admin settings (D12).
 
 ### Everywhere
 
-| Screen or part                 | Primary action                        | Skeleton now                                                                                                                                                                                                                                                                                                                                                                                    | Later                             |
-| ------------------------------ | ------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **Demo toolbar** (**new (A)**) | None: a tool, not part of the product | (A) On every page, collapsible, labelled "Demo", muted (D10). View as (client owner, operator, admin: `Select`), Reset demo to a [checkpoint](#demo-checkpoints) (`Select`, default `start`, confirm `Dialog`, Q3), Design system link, `ThemeToggle`. (D) **Skip to results**: the 14 days of every live campaign pass and its results come in, so the journey reaches `results_in` by clicks. | Remember the last checkpoint used |
-| `/design`                      | None: internal style guide            | Exists. Linked from the demo toolbar                                                                                                                                                                                                                                                                                                                                                            | —                                 |
-| 404 (`not-found`)              | **Go home**                           | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona)                                                                                                                                                                                                                                                                                                         | —                                 |
-| Error page (`error`)           | **Try again**                         | (A) `ErrorState` with retry                                                                                                                                                                                                                                                                                                                                                                     | —                                 |
+| Screen or part                 | Primary action                        | Skeleton now                                                                                                                                                                                                                                                                                                                                 | Later                             |
+| ------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
+| **Demo toolbar** (**new (A)**) | None: a tool, not part of the product | (A) On every page, collapsible, labelled "Demo", muted (D10). Reset demo to a [checkpoint](#demo-checkpoints) (`Select`, default `start`, confirm `Dialog`, Q3), Design system link, `ThemeToggle`. (D) **Skip to results**: the 14 days of every live campaign pass and its results come in, so the journey reaches `results_in` by clicks. | Remember the last checkpoint used |
+| `/design`                      | None: internal style guide            | Exists. Linked from the demo toolbar                                                                                                                                                                                                                                                                                                         | —                                 |
+| 404 (`not-found`)              | **Go home**                           | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona)                                                                                                                                                                                                                                                      | —                                 |
+| Error page (`error`)           | **Try again**                         | (A) `ErrorState` with retry                                                                                                                                                                                                                                                                                                                  | —                                 |
 
 ## Journey flow
 
@@ -618,7 +638,11 @@ A versioned output (brief, plan, creative set) is one record **per version**: sa
 All names, businesses and numbers are invented (D1). Creative images are simple SVG illustrations
 made in the repo (Q4); no real brand's ads or logos.
 
-### Personas (the "View as" list)
+### Demo personas (mocked business data until B2–B5)
+
+Real sign-in uses Better Auth accounts (`/sign-in`, `/sign-up`). Until B2–B5 migrate business data
+to PostgreSQL, `SessionProvider` bridges the authenticated session to these demo personas in the
+mock store:
 
 | Persona       | Role     | Sees                                                                                                                                                                                                          |
 | ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -626,7 +650,7 @@ made in the repo (Q4); no real brand's ads or logos.
 | Tanvir Hasan  | Operator | Assigned to Kanchan Bake House, Kanchan Catering, Sreemangal Leaf Co., and Gazipur Green Nursery; **not** to Shapla Weaves, Padma Pottery House, Karnafuli Leatherworks, Banani Botanicals, or Uttara Fitwear |
 | Nusrat Jahan  | Admin    | Every client (also assigned to Karnafuli Leatherworks and Banani Botanicals under **My clients**)                                                                                                             |
 
-Other people in the fixtures (not in "View as", reachable by typed email on `/sign-in`): Rashed Karim (Shapla Weaves), Tariq Mahmud (Padma Pottery House), Kamrul Islam (Sreemangal Leaf Co.), Nadia Chowdhury (Karnafuli Leatherworks), Samira Rahman (Banani Botanicals), Fahim Ahmed (Uttara Fitwear), and Mahmudul Hasan (Gazipur Green Nursery).
+Other people in the mocked fixtures: Rashed Karim (Shapla Weaves), Tariq Mahmud (Padma Pottery House), Kamrul Islam (Sreemangal Leaf Co.), Nadia Chowdhury (Karnafuli Leatherworks), Samira Rahman (Banani Botanicals), Fahim Ahmed (Uttara Fitwear), and Mahmudul Hasan (Gazipur Green Nursery).
 
 ### Organisations
 

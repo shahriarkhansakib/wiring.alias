@@ -1,9 +1,11 @@
 # AGENTS.md: apps/web/src/lib/data
 
-The data-access layer: the **only** code that reads or changes demo data, and the only code that
-imports `src/mocks/` (`pnpm lint:arch` enforces it). Read the root `AGENTS.md` and
-`apps/web/AGENTS.md` first. The spec is [`docs/screen-map.md`](../../../../../docs/screen-map.md);
-decisions are cited by number (D1–D14, Q1–Q4).
+The data-access layer for the not-yet-migrated B2–B5 business areas: the **only** code that
+reads or changes demo data, and the only code that imports `src/mocks/` (`pnpm lint:arch` enforces
+it). Real authentication, access context, and staff invites live in `apps/api` and `SessionProvider`.
+Read the root `AGENTS.md` and `apps/web/AGENTS.md` first. The spec is
+[`docs/screen-map.md`](../../../../../docs/screen-map.md); decisions are cited by number (D1–D14,
+Q1–Q4).
 
 ## What it does
 
@@ -88,8 +90,9 @@ approval in one appearing live in the other. So the store saves the demo and the
 
 - **The demo** (every record and the clock) goes to `localStorage`, which all tabs share. It is
   saved signed out, so the saved copy is still a valid `DemoState`.
-- **The session** (persona and selected workspace) goes to `sessionStorage`, which is per tab. So
-  **View as** in one tab doesn't change who is signed in in another. A new tab starts signed out.
+- **The session** (persona and selected workspace) goes to `sessionStorage`, which is per tab, so
+  switching workspaces in one tab doesn't change another tab. A new tab starts signed out unless
+  `SessionProvider` syncs it from Better Auth.
 - In memory the two are still one `DemoState`, so transitions, checkpoints and the schema don't
   know about the split.
 - **Live updates.** When another tab saves, the browser fires a `storage` event in this one. The
@@ -149,8 +152,8 @@ await page.addInitScript((session) => {
 ```
 
 The store validates it like any saved session (`DemoSessionSchema`, then `keepValidSession`), so a
-wrong id just means signed out. Keep at least one test per way in that signs in through the UI
-(View as, `/sign-in`).
+wrong id just means signed out. Keep at least one E2E test that signs in through the real `/sign-in`
+UI.
 
 ### The delay switch
 

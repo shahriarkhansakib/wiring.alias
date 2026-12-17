@@ -78,8 +78,8 @@ they are not on `/design`; the e2e specs cover them instead. They read the data 
   and reads the saved state after mounting, because rendering it collapsed on the server would be
   a hydration mismatch. So a collapsed toolbar shows expanded for a moment after a reload;
   acceptable for a demo tool.
-- It stays mounted across navigations, so it also ends a **View as** move when the path changes
-  (`src/lib/session-navigation.ts`).
+- It stays mounted across navigations, so it clears any pending `session-navigation` state when
+  the path changes (`src/lib/session-navigation.ts`; the persona picker was removed in B1.5).
 - **Skip to results** (`skip-to-results-control.tsx`, skeleton D) calls the data layer's
   `skipToResults()`: the 14 days of every live campaign still waiting pass, so its metrics,
   insight and knowledge facts come in. No product screen can make two weeks pass, so this is a

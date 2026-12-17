@@ -8,17 +8,23 @@ This file is the **single source of truth** for agent instructions. Tool-specifi
 `pnpm agents:sync`; never edit the generated files by hand. See `docs/agents/README.md` for how
 each tool finds these files.
 
-> Items marked _(planned)_ do not exist yet; later issues create them. When an issue makes a
-> planned item real, update this file in the same PR and remove the marker.
-
 ## What this repository is
 
-The main repository of Alias, a B2B marketing agency and its AI multi-agent platform. Today it is
-a Next.js app on **typed mock data**: no backend, no database, no real AI, no network calls. By
-[ADR 0002](docs/adr/0002-real-backend.md) it is moving to a real backend (Hono API, Postgres,
-Better Auth) in milestones B1 to B5; the AI, Meta and publishing stay simulated on the server.
-_(planned)_ Until a milestone issue makes a piece real, the mock-data rules below still apply to
-that piece. Read `README.md` for the product, the journey and the MVP scope.
+The main repository of Alias, a B2B marketing agency and its AI multi-agent platform. By
+[ADR 0002](docs/adr/0002-real-backend.md) it is moving from typed mock data to a real backend
+(Hono API, Postgres, Better Auth) in milestones B1 to B5.
+
+**Real today (B1 complete):** the Hono + OpenAPI backend (`apps/api`, mounted in Next.js at
+`apps/web/src/app/api/[...path]/route.ts`), PostgreSQL via Drizzle (Docker locally, Neon in the
+cloud), Better Auth (sign-up, sign-in, sessions, TOTP 2FA, optional Google OAuth), platform
+authorization (`super_admin`, `platform_admin`), audit logs, `bootstrap:admin`, and staff invites.
+
+**Still on typed mock data until B2–B5:** client organisations and workspace switching,
+runs/campaigns, intake and operator inbox conversations/messages, briefs, budget plans, creative
+sets and creative board, Meta connections, published campaigns/metrics/insights, client facts, and
+knowledge base. The AI replies, "generating…", Meta connection, publishing, and metrics stay
+simulated (moving to the server in B2–B5). Read `README.md` for the product, the journey and the
+MVP scope.
 
 It has three goals, and every decision should serve them:
 
@@ -61,8 +67,8 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 
 | Path | What it is |
 | --- | --- |
-| `apps/api` | Hono + OpenAPI backend (`@alias/api`), Drizzle on Postgres, Better Auth, authz, platform-admin, audit logs, migrations and mandatory seeds. Copied from `alias` in B1.2; `apps/web` still serves mock data until later B-milestones wire it up. |
-| `apps/web` | Next.js 16 (App Router) app. Today: every screen of the map, built by skeletons A–D (the walking skeleton is complete), the client and admin shells, the demo toolbar, `/sign-in` and the internal style guide at `/design`. |
+| `apps/api` | Hono + OpenAPI backend (`@alias/api`), Drizzle on Postgres, Better Auth, authz, platform-admin, audit logs, migrations and mandatory seeds. Serves `/api/auth/*`, `/api/v1/*`, and `/api/health`, mounted in `apps/web/src/app/api/[...path]/route.ts`. |
+| `apps/web` | Next.js 16 (App Router) app. Every screen of the map, the client and admin shells, `SessionProvider`, `/sign-in`, `/sign-up`, `/invite/[token]`, `/api/[...path]` API mount, the demo toolbar (`Reset demo`, `Skip to results`, `/design`, theme toggle), and the internal style guide at `/design`. |
 | `apps/web/src/app` | Routes, in route groups: `(marketing)` (`/`, `/chat`, `/sign-in`), `(client)` (`/app/*`) and `(admin)` (`/admin/*`), plus `/design`, `not-found` and `error`. |
 | `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and access guards (`shell/`) and the demo toolbar (`demo-toolbar/`). |
 | `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
@@ -70,7 +76,7 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 | `apps/web/src/mocks` | Typed fixtures and the story script the checkpoints replay. Fictional businesses only. |
 | `apps/web/messages/en.json` | Every user-facing string (next-intl, typed keys). |
 | `apps/web/e2e` | Playwright smoke tests. |
-| `packages/contracts` | Zod v4 schemas and inferred types: money (BDT in poisha), every entity in the screen map's Contracts table, `DemoState` and the checkpoint ids. |
+| `packages/contracts` | Zod v4 schemas and inferred types: real API contracts (`auth`, `access`, `errors`, `pagination`, `health`, `platform`) plus the prototype entity schemas (`DemoState`, `CheckpointId`, money in poisha) still used by B2–B5 areas. |
 | `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
 | `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
 | `docker-compose.yml` | Local Postgres 18 and Mailpit services for `apps/api` (`pnpm dev:services`). |
@@ -82,8 +88,8 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 | [`docs/screen-map.md`](docs/screen-map.md) | Every screen, what is on it, and how users move between them; the decisions and the split into skeleton issues A–D. Read it before building a screen. |
 | `.agents/` | Canonical agent rules and skills (source of truth). |
 
-Package names use the `@alias/*` scope (`@alias/web`, `@alias/contracts`, `@alias/config`) so that
-code moved into the main repo keeps its imports.
+Package names use the `@alias/*` scope (`@alias/api`, `@alias/web`, `@alias/contracts`,
+`@alias/config`) so that code moved into the main repo keeps its imports.
 
 ## Commands
 
@@ -93,7 +99,7 @@ Use **pnpm** only (never npm or yarn). Node ≥ 22.14.
 pnpm install
 pnpm dev:doctor          # check Node, pnpm, installed dependencies, git hooks, Docker, Postgres port, web port 3000
 pnpm dev:services        # start local Docker Postgres + Mailpit, apply migrations and mandatory seeds
-pnpm dev                 # web app on http://localhost:3000
+pnpm dev                 # web app + mounted /api/* on http://localhost:3000 (after .env + dev:services)
 pnpm build
 pnpm check               # Biome format + lint
 pnpm format              # Biome format, writes files
@@ -148,15 +154,22 @@ take screenshots unless the issue or a reviewer asks; the `pre-pr-check` skill h
 
 ### Data
 
-- **No backend and no network calls.** Never call a real API, LLM or Meta endpoint. No `fetch` to
-  external hosts.
-- **Schemas first.** Every entity has a Zod schema in `packages/contracts`; types are inferred
-  from it (`z.infer`). `packages/contracts` imports only `zod`.
-- **All data goes through the data-access layer** (`apps/web/src/lib/data/<entity>.ts`), for
+- **Real backend (B1):** Auth (`/api/auth/*`), session and access context
+  (`GET /api/v1/access-context`), platform admin and staff invites (`/api/v1/platform/*`), and
+  `/api/health` go through the mounted Hono API (`apps/api`) backed by PostgreSQL. Never call
+  external LLM or Meta endpoints.
+- **Still mocked until B2–B5:** Client organisations and workspace switching, runs/campaigns,
+  intake and operator inbox conversations/messages, briefs, budget plans, creative sets and
+  creative board, Meta connections, published campaigns/metrics/insights, client facts, and
+  knowledge base still go through the data-access layer (`apps/web/src/lib/data/<entity>.ts`), for
   example `getBriefs()`, `getBrief(id)`, `approveBrief(id, by)`. Functions are `async` and return
   contract types, so swapping one for a real API call later is a small, local change.
+- **Schemas first.** Every entity has a Zod schema in `packages/contracts`; types are inferred
+  from it (`z.infer`). `packages/contracts` imports only `zod`.
 - **Components and pages never import `src/mocks/` directly.** Only `src/lib/data/` does.
-  `pnpm lint:arch` enforces this, and that `packages/contracts` imports only `zod`.
+  `pnpm lint:arch` enforces this, that `packages/contracts` imports only `zod`, and that server
+  libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, etc.) stay in `apps/api` (with `@alias/api`
+  imported only by `apps/web/src/app/api/**`).
 - Fixtures are validated against their schemas in tests.
 - Demo state lives in memory and is saved to `localStorage` by the data layer. Wrap storage access
   in `try/catch` and fall back to the fixtures. A **Reset demo** action restores the fixtures.
@@ -256,7 +269,9 @@ push, no deletion.
 ## Security
 
 - This repository is **public**. Never commit secrets, tokens, real personal data or real client
-  data. The prototype needs no secrets; if a task seems to need one, stop and ask.
+  data. Real secrets live in Vercel and Neon (and locally in gitignored `.env`); if a task seems to
+  need a new secret, document it in `.env.example` and `docs/backend-setup.md` and ask the owner to
+  provision it.
 - Never read, print or commit any env file other than `.env.example`.
 - Never run destructive commands (`rm -rf`, deleting branches, resetting history) without explicit
   approval.

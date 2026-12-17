@@ -10,7 +10,7 @@ story") first.
 | File | What it holds |
 | --- | --- |
 | `demo-clock.ts` | `BASE_TIME` (1 Nov 2026, 10:00 Dhaka) and `addMinutes`, which always prints `+06:00`. |
-| `personas.ts` | Farzana Akter (client), Tanvir Hasan (operator), Nusrat Jahan (admin), plus hidden client owners Rashed Karim, Tariq Mahmud, Kamrul Islam, Nadia Chowdhury, Samira Rahman, Fahim Ahmed, and Mahmudul Hasan (not in "View as"). |
+| `personas.ts` | Farzana Akter (client), Tanvir Hasan (operator), Nusrat Jahan (admin), plus hidden client owners Rashed Karim, Tariq Mahmud, Kamrul Islam, Nadia Chowdhury, Samira Rahman, Fahim Ahmed, and Mahmudul Hasan (used by the mocked business fixtures until B2–B5 migrate them). |
 | `organisations.ts` | Nine client organisations (Kanchan Bake House, Kanchan Catering, Shapla Weaves, Padma Pottery House, Sreemangal Leaf Co., Karnafuli Leatherworks, Banani Botanicals, Uttara Fitwear, Gazipur Green Nursery; D2); the fake ad account each can connect; `emptyClientFacts`. |
 | `kanchan-catering.ts` | Its `whatsapp` conversation, `waiting_for_staff`. No run. |
 | `shapla-weaves.ts` | Its finished run 1: `messenger` conversation, brief, plan, creatives, live campaign, metrics, insight, knowledge facts, Meta connected, `shaplaClientFacts`. |

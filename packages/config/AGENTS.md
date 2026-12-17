@@ -22,7 +22,8 @@ text, not the resolved file:
 
 1. `packages/contracts/src` imports only `zod` and its own files (tests may import `vitest`).
 2. Server libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, `nodemailer`, `pino`, …) may only
-   be imported inside `apps/api`; `apps/web` and all other packages cannot import them.
+   be imported inside `apps/api`; `apps/web` and all other packages cannot import them. `@alias/api`
+   may only be imported by `apps/web/src/app/api/**` (to mount the Hono app in Next.js).
    `apps/web/src` also never imports Node's `fs`, `child_process`, `net`, `http` and similar
    built-ins.
 3. In `apps/web/src`, only `src/lib/data` (and `src/mocks` itself) may import a path with a `mocks`
