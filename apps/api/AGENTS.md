@@ -41,11 +41,14 @@ src/
     migrate-on-deploy.ts pnpm db:migrate:deploy: runs migrations using DATABASE_URL_DIRECT when
                          VERCEL_ENV=production; skips preview and refuses production URLs in preview
     check-migrations.ts  pnpm db:check: verifies meta/_journal.json and .sql files match
-    env-guard.ts         assertSafeNonProductionDatabase(): requires ALIAS_DB_ENV=dev|staging and
-                         rejects production-looking URLs for reset and demo-seed scripts
+    env-guard.ts         assertSafeNonProductionDatabase(): requires ALIAS_DB_ENV=dev|staging,
+                         rejects production-looking URLs, and enforces local hosts (with optional
+                         exact-match ALIAS_SEED_ALLOWED_HOST override for db:seed:demo)
     mandatory-seeds.ts   MANDATORY_SEEDS: data the app cannot run without (idempotent;
                          never demo data). Add new mandatory seeds here
-    seed-demo.ts         pnpm db:seed:demo: guarded demo seed entrypoint (business rows land in B2+)
+    seed-demo.ts         pnpm db:seed:demo: guarded demo seed entrypoint (local host by default;
+                         remote only when ALIAS_SEED_ALLOWED_HOST matches the database host exactly)
+    seed-e2e.ts          seedE2eUsers(): E2E test user seed; always requires a local host
     seed-roles.ts        system roles and their permissions (a mandatory seed)
     reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (dev/staging only;
                          used by E2E); assertSafeLocalReset()

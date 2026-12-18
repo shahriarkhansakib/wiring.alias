@@ -152,7 +152,8 @@ isolation for shell commands) with the unsandboxed retry turned off.
   `db:migrate`, `db:reset:schema`, and `dev:services` locally for development and integration tests.
   Safety against production databases is enforced in code by `apps/api/src/db/env-guard.ts`
   (`ALIAS_DB_ENV=dev|staging`, `NODE_ENV !== 'production'`, production-URL token checks, and
-  localhost-only host check for `db:reset`) and `apps/api/src/db/migrate-on-deploy.ts`.
+  localhost-only host check for `db:reset`, `seed-e2e`, and `db:seed:demo` by default) and
+  `apps/api/src/db/migrate-on-deploy.ts`.
 
 Both layers are a **best-effort speed bump**. Known gaps: a git or gh alias that already exists,
 a script file (`bash deploy.sh`, `pwsh -File x.ps1`, `node x.js`) that runs git itself, `cd` into

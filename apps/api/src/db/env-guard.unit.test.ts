@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { assertSafeNonProductionDatabase, isProductionLikeDatabaseUrl } from './env-guard.js';
 import { decideDeployMigration } from './migrate-on-deploy.js';
 import { runDemoSeed } from './seed-demo.js';
+import { assertSafeE2eSeedDatabase } from './seed-e2e.js';
 
 describe('database environment guard and deploy migration', () => {
   describe('happy paths', () => {
@@ -40,7 +41,7 @@ describe('database environment guard and deploy migration', () => {
       ).not.toThrow();
     });
 
-    it('allows runDemoSeed on dev and staging databases', async () => {
+    it('allows runDemoSeed on dev and staging local databases', async () => {
       await expect(
         runDemoSeed({
           databaseUrl: 'postgresql://alias:alias@localhost:5433/alias',
@@ -48,6 +49,44 @@ describe('database environment guard and deploy migration', () => {
           dbEnv: 'dev',
         }),
       ).resolves.toBeUndefined();
+
+      await expect(
+        runDemoSeed({
+          databaseUrl: 'postgresql://alias:alias@127.0.0.1:5433/alias',
+          nodeEnv: 'development',
+          dbEnv: 'staging',
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('allows runDemoSeed on a remote staging host only when allowedRemoteHost matches exactly', async () => {
+      await expect(
+        runDemoSeed({
+          databaseUrl:
+            'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_staging',
+          nodeEnv: 'development',
+          dbEnv: 'staging',
+          allowedRemoteHost: 'ep-staging-123.ap-southeast-1.aws.neon.tech',
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('allows assertSafeE2eSeedDatabase on localhost and 127.0.0.1', () => {
+      expect(() =>
+        assertSafeE2eSeedDatabase({
+          databaseUrl: 'postgresql://alias:alias@localhost:5433/alias',
+          nodeEnv: 'test',
+          dbEnv: 'dev',
+        }),
+      ).not.toThrow();
+
+      expect(() =>
+        assertSafeE2eSeedDatabase({
+          databaseUrl: 'postgresql://alias:alias@127.0.0.1:5433/alias',
+          nodeEnv: 'test',
+          dbEnv: 'dev',
+        }),
+      ).not.toThrow();
     });
 
     it('runs deploy migrations with DATABASE_URL_DIRECT only when VERCEL_ENV=production', () => {
@@ -96,6 +135,50 @@ describe('database environment guard and deploy migration', () => {
           requireLocalHost: true,
         }),
       ).not.toThrow();
+    });
+
+    it('treats IPv6 loopback ::1 as local for seed-e2e and runDemoSeed', async () => {
+      expect(() =>
+        assertSafeE2eSeedDatabase({
+          databaseUrl: 'postgresql://alias:alias@[::1]:5433/alias',
+          nodeEnv: 'test',
+          dbEnv: 'dev',
+        }),
+      ).not.toThrow();
+
+      await expect(
+        runDemoSeed({
+          databaseUrl: 'postgresql://alias:alias@[::1]:5433/alias',
+          nodeEnv: 'development',
+          dbEnv: 'dev',
+        }),
+      ).resolves.toBeUndefined();
+    });
+
+    it('refuses runDemoSeed when allowedRemoteHost is a different host, substring, trailing dot, or empty', async () => {
+      const remoteUrl =
+        'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_staging';
+      const invalidAllowHosts = [
+        'other-host.neon.tech',
+        'neon.tech',
+        'ep-staging-123',
+        'ep-staging-123.ap-southeast-1.aws.neon.tech.',
+        '   ',
+        '',
+      ];
+
+      for (const allowedRemoteHost of invalidAllowHosts) {
+        await expect(
+          runDemoSeed({
+            databaseUrl: remoteUrl,
+            nodeEnv: 'development',
+            dbEnv: 'staging',
+            allowedRemoteHost,
+          }),
+        ).rejects.toThrow(
+          /Refusing db:seed:demo against non-local database host "ep-staging-123\.ap-southeast-1\.aws\.neon\.tech"/,
+        );
+      }
     });
 
     it('does not flag non-production names that merely contain letters like product', () => {
@@ -160,6 +243,72 @@ describe('database environment guard and deploy migration', () => {
           runDemoSeed({ databaseUrl: url, nodeEnv: 'development', dbEnv: 'dev' }),
         ).rejects.toThrow(/looks like a production database/);
       }
+    });
+
+    it('refuses non-local hosts for assertSafeE2eSeedDatabase and names the host', () => {
+      expect(() =>
+        assertSafeE2eSeedDatabase({
+          databaseUrl: 'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/neondb',
+          nodeEnv: 'test',
+          dbEnv: 'staging',
+        }),
+      ).toThrow(
+        'Refusing seed-e2e against non-local database host "ep-staging-123.ap-southeast-1.aws.neon.tech"',
+      );
+    });
+
+    it('refuses non-local hosts for runDemoSeed when allowedRemoteHost is unset', async () => {
+      await expect(
+        runDemoSeed({
+          databaseUrl:
+            'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_staging',
+          nodeEnv: 'development',
+          dbEnv: 'staging',
+        }),
+      ).rejects.toThrow(
+        'Refusing db:seed:demo against non-local database host "ep-staging-123.ap-southeast-1.aws.neon.tech"',
+      );
+    });
+
+    it('refuses NODE_ENV=production for seed-e2e and runDemoSeed even with an exact matching allow host', async () => {
+      expect(() =>
+        assertSafeE2eSeedDatabase({
+          databaseUrl: 'postgresql://alias:alias@localhost:5433/alias',
+          nodeEnv: 'production',
+          dbEnv: 'dev',
+        }),
+      ).toThrow('Refusing seed-e2e when NODE_ENV=production');
+
+      await expect(
+        runDemoSeed({
+          databaseUrl:
+            'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_staging',
+          nodeEnv: 'production',
+          dbEnv: 'staging',
+          allowedRemoteHost: 'ep-staging-123.ap-southeast-1.aws.neon.tech',
+        }),
+      ).rejects.toThrow('Refusing db:seed:demo when NODE_ENV=production');
+    });
+
+    it('refuses production-looking URLs for runDemoSeed even when allowedRemoteHost matches', async () => {
+      await expect(
+        runDemoSeed({
+          databaseUrl: 'postgresql://user:pass@ep-prod-123.ap-southeast-1.aws.neon.tech/neondb',
+          nodeEnv: 'development',
+          dbEnv: 'staging',
+          allowedRemoteHost: 'ep-prod-123.ap-southeast-1.aws.neon.tech',
+        }),
+      ).rejects.toThrow(/looks like a production database/);
+
+      await expect(
+        runDemoSeed({
+          databaseUrl:
+            'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_prod',
+          nodeEnv: 'development',
+          dbEnv: 'staging',
+          allowedRemoteHost: 'ep-staging-123.ap-southeast-1.aws.neon.tech',
+        }),
+      ).rejects.toThrow(/looks like a production database/);
     });
 
     it('refuses non-local hosts when requireLocalHost is true', () => {

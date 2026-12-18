@@ -1,7 +1,7 @@
 /**
- * Safety guards for destructive database scripts (`db:reset`, `db:reset:schema`) and the demo
- * seed (`db:seed:demo`). Every such command must target a database explicitly marked `dev` or
- * `staging` via `ALIAS_DB_ENV` and must never point at a production-looking URL.
+ * Safety guards for destructive database scripts (`db:reset`, `db:reset:schema`) and database
+ * seed scripts (`seed-e2e`, `db:seed:demo`). Every such command must target a database explicitly
+ * marked `dev` or `staging` via `ALIAS_DB_ENV` and must never point at a production-looking URL.
  */
 
 export const ALLOWED_LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]']);
@@ -30,15 +30,23 @@ export interface NonProductionDatabaseGuardOptions {
   dbEnv: string | undefined;
   command: string;
   requireLocalHost?: boolean;
+  allowedRemoteHost?: string | undefined;
 }
 
 /**
  * Throws unless `NODE_ENV` is not `production`, `DATABASE_URL` is a valid PostgreSQL URL that
  * does not look like production, `ALIAS_DB_ENV` is `"dev"` or `"staging"`, and (when
- * `requireLocalHost` is true) the host is on this machine.
+ * `requireLocalHost` is true) the host is on this machine or matches `allowedRemoteHost` exactly.
  */
 export function assertSafeNonProductionDatabase(options: NonProductionDatabaseGuardOptions): void {
-  const { databaseUrl, nodeEnv, dbEnv, command, requireLocalHost = false } = options;
+  const {
+    databaseUrl,
+    nodeEnv,
+    dbEnv,
+    command,
+    requireLocalHost = false,
+    allowedRemoteHost,
+  } = options;
 
   if (nodeEnv === 'production') {
     throw new Error(`Refusing ${command} when NODE_ENV=production`);
@@ -73,8 +81,15 @@ export function assertSafeNonProductionDatabase(options: NonProductionDatabaseGu
   }
 
   if (requireLocalHost && !ALLOWED_LOCAL_HOSTS.has(hostname)) {
-    throw new Error(
-      `Refusing ${command} against non-local database host "${hostname}". Allowed hosts: localhost, 127.0.0.1, ::1.`,
-    );
+    const normalizedAllowedHost = allowedRemoteHost?.trim().toLowerCase();
+    if (!normalizedAllowedHost || normalizedAllowedHost !== hostname) {
+      const mismatchNote =
+        allowedRemoteHost !== undefined
+          ? ` ALIAS_SEED_ALLOWED_HOST did not match "${hostname}".`
+          : '';
+      throw new Error(
+        `Refusing ${command} against non-local database host "${hostname}". Allowed hosts: localhost, 127.0.0.1, ::1.${mismatchNote}`,
+      );
+    }
   }
 }

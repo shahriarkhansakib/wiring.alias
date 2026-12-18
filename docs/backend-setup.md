@@ -14,7 +14,10 @@ environment variables per environment, and keeping preview and production data s
    - **Postgres version:** `18` (matches `postgres:18-alpine` in `docker-compose.yml` and CI)
    - **Region:** `AWS Asia Pacific (Singapore) — ap-southeast-1` (closest to Bangladesh)
 3. Neon creates a default `main` branch and database (`neondb` or `alias`). Keep `main` as the
-   **production** branch.
+   **production** branch, and name (or rename) the production database with `prod` in it — for
+   example `alias_prod` rather than Neon's default `neondb`. Having `prod` in the database name
+   acts as a second line of defence so `apps/api/src/db/env-guard.ts` still blocks destructive and
+   seed scripts even if a Neon endpoint hostname has no `prod` token.
 
 ## 2. Production database and preview branch strategy
 
@@ -93,14 +96,19 @@ How `pnpm db:migrate:deploy` (`apps/api/src/db/migrate-on-deploy.ts`) behaves:
 
 ## 6. Database safety guard (`ALIAS_DB_ENV`)
 
-Destructive scripts (`pnpm db:reset`, `pnpm db:reset:schema`) and the demo seed
-(`pnpm db:seed:demo`) are protected by `apps/api/src/db/env-guard.ts`. They refuse to run unless:
+Destructive scripts (`pnpm db:reset`, `pnpm db:reset:schema`) and seed scripts (`seed-e2e` run by
+`pnpm test:e2e`, and `pnpm db:seed:demo`) are protected by `apps/api/src/db/env-guard.ts`. They
+refuse to run unless:
 
 1. `NODE_ENV` is not `production`.
 2. `ALIAS_DB_ENV` is explicitly set to `dev` or `staging`.
 3. `DATABASE_URL` (and `DATABASE_URL_DIRECT`) does not contain production tokens (`prod`,
    `production`, `live`) in its hostname or database name.
-4. For `pnpm db:reset`, the host is on this machine (`localhost`, `127.0.0.1`, or `::1`).
+4. The host is on this machine (`localhost`, `127.0.0.1`, or `::1`):
+   - `pnpm db:reset` and `seed-e2e` (`pnpm test:e2e`) **always** require a local host.
+   - `pnpm db:seed:demo` requires a local host by default, and only allows a remote host when
+     `ALIAS_SEED_ALLOWED_HOST` is set in the shell to the **exact** database hostname. **Never set
+     `ALIAS_SEED_ALLOWED_HOST` in Vercel** or leave it in `.env`.
 
 ## 7. Checklist: setting up a preview environment from scratch
 
