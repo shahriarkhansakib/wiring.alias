@@ -74,6 +74,22 @@ describe('client IP resolution', () => {
       expect(await prepared.text()).toBe('{"email":"a@example.com"}');
     });
 
+    it('copies a GET request without a body', () => {
+      const prepared = withResolvedClientIp(
+        new Request('http://api.test/api/auth/get-session', {
+          method: 'GET',
+          headers: { cookie: 'a=b', [REAL_IP_HEADER]: CLIENT },
+        }),
+        CLIENT,
+      );
+      expect(prepared.method).toBe('GET');
+      expect(prepared.url).toBe('http://api.test/api/auth/get-session');
+      expect(prepared.body).toBeNull();
+      expect(prepared.headers.get(CLIENT_IP_HEADER)).toBe(CLIENT);
+      expect(prepared.headers.get(REAL_IP_HEADER)).toBeNull();
+      expect(prepared.headers.get('cookie')).toBe('a=b');
+    });
+
     it('logs the source and IP at debug, never at warn or above when present', () => {
       const { logger, asLogger } = fakeLogger();
       const prepare = createClientIpGuard({ logger: asLogger, nodeEnv: 'production' });
@@ -88,12 +104,76 @@ describe('client IP resolution', () => {
 
   describe('edge cases', () => {
     it('resolves no IP without x-real-ip, so Better Auth keeps its local fallback', () => {
-      const prepared = withResolvedClientIp(authRequest({}), null);
+      const prepared = withResolvedClientIp(
+        authRequest({ [CLIENT_IP_HEADER]: FORGED, 'x-forwarded-for': '192.0.2.1' }),
+        null,
+      );
       expect(prepared.headers.get(CLIENT_IP_HEADER)).toBeNull();
+      expect(prepared.headers.get('x-forwarded-for')).toBeNull();
       expect(resolveClientIp(headers({}))).toEqual({
         ip: null,
         source: 'none',
       });
+    });
+
+    it('copies a request-like object that is not a Request instance', async () => {
+      const bodyStream = new ReadableStream({
+        start(controller) {
+          controller.enqueue(new TextEncoder().encode('{"email":"a@example.com"}'));
+          controller.close();
+        },
+      });
+      const requestLike = {
+        url: 'http://api.test/api/auth/sign-in/email',
+        method: 'POST',
+        headers: new Headers({
+          'content-type': 'application/json',
+          [REAL_IP_HEADER]: CLIENT,
+          'x-forwarded-for': FORGED,
+        }),
+        body: bodyStream,
+      } as unknown as Request;
+
+      expect(requestLike instanceof Request).toBe(false);
+      const prepared = withResolvedClientIp(requestLike, CLIENT);
+      expect(prepared instanceof Request).toBe(true);
+      expect(prepared.url).toBe('http://api.test/api/auth/sign-in/email');
+      expect(prepared.method).toBe('POST');
+      expect(await prepared.text()).toBe('{"email":"a@example.com"}');
+      expect(prepared.headers.get(CLIENT_IP_HEADER)).toBe(CLIENT);
+      expect(prepared.headers.get('x-forwarded-for')).toBeNull();
+      expect(prepared.headers.get(REAL_IP_HEADER)).toBeNull();
+      expect(prepared.headers.get('content-type')).toBe('application/json');
+    });
+
+    it('copies a HEAD request without a body', () => {
+      const prepared = withResolvedClientIp(
+        new Request('http://api.test/api/auth/ok', {
+          method: 'HEAD',
+          headers: { [REAL_IP_HEADER]: CLIENT, 'x-forwarded-for': FORGED },
+        }),
+        CLIENT,
+      );
+      expect(prepared.method).toBe('HEAD');
+      expect(prepared.url).toBe('http://api.test/api/auth/ok');
+      expect(prepared.body).toBeNull();
+      expect(prepared.headers.get(CLIENT_IP_HEADER)).toBe(CLIENT);
+      expect(prepared.headers.get('x-forwarded-for')).toBeNull();
+    });
+
+    it('copies a POST request with an empty body', async () => {
+      const withoutBody = withResolvedClientIp(authRequest({ [REAL_IP_HEADER]: CLIENT }), CLIENT);
+      expect(withoutBody.method).toBe('POST');
+      expect(await withoutBody.text()).toBe('');
+      expect(withoutBody.headers.get(CLIENT_IP_HEADER)).toBe(CLIENT);
+
+      const withEmptyBody = withResolvedClientIp(
+        authRequest({ [REAL_IP_HEADER]: CLIENT }, ''),
+        CLIENT,
+      );
+      expect(withEmptyBody.method).toBe('POST');
+      expect(await withEmptyBody.text()).toBe('');
+      expect(withEmptyBody.headers.get(CLIENT_IP_HEADER)).toBe(CLIENT);
     });
 
     it('does not warn in development or test when x-real-ip is absent', () => {
@@ -164,6 +244,16 @@ describe('client IP resolution', () => {
       ['a hostname', 'localhost'],
     ])('rejects %s', (_label, value) => {
       expect(parseSingleIp(value)).toBeNull();
+    });
+
+    it('throws a TypeError when the request has an invalid URL', () => {
+      const invalid = {
+        url: 'not-a-valid-url',
+        method: 'POST',
+        headers: new Headers(),
+        body: null,
+      } as unknown as Request;
+      expect(() => withResolvedClientIp(invalid, CLIENT)).toThrow(TypeError);
     });
   });
 });

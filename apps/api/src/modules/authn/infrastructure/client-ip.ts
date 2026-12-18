@@ -56,7 +56,17 @@ export function withResolvedClientIp(request: Request, ip: string | null): Reque
   const headers = new Headers(request.headers);
   for (const name of STRIPPED_HEADERS) headers.delete(name);
   if (ip) headers.set(CLIENT_IP_HEADER, ip);
-  return new Request(request, { headers });
+
+  // Build from explicit fields instead of `new Request(request, ...)`: Vercel passes a request-like
+  // object that Node's Request constructor does not recognise as a Request instance.
+  const method = request.method.toUpperCase();
+  const hasBody = method !== 'GET' && method !== 'HEAD' && request.body != null;
+  const init: RequestInit & { duplex?: 'half' } = {
+    method: request.method,
+    headers,
+    ...(hasBody ? { body: request.body, duplex: 'half' } : {}),
+  };
+  return new Request(request.url, init);
 }
 
 export interface ClientIpGuardOptions {
