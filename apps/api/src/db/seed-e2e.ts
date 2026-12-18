@@ -30,6 +30,23 @@ export const E2E_USERS = {
   },
 } as const;
 
+export interface E2eSeedGuardOptions {
+  databaseUrl: string;
+  nodeEnv: string | undefined;
+  dbEnv: string | undefined;
+}
+
+/** Throws unless the target is a local, non-production database marked dev or staging. */
+export function assertSafeE2eSeedDatabase(options: E2eSeedGuardOptions): void {
+  assertSafeNonProductionDatabase({
+    databaseUrl: options.databaseUrl,
+    nodeEnv: options.nodeEnv,
+    dbEnv: options.dbEnv,
+    command: 'seed-e2e',
+    requireLocalHost: true,
+  });
+}
+
 export async function seedE2eUsers(): Promise<void> {
   const env = loadEnv({
     NODE_ENV: process.env.NODE_ENV ?? 'test',
@@ -38,12 +55,10 @@ export async function seedE2eUsers(): Promise<void> {
     LOG_LEVEL: 'silent',
   });
   const dbEnv = process.env.ALIAS_DB_ENV ?? env.dbEnv ?? 'dev';
-  assertSafeNonProductionDatabase({
+  assertSafeE2eSeedDatabase({
     databaseUrl: env.databaseUrl,
     nodeEnv: env.nodeEnv,
     dbEnv,
-    command: 'seed-e2e',
-    requireLocalHost: false,
   });
 
   const database = createDatabase(env.databaseUrl, { queryTimeouts: 'none' });
