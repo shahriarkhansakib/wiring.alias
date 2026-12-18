@@ -10,6 +10,15 @@ import {
   createDrizzleOrganisationRepository,
 } from './infrastructure/tenancy-repository.js';
 
+export {
+  type CreateOrganisationUseCaseInput,
+  createTenancyUseCases,
+  DEFAULT_ORGANISATION_CREATE_RATE_LIMIT,
+  type GetOrganisationUseCaseInput,
+  type ListOrganisationsUseCaseInput,
+  type RenameOrganisationUseCaseInput,
+  type TenancyUseCases,
+} from './application/organisations.js';
 export type {
   AddOrganisationMemberInput,
   BrandRepositoryPort,
@@ -24,6 +33,7 @@ export type {
   OrganisationMemberRole,
   OrganisationRecord,
 } from './domain/types.js';
+export { createTenancyRouter } from './http/routes.js';
 
 export interface TenancyInfrastructure {
   organisationRepository: OrganisationRepositoryPort;

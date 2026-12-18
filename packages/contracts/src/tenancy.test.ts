@@ -2,11 +2,19 @@ import { describe, expect, it } from 'vitest';
 import {
   BRAND_NAME_MAX_LENGTH,
   BrandSchema,
+  CreateOrganisationRequestSchema,
+  CreateOrganisationResponseSchema,
+  GetOrganisationResponseSchema,
+  ListOrganisationsQuerySchema,
+  ListOrganisationsResponseSchema,
   MAX_ORGANISATIONS_PER_USER,
   ORGANISATION_NAME_MAX_LENGTH,
+  OrganisationIdParamsSchema,
   OrganisationMemberRoleSchema,
   OrganisationMemberSchema,
   OrganisationSchema,
+  RenameOrganisationRequestSchema,
+  RenameOrganisationResponseSchema,
 } from './tenancy.js';
 
 const ORG_ID = '0195a1b2-3c4d-7e8f-9a0b-1c2d3e4f5a60';
@@ -68,6 +76,40 @@ describe('tenancy contracts', () => {
 
       expect(parsed.name).toBe('Kanchan Patisserie');
     });
+
+    it('parses organisation API request, response, params, and list query schemas', () => {
+      const org = {
+        id: ORG_ID,
+        name: 'Kanchan Bake House',
+        createdByUserId: USER_ID,
+        createdAt: CREATED_AT,
+        updatedAt: UPDATED_AT,
+      };
+
+      expect(OrganisationIdParamsSchema.parse({ id: ORG_ID })).toEqual({ id: ORG_ID });
+      expect(CreateOrganisationRequestSchema.parse({ name: 'Kanchan Bake House' })).toEqual({
+        name: 'Kanchan Bake House',
+      });
+      expect(CreateOrganisationResponseSchema.parse({ organisation: org })).toEqual({
+        organisation: org,
+      });
+      expect(GetOrganisationResponseSchema.parse({ organisation: org })).toEqual({
+        organisation: org,
+      });
+      expect(RenameOrganisationRequestSchema.parse({ name: 'Kanchan Studio' })).toEqual({
+        name: 'Kanchan Studio',
+      });
+      expect(RenameOrganisationResponseSchema.parse({ organisation: org })).toEqual({
+        organisation: org,
+      });
+      expect(ListOrganisationsQuerySchema.parse({})).toEqual({ page: 1, limit: 20 });
+      expect(
+        ListOrganisationsResponseSchema.parse({
+          items: [org],
+          pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
+        }).items,
+      ).toHaveLength(1);
+    });
   });
 
   describe('edge cases', () => {
@@ -115,6 +157,19 @@ describe('tenancy contracts', () => {
           updatedAt: UPDATED_AT,
         }).name,
       ).toBe(maxBrandName);
+    });
+
+    it('trims request names and coerces pagination query strings', () => {
+      expect(CreateOrganisationRequestSchema.parse({ name: '  ঢাকা স্টুডিও 🚀  ' })).toEqual({
+        name: 'ঢাকা স্টুডিও 🚀',
+      });
+      expect(RenameOrganisationRequestSchema.parse({ name: '  নতুন নাম  ' })).toEqual({
+        name: 'নতুন নাম',
+      });
+      expect(ListOrganisationsQuerySchema.parse({ page: '2', limit: '50' })).toEqual({
+        page: 2,
+        limit: 50,
+      });
     });
   });
 
@@ -186,6 +241,18 @@ describe('tenancy contracts', () => {
           updatedAt: UPDATED_AT,
         }).success,
       ).toBe(false);
+    });
+
+    it('rejects invalid organisation API inputs, oversized names, and out-of-range pagination', () => {
+      expect(OrganisationIdParamsSchema.safeParse({ id: 'not-a-uuid' }).success).toBe(false);
+      expect(CreateOrganisationRequestSchema.safeParse({ name: '   ' }).success).toBe(false);
+      expect(
+        RenameOrganisationRequestSchema.safeParse({
+          name: 'x'.repeat(ORGANISATION_NAME_MAX_LENGTH + 1),
+        }).success,
+      ).toBe(false);
+      expect(ListOrganisationsQuerySchema.safeParse({ page: 0 }).success).toBe(false);
+      expect(ListOrganisationsQuerySchema.safeParse({ limit: 101 }).success).toBe(false);
     });
   });
 });

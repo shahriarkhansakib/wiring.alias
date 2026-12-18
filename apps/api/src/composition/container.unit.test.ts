@@ -70,6 +70,12 @@ describe('createContainer', () => {
       expect(container.tenancy.organisationRepository).toBeDefined();
       expect(container.tenancy.organisationMemberRepository).toBeDefined();
       expect(container.tenancy.brandRepository).toBeDefined();
+      expect(Object.keys(container.tenancyUseCases).sort()).toEqual([
+        'createOrganisation',
+        'getOrganisation',
+        'listOrganisations',
+        'renameOrganisation',
+      ]);
       expect(Object.keys(container.platformAdmin).sort()).toEqual([
         'acceptStaffInvite',
         'bootstrapSuperAdmin',

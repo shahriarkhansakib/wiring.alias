@@ -12,6 +12,7 @@ import {
   createRequirePlatformPermissionMiddleware,
 } from './modules/authz/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
+import { createTenancyRouter } from './modules/tenancy/index.js';
 import { createErrorHandler } from './shared/http/error-handler.js';
 import { createOpenAPIApp } from './shared/http/openapi.js';
 import { parseClientRequestId } from './shared/http/request-id.js';
@@ -23,7 +24,7 @@ import { generateId } from './shared/id.js';
  * Constructs no repositories, use cases or adapters; those come from `createContainer`.
  */
 export function createApiApp(container: AppContainer) {
-  const { env, logger, database, authn, authz, platformAdmin } = container;
+  const { env, logger, database, authn, authz, tenancyUseCases, platformAdmin } = container;
   const app = createOpenAPIApp();
 
   app.use('*', async (c, next) => {
@@ -92,9 +93,15 @@ export function createApiApp(container: AppContainer) {
     acceptStaffInvite: platformAdmin.acceptStaffInvite,
   });
 
+  const tenancyRouter = createTenancyRouter({
+    requireAuth,
+    ...tenancyUseCases,
+  });
+
   app.route('/', authRouter);
   app.route('/', accessContextRouter);
   app.route('/', platformAdminRouter);
+  app.route('/', tenancyRouter);
 
   app.doc31('/api/openapi.json', {
     openapi: '3.1.0',
