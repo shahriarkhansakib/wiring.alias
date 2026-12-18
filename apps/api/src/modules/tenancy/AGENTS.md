@@ -19,9 +19,12 @@ only in B2.1).
 calls to expose `organisationRepository`, `organisationMemberRepository`, and `brandRepository`.
 
 **Ports** (`domain/ports.ts`): `OrganisationRepositoryPort`, `OrganisationMemberRepositoryPort`, and
-`BrandRepositoryPort`. Every repository method accepts an optional `TransactionContext`
-(`shared/unit-of-work.ts`) and resolves its Drizzle executor via `db/executor.ts`'s `resolveExecutor`.
-Primary keys are generated with `shared/id.ts`'s `generateId()` (UUIDv7).
+`BrandRepositoryPort`. Every organisation-owned repository method requires a branded
+`OrganisationScope` from `modules/authz` (`authorizeOrganisation`), so callers cannot query or
+mutate an organisation, its members, or its brands without passing the tenant check. Every
+repository method also accepts an optional `TransactionContext` (`shared/unit-of-work.ts`) and
+resolves its Drizzle executor via `db/executor.ts`'s `resolveExecutor`. Primary keys are generated
+with `shared/id.ts`'s `generateId()` (UUIDv7).
 
 **Tables** (`infrastructure/schema.ts`):
 

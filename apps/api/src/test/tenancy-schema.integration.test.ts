@@ -4,9 +4,12 @@ import { type AppContainer, createContainer } from '../composition/container.js'
 import { databaseErrorCode } from '../db/connection-error.js';
 import { resetLocalDatabase } from '../db/reset-schema.js';
 import { brands, organisationMembers, organisations, roles, user } from '../db/schema.js';
+import type { AuthenticatedIdentity } from '../modules/authn/index.js';
+import type { OrganisationPermission, OrganisationScope } from '../modules/authz/index.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId, isUuidV7 } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
+import type { TransactionContext } from '../shared/unit-of-work.js';
 import { openTestDatabase, type TestDatabase } from './database.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:3000';
@@ -29,7 +32,12 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
   let container: AppContainer;
   let database: TestDatabase;
 
-  async function insertUser(name = 'Test User') {
+  async function insertUser(name = 'Test User'): Promise<{
+    id: string;
+    email: string;
+    name: string;
+    identity: AuthenticatedIdentity;
+  }> {
     const id = generateId();
     const email = `tenancy-${id}@example.com`;
     await database.db.insert(user).values({
@@ -38,7 +46,33 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       email,
       emailVerified: true,
     });
-    return { id, email, name };
+    return {
+      id,
+      email,
+      name,
+      identity: {
+        userId: id,
+        sessionId: generateId(),
+        email,
+        name,
+        emailVerified: true,
+        mfaEnabled: false,
+      },
+    };
+  }
+
+  function scopeFor(
+    identity: AuthenticatedIdentity,
+    organisationId: string,
+    permission: OrganisationPermission = 'organisation:write',
+    tx?: TransactionContext,
+  ): Promise<OrganisationScope> {
+    return container.authz.authorizationEngine.authorizeOrganisation(
+      identity,
+      organisationId,
+      permission,
+      tx,
+    );
   }
 
   beforeAll(async () => {
@@ -65,34 +99,32 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       const ownerUser = await insertUser('Owner User');
       const memberUser = await insertUser('Member User');
 
-      const org = await container.tenancy.organisationRepository.create({
-        name: 'Kanchan Bake House',
-        createdByUserId: ownerUser.id,
-      });
+      const { organisation: org, membership: ownerMembership } =
+        await container.tenancy.organisationRepository.createWithOwner({
+          name: 'Kanchan Bake House',
+          createdByUserId: ownerUser.id,
+        });
 
       expect(isUuidV7(org.id)).toBe(true);
       expect(org.name).toBe('Kanchan Bake House');
       expect(org.createdByUserId).toBe(ownerUser.id);
       expect(org.createdAt).toBeInstanceOf(Date);
       expect(org.updatedAt).toBeInstanceOf(Date);
-
-      const ownerMembership = await container.tenancy.organisationMemberRepository.add({
-        organisationId: org.id,
-        userId: ownerUser.id,
-        role: 'owner',
-      });
-      const memberMembership = await container.tenancy.organisationMemberRepository.add({
-        organisationId: org.id,
-        userId: memberUser.id,
-        role: 'member',
-      });
-
       expect(isUuidV7(ownerMembership.id)).toBe(true);
       expect(ownerMembership.role).toBe('owner');
+
+      const ownerScope = await scopeFor(ownerUser.identity, org.id);
+
+      const memberMembership = await container.tenancy.organisationMemberRepository.add(
+        ownerScope,
+        {
+          userId: memberUser.id,
+          role: 'member',
+        },
+      );
       expect(memberMembership.role).toBe('member');
 
-      const brand = await container.tenancy.brandRepository.create({
-        organisationId: org.id,
+      const brand = await container.tenancy.brandRepository.create(ownerScope, {
         name: 'Kanchan Patisserie',
       });
 
@@ -100,14 +132,19 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       expect(brand.organisationId).toBe(org.id);
       expect(brand.name).toBe('Kanchan Patisserie');
 
-      expect(await container.tenancy.organisationRepository.findById(org.id)).toEqual(org);
-      expect(await container.tenancy.organisationRepository.listAll()).toEqual([org]);
-      expect(await container.tenancy.organisationRepository.listByUserId(ownerUser.id)).toEqual([
+      expect(await container.tenancy.organisationRepository.findById(ownerScope)).toEqual(org);
+      const accessibleForOwner =
+        await container.authz.authorizationEngine.findAccessibleOrganisationIds(ownerUser.identity);
+      expect(await container.tenancy.organisationRepository.listByIds(accessibleForOwner)).toEqual([
         org,
       ]);
-      expect(await container.tenancy.organisationRepository.listByUserId(memberUser.id)).toEqual([
-        org,
-      ]);
+      const accessibleForMember =
+        await container.authz.authorizationEngine.findAccessibleOrganisationIds(
+          memberUser.identity,
+        );
+      expect(await container.tenancy.organisationRepository.listByIds(accessibleForMember)).toEqual(
+        [org],
+      );
       expect(
         await container.tenancy.organisationRepository.countByCreatedByUserId(ownerUser.id),
       ).toBe(1);
@@ -116,20 +153,17 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       ).toBe(0);
 
       expect(
-        await container.tenancy.organisationMemberRepository.findByOrganisationAndUser(
-          org.id,
-          ownerUser.id,
-        ),
+        await container.tenancy.organisationMemberRepository.findByUser(ownerScope, ownerUser.id),
       ).toEqual(ownerMembership);
-      expect(
-        await container.tenancy.organisationMemberRepository.listByOrganisationId(org.id),
-      ).toEqual([ownerMembership, memberMembership]);
-      expect(
-        await container.tenancy.organisationMemberRepository.listByUserId(memberUser.id),
-      ).toEqual([memberMembership]);
+      expect(await container.tenancy.organisationMemberRepository.list(ownerScope)).toEqual([
+        ownerMembership,
+        memberMembership,
+      ]);
+      expect(await container.tenancy.organisationMemberRepository.count(ownerScope)).toBe(2);
 
-      expect(await container.tenancy.brandRepository.findById(brand.id)).toEqual(brand);
-      expect(await container.tenancy.brandRepository.listByOrganisationId(org.id)).toEqual([brand]);
+      expect(await container.tenancy.brandRepository.findById(ownerScope, brand.id)).toEqual(brand);
+      expect(await container.tenancy.brandRepository.list(ownerScope)).toEqual([brand]);
+      expect(await container.tenancy.brandRepository.count(ownerScope)).toBe(1);
     });
 
     it('rolls back organisation, membership, and brand together when a transaction fails', async () => {
@@ -137,26 +171,23 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
 
       await expect(
         container.database.unitOfWork.runInTransaction(async (tx) => {
-          const org = await container.tenancy.organisationRepository.create(
-            { name: 'Rolled Back Org', createdByUserId: ownerUser.id },
-            tx,
-          );
-          await container.tenancy.organisationMemberRepository.add(
-            { organisationId: org.id, userId: ownerUser.id, role: 'owner' },
-            tx,
-          );
-          await container.tenancy.brandRepository.create(
-            { organisationId: org.id, name: 'Rolled Back Brand' },
-            tx,
-          );
+          const { organisation: org } =
+            await container.tenancy.organisationRepository.createWithOwner(
+              { name: 'Rolled Back Org', createdByUserId: ownerUser.id },
+              tx,
+            );
+          const scope = await scopeFor(ownerUser.identity, org.id, 'organisation:write', tx);
+          await container.tenancy.brandRepository.create(scope, { name: 'Rolled Back Brand' }, tx);
           throw new Error('force rollback');
         }),
       ).rejects.toThrow('force rollback');
 
-      expect(await container.tenancy.organisationRepository.listAll()).toEqual([]);
       expect(
-        await container.tenancy.organisationMemberRepository.listByUserId(ownerUser.id),
+        await container.authz.authorizationEngine.findAccessibleOrganisationIds(ownerUser.identity),
       ).toEqual([]);
+      expect(
+        await container.tenancy.organisationRepository.countByCreatedByUserId(ownerUser.id),
+      ).toBe(0);
     });
 
     it('coexists with mandatory B1 seeded roles after migration', async () => {
@@ -168,20 +199,15 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
   describe('edge cases', () => {
     it('rejects adding the same user twice to one organisation', async () => {
       const ownerUser = await insertUser('Duplicate Member');
-      const org = await container.tenancy.organisationRepository.create({
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
         name: 'Unique Member Org',
         createdByUserId: ownerUser.id,
       });
-      await container.tenancy.organisationMemberRepository.add({
-        organisationId: org.id,
-        userId: ownerUser.id,
-        role: 'owner',
-      });
+      const scope = await scopeFor(ownerUser.identity, org.id);
 
       let caught: unknown;
       try {
-        await container.tenancy.organisationMemberRepository.add({
-          organisationId: org.id,
+        await container.tenancy.organisationMemberRepository.add(scope, {
           userId: ownerUser.id,
           role: 'member',
         });
@@ -197,19 +223,19 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       const longOrgName = `কাঞ্চন বেক হাউস 🥐 ${'x'.repeat(500)}`;
       const longBrandName = `ঢাকা ফ্যাশন ✨ ${'y'.repeat(500)}`;
 
-      const org = await container.tenancy.organisationRepository.create({
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
         name: longOrgName,
         createdByUserId: ownerUser.id,
       });
-      const brand = await container.tenancy.brandRepository.create({
-        organisationId: org.id,
+      const scope = await scopeFor(ownerUser.identity, org.id);
+      const brand = await container.tenancy.brandRepository.create(scope, {
         name: longBrandName,
       });
 
-      expect((await container.tenancy.organisationRepository.findById(org.id))?.name).toBe(
+      expect((await container.tenancy.organisationRepository.findById(scope))?.name).toBe(
         longOrgName,
       );
-      expect((await container.tenancy.brandRepository.findById(brand.id))?.name).toBe(
+      expect((await container.tenancy.brandRepository.findById(scope, brand.id))?.name).toBe(
         longBrandName,
       );
     });
@@ -237,57 +263,54 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       const userA = await insertUser('Multi Org User');
       const userB = await insertUser('Other Owner');
 
-      const orgA = await container.tenancy.organisationRepository.create({
-        name: 'Org A',
-        createdByUserId: userA.id,
-      });
-      const orgB = await container.tenancy.organisationRepository.create({
-        name: 'Org B',
-        createdByUserId: userB.id,
-      });
+      const { organisation: orgA } = await container.tenancy.organisationRepository.createWithOwner(
+        {
+          name: 'Org A',
+          createdByUserId: userA.id,
+        },
+      );
+      const { organisation: orgB } = await container.tenancy.organisationRepository.createWithOwner(
+        {
+          name: 'Org B',
+          createdByUserId: userB.id,
+        },
+      );
 
-      await container.tenancy.organisationMemberRepository.add({
-        organisationId: orgA.id,
-        userId: userA.id,
-        role: 'owner',
-      });
-      await container.tenancy.organisationMemberRepository.add({
-        organisationId: orgB.id,
+      const scopeB = await scopeFor(userB.identity, orgB.id);
+      await container.tenancy.organisationMemberRepository.add(scopeB, {
         userId: userA.id,
         role: 'member',
       });
 
-      const orgsForA = await container.tenancy.organisationRepository.listByUserId(userA.id);
-      expect(orgsForA.map((o) => o.id)).toEqual([orgA.id, orgB.id]);
+      const accessibleForA =
+        await container.authz.authorizationEngine.findAccessibleOrganisationIds(userA.identity);
+      expect(accessibleForA).toEqual([orgA.id, orgB.id]);
 
-      const membershipsForA = await container.tenancy.organisationMemberRepository.listByUserId(
-        userA.id,
-      );
-      expect(membershipsForA.map((m) => ({ orgId: m.organisationId, role: m.role }))).toEqual([
-        { orgId: orgA.id, role: 'owner' },
-        { orgId: orgB.id, role: 'member' },
-      ]);
+      const scopeAForUserA = await scopeFor(userA.identity, orgA.id, 'organisation:read');
+      const scopeBForUserA = await scopeFor(userA.identity, orgB.id, 'organisation:read');
+      expect(scopeAForUserA.accessRole).toBe('owner');
+      expect(scopeBForUserA.accessRole).toBe('member');
     });
 
-    it('returns null or empty arrays for non-existent ids', async () => {
+    it('returns null or empty arrays for non-existent brand, member, or empty id lists', async () => {
+      const ownerUser = await insertUser('Empty Query Owner');
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
+        name: 'Empty Query Org',
+        createdByUserId: ownerUser.id,
+      });
+      const scope = await scopeFor(ownerUser.identity, org.id);
       const missingId = generateId();
 
-      expect(await container.tenancy.organisationRepository.findById(missingId)).toBeNull();
-      expect(await container.tenancy.organisationRepository.listByUserId(missingId)).toEqual([]);
+      expect(await container.tenancy.organisationRepository.listByIds([])).toEqual([]);
+      expect(await container.tenancy.organisationRepository.listByIds([missingId])).toEqual([]);
       expect(await container.tenancy.organisationRepository.countByCreatedByUserId(missingId)).toBe(
         0,
       );
       expect(
-        await container.tenancy.organisationMemberRepository.findByOrganisationAndUser(
-          missingId,
-          missingId,
-        ),
+        await container.tenancy.organisationMemberRepository.findByUser(scope, missingId),
       ).toBeNull();
-      expect(
-        await container.tenancy.organisationMemberRepository.listByOrganisationId(missingId),
-      ).toEqual([]);
-      expect(await container.tenancy.brandRepository.findById(missingId)).toBeNull();
-      expect(await container.tenancy.brandRepository.listByOrganisationId(missingId)).toEqual([]);
+      expect(await container.tenancy.brandRepository.findById(scope, missingId)).toBeNull();
+      expect(await container.tenancy.brandRepository.list(scope)).toEqual([]);
     });
   });
 
@@ -295,10 +318,11 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
     it('rejects a foreign key to a missing user on organisations and organisation_members', async () => {
       const missingUserId = generateId();
       const realUser = await insertUser('Real User');
-      const org = await container.tenancy.organisationRepository.create({
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
         name: 'Valid Org',
         createdByUserId: realUser.id,
       });
+      const scope = await scopeFor(realUser.identity, org.id);
 
       let orgError: unknown;
       try {
@@ -313,8 +337,7 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
 
       let memberError: unknown;
       try {
-        await container.tenancy.organisationMemberRepository.add({
-          organisationId: org.id,
+        await container.tenancy.organisationMemberRepository.add(scope, {
           userId: missingUserId,
           role: 'member',
         });
@@ -330,7 +353,8 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
 
       let memberError: unknown;
       try {
-        await container.tenancy.organisationMemberRepository.add({
+        await database.db.insert(organisationMembers).values({
+          id: generateId(),
           organisationId: missingOrgId,
           userId: realUser.id,
           role: 'owner',
@@ -342,7 +366,8 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
 
       let brandError: unknown;
       try {
-        await container.tenancy.brandRepository.create({
+        await database.db.insert(brands).values({
+          id: generateId(),
           organisationId: missingOrgId,
           name: 'Orphan Brand',
         });
@@ -354,15 +379,11 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
 
     it('blocks deleting a user who created or belongs to an organisation (on delete restrict)', async () => {
       const ownerUser = await insertUser('Restricted User');
-      const org = await container.tenancy.organisationRepository.create({
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
         name: 'Protected Org',
         createdByUserId: ownerUser.id,
       });
-      await container.tenancy.organisationMemberRepository.add({
-        organisationId: org.id,
-        userId: ownerUser.id,
-        role: 'owner',
-      });
+      const scope = await scopeFor(ownerUser.identity, org.id);
 
       let deleteError: unknown;
       try {
@@ -372,17 +393,17 @@ describe('tenancy schema and repositories against PostgreSQL', () => {
       }
 
       expect(databaseErrorCode(deleteError)).toBe('23001');
-      expect(await container.tenancy.organisationRepository.findById(org.id)).toEqual(org);
+      expect(await container.tenancy.organisationRepository.findById(scope)).toEqual(org);
     });
 
     it('blocks deleting an organisation that still has members or brands (on delete restrict)', async () => {
       const ownerUser = await insertUser('Org Owner');
-      const org = await container.tenancy.organisationRepository.create({
+      const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
         name: 'Non-Empty Org',
         createdByUserId: ownerUser.id,
       });
-      await container.tenancy.brandRepository.create({
-        organisationId: org.id,
+      const scope = await scopeFor(ownerUser.identity, org.id);
+      await container.tenancy.brandRepository.create(scope, {
         name: 'Attached Brand',
       });
 

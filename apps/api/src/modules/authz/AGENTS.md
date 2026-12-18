@@ -32,7 +32,19 @@ middleware factories, `createAccessContextRouter`, `canManagePlatformRole` and t
 **Application.** `createAuthorizationEngine(repository, options)` (`AuthorizationEnginePort`):
 `isPlatformMfaRequired` (the stored setting, or `defaultRequirePlatformMfa` when no row exists),
 `resolveAccessState`, `resolveAccessContext`, `authorize`, `requireCustomerAccess`,
-`requirePlatformAccess`.
+`requirePlatformAccess`, `authorizeOrganisation`, and `findAccessibleOrganisationIds`.
+
+**Organisation access** (`authorizeOrganisation`, `findAccessibleOrganisationIds`):
+
+- `authorizeOrganisation(identity, organisationId, permission, tx?)` validates `organisationId` as a
+  UUID (`400 VALIDATION_ERROR` if malformed), then mints a branded `OrganisationScope` capability
+  token (`mintOrganisationScope` is internal and never exported from `index.ts`).
+- Active platform staff (`super_admin` and `platform_admin`) receive `accessRole: 'platform_staff'`
+  for any existing organisation (`404 NOT_FOUND` if missing).
+- Any other signed-in user receives `accessRole: 'owner' | 'member'` only if they are a member of
+  that organisation; otherwise `404 NOT_FOUND` (never 403) so organisation existence does not leak.
+- `findAccessibleOrganisationIds(identity, tx?)` returns all organisation ids for active platform
+  staff and only member organisation ids for other users.
 
 **Ports** (`domain/ports.ts`): `AuthorizationRepositoryPort` and `AuthorizationEnginePort`.
 Repository methods accept an optional `TransactionContext` (`shared/unit-of-work.ts`) so callers

@@ -3,6 +3,8 @@ import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type {
   AccessContext,
   AuthorizationScope,
+  OrganisationPermission,
+  OrganisationScope,
   PlatformInviteRecord,
   PlatformPermission,
   PlatformRoleAssignmentRecord,
@@ -74,6 +76,17 @@ export interface AuthorizationRepositoryPort {
   ): Promise<PlatformInviteRecord | null>;
 }
 
+export interface OrganisationAccessReaderPort {
+  organisationExists(organisationId: string, tx?: TransactionContext): Promise<boolean>;
+  findMembershipRole(
+    organisationId: string,
+    userId: string,
+    tx?: TransactionContext,
+  ): Promise<'owner' | 'member' | null>;
+  listAllOrganisationIds(tx?: TransactionContext): Promise<string[]>;
+  listMemberOrganisationIds(userId: string, tx?: TransactionContext): Promise<string[]>;
+}
+
 export interface AuthorizationEnginePort {
   isPlatformMfaRequired(tx?: TransactionContext): Promise<boolean>;
   resolveAccessState(identity: AuthenticatedIdentity): Promise<ResolvedAccessState>;
@@ -88,4 +101,14 @@ export interface AuthorizationEnginePort {
     identity: AuthenticatedIdentity,
     requiredPermission: PlatformPermission,
   ): Promise<ResolvedAccessState>;
+  authorizeOrganisation(
+    identity: AuthenticatedIdentity,
+    organisationId: string,
+    permission: OrganisationPermission,
+    tx?: TransactionContext,
+  ): Promise<OrganisationScope>;
+  findAccessibleOrganisationIds(
+    identity: AuthenticatedIdentity,
+    tx?: TransactionContext,
+  ): Promise<string[]>;
 }

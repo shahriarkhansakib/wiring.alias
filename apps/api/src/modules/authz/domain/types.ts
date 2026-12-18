@@ -68,3 +68,27 @@ export interface ResolvedAccessState {
   accessContext: AccessContext;
   permissions: PlatformPermission[];
 }
+
+declare const ORGANISATION_SCOPE_BRAND: unique symbol;
+
+export type OrganisationPermission =
+  | 'organisation:read'
+  | 'organisation:write'
+  | 'organisation:members:read'
+  | 'organisation:members:manage'
+  | 'organisation:brands:read'
+  | 'organisation:brands:write';
+
+export type OrganisationAccessRole = 'platform_staff' | 'owner' | 'member';
+
+/**
+ * Branded capability token proving the caller is authorised to touch `organisationId` for
+ * `permission`. Only `authz` can mint one (`mintOrganisationScope` is never exported).
+ */
+export interface OrganisationScope {
+  readonly [ORGANISATION_SCOPE_BRAND]: true;
+  readonly organisationId: string;
+  readonly actorUserId: string;
+  readonly accessRole: OrganisationAccessRole;
+  readonly permission: OrganisationPermission;
+}
