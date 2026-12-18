@@ -11,6 +11,7 @@ import {
   createRequireCustomerAccessMiddleware,
   createRequirePlatformPermissionMiddleware,
 } from './modules/authz/index.js';
+import { createCampaignsRouter } from './modules/campaigns/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
 import { createErrorHandler } from './shared/http/error-handler.js';
 import { createOpenAPIApp } from './shared/http/openapi.js';
@@ -23,7 +24,7 @@ import { generateId } from './shared/id.js';
  * Constructs no repositories, use cases or adapters; those come from `createContainer`.
  */
 export function createApiApp(container: AppContainer) {
-  const { env, logger, database, authn, authz, platformAdmin } = container;
+  const { env, logger, database, authn, authz, campaigns, platformAdmin } = container;
   const app = createOpenAPIApp();
 
   app.use('*', async (c, next) => {
@@ -92,8 +93,14 @@ export function createApiApp(container: AppContainer) {
     acceptStaffInvite: platformAdmin.acceptStaffInvite,
   });
 
+  const campaignsRouter = createCampaignsRouter({
+    requireAuth,
+    campaigns,
+  });
+
   app.route('/', authRouter);
   app.route('/', accessContextRouter);
+  app.route('/', campaignsRouter);
   app.route('/', platformAdminRouter);
 
   app.doc31('/api/openapi.json', {

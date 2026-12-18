@@ -6,6 +6,7 @@ export * from './brief.js';
 export * from './budget-plan.js';
 export * from './campaign.js';
 export * from './campaign-metrics.js';
+export * from './campaigns-api.js';
 export * from './checkpoint-id.js';
 export * from './client-facts.js';
 export * from './client-organisation.js';
