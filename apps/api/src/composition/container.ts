@@ -6,6 +6,10 @@ import {
   createPlatformAdminUseCases,
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
+import {
+  createTenancyInfrastructure,
+  type TenancyInfrastructure,
+} from '../modules/tenancy/index.js';
 import type { AuditLogPort } from '../shared/audit.js';
 import {
   createNodemailerMailer,
@@ -49,6 +53,7 @@ export interface AppContainer {
   auditLog: AuditLogPort;
   authn: AuthnInfrastructure;
   authz: AuthzInfrastructure;
+  tenancy: TenancyInfrastructure;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
   close(): Promise<void>;
@@ -111,6 +116,8 @@ export function createContainer(
     requireEmailVerification,
   });
 
+  const tenancy = createTenancyInfrastructure(database.db);
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -130,6 +137,7 @@ export function createContainer(
     auditLog,
     authn,
     authz,
+    tenancy,
     platformAdmin,
     close() {
       closing ??= database.close();

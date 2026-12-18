@@ -67,6 +67,9 @@ describe('createContainer', () => {
       expect(typeof container.auditLog.append).toBe('function');
       expect(typeof container.authn.handleAuthRequest).toBe('function');
       expect(container.authz.authorizationEngine).toBeDefined();
+      expect(container.tenancy.organisationRepository).toBeDefined();
+      expect(container.tenancy.organisationMemberRepository).toBeDefined();
+      expect(container.tenancy.brandRepository).toBeDefined();
       expect(Object.keys(container.platformAdmin).sort()).toEqual([
         'acceptStaffInvite',
         'bootstrapSuperAdmin',

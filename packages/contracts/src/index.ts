@@ -30,3 +30,4 @@ export * from './platform.js';
 export * from './post-analytics.js';
 export * from './published-post.js';
 export * from './run.js';
+export * from './tenancy.js';
