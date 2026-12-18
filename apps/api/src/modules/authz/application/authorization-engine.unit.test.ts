@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
-import { ForbiddenError } from '../../../shared/errors.js';
+import { ForbiddenError, NotFoundError, ValidationError } from '../../../shared/errors.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
-import type { AuthorizationRepositoryPort } from '../domain/ports.js';
+import type { AuthorizationRepositoryPort, OrganisationAccessReaderPort } from '../domain/ports.js';
 import type {
   PlatformPermission,
   PlatformRoleAssignmentRecord,
@@ -59,6 +59,28 @@ function createStubRepository(options: {
     },
     async revokePlatformInvite() {
       return null;
+    },
+  };
+}
+
+function createStubOrganisationReader(options: {
+  existingOrgIds?: string[];
+  memberships?: Record<string, 'owner' | 'member'>;
+}): OrganisationAccessReaderPort {
+  const existing = new Set(options.existingOrgIds ?? []);
+  const memberships = options.memberships ?? {};
+  return {
+    async organisationExists(organisationId: string) {
+      return existing.has(organisationId);
+    },
+    async findMembershipRole(organisationId: string) {
+      return memberships[organisationId] ?? null;
+    },
+    async listAllOrganisationIds() {
+      return Array.from(existing);
+    },
+    async listMemberOrganisationIds() {
+      return Object.keys(memberships);
     },
   };
 }
@@ -223,6 +245,133 @@ describe('AuthorizationEngine platform 2FA policy', () => {
         principalType: 'admin',
         platformRoleKey: 'super_admin',
       },
+    });
+  });
+});
+
+describe('AuthorizationEngine organisation access', () => {
+  const ORG_A_ID = '01950000-0000-7000-8000-000000000101';
+  const ORG_B_ID = '01950000-0000-7000-8000-000000000102';
+  const MISSING_ORG_ID = '01950000-0000-7000-8000-000000000999';
+
+  const clientIdentity: AuthenticatedIdentity = {
+    userId: '01950000-0000-7000-8000-000000000050',
+    sessionId: '01950000-0000-7000-8000-000000000051',
+    email: 'client@example.com',
+    name: 'Client User',
+    emailVerified: true,
+    mfaEnabled: false,
+  };
+
+  describe('happy paths', () => {
+    it('grants platform staff access to all existing organisations', async () => {
+      const engine = createAuthorizationEngine(
+        createStubRepository({ assignment: adminAssignment }),
+        {
+          defaultRequirePlatformMfa: false,
+          organisationAccessReader: createStubOrganisationReader({
+            existingOrgIds: [ORG_A_ID, ORG_B_ID],
+          }),
+        },
+      );
+
+      const scope = await engine.authorizeOrganisation(
+        adminIdentityNoMfa,
+        ORG_B_ID,
+        'organisation:read',
+      );
+      expect(scope.organisationId).toBe(ORG_B_ID);
+      expect(scope.accessRole).toBe('platform_staff');
+      expect(await engine.findAccessibleOrganisationIds(adminIdentityNoMfa)).toEqual([
+        ORG_A_ID,
+        ORG_B_ID,
+      ]);
+    });
+
+    it('grants client access only to organisations where they are a member', async () => {
+      const engine = createAuthorizationEngine(createStubRepository({ assignment: null }), {
+        defaultRequirePlatformMfa: true,
+        organisationAccessReader: createStubOrganisationReader({
+          existingOrgIds: [ORG_A_ID, ORG_B_ID],
+          memberships: { [ORG_A_ID]: 'owner' },
+        }),
+      });
+
+      const scope = await engine.authorizeOrganisation(
+        clientIdentity,
+        ORG_A_ID,
+        'organisation:write',
+      );
+      expect(scope.organisationId).toBe(ORG_A_ID);
+      expect(scope.accessRole).toBe('owner');
+      expect(await engine.findAccessibleOrganisationIds(clientIdentity)).toEqual([ORG_A_ID]);
+    });
+  });
+
+  describe('edge cases', () => {
+    it('preserves platform_staff access when a user is both staff and a member', async () => {
+      const engine = createAuthorizationEngine(
+        createStubRepository({ assignment: adminAssignment }),
+        {
+          defaultRequirePlatformMfa: false,
+          organisationAccessReader: createStubOrganisationReader({
+            existingOrgIds: [ORG_A_ID, ORG_B_ID],
+            memberships: { [ORG_A_ID]: 'member' },
+          }),
+        },
+      );
+
+      const scope = await engine.authorizeOrganisation(
+        adminIdentityNoMfa,
+        ORG_A_ID,
+        'organisation:read',
+      );
+      expect(scope.accessRole).toBe('platform_staff');
+      expect(await engine.findAccessibleOrganisationIds(adminIdentityNoMfa)).toEqual([
+        ORG_A_ID,
+        ORG_B_ID,
+      ]);
+    });
+  });
+
+  describe('error cases', () => {
+    it('throws NotFoundError (404) when a client accesses an unowned organisation or staff accesses a missing one', async () => {
+      const clientEngine = createAuthorizationEngine(createStubRepository({ assignment: null }), {
+        defaultRequirePlatformMfa: true,
+        organisationAccessReader: createStubOrganisationReader({
+          existingOrgIds: [ORG_A_ID, ORG_B_ID],
+          memberships: { [ORG_A_ID]: 'owner' },
+        }),
+      });
+
+      await expect(
+        clientEngine.authorizeOrganisation(clientIdentity, ORG_B_ID, 'organisation:read'),
+      ).rejects.toBeInstanceOf(NotFoundError);
+
+      const staffEngine = createAuthorizationEngine(
+        createStubRepository({ assignment: adminAssignment }),
+        {
+          defaultRequirePlatformMfa: false,
+          organisationAccessReader: createStubOrganisationReader({
+            existingOrgIds: [ORG_A_ID],
+          }),
+        },
+      );
+
+      await expect(
+        staffEngine.authorizeOrganisation(adminIdentityNoMfa, MISSING_ORG_ID, 'organisation:read'),
+      ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('throws ValidationError (400) for malformed organisation ids', async () => {
+      const engine = createAuthorizationEngine(createStubRepository({ assignment: null }), {
+        defaultRequirePlatformMfa: true,
+        organisationAccessReader: createStubOrganisationReader({ existingOrgIds: [ORG_A_ID] }),
+      });
+
+      await expect(
+        engine.authorizeOrganisation(clientIdentity, 'not-a-uuid', 'organisation:read'),
+      ).rejects.toBeInstanceOf(ValidationError);
     });
   });
 });

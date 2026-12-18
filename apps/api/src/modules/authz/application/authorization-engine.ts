@@ -1,14 +1,23 @@
+import { InternalError, NotFoundError, ValidationError } from '../../../shared/errors.js';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import {
   assertCustomerAccess,
   assertPlatformAccess,
+  isValidUuid,
+  mintOrganisationScope,
   resolveAccessContext,
 } from '../domain/policies.js';
-import type { AuthorizationEnginePort, AuthorizationRepositoryPort } from '../domain/ports.js';
+import type {
+  AuthorizationEnginePort,
+  AuthorizationRepositoryPort,
+  OrganisationAccessReaderPort,
+} from '../domain/ports.js';
 import type {
   AccessContext,
   AuthorizationScope,
+  OrganisationPermission,
+  OrganisationScope,
   PlatformPermission,
   ResolvedAccessState,
 } from '../domain/types.js';
@@ -16,6 +25,7 @@ import type {
 export interface AuthorizationEngineOptions {
   defaultRequirePlatformMfa: boolean;
   requireEmailVerification?: boolean;
+  organisationAccessReader?: OrganisationAccessReaderPort;
 }
 
 export function createAuthorizationEngine(
@@ -100,6 +110,66 @@ export function createAuthorizationEngine(
       requiredPermission: PlatformPermission,
     ): Promise<ResolvedAccessState> {
       return authorize(identity, { kind: 'platform', permission: requiredPermission });
+    },
+
+    async authorizeOrganisation(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      permission: OrganisationPermission,
+      tx?: TransactionContext,
+    ): Promise<OrganisationScope> {
+      if (!isValidUuid(organisationId)) {
+        throw new ValidationError('Invalid organisation id');
+      }
+
+      const reader = options.organisationAccessReader;
+      if (!reader) {
+        throw new InternalError('Organisation access reader is not configured');
+      }
+
+      const assignment = await repository.findActivePlatformAssignmentByUserId(identity.userId, tx);
+      if (assignment?.status === 'active') {
+        const exists = await reader.organisationExists(organisationId, tx);
+        if (!exists) {
+          throw new NotFoundError('Organisation not found');
+        }
+        return mintOrganisationScope({
+          organisationId,
+          actorUserId: identity.userId,
+          accessRole: 'platform_staff',
+          permission,
+        });
+      }
+
+      const role = await reader.findMembershipRole(organisationId, identity.userId, tx);
+      if (!role) {
+        // Return 404 rather than 403 so callers cannot probe whether an organisation exists.
+        throw new NotFoundError('Organisation not found');
+      }
+
+      return mintOrganisationScope({
+        organisationId,
+        actorUserId: identity.userId,
+        accessRole: role,
+        permission,
+      });
+    },
+
+    async findAccessibleOrganisationIds(
+      identity: AuthenticatedIdentity,
+      tx?: TransactionContext,
+    ): Promise<string[]> {
+      const reader = options.organisationAccessReader;
+      if (!reader) {
+        throw new InternalError('Organisation access reader is not configured');
+      }
+
+      const assignment = await repository.findActivePlatformAssignmentByUserId(identity.userId, tx);
+      if (assignment?.status === 'active') {
+        return reader.listAllOrganisationIds(tx);
+      }
+
+      return reader.listMemberOrganisationIds(identity.userId, tx);
     },
   };
 }

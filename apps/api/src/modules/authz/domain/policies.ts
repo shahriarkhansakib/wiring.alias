@@ -2,11 +2,33 @@ import { ForbiddenError } from '../../../shared/errors.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type {
   AccessContext,
+  OrganisationAccessRole,
+  OrganisationPermission,
+  OrganisationScope,
   PlatformPermission,
   PlatformRoleAssignmentRecord,
   PlatformRoleKey,
   ResolvedAccessState,
 } from './types.js';
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function isValidUuid(value: string): boolean {
+  return UUID_REGEX.test(value);
+}
+
+/**
+ * Internal factory for `OrganisationScope`. Never re-export from `modules/authz/index.ts` so
+ * callers outside `authz` cannot forge a scope without calling `authorizeOrganisation`.
+ */
+export function mintOrganisationScope(params: {
+  organisationId: string;
+  actorUserId: string;
+  accessRole: OrganisationAccessRole;
+  permission: OrganisationPermission;
+}): OrganisationScope {
+  return params as OrganisationScope;
+}
 
 export const PLATFORM_ROLE_HIERARCHY: Record<PlatformRoleKey, number> = {
   super_admin: 100,
