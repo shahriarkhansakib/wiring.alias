@@ -178,6 +178,10 @@ one bucket per path** (`no-trusted-ip`). So we never let it read a header a call
   resolves one IP from `x-real-ip` (set by Vercel's edge), strips `x-alias-client-ip`,
   `x-real-ip`, `x-forwarded-for`, `x-vercel-forwarded-for` and `x-alias-proxy-secret` from the
   request, and sets `x-alias-client-ip` to the resolved IP (or leaves it unset).
+  `withResolvedClientIp` builds the copied `Request` explicitly from `request.url`,
+  `request.method`, the rewritten headers, and `request.body` (with `duplex: 'half'` when a body
+  is present) rather than `new Request(request, { headers })`, because Vercel's runtime passes a
+  request object that Node's `Request` constructor does not recognise as a `Request` instance.
 - Valid IPs are what Zod's `ipv4()` / `ipv6()` accept, the same check as Better Auth's
   `isValidIP`: no lists, ports, CIDR ranges or IPv6 zone ids.
 - Better Auth groups **IPv6 by /64** (`ipv6Subnet` default): two addresses in one /64 share a

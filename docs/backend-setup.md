@@ -76,11 +76,15 @@ not built at launch; a locked-out user is reset by a super admin. Google OAuth (
 
 ## 5. Migrate on production deploy
 
-In **Vercel → Project → Settings → Build & Deployment**, set the **Build Command** to:
+In **Vercel → Project → Settings → Build & Deployment**, set the **Root Directory** to `apps/web`
+and the **Build Command** to:
 
 ```sh
-pnpm db:migrate:deploy && pnpm build
+cd ../.. && pnpm db:migrate:deploy && pnpm build
 ```
+
+Because the Vercel project's Root Directory is `apps/web` while `db:migrate:deploy` is defined in
+the repository root's `package.json`, the build command changes to the repository root first.
 
 How `pnpm db:migrate:deploy` (`apps/api/src/db/migrate-on-deploy.ts`) behaves:
 
