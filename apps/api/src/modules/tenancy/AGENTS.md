@@ -9,14 +9,17 @@ Stores the core multi-tenant ownership model for client workspaces:
 - `organisations`: client organisations created by users.
 - `organisation_members`: memberships linking users to organisations as `owner` or `member`.
 - `brands`: brands belonging to an organisation.
-
-No HTTP routes or application use cases live here yet (schema, ports, and Drizzle repositories
-only in B2.1).
+- HTTP endpoints under `/api/v1/organisations`: create (with owner membership, per-user 5-org cap, and rate limiting), list (paginated; all for platform admins, member orgs for clients), get, and rename (owner or platform staff).
 
 ## How it works
 
-**Wiring.** `index.ts` exports `createTenancyInfrastructure(db)`, which `src/composition/container.ts`
-calls to expose `organisationRepository`, `organisationMemberRepository`, and `brandRepository`.
+**Wiring.** `index.ts` exports `createTenancyInfrastructure(db)`, `createTenancyUseCases(deps)`, and `createTenancyRouter(deps)`, which `src/composition/container.ts` and `src/app.ts` wire together.
+
+**Use cases & HTTP** (`application/organisations.ts`, `http/routes.ts`):
+- `createOrganisation`: checks per-user `RateLimiterPort` (`tenancy:org:create:<userId>`, default 10 attempts / 15 min), serializes per user with `unitOfWork.runWithAdvisoryLock`, enforces `MAX_ORGANISATIONS_PER_USER` (5) throwing `ORGANISATION_LIMIT_REACHED` (409), creates organisation + `owner` membership via `createWithOwner`, and writes `tenancy.organisation.created` / `tenancy.organisation.create.rejected` audit logs.
+- `listOrganisations`: calls `authzEngine.findAccessibleOrganisationIds` and paginates via `listByIds`.
+- `getOrganisation`: checks `authorizeOrganisation(..., 'organisation:read')` and returns the organisation.
+- `renameOrganisation`: checks `authorizeOrganisation(..., 'organisation:write', tx)`, restricts rename to `owner` or `platform_staff` (403 `tenancy.organisation.rename.rejected` for `member`), treats renaming to the same name as a `noop` audit entry, and writes `tenancy.organisation.renamed` on change.
 
 **Ports** (`domain/ports.ts`): `OrganisationRepositoryPort`, `OrganisationMemberRepositoryPort`, and
 `BrandRepositoryPort`. Every organisation-owned repository method requires a branded

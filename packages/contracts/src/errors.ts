@@ -16,6 +16,7 @@ export const ErrorCodeSchema = z.enum([
   'USER_NOT_VERIFIED',
   'USER_ALREADY_ADMIN',
   'MFA_SETUP_REQUIRED_BEFORE_ENFORCEMENT',
+  'ORGANISATION_LIMIT_REACHED',
   'CSRF_ORIGIN_INVALID',
   // Sent by the web app's /api proxy, never by the API: API_PROXY_SECRET is not set.
   'PROXY_MISCONFIGURED',
