@@ -15,6 +15,7 @@
     "apps/api/src/modules/authn/CLAUDE.md",
     "apps/api/src/modules/authz/CLAUDE.md",
     "apps/api/src/modules/platform-admin/CLAUDE.md",
+    "apps/api/src/modules/tenancy/CLAUDE.md",
     "apps/web/CLAUDE.md",
     "apps/web/src/components/CLAUDE.md",
     "apps/web/src/lib/data/CLAUDE.md",
