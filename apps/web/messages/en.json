@@ -436,12 +436,30 @@
     "emptyDescription": "Once a client is assigned to you, their campaign progress appears here.",
     "backToAllCampaigns": "All campaigns",
     "directory": {
+      "loadError": "We couldn't load campaigns.",
+      "emptyTitle": "No campaigns yet",
+      "emptyDescription": "Campaigns created by clients will appear here.",
       "searchLabel": "Search clients, campaigns, or cities",
       "searchPlaceholder": "Search clients, campaigns, or cities…",
+      "searchApiLabel": "Search campaigns or clients",
+      "searchApiPlaceholder": "Search campaigns or clients…",
+      "clientLabel": "Filter by client",
+      "allClients": "All clients",
       "statusLabel": "Filter by status",
-      "stepLabel": "Filter by step",
+      "stepLabel": "Filter by stage",
+      "tableLabel": "All client campaigns",
+      "columns": {
+        "campaign": "Campaign",
+        "client": "Client",
+        "stage": "Stage",
+        "started": "Started",
+        "action": "Open"
+      },
+      "count": "{count, plural, =0 {No campaigns} one {# Campaign} other {# Campaigns}}",
+      "clearFilters": "Clear filters",
+      "noMatchesApi": "No campaigns match your filters.",
       "steps": {
-        "all": "All steps",
+        "all": "All stages",
         "brief": "Brief",
         "budget": "Budget",
         "creatives": "Creatives",
@@ -463,6 +481,28 @@
       "publishedDate": "Published {date}",
       "startedDate": "Started {date}",
       "noMatches": "No clients or campaigns match your filter."
+    },
+    "workspace": {
+      "loadError": "We couldn't load this campaign.",
+      "started": "Started {date}",
+      "emptySteps": {
+        "brief": {
+          "title": "No brief yet",
+          "description": "The campaign brief will appear here once drafted for review."
+        },
+        "budget": {
+          "title": "No budget plan yet",
+          "description": "Once the brief is approved, the budget plan and placement split will appear here."
+        },
+        "creatives": {
+          "title": "No creatives yet",
+          "description": "Once the budget plan is approved, ad creatives for review will appear here."
+        },
+        "live": {
+          "title": "Campaign not live yet",
+          "description": "Once creatives are approved and Meta is connected, publishing and results will appear here."
+        }
+      }
     },
     "selectClient": "Select client",
     "runBadge": "Run {number}",
