@@ -1,5 +1,11 @@
 import { describe, expect, it } from 'vitest';
-import { RunSchema, RunStageSchema } from './run.js';
+import {
+  CAMPAIGN_STEPS,
+  mapRunStageToStep,
+  RUN_STAGE_TO_STEP,
+  RunSchema,
+  RunStageSchema,
+} from './run.js';
 
 const run = {
   id: 'run-1',
@@ -13,6 +19,18 @@ describe('RunSchema', () => {
   describe('happy paths', () => {
     it('accepts a run at the brief stage', () => {
       expect(RunSchema.parse(run)).toEqual(run);
+    });
+
+    it('maps every RunStage to one of the four campaign steps', () => {
+      expect(CAMPAIGN_STEPS).toEqual(['brief', 'budget', 'creatives', 'live']);
+      expect(mapRunStageToStep('intake')).toBe('brief');
+      expect(mapRunStageToStep('brief')).toBe('brief');
+      expect(mapRunStageToStep('plan')).toBe('budget');
+      expect(mapRunStageToStep('creatives')).toBe('creatives');
+      expect(mapRunStageToStep('publishing')).toBe('live');
+      expect(mapRunStageToStep('live')).toBe('live');
+      expect(mapRunStageToStep('results')).toBe('live');
+      expect(Object.keys(RUN_STAGE_TO_STEP)).toEqual(RunStageSchema.options);
     });
   });
 

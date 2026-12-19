@@ -4,6 +4,11 @@ import { createDrizzleRateLimiter } from '../db/rate-limit-repository.js';
 import { type AuthnInfrastructure, createAuthnInfrastructure } from '../modules/authn/index.js';
 import { type AuthzInfrastructure, createAuthzInfrastructure } from '../modules/authz/index.js';
 import {
+  type CampaignsUseCases,
+  createCampaignsInfrastructure,
+  createCampaignsUseCases,
+} from '../modules/campaigns/index.js';
+import {
   createPlatformAdminUseCases,
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
@@ -66,6 +71,7 @@ export interface AppContainer {
   authz: AuthzInfrastructure;
   tenancy: TenancyInfrastructure;
   tenancyUseCases: TenancyUseCases;
+  campaigns: CampaignsUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
   close(): Promise<void>;
@@ -153,6 +159,14 @@ export function createContainer(
     },
   });
 
+  const campaignsInfra = createCampaignsInfrastructure(database.db);
+  const campaigns = createCampaignsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    campaignRepository: campaignsInfra.campaignRepository,
+    auditLog,
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -174,6 +188,7 @@ export function createContainer(
     authz,
     tenancy,
     tenancyUseCases,
+    campaigns,
     platformAdmin,
     close() {
       closing ??= database.close();

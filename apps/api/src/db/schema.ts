@@ -16,6 +16,10 @@ export {
   roles,
 } from '../modules/authz/infrastructure/schema.js';
 export {
+  campaigns,
+  campaignsSchema,
+} from '../modules/campaigns/infrastructure/schema.js';
+export {
   brands,
   organisationMembers,
   organisations,

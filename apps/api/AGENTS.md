@@ -119,7 +119,9 @@ adapters. `createContainer(env, overrides?)` returns a typed `AppContainer`:
 | `database` | `unitOfWork` and `ping()` from `db/client.ts`. No raw Drizzle client (see below) |
 | `mailer` | The nodemailer adapter, or the `mailer` override |
 | `auditLog` | The shared `AuditLogPort` (`db/audit-log-repository.ts`), or the `auditLog` override |
+| `authn`, `authz` | Each module's infrastructure, from its barrel |
 | `tenancy`, `tenancyUseCases` | Each module's infrastructure and tenancy use cases, from its barrel |
+| `campaigns` | Campaign use cases (`createCampaignsUseCases`) |
 | `platformAdmin` | The platform-admin use cases (`createPlatformAdminUseCases`) |
 | `close()` | Ends the pool; safe to call more than once |
 
@@ -156,6 +158,7 @@ adapters. `createContainer(env, overrides?)` returns a typed `AppContainer`:
 | `authn` | Better Auth sessions and identity: email/password, verification, Google OAuth, TOTP 2FA, rate limits. Never imports `authz` or `platform-admin`. |
 | `authz` | `AuthorizationEngine` backed by Postgres: roles, permissions, platform role assignments, security settings. Has all four layers. |
 | `tenancy` | Client organisations, memberships (`owner` / `member`), and brands, plus `/api/v1/organisations` create, list, get, and rename endpoints. |
+| `campaigns` | Per-organisation campaigns (runs, D3): sequential numbering, listing, reading, renaming, `authorizeOrganisation` enforcement. |
 | `platform-admin` | Platform control plane endpoints, guarded security policy, `super_admin` bootstrap CLI. Owns no tables (no `infrastructure/`). |
 
 Module names are listed in `MODULES` in `packages/config/eslint-arch.mjs`; the boundary rules cover
