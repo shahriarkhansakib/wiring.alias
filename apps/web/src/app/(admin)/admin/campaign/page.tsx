@@ -6,26 +6,36 @@ import { CampaignHierarchyDirectory } from './_components/campaign-hierarchy-dir
 export const generateMetadata = () => screenMetadata('adminCampaignWorkspace');
 
 /**
- * Unified Admin Campaign area (`/admin/campaign`):
- * - Without `?client=`, shows the hierarchical Client → Campaign directory.
- * - With `?client=<id>`, opens the 5-step Campaign Workspace for that client.
+ * Admin Campaign area (`/admin/campaign`):
+ * - Without `?campaign=`, lists campaigns across all client organisations from the API.
+ * - With `?campaign=<id>` (and optional `&organisation=<id>&step=<step>`), opens the four-step
+ *   workspace (`Brief`, `Budget`, `Creatives`, `Live`) landed on the campaign's current step.
  */
 export default async function AdminCampaignPage({ searchParams }: PageProps<'/admin/campaign'>) {
-  const [t, { client, step }] = await Promise.all([
+  const [t, { organisation, campaign, step }] = await Promise.all([
     getTranslations('screens.titles'),
     searchParams,
   ]);
-  const clientId = typeof client === 'string' && client.length > 0 ? client : null;
+  const organisationId =
+    typeof organisation === 'string' && organisation.length > 0 ? organisation : null;
+  const campaignId = typeof campaign === 'string' && campaign.length > 0 ? campaign : null;
   const stepParam = typeof step === 'string' ? step : null;
+
+  if (campaignId) {
+    return (
+      <AdminCampaignWorkspace
+        key={campaignId}
+        organisationId={organisationId}
+        campaignId={campaignId}
+        initialStep={stepParam}
+      />
+    );
+  }
 
   return (
     <div className="flex flex-col gap-6">
       <h1 className="text-2xl font-semibold tracking-tight">{t('adminCampaignWorkspace')}</h1>
-      {clientId ? (
-        <AdminCampaignWorkspace initialClientId={clientId} initialStep={stepParam} />
-      ) : (
-        <CampaignHierarchyDirectory />
-      )}
+      <CampaignHierarchyDirectory />
     </div>
   );
 }
