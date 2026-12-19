@@ -263,8 +263,8 @@ test.describe('edge cases', () => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(pageHeading(page, 'Dashboard')).toBeVisible();
-    await page.goto('/admin/clients/org-shapla-weaves');
-    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+    await page.goto('/admin/briefs/brief-shapla-1-v1');
+    await expect(pageHeading(page, 'Brief review')).toBeVisible();
     expect(problems).toEqual([]);
   });
 
