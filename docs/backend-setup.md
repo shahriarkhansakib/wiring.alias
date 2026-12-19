@@ -23,15 +23,24 @@ environment variables per environment, and keeping preview and production data s
 
 Preview deployments must **never** share a database with production.
 
-1. In the Neon Console, open **Branches** and create a long-lived `preview` (or `staging`) branch
-   from `main`, **or** enable the official **Neon + Vercel Integration** so Neon automatically
-   creates an isolated branch per pull request from `main`.
+1. In the Neon Console, open **Branches** and create one shared long-lived `preview` branch from
+   `main`.
 2. Verify that the production and preview branches have **different** endpoints and credentials:
 
-| Environment    | Neon branch              | Pooled `DATABASE_URL` (example)                                                                                                  | Direct `DATABASE_URL_DIRECT` (example)                                                                                    |
-| -------------- | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Production** | `main`                   | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456-pooler.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       |
-| **Preview**    | `preview` (or PR branch) | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321-pooler.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` |
+| Environment    | Neon branch | Pooled `DATABASE_URL` (example)                                                                                                  | Direct `DATABASE_URL_DIRECT` (example)                                                                                    |
+| -------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| **Production** | `main`      | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456-pooler.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       |
+| **Preview**    | `preview`   | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321-pooler.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` |
+
+### Preview migration policy
+
+- **One shared `preview` branch:** All PR preview deployments share the single `preview` Neon
+  branch, and `pnpm db:migrate:deploy` intentionally skips migrations on `VERCEL_ENV=preview`.
+- **One migration PR at a time:** At most one PR that adds or changes database migrations may be in
+  flight at a time, because schema changes on `preview` affect every open PR preview.
+- **Who migrates and when:** The **PR author** runs `pnpm db:migrate` locally against the `preview`
+  branch's `DATABASE_URL_DIRECT` **before pushing a migration PR**, and coordinates with the team so
+  no other migration PR is open concurrently.
 
 ## 3. Pooled vs direct URLs
 
@@ -95,8 +104,9 @@ How `pnpm db:migrate:deploy` (`apps/api/src/db/migrate-on-deploy.ts`) behaves:
 2. **Preview (`VERCEL_ENV=preview`):** Skips automatic migrations so a preview deploy **never**
    migrates the production database. It also refuses to proceed if `ALIAS_DB_ENV=production` or if
    `DATABASE_URL` / `DATABASE_URL_DIRECT` looks like a production URL.
-   To migrate a long-lived `preview` Neon branch manually, run `pnpm db:migrate` locally with the
-   preview `DATABASE_URL_DIRECT` in your shell, or use Neon's per-PR branching integration.
+   Per the [preview migration policy](#preview-migration-policy), the **PR author** runs
+   `pnpm db:migrate` locally with the `preview` branch's `DATABASE_URL_DIRECT` in their shell
+   **before pushing a migration PR**, with at most one migration PR in flight at a time.
 
 ## 6. Database safety guard (`ALIAS_DB_ENV`)
 
@@ -116,8 +126,7 @@ refuse to run unless:
 
 ## 7. Checklist: setting up a preview environment from scratch
 
-1. Create the Neon project (`alias`, Postgres 18) and create a `preview` branch from `main` (or
-   connect the Neon Vercel integration).
+1. Create the Neon project (`alias`, Postgres 18) and create the shared `preview` branch from `main`.
 2. Copy the `preview` branch's **pooled** connection string to Vercel **Preview** `DATABASE_URL`,
    and its **direct** connection string to Vercel **Preview** `DATABASE_URL_DIRECT`.
 3. Set Vercel **Preview** `ALIAS_DB_ENV=staging`, plus `BETTER_AUTH_SECRET` (and optionally
@@ -143,3 +152,19 @@ refuse to run unless:
    you will be prompted to set up TOTP two-factor authentication before accessing admin features.
 4. Additional staff (`platform_admin`) join only through single-use, expiring invite links created
    by the `super_admin` on `/admin/staff` (never matched by email).
+
+## 9. Hosting and support notes
+
+- **Client IP and auth rate limits (`x-real-ip`):** `apps/api/src/modules/authn/infrastructure/client-ip.ts`
+  resolves the visitor's IP **solely from `x-real-ip`**. That header is trusted **only because
+  Vercel's edge sets and overwrites it** on every request. On any other host (without a trusted
+  reverse proxy that strips and sets `x-real-ip`), callers can forge `x-real-ip` and bypass auth
+  rate limits.
+- **Google sign-in when email verification is off:** With `AUTH_REQUIRE_EMAIL_VERIFICATION=false`
+  (the launch default), local email/password accounts are unverified. Better Auth enforces
+  `requireLocalEmailVerified: true` (`apps/api/src/modules/authn/infrastructure/better-auth.ts`) so
+  an unverified local account cannot be silently linked to Google. If someone tries to sign in with
+  Google using an email already registered by password, sign-in is **refused** and redirects to
+  `/sign-in` with a **generic error message**. Support should instruct the user to sign in with
+  their email and password instead (or have a `super_admin` reset their password if they are locked
+  out).
