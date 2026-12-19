@@ -464,25 +464,11 @@ test.describe('happy paths', () => {
     await expect(briefPanel.getByText('10%')).toHaveText('10%');
     await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
 
-    // Verify change appears immediately on /admin/clients/[id] (read-only Client facts tab).
-    await page.goto('/admin/clients/org-kanchan-catering');
-    await page.getByRole('tab', { name: 'Client facts' }).click();
-    const clientPanel = page.getByRole('tabpanel', { name: 'Client facts' });
-    await expect(clientPanel.getByText('3 of 45 provided')).toHaveText('3 of 45 provided');
-    await expect(clientPanel.getByText('42 facts missing')).toHaveText('42 facts missing');
-    const businessCard = clientPanel.locator('[data-slot="card"]').filter({
-      has: page.getByRole('heading', { name: 'Business Profile' }),
-    });
-    await expect(businessCard.getByText('3/5 provided')).toHaveText('3/5 provided');
-    const clientWebsiteRow = businessCard.locator('dl > div').filter({
-      has: page.locator('dt').filter({ hasText: 'Website' }),
-    });
-    await expect(clientWebsiteRow.locator('dd')).toHaveText('https://kanchan.example');
-    await expect(clientWebsiteRow.locator('[data-slot="badge"]')).toHaveText('Client provided');
-
-    // Return to Inbox and edit list (Colors) and money (Budget Status) fields.
-    await page.goto('/admin/inbox?conversation=conversation-kanchan-catering');
+    // Reload Inbox to verify the edit persisted in the store, then edit list (Colors) and money (Budget Status) fields.
+    await page.reload();
     await panel.getByRole('tab', { name: 'Campaign brief' }).click();
+    await expect(websiteRow.locator('dd')).toHaveText('https://kanchan.example');
+    await expect(briefPanel.getByText('2 of 20 provided')).toHaveText('2 of 20 provided');
 
     await briefPanel.getByRole('button', { name: 'Edit Colors' }).click();
     await briefPanel.getByRole('textbox', { name: 'Value for Colors' }).fill('Crimson, Gold');

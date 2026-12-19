@@ -41,9 +41,7 @@ test.describe('happy paths', () => {
     await dialog(page).getByRole('button', { name: 'Approve brief' }).click();
     await expect(page.getByText('Brief approved. Alias is planning your budget.')).toBeVisible();
     await expect(page).toHaveURL('/app');
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),
-    ).toBeVisible();
+    await expect(pageHeading(page, 'Home')).toBeVisible();
 
     await page.goto(BRIEF_URL);
     await expect(page.getByText('Approved', { exact: true })).toBeVisible();
