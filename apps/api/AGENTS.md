@@ -35,6 +35,7 @@ src/
                          Every repository uses it. Imports only types (no cycle with schema.ts)
     audit-log-schema.ts  the audit_logs table (shared, owned by no module)
     audit-log-repository.ts  createDrizzleAuditLog(db): the AuditLogPort adapter
+    rate-limit-repository.ts createDrizzleRateLimiter(db): Postgres fixed-window RateLimiterPort adapter
     schema.ts            aggregator: re-exports every module's tables and the shared ones
                          (drizzle-kit reads this)
     migrate.ts           pnpm db:migrate: applyMigrations(), then the mandatory seeds
@@ -93,6 +94,7 @@ src/
     unit-of-work.ts      UnitOfWork, TransactionContext (shared kernel)
     audit.ts             AuditLogEntry, AuditLogPort, AuditRejectedError, runWithRejectionAudit
                          (shared kernel; see "Transactions and audit")
+    rate-limit.ts        RateLimiterPort, RateLimitOptions, RateLimitResult, createNoopRateLimiter
     email/               nodemailer MailerPort adapter
     http/                createOpenAPIApp(), the Hono AppEnv type, error-handler.ts
                          (createErrorHandler: the error envelope, 503 for an unavailable
@@ -117,7 +119,8 @@ adapters. `createContainer(env, overrides?)` returns a typed `AppContainer`:
 | `database` | `unitOfWork` and `ping()` from `db/client.ts`. No raw Drizzle client (see below) |
 | `mailer` | The nodemailer adapter, or the `mailer` override |
 | `auditLog` | The shared `AuditLogPort` (`db/audit-log-repository.ts`), or the `auditLog` override |
-| `authn`, `authz`, `tenancy` | Each module's infrastructure, from its barrel |
+| `authn`, `authz` | Each module's infrastructure, from its barrel |
+| `tenancy`, `tenancyUseCases` | Each module's infrastructure and tenancy use cases, from its barrel |
 | `campaigns` | Campaign use cases (`createCampaignsUseCases`) |
 | `platformAdmin` | The platform-admin use cases (`createPlatformAdminUseCases`) |
 | `close()` | Ends the pool; safe to call more than once |
@@ -154,7 +157,7 @@ adapters. `createContainer(env, overrides?)` returns a typed `AppContainer`:
 | --- | --- |
 | `authn` | Better Auth sessions and identity: email/password, verification, Google OAuth, TOTP 2FA, rate limits. Never imports `authz` or `platform-admin`. |
 | `authz` | `AuthorizationEngine` backed by Postgres: roles, permissions, platform role assignments, security settings. Has all four layers. |
-| `tenancy` | Client organisations, memberships (`owner` / `member`), and brands. Currently domain + infrastructure (no HTTP routes yet). |
+| `tenancy` | Client organisations, memberships (`owner` / `member`), and brands, plus `/api/v1/organisations` create, list, get, and rename endpoints. |
 | `campaigns` | Per-organisation campaigns (runs, D3): sequential numbering, listing, reading, renaming, `authorizeOrganisation` enforcement. |
 | `platform-admin` | Platform control plane endpoints, guarded security policy, `super_admin` bootstrap CLI. Owns no tables (no `infrastructure/`). |
 

@@ -36,6 +36,7 @@ describe('error contracts', () => {
         'USER_NOT_VERIFIED',
         'USER_ALREADY_ADMIN',
         'MFA_SETUP_REQUIRED_BEFORE_ENFORCEMENT',
+        'ORGANISATION_LIMIT_REACHED',
         'CSRF_ORIGIN_INVALID',
         'PROXY_MISCONFIGURED',
       ]);

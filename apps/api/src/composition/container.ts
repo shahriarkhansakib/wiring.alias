@@ -1,5 +1,6 @@
 import { createDrizzleAuditLog } from '../db/audit-log-repository.js';
 import { createDatabase, type DatabaseOptions } from '../db/client.js';
+import { createDrizzleRateLimiter } from '../db/rate-limit-repository.js';
 import { type AuthnInfrastructure, createAuthnInfrastructure } from '../modules/authn/index.js';
 import { type AuthzInfrastructure, createAuthzInfrastructure } from '../modules/authz/index.js';
 import {
@@ -13,7 +14,10 @@ import {
 } from '../modules/platform-admin/index.js';
 import {
   createTenancyInfrastructure,
+  createTenancyUseCases,
+  DEFAULT_ORGANISATION_CREATE_RATE_LIMIT,
   type TenancyInfrastructure,
+  type TenancyUseCases,
 } from '../modules/tenancy/index.js';
 import type { AuditLogPort } from '../shared/audit.js';
 import {
@@ -23,6 +27,7 @@ import {
 import type { AppEnvConfig } from '../shared/env.js';
 import { createLogger, type Logger } from '../shared/logger.js';
 import type { MailerPort } from '../shared/ports.js';
+import { createNoopRateLimiter } from '../shared/rate-limit.js';
 
 /** What tests may replace. Everything else comes from the env. */
 export interface ContainerOverrides {
@@ -32,6 +37,12 @@ export interface ContainerOverrides {
   auditLog?: AuditLogPort;
   /** Better Auth rate limiting. Default: `env.authRateLimitEnabled`. */
   rateLimitEnabled?: boolean;
+  /** Organisation creation rate limiting. Default: `rateLimitEnabled ?? env.authRateLimitEnabled`. */
+  organisationCreateRateLimit?: {
+    enabled?: boolean;
+    windowMs?: number;
+    maxRequests?: number;
+  };
   /** Whether email verification is required before sign-in. Default: `env.requireEmailVerification`. */
   requireEmailVerification?: boolean;
   /** Platform 2FA policy when no settings row exists. Default: on, except in development. */
@@ -59,6 +70,8 @@ export interface AppContainer {
   authn: AuthnInfrastructure;
   authz: AuthzInfrastructure;
   tenancy: TenancyInfrastructure;
+  tenancy: TenancyInfrastructure;
+  tenancyUseCases: TenancyUseCases;
   campaigns: CampaignsUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
@@ -124,6 +137,29 @@ export function createContainer(
 
   const tenancy = createTenancyInfrastructure(database.db);
 
+  const orgRateLimitEnabled =
+    overrides.organisationCreateRateLimit?.enabled ??
+    overrides.rateLimitEnabled ??
+    env.authRateLimitEnabled;
+  const orgRateLimiter = orgRateLimitEnabled
+    ? createDrizzleRateLimiter(database.db)
+    : createNoopRateLimiter();
+  const tenancyUseCases = createTenancyUseCases({
+    unitOfWork: database.unitOfWork,
+    organisationRepository: tenancy.organisationRepository,
+    authorizationEngine: authz.authorizationEngine,
+    auditLog,
+    rateLimiter: orgRateLimiter,
+    createRateLimit: {
+      windowMs:
+        overrides.organisationCreateRateLimit?.windowMs ??
+        DEFAULT_ORGANISATION_CREATE_RATE_LIMIT.windowMs,
+      maxRequests:
+        overrides.organisationCreateRateLimit?.maxRequests ??
+        DEFAULT_ORGANISATION_CREATE_RATE_LIMIT.maxRequests,
+    },
+  });
+
   const campaignsInfra = createCampaignsInfrastructure(database.db);
   const campaigns = createCampaignsUseCases({
     unitOfWork: database.unitOfWork,
@@ -152,6 +188,7 @@ export function createContainer(
     authn,
     authz,
     tenancy,
+    tenancyUseCases,
     campaigns,
     platformAdmin,
     close() {
