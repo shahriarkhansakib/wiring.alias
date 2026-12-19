@@ -21,7 +21,6 @@ async function switchTo(page: Page, persona: 'farzana' | 'tanvir', home: '/app' 
   await expect(page).toHaveURL(home);
 }
 
-const asFarzana = (page: Page) => switchTo(page, 'farzana', '/app');
 const asTanvir = (page: Page) => switchTo(page, 'tanvir', '/admin');
 
 /** Opens an admin screen from the sidebar. */
@@ -93,12 +92,9 @@ test.describe('happy paths', () => {
       selectedOrganisationId: ORGANISATIONS.kanchanBakeHouse,
     });
 
-    //    Home: the brief is being prepared, the stage badge is Brief; brief v1 waits for staff (D8).
+    //    Home loads cleanly for the signed-in client, and the mock brief v1 waits for staff (D8).
     await page.getByRole('link', { name: 'Return to home' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your brief' }),
-    ).toBeVisible();
-    await expect(page.getByTestId('current-stage-badge')).toContainText('Brief');
+    await expect(pageHeading(page, 'Home')).toBeVisible();
     const saved = await page.evaluate(
       (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
       DEMO_STORAGE_KEY,
@@ -121,8 +117,8 @@ test.describe('happy paths', () => {
     await staffApprove(page, 'Brief sent to the client.');
 
     // 3. Farzana requests changes (D6); Tanvir approves v2, with her comment; she approves v2.
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your brief' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
     await page.getByRole('button', { name: 'Request changes' }).click();
     await page
       .getByRole('dialog')
@@ -139,13 +135,11 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your brief' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
     await expect(page.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
     await clientApprove(page, 'Approve', 'Approve brief');
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),
-    ).toBeVisible();
+    await expect(pageHeading(page, 'Home')).toBeVisible();
 
     // 4. Tanvir generates and approves the plan; Farzana approves it.
     await asTanvir(page);
@@ -154,8 +148,8 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Budget plan v1')).toBeVisible();
     await staffApprove(page, 'Plan sent to the client.');
 
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your budget plan' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=plan`);
     await clientApprove(page, 'Approve', 'Approve plan');
 
     // 5. Tanvir generates and approves the creatives in the studio; Farzana approves all of them.
@@ -173,8 +167,8 @@ test.describe('happy paths', () => {
     await staffApprove(page, 'Creatives sent to the client.');
 
     //    Publishing is blocked until the client connects Meta (D9).
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your creatives' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
     await expect(
       page.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
     ).toHaveCount(4);
@@ -185,9 +179,9 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Waiting for the client to connect Meta')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Publish to Meta' })).toHaveCount(0);
 
-    //    Home asks Farzana to connect Meta (D9); she connects the fake account in Settings.
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Connect Meta' }).last().click();
+    //    Farzana connects the fake Meta account in Settings (D9).
+    await signInViaApi(page, 'farzana');
+    await page.goto('/app/settings');
     await expect(page).toHaveURL('/app/settings');
     await page.getByRole('button', { name: 'Connect Meta' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
@@ -212,8 +206,9 @@ test.describe('happy paths', () => {
     await expect(page.getByRole('button', { name: 'Skip to results' })).toBeDisabled();
 
     //    Farzana sees the results and the summary only (D14).
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'See your results' }).click();
+    const publishedCampaignId = page.url().split('/').pop();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns/${publishedCampaignId}`);
     await expect(tile(page, 'Messages')).toHaveText('214');
     await expect(tile(page, 'Click-through rate (CTR)')).toHaveText('2.04%');
     await expect(page.getByRole('region', { name: 'What Alias learned' })).toContainText(

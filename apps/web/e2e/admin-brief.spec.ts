@@ -58,8 +58,8 @@ test.describe('happy paths', () => {
 
     const farzana = await context.newPage();
     await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app');
-    await expect(farzana.getByRole('link', { name: 'Review your brief' })).toBeVisible();
+    await farzana.goto('/app/campaigns?org=org-kanchan-bake-house&step=brief');
+    await expect(farzana.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
   });
 
   test("after the client's change request, v2 shows her comment and can be approved", async ({

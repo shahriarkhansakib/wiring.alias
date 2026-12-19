@@ -42,8 +42,7 @@ browser.
   `/app/chat` (D7); otherwise it resumes the open intake or starts one, once. Quick replies and
   the composer while asking, the email step (`type="email" required`, the browser's validation)
   when `getIntakeStatus()` says `brief_ready`.
-- **`/app`** (`_components/home-overview.tsx`) turns `getRunProgress` into the Stepper and the
-  one next-action card; the rules are in `src/lib/data/progress.ts`.
+- **`/app`** (`_components/home-overview.tsx`) and **`WorkspaceSwitcher`** (`src/components/shell/workspace-switcher.tsx`): wired to the real Tenancy & Campaigns REST APIs via `src/lib/organisations-api.ts` and `WorkspaceProvider` (`src/components/workspace-provider.tsx`, mounted in `ClientShell` with `headerSlot={<WorkspaceSwitcher />}`). A newly signed-up client with 0 organisations sees a blank onboarding form to create their first workspace (`POST /api/v1/organisations`). `WorkspaceSwitcher` lists only the user's real organisations and offers **Create workspace** until `MAX_ORGANISATIONS_PER_USER` (5), then displays a clear limit message. Visiting `/app?org=<id>` for an organisation the client does not belong to renders `PageNotFound`.
 - **`/app/chat`** (`_components/client-chat.tsx`): renders `ClientChatThread` (shared with
   `FloatingChat` via `useClientChat` in `src/app/(client)/app/_components/`): the selected
   workspace's conversation, the composer, and an empty state when the organisation has none.
@@ -100,7 +99,7 @@ toasts) is in `src/app/_components/`, shared with the client area. Strings: one 
 - **`/admin/planner`** (`budget-planner.tsx`): `listPlannerQueue()`, the selected run in
   `?run=<id>`; one primary per state: **Generate plan** (`loading`, "Generating the plan…"),
   **Approve → send to client**, then "Waiting for the client".
-- **`/admin/clients`** and **`[id]`**: the `Table` (a named region) with an **Inspect** action link per row (`Inspect <Client Name>`), and the detail's header (**Back to clients** link, `<h1>` client's name, current run `Badge`, **Open conversation**) and `Tabs` (Overview with summary cards plus **Overview & Lifecycle** 7-stage cards or `"No run yet"` empty state, **Client facts** read-only 8-section / 45-field intake facts with **Ask in chat** when missing, Knowledge base, Meta connection).
+- **`/admin/clients`** (`client-list.tsx`) and **`/admin/clients/[id]`** (`client-detail.tsx`): wired to the real Tenancy & Campaigns REST APIs (`GET /api/v1/organisations`, `GET /api/v1/organisations/{id}`, `GET /api/v1/organisations/{id}/campaigns`) via `src/lib/organisations-api.ts`. Every admin sees all client organisations (no operator role or staff assignments for now), with loading, empty, search, error/retry, and `PageNotFound` states on invalid/404 IDs.
 - **`/admin/staff`** (admins only, Q2): the staff `Table`, **Open inbox**, and the **Staff invites** panel (`StaffInvites`) to create, copy, list, and revoke single-use invite links. **`/invite/[token]`** is the public accept page (sends signed-out visitors to `/sign-in?next=...`, then back to accept).
 
 ### The D screens (admin panel)

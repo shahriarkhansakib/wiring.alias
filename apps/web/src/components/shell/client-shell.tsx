@@ -4,6 +4,7 @@ import { BookOpen, House, Megaphone, MessageCircle, Settings } from 'lucide-reac
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useEffect } from 'react';
+import { WorkspaceProvider } from '@/components/workspace-provider';
 import { recordClientReturnPath } from '@/lib/client-inbox-return';
 import { type ClientShellStatus, getClientShellStatus } from '@/lib/data/progress';
 import { getSession } from '@/lib/data/session';
@@ -11,6 +12,7 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { AppShell } from './app-shell';
 import { CampaignNav } from './campaign-nav';
 import { isCurrentPath, type NavItem } from './nav-link';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 /** Routes that belong to the Campaign section (D16). */
 export const CAMPAIGN_PREFIXES = ['/app/campaigns', '/app/history'] as const;
@@ -110,14 +112,16 @@ export function ClientShell({ children }: { children: ReactNode }) {
   // home" inside Inbox remain visible, using full-bleed viewport sizing like Admin Inbox.
   if (pathname === '/app/chat') {
     return (
-      <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
-        {children}
-      </main>
+      <WorkspaceProvider>
+        <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
+          {children}
+        </main>
+      </WorkspaceProvider>
     );
   }
 
   return (
-    <>
+    <WorkspaceProvider>
       <Suspense fallback={null}>
         <ClientInboxReturnTracker />
       </Suspense>
@@ -129,6 +133,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         menuTitle={t('menuTitle')}
         menuDescription={t('menuDescription')}
         openMenu={t('openMenu')}
+        headerSlot={<WorkspaceSwitcher />}
         items={items}
       >
         {inLegacyCampaignSubpage ? (
@@ -144,6 +149,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
           children
         )}
       </AppShell>
-    </>
+    </WorkspaceProvider>
   );
 }

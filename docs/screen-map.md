@@ -161,25 +161,17 @@ version is not yet in `client_review` (`draft`, `staff_review`), the screen show
 "The Alias team is preparing this", and never the unapproved draft. When an earlier version exists
 (brief v1 while v2 is in `staff_review`), it stays readable, read-only, below the `EmptyState`.
 
-Shell components: client header and navigation (**new (A)**, built from `Sheet`, `DropdownMenu`,
-`Avatar`), workspace switcher (**new (A)**, a `DropdownMenu` listing the persona's
-organisations).
+Shell components: client sidebar and mobile header (`AppShell`, `NavSheet`, `DropdownMenu`, `Avatar`, D17), and the API-backed `WorkspaceSwitcher` (`DropdownMenu` listing the signed-in user's real organisations from `GET /api/v1/organisations` with **Create workspace** up to `MAX_ORGANISATIONS_PER_USER = 5`, then a clear limit message).
 
 #### `/app`: Home
 
-| Who sees it    | Primary action                                                                      |
-| -------------- | ----------------------------------------------------------------------------------- |
-| Client members | The **next action** card's button (for example "Review your brief", "Connect Meta") |
+| Who sees it    | Primary action                                                                            |
+| -------------- | ----------------------------------------------------------------------------------------- |
+| Client members | **Create workspace** (when 0 workspaces) or **Create / Open campaign** → `/app/campaigns` |
 
-- **Main content:** `Stepper` (D13) with the current run's progress; one "next action" card that
-  says what is waiting for the client and links there. When nothing is waiting: "The Alias team
-  is preparing this" with what Alias is doing.
-- **Components:** `Stepper`, `Card`, `Button` (as a link, `buttonVariants`), `ApprovalStatusBadge`.
-- **Reads:** `Run`, `Brief`, `BudgetPlan`, `CreativeSet`, `MetaConnection`, `Campaign`.
-- **Skeleton now (B):** Stepper and next-action card for every stage of the run, including
-  "Connect Meta" after the creatives are approved (D9).
-- **Later:** activity feed (what changed since the last visit); a welcome card for a new
-  organisation.
+- **Main content:** When the signed-in client has no organisations yet, renders a blank onboarding empty state with a workspace name field (`POST /api/v1/organisations`). Once a workspace exists, shows the selected workspace's name, KPI summary, 4-step workflow overview (**Brief**, **Budget**, **Creatives**, **Live**), and recent campaigns from `GET /api/v1/organisations/{id}/campaigns` (with clean empty states and zero demo content). Visiting `?org=<id>` for an organisation the client does not belong to renders `PageNotFound`.
+- **Components:** `Card`, `Input`, `Button`, `Badge`, `EmptyState`, `ErrorState`, `LoadingState`.
+- **Reads / Writes:** `GET/POST /api/v1/organisations`, `GET /api/v1/organisations/{id}/campaigns`.
 
 #### `/app/chat`: Conversation with Alias
 
@@ -333,18 +325,13 @@ Shell components: shared left-sidebar shell (`AppShell`, **new (A)**, D17).
 
 #### `/admin/clients` and `/admin/clients/[id]`: Clients
 
-| Who sees it       | Primary action                                                               |
-| ----------------- | ---------------------------------------------------------------------------- |
-| Operators, admins | List: **open a client**. Detail: **Open conversation** → `/admin/inbox` (D5) |
+| Who sees it | Primary action                                                         |
+| ----------- | ---------------------------------------------------------------------- |
+| Admins      | List: **open a client**. Detail: **Open campaign** → `/admin/campaign` |
 
-- **Main content:** a `Table` of clients (name, city, current run stage, Meta status, assigned
-  staff). Detail with `Tabs`: Overview (current run, its brief, campaigns), Knowledge base, Meta
-  connection.
-- **Components:** `Table`, `Tabs`, `Badge`, `ApprovalStatusBadge`, `Avatar`, `Card`.
-- **Reads:** `ClientOrganisation`, `Run`, `Brief`, `KnowledgeFact`, `MetaConnection`, `Persona`.
-- **Skeleton now (C):** the list and the three tabs, read-only.
-- **Later:** Briefs, Plans, Creatives and Campaigns tabs with every version; edit knowledge facts;
-  search and sort the list.
+- **Main content:** Wired to the real Tenancy and Campaigns REST APIs (`GET /api/v1/organisations`, `GET /api/v1/organisations/{id}`, `GET /api/v1/organisations/{id}/campaigns`). Every admin sees all client organisations (no operator role or staff assignments for now). `/admin/clients` renders a searchable `Table` of real client workspaces (or an `EmptyState` when there are none). `/admin/clients/[id]` renders the workspace profile and its campaigns (or `PageNotFound` for unknown / non-UUID IDs and `ErrorState` with retry on failure).
+- **Components:** `Table`, `Input`, `Badge`, `Avatar`, `Card`, `EmptyState`, `ErrorState`, `LoadingState`.
+- **Reads:** `Organisation`, `CampaignDto`.
 
 #### `/admin/briefs/[id]`: Brief (staff review)
 

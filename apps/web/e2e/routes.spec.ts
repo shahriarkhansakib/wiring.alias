@@ -2,7 +2,6 @@ import { expect, test } from '@playwright/test';
 import {
   adminNav,
   clientNav,
-  ORGANISATIONS,
   type PersonaKey,
   pageHeading,
   prepareDemo,
@@ -34,13 +33,6 @@ const ROUTES: RouteCase[] = [
   { path: '/admin', title: 'Dashboard', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/inbox', title: 'Inbox', persona: 'tanvir', shell: 'inbox' },
   { path: '/admin/clients', title: 'Clients', persona: 'tanvir', shell: 'admin' },
-  {
-    path: `/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`,
-    // The client detail's heading is the client's name (skeleton C).
-    title: 'Kanchan Bake House',
-    persona: 'tanvir',
-    shell: 'admin',
-  },
   {
     path: '/admin/briefs/brief-shapla-1-v1',
     title: 'Brief review',
@@ -115,15 +107,6 @@ test.describe('edge cases', () => {
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
   });
 
-  test('an operator never sees Shapla Weaves: its client page says "no access"', async ({
-    page,
-  }) => {
-    await prepareDemo(page, 'tanvir');
-    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
-    await expect(page.getByText("You don't have access to this client")).toBeVisible();
-    await expect(pageHeading(page, 'Shapla Weaves')).toHaveCount(0);
-  });
-
   test('an operator gets "no access" on Shapla Weaves’ brief and campaign too', async ({
     page,
   }) => {
@@ -144,10 +127,10 @@ test.describe('edge cases', () => {
     await expect(pageHeading(page, 'Campaign')).toHaveCount(0);
   });
 
-  test('the admin sees Shapla Weaves and the Staff item', async ({ page }) => {
+  test('the admin sees the Staff item on /admin/clients', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
-    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
-    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+    await page.goto('/admin/clients');
+    await expect(pageHeading(page, 'Clients')).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
   });
 });
