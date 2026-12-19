@@ -79,10 +79,7 @@ this") and `NoRunState` (no run yet: Go to chat). The parts both areas use are i
 - **`/app/settings`** (`client-settings.tsx`, `connect-meta-dialog.tsx`): the Meta card and the
   profile. **Connect Meta** opens a two-step `Dialog` (consent, then the ad account `Select` from
   `listMetaAdAccounts`, preselected); connected shows the account, its id, the Page and the date.
-- **`/app/campaigns`**: one `Card` per campaign, its title the link. **`/app/campaigns/[id]`**
-  (inside `RecordAccess`; the `<h1>` is the campaign's name): the six `MetricTile`s, CTR and CPC
-  from `src/lib/campaign-rates.ts` (`clickThroughRate`, `costPerClick` in whole poisha), the
-  insight summary only (D14), and **Chat with Alias about these results**.
+- **`/app/campaigns`** (`client-campaigns.tsx`) and **`/app/campaigns/[id]`** (`client-campaign-workspace.tsx`): wired to the real REST API via `src/lib/client-campaigns-api.ts` (`GET/POST /api/v1/organisations`, `GET/POST /api/v1/organisations/{id}/campaigns`, `GET /api/v1/organisations/{id}/campaigns/{campaignId}`). `/app/campaigns` supports workspace switching, search + 4-step filter, empty state, and creating a campaign (plus workspace creation fallback when a new client has none yet). `/app/campaigns/[id]` renders the four steps (**Brief**, **Budget**, **Creatives**, **Live**, D18) with the current step from `campaign.step` and clean empty/waiting states for brand-new campaigns (zero demo content); cross-tenant or invalid UUIDs render `PageNotFound`. Non-UUID legacy demo slugs (`campaign-1`, `?org=org-...`) keep falling back to `DemoClientCampaignWorkspace` until B3 migrates brief/plan/creatives/results.
 - **`/app/history`**: knowledge facts with their source, every run newest first with its
   campaign, and **Start a new chat**.
 

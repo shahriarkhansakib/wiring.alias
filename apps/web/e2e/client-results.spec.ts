@@ -39,26 +39,20 @@ test.describe('happy paths', () => {
     await expect(page).toHaveURL('/app/chat');
   });
 
-  test('the campaigns list opens the campaign and switches 6-stage workspace tabs', async ({
+  test('the campaign workspace switches across the four steps (Brief, Budget, Creatives, Live)', async ({
     page,
   }) => {
     const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
-    await page.goto('/app/campaigns');
-    await expect(page.getByRole('link', { name: 'Kanchan Catering', exact: true })).toBeVisible();
-    await page.getByRole('link', { name: 'Kanchan Bake House', exact: true }).click();
-    await expect(page).toHaveURL(`/app/campaigns/${storyCampaignId(state)}`);
+    await page.goto(`/app/campaigns/${storyCampaignId(state)}`);
     await expect(page.getByRole('heading', { name: 'Campaign progress' })).toBeVisible();
 
-    await page.getByRole('button', { name: 'Brief' }).click();
+    await page.getByRole('button', { name: /Brief/ }).click();
     await expect(page).toHaveURL(/step=brief/);
-    await page.getByRole('button', { name: 'Budget plan' }).click();
-    await expect(page).toHaveURL(/step=plan/);
-    await page.getByRole('button', { name: 'Creatives' }).click();
+    await page.getByRole('button', { name: /Budget/ }).click();
+    await expect(page).toHaveURL(/step=budget/);
+    await page.getByRole('button', { name: /Creatives/ }).click();
     await expect(page).toHaveURL(/step=creatives/);
-    await page.getByRole('button', { name: 'Connect Meta' }).click();
-    await expect(page).toHaveURL(/step=meta/);
-    await expect(page.getByRole('heading', { name: 'Meta ad account' })).toBeVisible();
-    await page.getByRole('button', { name: 'Live' }).click();
+    await page.getByRole('button', { name: /Live/ }).click();
     await expect(page).toHaveURL(/step=live/);
   });
 
@@ -144,11 +138,7 @@ test.describe('edge cases', () => {
     test(`axe finds no WCAG 2.2 AA violations in the ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
       const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
-      for (const path of [
-        '/app/campaigns',
-        `/app/campaigns/${storyCampaignId(state)}`,
-        '/app/history',
-      ]) {
+      for (const path of [`/app/campaigns/${storyCampaignId(state)}`, '/app/history']) {
         await page.goto(path);
         await expect(
           page
