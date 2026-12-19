@@ -70,7 +70,6 @@ export interface AppContainer {
   authn: AuthnInfrastructure;
   authz: AuthzInfrastructure;
   tenancy: TenancyInfrastructure;
-  tenancy: TenancyInfrastructure;
   tenancyUseCases: TenancyUseCases;
   campaigns: CampaignsUseCases;
   platformAdmin: PlatformAdminUseCases;
