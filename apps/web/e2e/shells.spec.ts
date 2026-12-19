@@ -9,6 +9,7 @@ import {
   pageHeading,
   prepareDemo,
   seedCheckpoint,
+  storyCampaignId,
   WCAG_22_AA,
 } from './support';
 
@@ -67,18 +68,13 @@ test.describe('happy paths', () => {
     );
   });
 
-  test("the campaigns table lists Farzana's two organisations and opens each workspace", async ({
+  test('the campaigns screen loads cleanly for a signed-in client without an inner sidebar', async ({
     page,
   }) => {
     await prepareDemo(page, 'farzana');
     await page.goto('/app/campaigns');
-    await expect(page.getByRole('link', { name: 'Kanchan Bake House', exact: true })).toBeVisible();
-    await expect(page.getByRole('link', { name: 'Kanchan Catering', exact: true })).toBeVisible();
-
-    await page.getByRole('link', { name: 'Kanchan Catering', exact: true }).click();
-    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
-    await page.reload();
-    await expect(pageHeading(page, 'Kanchan Catering')).toBeVisible();
+    await expect(pageHeading(page, 'Campaigns')).toBeVisible();
+    await expect(campaignNav(page)).toHaveCount(0);
   });
 
   test('the admin top tabs move between sections, omit the workspace switcher, and show Staff only to admins', async ({
@@ -147,12 +143,11 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
-  test('on a campaign detail page, Campaign is current and the 6-stage stepper replaces the inner sidebar', async ({
+  test('on a campaign detail page, Campaign is current and the 4-step stepper replaces the inner sidebar', async ({
     page,
   }) => {
-    await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
-    await page.goto('/app/campaigns');
-    await page.locator('main a[href^="/app/campaigns/"]').first().click();
+    const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
+    await page.goto(`/app/campaigns/${storyCampaignId(state)}`);
     await expect(page).toHaveURL(/\/app\/campaigns\/.+/);
     await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
       'aria-current',

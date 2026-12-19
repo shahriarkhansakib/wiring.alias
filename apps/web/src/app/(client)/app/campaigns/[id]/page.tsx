@@ -1,23 +1,37 @@
 import { RecordAccess } from '@/components/shell/record-access';
 import { screenMetadata } from '@/components/shell/screen-metadata';
-import { ClientCampaignWorkspace } from '../_components/client-campaign-workspace';
+import { isApiUuid } from '@/lib/client-campaigns-api';
+import {
+  ClientCampaignWorkspace,
+  DemoClientCampaignWorkspace,
+} from '../_components/client-campaign-workspace';
 
 export const generateMetadata = () => screenMetadata('appCampaign');
 
 /**
- * One campaign inside the 6-stage Client Campaign Workspace (`/app/campaigns/[id]`). The `<h1>`
- * is the campaign's name, rendered by `ClientCampaignWorkspace` once `RecordAccess` has found it.
+ * One campaign inside the four-step Client Campaign Workspace (`/app/campaigns/[id]`):
+ * - Real API UUIDs load directly from `GET /api/v1/organisations/{orgId}/campaigns/{id}` (with
+ *   404/cross-tenant rendered as `PageNotFound`).
+ * - Legacy demo slugs (`campaign-1`, `campaign-shapla-1`, etc.) fall back to `RecordAccess` +
+ *   `DemoClientCampaignWorkspace` until B3 migrates results/brief/plan/creatives.
  */
 export default async function ClientCampaignPage({
   params,
   searchParams,
 }: PageProps<'/app/campaigns/[id]'>) {
-  const [{ id }, { step }] = await Promise.all([params, searchParams]);
+  const [{ id }, { org, step }] = await Promise.all([params, searchParams]);
+  const orgParam = typeof org === 'string' && org.length > 0 ? org : null;
   const stepParam = typeof step === 'string' ? step : null;
+
+  if (isApiUuid(id)) {
+    return (
+      <ClientCampaignWorkspace campaignId={id} organisationId={orgParam} initialStep={stepParam} />
+    );
+  }
 
   return (
     <RecordAccess area="client" kind="campaign" id={id}>
-      <ClientCampaignWorkspace campaignId={id} initialStep={stepParam} />
+      <DemoClientCampaignWorkspace campaignId={id} initialStep={stepParam} />
     </RecordAccess>
   );
 }

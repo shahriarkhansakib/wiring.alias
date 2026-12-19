@@ -439,6 +439,14 @@
       "searchLabel": "Search clients, campaigns, or cities",
       "searchPlaceholder": "Search clients, campaigns, or cities…",
       "statusLabel": "Filter by status",
+      "stepLabel": "Filter by step",
+      "steps": {
+        "all": "All steps",
+        "brief": "Brief",
+        "budget": "Budget",
+        "creatives": "Creatives",
+        "live": "Live"
+      },
       "statuses": {
         "all": "All statuses",
         "live": "Live",
@@ -1288,7 +1296,32 @@
     "loadError": "We couldn't load your campaigns.",
     "emptyTitle": "No campaigns yet",
     "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
+    "emptyApiDescription": "Create your first campaign to start the brief, budget, creatives, and launch flow.",
     "emptyAction": "See your next step",
+    "workspaceLabel": "Workspace",
+    "noWorkspaceTitle": "Create your first workspace",
+    "noWorkspaceDescription": "A workspace holds your business's campaigns, briefs, and ad results.",
+    "createWorkspaceButton": "Create workspace",
+    "createWorkspaceTitle": "Create workspace",
+    "createWorkspaceDescription": "Enter your business name to start creating campaigns.",
+    "workspaceNameLabel": "Workspace name",
+    "workspaceNamePlaceholder": "e.g. Kanchan Bake House",
+    "workspaceNameRequired": "Enter a workspace name before continuing.",
+    "workspaceNameTooLong": "Workspace name must be {max} characters or fewer.",
+    "createWorkspaceSubmit": "Create workspace",
+    "createWorkspaceError": "We couldn't create the workspace. Please try again.",
+    "workspaceCreated": "Workspace created.",
+    "createButton": "New campaign",
+    "createTitle": "Create campaign",
+    "createDescription": "Give this campaign a name. It starts at the Brief step.",
+    "nameLabel": "Campaign name",
+    "namePlaceholder": "e.g. Eid cookie boxes",
+    "nameRequired": "Enter a campaign name before creating.",
+    "nameTooLong": "Campaign name must be {max} characters or fewer.",
+    "createSubmit": "Create campaign",
+    "createCancel": "Cancel",
+    "createError": "We couldn't create the campaign. Please try again.",
+    "createdToast": "Campaign created.",
     "published": "Published {date}",
     "budget": "Budget",
     "spend": "Spend",
@@ -1298,6 +1331,14 @@
       "searchLabel": "Search campaigns",
       "searchPlaceholder": "Search campaigns…",
       "statusLabel": "Filter by status",
+      "stepLabel": "Filter by step",
+      "steps": {
+        "all": "All steps",
+        "brief": "Brief",
+        "budget": "Budget",
+        "creatives": "Creatives",
+        "live": "Live"
+      },
       "statuses": {
         "all": "All statuses",
         "live": "Live",
@@ -1310,9 +1351,11 @@
       "columns": {
         "campaign": "Campaign",
         "status": "Status",
+        "step": "Step",
         "budget": "Budget",
         "results": "Spend & results",
         "date": "Date",
+        "started": "Started",
         "action": "Open"
       },
       "runBadge": "Run {number}",
@@ -1326,6 +1369,7 @@
     "loadError": "We couldn't load this campaign.",
     "backToCampaigns": "Back to campaigns",
     "runBadge": "Run {number}",
+    "started": "Started {date}",
     "metaConnected": "Meta connected",
     "metaNotConnected": "Meta not connected",
     "progressTitle": "Campaign progress",
@@ -1333,10 +1377,29 @@
     "steps": {
       "chat": "Chat",
       "brief": "Brief",
+      "budget": "Budget",
       "plan": "Budget plan",
       "creatives": "Creatives",
       "meta": "Connect Meta",
       "live": "Live"
+    },
+    "emptySteps": {
+      "brief": {
+        "title": "Waiting for Alias to prepare your brief",
+        "description": "Your campaign brief will appear here once Alias drafts and reviews it."
+      },
+      "budget": {
+        "title": "No budget plan yet",
+        "description": "Once your brief is approved, Alias will prepare your budget plan and placement split here."
+      },
+      "creatives": {
+        "title": "No creatives yet",
+        "description": "Once your budget plan is approved, Alias will create your Facebook and Instagram ad previews here."
+      },
+      "live": {
+        "title": "Campaign not live yet",
+        "description": "Once your creatives are approved and Meta is connected, Alias will publish your campaign and track results here."
+      }
     },
     "metaSection": {
       "title": "Meta ad account",
