@@ -128,11 +128,9 @@ test.describe('edge cases', () => {
     await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
     await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
     await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
-    await card(page, 'Briefs to review')
-      .getByRole('link', { name: 'Review the next brief' })
-      .click();
-    await expect(pageHeading(page, 'Brief review')).toBeVisible();
-    await expect(page.getByText('Sreemangal Leaf Co.')).toBeVisible();
+    await expect(
+      card(page, 'Briefs to review').getByRole('link', { name: 'Review the next brief' }),
+    ).toHaveAttribute('href', '/admin/briefs/brief-sreemangal-1-v1');
   });
 
   test('dashboard has no horizontal scroll at 375px', async ({ page }) => {

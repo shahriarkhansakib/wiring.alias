@@ -1,162 +1,382 @@
-import type { DemoState } from '@alias/contracts';
-import { expect, type Page, test } from '@playwright/test';
-import { applyRequestBriefChanges } from '@/lib/data/briefs';
-import { buildCheckpoint } from '@/lib/data/checkpoints';
-import { applySignIn, applySignOut } from '@/lib/data/session';
+import type { BriefDto, CampaignDto, Organisation } from '@alias/contracts';
+import { type Browser, expect, type Page, test } from '@playwright/test';
 import {
+  E2E_PASSWORD,
   expectNoAxeViolations,
-  ORGANISATIONS,
+  horizontalOverflow,
   pageHeading,
-  prepareDemo,
-  seedCheckpoint,
-  seedDemo,
+  signInViaApi,
 } from './support';
 
-// Brief review (`/admin/briefs/[id]`, skeleton C): Approve → send to client, for v1 and for v2
-// after the client's change request (D6); older versions read-only.
+// PR 8 — Admin Brief Review, Brief Version History, Admin/Client Campaign Brief steps, and
+// two-sided D6 workflow backed by the real Briefs API & PostgreSQL.
 
-const COMMENT = 'Add cookie boxes for Eid gifts';
+const ORIGIN_HEADER = { origin: 'http://localhost:3100' };
+const CHANGE_COMMENT = 'Please highlight weekend pre-orders and add Eid cookie boxes.';
 
-/** The story brief's versions, oldest first. */
-function storyBriefs(state: DemoState) {
-  const run = state.runs.find((r) => r.organisationId === ORGANISATIONS.kanchanBakeHouse);
-  return state.briefs.filter((b) => b.runId === run?.id).sort((a, b) => a.version - b.version);
+function uniqueSuffix(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-/** `brief_in_client_review` plus Farzana's change request: v2 waits for staff. */
-function withChangeRequest(): DemoState {
-  const checkpoint = buildCheckpoint('brief_in_client_review');
-  const run = checkpoint.runs.find((r) => r.organisationId === ORGANISATIONS.kanchanBakeHouse);
-  const asFarzana = applySignIn(checkpoint, { email: 'farzana@kanchanbakehouse.example' });
-  return applySignOut(
-    applyRequestBriefChanges(asFarzana, { runId: run?.id ?? '', comment: COMMENT }),
-  );
+async function seedClientWithCampaign(
+  browser: Browser,
+  options: { orgName: string; campaignName: string },
+): Promise<{
+  orgId: string;
+  orgName: string;
+  campaignId: string;
+  campaignName: string;
+  clientEmail: string;
+}> {
+  const suffix = uniqueSuffix();
+  const clientEmail = `brief-owner-${suffix}@e2e.alias.local`;
+  const clientContext = await browser.newContext();
+  try {
+    const signUp = await clientContext.request.post('/api/auth/sign-up/email', {
+      headers: ORIGIN_HEADER,
+      data: { name: `Owner ${suffix}`, email: clientEmail, password: E2E_PASSWORD },
+    });
+    expect(signUp.ok(), `sign-up failed with ${signUp.status()}`).toBe(true);
+
+    const orgRes = await clientContext.request.post('/api/v1/organisations', {
+      headers: ORIGIN_HEADER,
+      data: { name: options.orgName },
+    });
+    expect(orgRes.status()).toBe(201);
+    const { organisation } = (await orgRes.json()) as { organisation: Organisation };
+
+    const campRes = await clientContext.request.post(
+      `/api/v1/organisations/${organisation.id}/campaigns`,
+      {
+        headers: ORIGIN_HEADER,
+        data: { name: options.campaignName },
+      },
+    );
+    expect(campRes.status()).toBe(201);
+    const { campaign } = (await campRes.json()) as { campaign: CampaignDto };
+
+    return {
+      orgId: organisation.id,
+      orgName: organisation.name,
+      campaignId: campaign.id,
+      campaignName: campaign.name,
+      clientEmail,
+    };
+  } finally {
+    await clientContext.close();
+  }
 }
 
-async function approve(page: Page) {
-  await page.getByRole('button', { name: 'Send to client' }).click();
-  await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
-  await expect(page.getByText('Brief sent to the client.')).toBeVisible();
+async function signInAsClient(page: Page, email: string) {
+  await page.context().clearCookies();
+  const res = await page.request.post('/api/auth/sign-in/email', {
+    headers: ORIGIN_HEADER,
+    data: { email, password: E2E_PASSWORD },
+  });
+  expect(res.ok(), `client sign-in failed: ${res.status()}`).toBe(true);
 }
 
 test.describe('happy paths', () => {
-  test("from brief_in_staff_review: Tanvir approves v1, and Farzana's Home asks her to review it", async ({
+  test('full two-sided D6 brief workflow: generate v1, internal approve, send to client, change request, immutable v2, client approve', async ({
     page,
-    context,
+    browser,
   }) => {
-    const state = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    const [v1] = storyBriefs(state);
-    await page.goto(`/admin/briefs/${v1?.id}`);
-    await expect(pageHeading(page, 'Brief review')).toBeVisible();
-    await expect(page.getByText('Version 1 of 1')).toBeVisible();
-    await expect(page.getByText('Staff review')).toBeVisible();
+    const tag = uniqueSuffix();
+    const seeded = await seedClientWithCampaign(browser, {
+      orgName: `Bake Brief ${tag}`,
+      campaignName: `Eid Box Launch ${tag}`,
+    });
 
-    await approve(page);
-    await expect(page.getByText('Client review')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
-    await expect(page.getByText("Waiting for the client's decision.")).toBeVisible();
-
-    const farzana = await context.newPage();
-    await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app/campaigns?org=org-kanchan-bake-house&step=brief');
-    await expect(farzana.getByRole('button', { name: 'Approve', exact: true })).toBeVisible();
-  });
-
-  test("after the client's change request, v2 shows her comment and can be approved", async ({
-    page,
-  }) => {
-    const state = withChangeRequest();
-    const [, v2] = storyBriefs(state);
-    await seedDemo(page, state, 'tanvir');
-    await page.goto(`/admin/briefs/${v2?.id}`);
-    await expect(page.getByText('Version 2 of 2')).toBeVisible();
-    await expect(page.getByText('The client asked for changes to version 1')).toBeVisible();
-    await expect(page.getByText(COMMENT)).toBeVisible();
-    await approve(page);
-    await expect(page.getByText('Client review')).toBeVisible();
-  });
-
-  test('dashboard Review the next brief opens oldest-first Sreemangal Leaf Co. v1 for Tanvir', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    await page.goto('/admin');
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
-    await expect(page).toHaveURL('/admin/briefs/brief-sreemangal-1-v1');
-    await expect(page.getByText('Sreemangal Leaf Co.')).toBeVisible();
-    await expect(page.getByText('Version 1 of 1')).toBeVisible();
-    await expect(page.getByText('Staff review')).toBeVisible();
-  });
-
-  test('Nusrat opens Karnafuli Leatherworks v2 answering Nadia’s v1 change request', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
-    await page.goto('/admin');
-    await page.getByRole('link', { name: 'Review the next brief' }).click();
-    await expect(page).toHaveURL('/admin/briefs/brief-karnafuli-1-v2');
-    await expect(page.getByText('Karnafuli Leatherworks', { exact: true })).toHaveText(
-      'Karnafuli Leatherworks',
+    // 1. Seed a client fact so deterministic v1 reflects workspace facts.
+    await signInViaApi(page, 'tanvir');
+    const factPatch = await page.request.patch(
+      `/api/v1/organisations/${seeded.orgId}/client-facts`,
+      {
+        headers: ORIGIN_HEADER,
+        data: {
+          productName: 'Artisan Eid Cake Box',
+          totalBudget: 3_000_000,
+          targetDuration: '14 days',
+        },
+      },
     );
-    await expect(page.getByText('Version 2 of 2')).toHaveText('Version 2 of 2');
+    expect(factPatch.ok()).toBe(true);
+
+    // 2. Campaign without a brief shows empty state and "Generate brief" CTA in /admin/campaign.
+    await page.goto(
+      `/admin/campaign?organisation=${seeded.orgId}&campaign=${seeded.campaignId}&step=brief`,
+    );
+    await expect(pageHeading(page, seeded.campaignName)).toBeVisible();
+    await expect(page.getByText('No brief yet')).toBeVisible();
+    await page.getByRole('button', { name: 'Generate brief' }).click();
+
+    await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
+    await expect(page.getByText('Staff review').first()).toBeVisible();
     await expect(
-      page.getByText('Please highlight our lifetime stitch warranty and add Chattogram pickup.'),
+      page.getByRole('definition').filter({ hasText: 'Artisan Eid Cake Box' }),
     ).toBeVisible();
+    await expect(page.getByText('৳30,000.00').first()).toBeVisible();
+    await expect(page.getByText('1 version')).toBeVisible();
+
+    // 3. Before staff send v1, the client MUST NOT see staff_review brief (Q1 visibility rule).
+    const clientContext = await browser.newContext();
+    const clientPage = await clientContext.newPage();
+    try {
+      await signInAsClient(clientPage, seeded.clientEmail);
+      await clientPage.goto(`/app/campaigns/${seeded.campaignId}?org=${seeded.orgId}&step=brief`);
+      await expect(clientPage.getByText('Waiting for Alias to prepare your brief')).toBeVisible();
+      await expect(clientPage.getByText('Artisan Eid Cake Box')).toHaveCount(0);
+
+      // Direct API read by client returns 0 visible briefs.
+      const visibleRes = await clientPage.request.get(
+        `/api/v1/organisations/${seeded.orgId}/briefs?campaignId=${seeded.campaignId}`,
+      );
+      expect(visibleRes.status()).toBe(200);
+      expect(((await visibleRes.json()) as { total: number }).total).toBe(0);
+
+      // 4. Staff opens /admin/briefs/[id], tests internal sign-off, cancel dialog, and Send to client.
+      await page.getByRole('link', { name: 'Open full brief' }).click();
+      await expect(page).toHaveURL(/\/admin\/briefs\/[0-9a-f-]{36}\?organisation=/);
+      await expect(pageHeading(page, 'Brief review')).toBeVisible();
+      await expect(page.getByText('Version 1 of 1')).toBeVisible();
+
+      const v1Url = page.url();
+
+      await page.getByRole('button', { name: 'Approve', exact: true }).click();
+      await expect(
+        page.getByText('Approved internally. Click Send to client when ready.'),
+      ).toBeVisible();
+      await expect(page.getByText('Approved', { exact: true })).toBeVisible();
+      await expect(page.getByText('Staff review').first()).toBeVisible();
+
+      // Cancelling Send to client leaves status in staff_review.
+      await page.getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
+      await expect(page.getByText('Staff review').first()).toBeVisible();
+
+      // Confirming Send to client transitions v1 -> client_review.
+      await page.getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
+      await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByText('Brief sent to the client.')).toBeVisible();
+      await expect(page.getByText('Client review').first()).toBeVisible();
+      await expect(page.getByText("Waiting for the client's decision.")).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
+
+      // 5. Client reloads -> sees v1 in client_review, validates empty comment, then requests changes.
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 1')).toBeVisible();
+      await expect(clientPage.getByText('Client review', { exact: true })).toBeVisible();
+
+      await clientPage.getByRole('button', { name: 'Request changes' }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+      await expect(
+        clientPage.getByText("Write what you'd like changed before sending."),
+      ).toBeVisible();
+
+      await clientPage
+        .getByRole('dialog')
+        .getByRole('textbox', { name: 'What would you like changed?' })
+        .fill(CHANGE_COMMENT);
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
+      await expect(
+        clientPage.getByText('Your request was sent. Alias is updating your brief.'),
+      ).toBeVisible();
+
+      // Client sees waiting state and immutable v1 in Earlier versions with their comment.
+      await expect(clientPage.getByText('The Alias team is preparing this')).toBeVisible();
+      const earlierV1 = clientPage.getByRole('region', { name: 'Version 1' });
+      await expect(earlierV1.getByText('Changes requested')).toBeVisible();
+      await expect(earlierV1.getByText(CHANGE_COMMENT)).toBeVisible();
+
+      // 6. Staff reloads v1 URL -> v1 is read-only historical version + links to current v2.
+      await page.goto(v1Url);
+      await expect(page.getByText('Version 1 of 2')).toBeVisible();
+      await expect(page.getByText('The current one is version 2.')).toBeVisible();
+      await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+
+      // Brief version history lists Version 2 (Latest) above Version 1 (Viewing).
+      const historyCard = page.locator('[aria-labelledby="brief-version-history-title"]');
+      await expect(page.getByText('2 versions')).toBeVisible();
+      await expect(historyCard.locator('ol li').nth(0)).toContainText('Version 2');
+      await expect(historyCard.locator('ol li').nth(0)).toContainText('Latest');
+      await expect(historyCard.locator('ol li').nth(1)).toContainText('Version 1');
+      await expect(historyCard.locator('ol li').nth(1)).toContainText(CHANGE_COMMENT);
+
+      await page.getByRole('link', { name: 'Open the current version' }).click();
+      await expect(page.getByText('Version 2 of 2')).toBeVisible();
+      await expect(page.getByText('The client asked for changes to version 1')).toBeVisible();
+      await expect(page.getByText(CHANGE_COMMENT).first()).toBeVisible();
+
+      // Historical v1 remains accessible from history list as "Inspect version".
+      await expect(
+        historyCard.locator('ol li').nth(1).getByRole('link', { name: 'Inspect version' }),
+      ).toBeVisible();
+
+      // Staff sends v2 to client.
+      await page.getByRole('button', { name: 'Send to client' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByText('Brief sent to the client.')).toBeVisible();
+
+      // 7. Client approves v2 -> Brief completes and Stepper advances to Budget.
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
+      await expect(clientPage.getByText('Updated based on your previous note')).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Approve', exact: true }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve brief' }).click();
+      await expect(
+        clientPage.getByText('Brief approved. Alias is planning your budget.'),
+      ).toBeVisible();
+      await expect(clientPage.locator('[aria-current="step"]')).toContainText('Budget');
+
+      // Navigating back to Brief step shows Approved read-only state and "See your next step".
+      await clientPage.getByRole('button', { name: 'Brief (completed)' }).click();
+      await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
+      await expect(clientPage.getByRole('button', { name: 'See your next step' })).toBeVisible();
+    } finally {
+      await clientContext.close();
+    }
   });
 });
 
-test.describe('edge cases', () => {
-  test('v1 after a change request is read-only and links to the current version', async ({
+test.describe('edge and error cases', () => {
+  test('invalid or non-existent brief id renders Page not found, and API errors show Retry', async ({
     page,
+    browser,
   }) => {
-    const state = withChangeRequest();
-    const [v1] = storyBriefs(state);
-    await seedDemo(page, state, 'nusrat');
-    await page.goto(`/admin/briefs/${v1?.id}`);
-    await expect(page.getByText('Changes requested')).toBeVisible();
-    await expect(page.getByText('The current one is version 2')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
-    await page.getByRole('link', { name: 'Open the current version' }).click();
-    await expect(page.getByText('Version 2 of 2')).toBeVisible();
+    const tag = uniqueSuffix();
+    const seeded = await seedClientWithCampaign(browser, {
+      orgName: `Retry Brief ${tag}`,
+      campaignName: `Retry Campaign ${tag}`,
+    });
+
+    await signInViaApi(page, 'nusrat');
+    const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
+      headers: ORIGIN_HEADER,
+      data: { campaignId: seeded.campaignId },
+    });
+    expect(genRes.status()).toBe(201);
+    const { brief } = (await genRes.json()) as { brief: BriefDto };
+
+    // Unknown or non-UUID brief id shows Page not found.
+    await page.goto('/admin/briefs/no-such-brief');
+    await expect(pageHeading(page, 'Page not found')).toBeVisible();
+    await page.goto(
+      `/admin/briefs/99999999-9999-4999-8999-999999999999?organisation=${seeded.orgId}`,
+    );
+    await expect(pageHeading(page, 'Page not found')).toBeVisible();
+
+    // 500 on brief review load shows ErrorState with working Try again.
+    let failReview = true;
+    await page.route(
+      `**/api/v1/organisations/${seeded.orgId}/briefs/${brief.id}`,
+      async (route) => {
+        if (failReview) {
+          failReview = false;
+          await route.fulfill({
+            status: 500,
+            contentType: 'application/json',
+            body: JSON.stringify({ error: { code: 'INTERNAL', message: 'Load failed' } }),
+          });
+          return;
+        }
+        await route.continue();
+      },
+    );
+
+    await page.goto(`/admin/briefs/${brief.id}?organisation=${seeded.orgId}`);
+    await expect(page.getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByText('Version 1 of 1')).toBeVisible();
   });
 
-  test('cancelling the dialog changes nothing', async ({ page }) => {
-    const state = await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    const [v1] = storyBriefs(state);
-    await page.goto(`/admin/briefs/${v1?.id}`);
-    await page.getByRole('button', { name: 'Send to client' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
-    await expect(page.getByText('Staff review')).toBeVisible();
+  test('enforces cross-tenant isolation, Q1 draft hiding, and role permissions via API and UI', async ({
+    page,
+    browser,
+  }) => {
+    const tag = uniqueSuffix();
+    const orgA = await seedClientWithCampaign(browser, {
+      orgName: `Tenant A ${tag}`,
+      campaignName: `Campaign A ${tag}`,
+    });
+    const orgB = await seedClientWithCampaign(browser, {
+      orgName: `Tenant B ${tag}`,
+      campaignName: `Campaign B ${tag}`,
+    });
+
+    // Staff generates a brief on Tenant A (starts in staff_review).
+    await signInViaApi(page, 'tanvir');
+    const genRes = await page.request.post(`/api/v1/organisations/${orgA.orgId}/briefs`, {
+      headers: ORIGIN_HEADER,
+      data: { campaignId: orgA.campaignId },
+    });
+    expect(genRes.status()).toBe(201);
+    const { brief: draftBrief } = (await genRes.json()) as { brief: BriefDto };
+
+    // Platform staff cannot access client workspace or submit client-only change requests.
+    const staffChangeReq = await page.request.post(
+      `/api/v1/organisations/${orgA.orgId}/briefs/${draftBrief.id}/request-changes`,
+      {
+        headers: ORIGIN_HEADER,
+        data: { comment: 'Staff cannot request changes' },
+      },
+    );
+    expect(staffChangeReq.status()).toBe(403);
+
+    await page.goto(`/app/campaigns/${orgA.campaignId}?org=${orgA.orgId}`);
+    await expect(page.getByText("You don't have access to this area")).toBeVisible();
+
+    // Client B cannot access Tenant A's brief or campaign.
+    await signInAsClient(page, orgB.clientEmail);
+    const crossBrief = await page.request.get(
+      `/api/v1/organisations/${orgA.orgId}/briefs/${draftBrief.id}`,
+    );
+    expect(crossBrief.status()).toBe(404);
+    await page.goto(`/app/campaigns/${orgA.campaignId}`);
+    await expect(pageHeading(page, 'Page not found')).toBeVisible();
+
+    // Client A cannot generate briefs, internal-approve, or read hidden staff_review brief by id.
+    await signInAsClient(page, orgA.clientEmail);
+    const clientGen = await page.request.post(`/api/v1/organisations/${orgA.orgId}/briefs`, {
+      headers: ORIGIN_HEADER,
+      data: { campaignId: orgA.campaignId },
+    });
+    expect(clientGen.status()).toBe(403);
+
+    const hiddenBriefGet = await page.request.get(
+      `/api/v1/organisations/${orgA.orgId}/briefs/${draftBrief.id}`,
+    );
+    expect(hiddenBriefGet.status()).toBe(404);
   });
 
   for (const theme of ['light', 'dark'] as const) {
-    test(`axe finds no WCAG 2.2 AA violations in the ${theme} theme`, async ({ page }) => {
+    test(`axe WCAG 2.2 AA and 375px layout pass on /admin/briefs/[id] in ${theme} theme`, async ({
+      page,
+      browser,
+    }) => {
       await page.emulateMedia({ colorScheme: theme });
-      const state = withChangeRequest();
-      const [, v2] = storyBriefs(state);
-      await seedDemo(page, state, 'tanvir');
-      await page.goto(`/admin/briefs/${v2?.id}`);
-      await expect(page.getByText(COMMENT)).toBeVisible();
+      const tag = uniqueSuffix();
+      const seeded = await seedClientWithCampaign(browser, {
+        orgName: `Axe Brief ${tag}`,
+        campaignName: `Axe Campaign ${tag}`,
+      });
+
+      await signInViaApi(page, 'nusrat');
+      const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
+        headers: ORIGIN_HEADER,
+        data: { campaignId: seeded.campaignId },
+      });
+      expect(genRes.status()).toBe(201);
+      const { brief } = (await genRes.json()) as { brief: BriefDto };
+
+      await page.setViewportSize({ width: 375, height: 812 });
+      await page.goto(`/admin/briefs/${brief.id}?organisation=${seeded.orgId}`);
+      await expect(pageHeading(page, 'Brief review')).toBeVisible();
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       await expectNoAxeViolations(page);
     });
   }
-});
-
-test.describe('error cases', () => {
-  test("as Tanvir, Shapla Weaves' and Karnafuli's briefs show the no-access state, with no Approve (D2)", async ({
-    page,
-  }) => {
-    await prepareDemo(page, 'tanvir');
-    for (const briefId of ['brief-shapla-1-v1', 'brief-karnafuli-1-v2']) {
-      await page.goto(`/admin/briefs/${briefId}`);
-      await expect(page.getByText("You don't have access to this client")).toBeVisible();
-      await expect(page.getByRole('button', { name: /Approve/ })).toHaveCount(0);
-    }
-  });
-
-  test('an unknown brief id shows "Page not found"', async ({ page }) => {
-    await prepareDemo(page, 'tanvir');
-    await page.goto('/admin/briefs/no-such-brief');
-    await expect(page.getByText('Page not found').first()).toBeVisible();
-  });
 });

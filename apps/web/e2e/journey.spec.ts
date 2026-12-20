@@ -87,19 +87,10 @@ test.describe('happy paths', () => {
       value: JSON.stringify(buildCheckpoint('brief_in_staff_review')),
     });
 
-    // 2. Tanvir opens Kanchan Bake House brief v1 in the still-mocked brief review screen and sends it to the client.
+    // 2. Tanvir opens Kanchan Bake House brief v1 in the still-mocked campaign workspace and sends it to the client.
     await asTanvir(page);
-    const v1Id = await page.evaluate((key) => {
-      const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
-        runs?: Array<{ id: string; organisationId: string }>;
-        briefs?: Array<{ id: string; runId: string; version: number }>;
-      };
-      const run = saved.runs?.find((r) => r.organisationId === 'org-kanchan-bake-house');
-      return saved.briefs?.find((b) => b.runId === run?.id && b.version === 1)?.id ?? '';
-    }, DEMO_STORAGE_KEY);
-    expect(v1Id).not.toBe('');
-    await page.goto(`/admin/briefs/${v1Id}`);
-    await expect(pageHeading(page, 'Brief review')).toBeVisible();
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
+    await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
     // 3. Farzana requests changes (D6); Tanvir approves v2, with her comment; she approves v2.
@@ -114,19 +105,8 @@ test.describe('happy paths', () => {
     await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
 
     await asTanvir(page);
-    const v2Id = await page.evaluate((key) => {
-      const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
-        runs?: Array<{ id: string; organisationId: string }>;
-        briefs?: Array<{ id: string; runId: string; version: number }>;
-      };
-      const run = saved.runs?.find((r) => r.organisationId === 'org-kanchan-bake-house');
-      return saved.briefs?.find((b) => b.runId === run?.id && b.version === 2)?.id ?? '';
-    }, DEMO_STORAGE_KEY);
-    expect(v2Id).not.toBe('');
-    await page.goto(`/admin/briefs/${v2Id}`);
-    await expect(pageHeading(page, 'Brief review')).toBeVisible();
-    await expect(page.getByText('Version 2 of 2')).toBeVisible();
-    await expect(page.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
+    await expect(page.getByRole('heading', { name: 'Brief v2' })).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
     await signInViaApi(page, 'farzana');

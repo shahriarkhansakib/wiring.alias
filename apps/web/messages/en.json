@@ -502,6 +502,14 @@
           "title": "Campaign not live yet",
           "description": "Once creatives are approved and Meta is connected, publishing and results will appear here."
         }
+      },
+      "brief": {
+        "generate": "Generate brief",
+        "generating": "Generating brief…",
+        "generated": "Brief v{version} generated for staff review.",
+        "generateError": "We couldn't generate the brief. Please try again.",
+        "generateConflict": "A brief already exists for this campaign.",
+        "emptyReadyDescription": "Generate the first campaign brief from captured client and knowledge facts."
       }
     },
     "selectClient": "Select client",
@@ -1885,10 +1893,12 @@
   },
   "adminBrief": {
     "title": "Brief review",
+    "backToCampaign": "Back to campaign",
     "versionLine": "Version {version} of {count}",
     "olderVersion": "This is an older version. The current one is version {version}.",
     "openCurrent": "Open the current version",
     "fields": {
+      "businessName": "Business",
       "offer": "Offer",
       "goal": "Goal",
       "areas": "Areas",
@@ -1914,7 +1924,23 @@
     "waitingClient": "Waiting for the client's decision.",
     "approvedByClient": "The client approved this brief.",
     "closed": "The client requested changes; a newer version answers them.",
-    "loadError": "We couldn't load this brief."
+    "loadError": "We couldn't load this brief.",
+    "metadata": {
+      "staffApproved": "Internal review signed off {date}",
+      "clientDecided": "Client decision recorded {date}"
+    },
+    "history": {
+      "title": "Brief version history",
+      "count": "{count, plural, one {# version} other {# versions}}",
+      "latestBadge": "Latest",
+      "viewingBadge": "Viewing",
+      "versionTitle": "Version {version}",
+      "createdAt": "Created {date}",
+      "clientCommentLabel": "Client change request:",
+      "inspectVersion": "Inspect version",
+      "emptyTitle": "No brief versions yet",
+      "emptyDescription": "Generate the first brief version from the campaign workspace to begin review."
+    }
   },
   "adminPlanner": {
     "title": "Budget planner",
