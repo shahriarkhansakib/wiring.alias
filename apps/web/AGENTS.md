@@ -37,19 +37,9 @@ browser.
 
 - **`/`** is a server component and reads no demo data: the hero's **Start a free chat**, How it
   works and the placeholder pricing (D11).
-- **`/chat`** (`_components/intake-chat.tsx`) reads one snapshot (signed in? the intake, its
-  status, its staff), so the session and the intake never disagree. A signed-in persona goes to
-  `/app/chat` (D7); otherwise it resumes the open intake or starts one, once. Quick replies and
-  the composer while asking, the email step (`type="email" required`, the browser's validation)
-  when `getIntakeStatus()` says `brief_ready`.
-- **`/app`** (`_components/home-overview.tsx`) and **`WorkspaceSwitcher`** (`src/components/shell/workspace-switcher.tsx`): wired to the real Tenancy & Campaigns REST APIs via `src/lib/organisations-api.ts` and `WorkspaceProvider` (`src/components/workspace-provider.tsx`, mounted in `ClientShell` with `headerSlot={<WorkspaceSwitcher />}`). A newly signed-up client with 0 organisations sees a blank onboarding form to create their first workspace (`POST /api/v1/organisations`). `WorkspaceSwitcher` lists only the user's real organisations and offers **Create workspace** until `MAX_ORGANISATIONS_PER_USER` (5), then displays a clear limit message. Visiting `/app?org=<id>` for an organisation the client does not belong to renders `PageNotFound`.
-- **`/app/chat`** (`_components/client-chat.tsx`): renders `ClientChatThread` (shared with
-  `FloatingChat` via `useClientChat` in `src/app/(client)/app/_components/`): the selected
-  workspace's conversation, the composer, and an empty state when the organisation has none.
-- **Floating chat** (`src/app/(client)/app/_components/floating-chat.tsx`, mounted inside
-  `RoleGuard` in `(client)/layout.tsx`): movable round button (`z-40`, hidden on `/app/chat`,
-  position helpers in `src/lib/floating-position.ts`) that opens a non-modal mini chat dialog
-  reusing `ClientChatThread`.
+- **`/chat`** (`_components/intake-chat.tsx`): reads real session via `SessionProvider`. Signed-in clients go to `/app/chat` (D7) and staff go to their home; anonymous visitors keep scripted intake answers in browser storage (`src/lib/public-intake.ts`, no unauthenticated backend writes or `intake_sessions` table), validate email before continuing into `/sign-up?email=...&next=/app`, and automatically persist their transcript, initial `brief`-stage campaign, and `chat` knowledge facts once authenticated with an organisation.
+- **`/app`** (`_components/home-overview.tsx`) and **`WorkspaceSwitcher`** (`src/components/shell/workspace-switcher.tsx`): wired to the real Tenancy & Campaigns REST APIs via `src/lib/organisations-api.ts` and `WorkspaceProvider` (`src/components/workspace-provider.tsx`, mounted in `(client)/layout.tsx` around `ClientShell` and `FloatingChat`). A newly signed-up client with 0 organisations sees a blank onboarding form to create their first workspace (`POST /api/v1/organisations`). `WorkspaceSwitcher` lists only the user's real organisations and offers **Create workspace** until `MAX_ORGANISATIONS_PER_USER` (5), then displays a clear limit message. Visiting `/app?org=<id>` for an organisation the client does not belong to renders `PageNotFound`.
+- **`/app/chat`** (`_components/client-chat.tsx`) and **`FloatingChat`** (`_components/floating-chat.tsx`, via `ClientChatThread` and `useClientChat`): wired to the real Conversations REST API via `src/lib/client-chat-api.ts` (zero mock data or UUID-vs-slug fallbacks). Blank organisations show `"No conversation yet"` + `"Start a conversation"`, 0-organisation users see workspace guidance, active threads show real backend handler state (`AI answering` / `Waiting for staff` / `Staff answering`), and `FloatingChat` stays synced with `/app/chat` without creating duplicate conversations.
 - `src/app/_components/conversation-log.tsx` is the message list the chats share (`role="log"`,
   `ChatBubble` with a `viewer` prop, `client` by default, the typing indicator). A screen part,
   not a catalogue component.

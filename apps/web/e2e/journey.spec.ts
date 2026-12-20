@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
+import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   adminNav,
   DEMO_STORAGE_KEY,
   ORGANISATIONS,
   pageHeading,
-  SESSION_STORAGE_KEY,
   seedCheckpoint,
   signInViaApi,
 } from './support';
@@ -76,37 +76,16 @@ test.describe('happy paths', () => {
     await answer(page, 'Dhanmondi, Mohammadpur and Lalmatia');
     await answer(page, '৳30,000 for 14 days');
 
-    //    The email step: any email creates the account, signed in as Farzana (the map).
+    //    The email step sends the visitor into sign-up; after intake, continue the still-mocked
+    //    admin/client brief → plan → creatives → publishing journey from `brief_in_staff_review`.
     await page.getByRole('textbox', { name: 'Your email' }).fill('new.client@example.com');
     await page.getByRole('button', { name: 'Continue' }).click();
-    await signInViaApi(page, 'farzana');
-    await page.goto('/app/chat');
-    await expect(page).toHaveURL('/app/chat');
-    await expect(page.getByRole('log')).toContainText('Your brief is with the Alias team');
-    const session = await page.evaluate(
-      (key) => JSON.parse(window.sessionStorage.getItem(key) ?? 'null'),
-      SESSION_STORAGE_KEY,
-    );
-    expect(session).toEqual({
-      personaId: 'persona-farzana',
-      selectedOrganisationId: ORGANISATIONS.kanchanBakeHouse,
-    });
+    await expect(page).toHaveURL(/\/sign-up\?/);
 
-    //    Home loads cleanly for the signed-in client, and the mock brief v1 waits for staff (D8).
-    await page.getByRole('link', { name: 'Return to home' }).click();
-    await expect(pageHeading(page, 'Home')).toBeVisible();
-    const saved = await page.evaluate(
-      (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
-      DEMO_STORAGE_KEY,
-    );
-    const run = saved.runs.find(
-      (candidate: { organisationId: string }) =>
-        candidate.organisationId === ORGANISATIONS.kanchanBakeHouse,
-    );
-    expect(run).toMatchObject({ number: 1, stage: 'brief' });
-    expect(saved.briefs.filter((brief: { runId: string }) => brief.runId === run.id)).toEqual([
-      expect.objectContaining({ version: 1, status: 'staff_review' }),
-    ]);
+    await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(buildCheckpoint('brief_in_staff_review')),
+    });
 
     // 2. Tanvir opens Kanchan Bake House brief v1 from the inbox and sends it to the client.
     await asTanvir(page);

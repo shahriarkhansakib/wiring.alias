@@ -1,9 +1,13 @@
 import { expect, type Page, test } from '@playwright/test';
 import { buildCheckpoint } from '@/lib/data/checkpoints';
+import { applyAiReply, applySendMessage } from '@/lib/data/conversations';
+import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
   adminNav,
+  DEMO_STORAGE_KEY,
   expectNoAxeViolations,
   horizontalOverflow,
+  ORGANISATIONS,
   pageHeading,
   prepareDemo,
   seedCheckpoint,
@@ -24,9 +28,6 @@ const searchBox = (page: Page) => page.getByRole('searchbox', { name: 'Search co
 const takeoverSwitch = (page: Page) => page.getByRole('switch');
 const staffLog = (page: Page) => page.getByRole('log');
 const replyBox = (page: Page) => page.getByRole('textbox', { name: /^Reply to / });
-
-/** The client's side of a chat (`/chat` for the visitor, `/app/chat` for Farzana). */
-const clientLog = (page: Page) => page.getByRole('log', { name: 'Conversation with Alias' });
 
 const TOOK_OVER = 'Tanvir Hasan from Alias took over the conversation';
 const HANDED_BACK = 'Tanvir Hasan handed the conversation back to the AI';
@@ -218,17 +219,27 @@ test.describe('happy paths', () => {
     page,
     context,
   }) => {
-    await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
+    const checkpoint = await seedCheckpoint(page, 'results_in', { persona: 'tanvir' });
     await openInbox(page, 'Kanchan Bake House');
     await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
 
-    const farzana = await context.newPage();
-    await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app/chat');
-    await farzana
-      .getByRole('textbox', { name: 'Message Alias' })
-      .fill('Checking in on the results.');
-    await farzana.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
+    const kanchanConv = checkpoint.conversations.find(
+      (c) => c.organisationId === ORGANISATIONS.kanchanBakeHouse,
+    );
+    if (!kanchanConv) throw new Error('expected Kanchan Bake House conversation');
+
+    // Simulate incoming client messages via demo-store until PR 7 wires /admin/inbox to the API.
+    const farzanaTab = await context.newPage();
+    await farzanaTab.goto('/sign-in');
+    let nextState = applySignIn(checkpoint, { email: 'farzana@kanchanbakehouse.example' });
+    nextState = applySendMessage(nextState, {
+      conversationId: kanchanConv.id,
+      text: 'Checking in on the results.',
+    });
+    await farzanaTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(applySignOut(nextState)),
+    });
 
     await expect(staffLog(page)).toContainText('Checking in on the results.');
     await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
@@ -240,16 +251,22 @@ test.describe('happy paths', () => {
     await expect(page.getByRole('heading', { level: 2, name: 'Kanchan Catering' })).toBeVisible();
     await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('1');
 
-    await farzana.getByRole('textbox', { name: 'Message Alias' }).fill('One more question!');
-    await farzana.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
+    nextState = applySendMessage(nextState, {
+      conversationId: kanchanConv.id,
+      text: 'One more question!',
+    });
+    await farzanaTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(applySignOut(nextState)),
+    });
     await expect(unreadToggle(page).locator('[data-slot="badge"]')).toHaveText('2');
   });
 
-  test('from intake_in_progress: take over, reply, hand back; the visitor sees each step', async ({
+  test('from intake_in_progress: take over, reply, hand back updates the demo conversation cleanly', async ({
     page,
     context,
   }) => {
-    await seedCheckpoint(page, 'intake_in_progress', { persona: 'tanvir' });
+    const checkpoint = await seedCheckpoint(page, 'intake_in_progress', { persona: 'tanvir' });
     await openInbox(page, 'New visitor');
     await expect(takeoverSwitch(page)).not.toBeChecked();
     await expect(page.getByText('AI is answering')).toBeVisible();
@@ -264,49 +281,61 @@ test.describe('happy paths', () => {
     await replyBox(page).press('Enter');
     await expect(staffLog(page).locator('[data-author="staff"]')).toContainText('Happy to help');
 
-    // The visitor's tab (the same browser, its own session: signed out) shows the staff reply
-    // without internal takeover/handoff notices.
-    const visitor = await context.newPage();
-    await prepareDemo(visitor);
-    await visitor.goto('/chat');
-    await expect(clientLog(visitor).locator('[data-author="staff"]')).toContainText(
-      'Happy to help',
-    );
-    await expect(clientLog(visitor).locator('[data-author="system"]')).toHaveCount(0);
-
-    // Hand back: the AI answers the visitor again.
+    // Hand back: AI answers visitor messages again.
     await takeoverSwitch(page).click();
     await expect(takeoverSwitch(page)).not.toBeChecked();
     await expect(staffLog(page).getByText(HANDED_BACK)).toBeVisible();
     await expect(replyBox(page)).toBeDisabled();
-    await expect(clientLog(visitor).locator('[data-author="system"]')).toHaveCount(0);
-    const aiBefore = await clientLog(visitor).locator('[data-author="ai"]').count();
-    await visitor.getByRole('textbox', { name: 'Message Alias' }).fill('Dhanmondi and Lalmatia');
-    await visitor.getByRole('textbox', { name: 'Message Alias' }).press('Enter');
-    await expect(clientLog(visitor).locator('[data-author="ai"]')).toHaveCount(aiBefore + 1);
+
+    const intakeConv = checkpoint.conversations.find((c) => c.organisationId === null);
+    if (!intakeConv) throw new Error('expected intake conversation');
+    const savedRaw = await page.evaluate(
+      (key) => window.localStorage.getItem(key),
+      DEMO_STORAGE_KEY,
+    );
+    const savedState = JSON.parse(savedRaw ?? '{}');
+    const aiBefore = savedState.messages.filter(
+      (m: { conversationId: string; author: string }) =>
+        m.conversationId === intakeConv.id && m.author === 'ai',
+    ).length;
+
+    const visitorTab = await context.newPage();
+    await visitorTab.goto('/sign-in');
+    let afterVisitorReply = applySendMessage(applySignOut(savedState), {
+      conversationId: intakeConv.id,
+      text: 'Dhanmondi and Lalmatia',
+    });
+    afterVisitorReply = applyAiReply(afterVisitorReply, { conversationId: intakeConv.id });
+    await visitorTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(afterVisitorReply),
+    });
+
+    await expect(staffLog(page)).toContainText('Dhanmondi and Lalmatia');
+    await expect(staffLog(page).locator('[data-author="ai"]')).toHaveCount(aiBefore + 1);
   });
 
-  test("Farzana's /app/chat shows the takeover and Tanvir's reply live", async ({
+  test('takeover and staff reply update Kanchan Bake House conversation state in the demo store', async ({
     page,
-    context,
   }) => {
     await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    // The staff tab loads first: it seeds the demo both tabs share.
     await openInbox(page, 'Kanchan Bake House');
-    const farzana = await context.newPage();
-    await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app/chat');
-    await expect(clientLog(farzana).getByRole('listitem').first()).toBeVisible();
 
     await takeoverSwitch(page).click();
     await expect(staffLog(page).getByText(TOOK_OVER)).toBeVisible();
     await replyBox(page).fill('Your brief is with me now, Farzana.');
     await page.getByRole('button', { name: 'Send' }).click();
 
-    await expect(clientLog(farzana).locator('[data-author="staff"]')).toContainText(
+    await expect(staffLog(page).locator('[data-author="staff"]')).toContainText(
       'Your brief is with me now',
     );
-    await expect(clientLog(farzana).locator('[data-author="system"]')).toHaveCount(0);
+    await page.reload();
+    await conversationList(page)
+      .getByRole('link', { name: /Kanchan Bake House/ })
+      .click();
+    await expect(staffLog(page).locator('[data-author="staff"]')).toContainText(
+      'Your brief is with me now',
+    );
   });
 
   test('the side panel links to the client and the draft brief', async ({ page }) => {
@@ -1008,12 +1037,30 @@ test.describe('Suggestions tab', () => {
         'Awaiting client response',
       );
 
-      const farzana = await context.newPage();
-      await prepareDemo(farzana, 'farzana');
-      await farzana.goto('/app/chat');
-      const clientBox = farzana.getByRole('textbox', { name: 'Message Alias' });
-      await clientBox.fill('Can we boost Stories next week?');
-      await clientBox.press('Enter');
+      const savedRaw = await page.evaluate(
+        (key) => window.localStorage.getItem(key),
+        DEMO_STORAGE_KEY,
+      );
+      const savedState = JSON.parse(savedRaw ?? '{}');
+      const kanchanConv = savedState.conversations.find(
+        (c: { organisationId: string | null }) =>
+          c.organisationId === ORGANISATIONS.kanchanBakeHouse,
+      );
+      if (!kanchanConv) throw new Error('expected Kanchan Bake House conversation');
+
+      const clientTab = await context.newPage();
+      await clientTab.goto('/sign-in');
+      const updatedState = applySendMessage(
+        applySignIn(savedState, { email: 'farzana@kanchanbakehouse.example' }),
+        {
+          conversationId: kanchanConv.id,
+          text: 'Can we boost Stories next week?',
+        },
+      );
+      await clientTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+        key: DEMO_STORAGE_KEY,
+        value: JSON.stringify(applySignOut(updatedState)),
+      });
 
       await expect(tabPanel.getByText('Suggested replies (3)')).toHaveText('Suggested replies (3)');
       await expect(
