@@ -143,7 +143,10 @@ test.describe('happy paths', () => {
       const v1Url = page.url();
 
       await page.getByRole('button', { name: 'Approve', exact: true }).click();
-      await expect(page.getByText('Approved locally')).toBeVisible();
+      await expect(
+        page.getByText('Approved internally. Click Send to client when ready.'),
+      ).toBeVisible();
+      await expect(page.getByText('Approved', { exact: true })).toBeVisible();
       await expect(page.getByText('Staff review').first()).toBeVisible();
 
       // Cancelling Send to client leaves status in staff_review.
