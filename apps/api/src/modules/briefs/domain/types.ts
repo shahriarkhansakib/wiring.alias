@@ -1,4 +1,5 @@
 import type { ApprovalStatus } from '@alias/contracts';
+import type { AuthenticatedIdentity } from '../../authn/index.js';
 
 export type BriefClientDecision = 'approved' | 'changes_requested';
 
@@ -84,4 +85,45 @@ export interface RecordClientDecisionInput {
   clientDecidedAt: Date;
   clientComment: string | null;
   expectedCurrentStatus?: ApprovalStatus;
+}
+
+export interface GetBriefInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  briefId: string;
+}
+
+export interface GetLatestBriefInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  campaignId: string;
+}
+
+export interface ListBriefsInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  campaignId: string;
+}
+
+export interface GenerateBriefInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  campaignId: string;
+  requestId: string | null;
+}
+
+export interface ApproveBriefInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  briefId: string;
+  internalOnly?: boolean;
+  requestId: string | null;
+}
+
+export interface RequestBriefChangesInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  briefId: string;
+  comment: string;
+  requestId: string | null;
 }

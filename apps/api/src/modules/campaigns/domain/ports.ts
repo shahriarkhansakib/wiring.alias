@@ -1,3 +1,4 @@
+import type { RunStage } from '@alias/contracts';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { OrganisationScope } from '../../authz/index.js';
 import type { CampaignRecord, CreateCampaignRecordInput } from './types.js';
@@ -25,6 +26,13 @@ export interface CampaignRepositoryPort {
     scope: OrganisationScope,
     campaignId: string,
     name: string,
+    tx?: TransactionContext,
+  ): Promise<CampaignRecord | null>;
+
+  updateStage(
+    scope: OrganisationScope,
+    campaignId: string,
+    stage: RunStage,
     tx?: TransactionContext,
   ): Promise<CampaignRecord | null>;
 }
