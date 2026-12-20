@@ -1,4 +1,4 @@
-import type { ConversationChannel } from '@alias/contracts';
+import type { ConversationChannel, MessageAuthor } from '@alias/contracts';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { OrganisationScope } from '../../authz/index.js';
 import type {
@@ -113,6 +113,13 @@ export interface MessageRepositoryPort {
   listLatestForOrganisations(
     organisationIds: readonly string[],
     conversationIds: readonly string[],
+    tx?: TransactionContext,
+  ): Promise<MessageRecord[]>;
+
+  listLatestByAuthorForOrganisations(
+    organisationIds: readonly string[],
+    conversationIds: readonly string[],
+    author: MessageAuthor,
     tx?: TransactionContext,
   ): Promise<MessageRecord[]>;
 }

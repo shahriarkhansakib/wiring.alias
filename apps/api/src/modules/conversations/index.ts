@@ -10,6 +10,9 @@ import {
   createDrizzleMessageRepository,
 } from './infrastructure/conversation-repository.js';
 
+export type { ConversationsUseCases } from './application/use-cases.js';
+export { createConversationsUseCases } from './application/use-cases.js';
+export { buildWelcomeGreetingText, CANNED_AI_REPLY_TEXT } from './domain/ai-reply.js';
 export type {
   ConversationReadRepositoryPort,
   ConversationRepositoryPort,
@@ -20,13 +23,22 @@ export type {
   ConversationRecord,
   CreateConversationRecordInput,
   CreateMessageRecordInput,
+  GetConversationDetailInput,
+  HandBackConversationInput,
+  ListInboxConversationsInput,
   ListInboxConversationsOptions,
   ListMessagesOptions,
+  ListOrganisationConversationsInput,
+  MarkConversationReadInput,
   MessageRecord,
   PersistedConversationState,
+  SendMessageUseCaseInput,
+  StartClientConversationInput,
+  TakeOverConversationInput,
   UpdateConversationHandlerStateInput,
   UpsertConversationReadInput,
 } from './domain/types.js';
+export { createConversationsRouter } from './http/routes.js';
 
 export interface ConversationsInfrastructure {
   conversationRepository: ConversationRepositoryPort;

@@ -1,4 +1,5 @@
 import type { ConversationChannel, MessageAuthor } from '@alias/contracts';
+import type { AuthenticatedIdentity } from '../../authn/index.js';
 
 /**
  * Conversation states persisted in PostgreSQL (`waiting_for_staff` is excluded by design in PR 1).
@@ -79,4 +80,67 @@ export interface ListMessagesOptions {
     sentAt: Date;
     id: string;
   };
+}
+
+export interface StartClientConversationInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  channel: ConversationChannel;
+  requestId: string | null;
+}
+
+export interface SendMessageUseCaseInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  conversationId: string;
+  text: string;
+  author?: MessageAuthor;
+  staffUserId?: string | null;
+  requestId: string | null;
+}
+
+export interface TakeOverConversationInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  conversationId: string;
+  requestId: string | null;
+}
+
+export interface HandBackConversationInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  conversationId: string;
+  requestId: string | null;
+}
+
+export interface MarkConversationReadInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  conversationId: string;
+  requestId: string | null;
+}
+
+export interface ListOrganisationConversationsInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+}
+
+export interface GetConversationDetailInput {
+  actor: AuthenticatedIdentity;
+  organisationId: string;
+  conversationId: string;
+  limit?: number;
+  before?: {
+    sentAt: Date;
+    id: string;
+  };
+}
+
+export interface ListInboxConversationsInput {
+  actor: AuthenticatedIdentity;
+  channel?: ConversationChannel;
+  state?: PersistedConversationState;
+  unreadOnly?: boolean;
+  page: number;
+  limit: number;
 }
