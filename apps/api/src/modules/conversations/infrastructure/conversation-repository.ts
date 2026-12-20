@@ -512,22 +512,43 @@ export function createDrizzleMessageRepository(
       conversationIds: readonly string[],
       tx?: TransactionContext,
     ): Promise<MessageRecord[]> {
-      if (organisationIds.length === 0 || conversationIds.length === 0) {
-        return [];
-      }
+      return listLatestDistinctForOrganisations(organisationIds, conversationIds, undefined, tx);
+    },
 
-      const executor = resolveExecutor(db, tx);
-      const rows = await executor
-        .selectDistinctOn([messages.conversationId])
-        .from(messages)
-        .where(
-          and(
-            inArray(messages.organisationId, [...organisationIds]),
-            inArray(messages.conversationId, [...conversationIds]),
-          ),
-        )
-        .orderBy(messages.conversationId, desc(messages.sentAt), desc(messages.id));
-      return rows.map(mapMessageRow);
+    async listLatestByAuthorForOrganisations(
+      organisationIds: readonly string[],
+      conversationIds: readonly string[],
+      author: MessageAuthor,
+      tx?: TransactionContext,
+    ): Promise<MessageRecord[]> {
+      return listLatestDistinctForOrganisations(organisationIds, conversationIds, author, tx);
     },
   };
+
+  async function listLatestDistinctForOrganisations(
+    organisationIds: readonly string[],
+    conversationIds: readonly string[],
+    author?: MessageAuthor,
+    tx?: TransactionContext,
+  ): Promise<MessageRecord[]> {
+    if (organisationIds.length === 0 || conversationIds.length === 0) {
+      return [];
+    }
+
+    const executor = resolveExecutor(db, tx);
+    const conditions = [
+      inArray(messages.organisationId, [...organisationIds]),
+      inArray(messages.conversationId, [...conversationIds]),
+    ];
+    if (author) {
+      conditions.push(eq(messages.author, author));
+    }
+
+    const rows = await executor
+      .selectDistinctOn([messages.conversationId])
+      .from(messages)
+      .where(and(...conditions))
+      .orderBy(messages.conversationId, desc(messages.sentAt), desc(messages.id));
+    return rows.map(mapMessageRow);
+  }
 }

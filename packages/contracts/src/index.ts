@@ -11,6 +11,7 @@ export * from './checkpoint-id.js';
 export * from './client-facts.js';
 export * from './client-organisation.js';
 export * from './conversation.js';
+export * from './conversations-api.js';
 export * from './creative.js';
 export * from './creative-board.js';
 export * from './creative-set.js';
