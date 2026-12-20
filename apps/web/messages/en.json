@@ -1114,13 +1114,17 @@
     "staffFallback": "Alias team",
     "composerLabel": "Message Alias",
     "composerPlaceholder": "Write a message…",
-    "emptyTitle": "Your conversation with Alias will appear here",
+    "emptyTitle": "No conversation yet",
     "emptyDescription": "Start a conversation to tell Alias what you want to promote.",
-    "startChat": "Start a chat",
+    "startChat": "Start a conversation",
     "startError": "We couldn't start the chat. Please try again.",
+    "noWorkspaceTitle": "No workspace yet",
+    "noWorkspaceDescription": "Create a workspace first to start chatting with Alias.",
+    "createWorkspace": "Create workspace",
     "handler": {
       "ai": "Alias AI is assisting this chat",
       "staff": "{name} from Alias is replying",
+      "staffUnnamed": "Staff answering",
       "waiting": "Waiting for the Alias team to reply"
     },
     "quickPromptsLabel": "Quick prompts",
@@ -1149,7 +1153,7 @@
     },
     "state": {
       "ai_handling": "AI answering",
-      "staff_handling": "Staff replying",
+      "staff_handling": "Staff answering",
       "waiting_for_staff": "Waiting for staff",
       "not_started": "Not started"
     }
