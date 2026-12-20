@@ -130,7 +130,6 @@ test.describe('happy paths', () => {
   test('no auto-selection, channel tabs combine with search, and per-staff read tracking persists independently', async ({
     page,
     browser,
-    context,
   }) => {
     const tag = `Batch-${uniqueSuffix()}`;
     const web = await seedClientConversation(browser, {
@@ -208,16 +207,21 @@ test.describe('happy paths', () => {
       conversationList(page).getByRole('link', { name: new RegExp(ig.orgName) }),
     ).toHaveCount(0);
 
-    // Tanvir in another session still sees the Instagram conversation as unread.
-    const tanvir = await context.newPage();
-    await signInViaApi(tanvir, 'tanvir');
-    await tanvir.goto('/admin/inbox');
-    await searchBox(tanvir).fill(tag);
-    await expect(
-      conversationList(tanvir)
-        .getByRole('link', { name: new RegExp(ig.orgName) })
-        .getByText('Unread'),
-    ).toHaveCount(1);
+    // Tanvir in an isolated browser context still sees the Instagram conversation as unread.
+    const tanvirContext = await browser.newContext();
+    try {
+      const tanvir = await tanvirContext.newPage();
+      await signInViaApi(tanvir, 'tanvir');
+      await tanvir.goto('/admin/inbox');
+      await searchBox(tanvir).fill(tag);
+      await expect(
+        conversationList(tanvir)
+          .getByRole('link', { name: new RegExp(ig.orgName) })
+          .getByText('Unread'),
+      ).toHaveCount(1);
+    } finally {
+      await tanvirContext.close();
+    }
   });
 
   test('takeover, staff reply, Details quick links, and hand back persist in PostgreSQL', async ({
@@ -388,7 +392,6 @@ test.describe('happy paths', () => {
   test('Suggestions tab derives empty, ai_answering, reply_needed, awaiting_client, and multi-staff gating', async ({
     page,
     browser,
-    context,
   }) => {
     const tag = uniqueSuffix();
     const seeded = await seedClientConversation(browser, {
@@ -414,21 +417,25 @@ test.describe('happy paths', () => {
     await expect(sugPanel.getByRole('button', { name: 'Use in reply' })).toHaveCount(0);
     await expect(sugPanel.getByText('Take over to reply')).toHaveCount(0);
 
-    // Client writes a message from a client session -> Rule (c): AI answering.
-    const clientPage = await context.newPage();
-    await clientPage.request.post('/api/auth/sign-in/email', {
-      headers: ORIGIN_HEADER,
-      data: { email: seeded.clientEmail, password: E2E_PASSWORD },
-    });
-    const clientMsgRes = await clientPage.request.post(
-      `/api/v1/organisations/${seeded.orgId}/conversations/${seeded.conversationId}/messages`,
-      {
+    // Client writes a message from an isolated client session -> Rule (c): AI answering.
+    const clientContext = await browser.newContext();
+    try {
+      const clientSignIn = await clientContext.request.post('/api/auth/sign-in/email', {
         headers: ORIGIN_HEADER,
-        data: { text: 'Need help setting up ads for next Friday.', author: 'client' },
-      },
-    );
-    expect(clientMsgRes.status()).toBe(201);
-    await clientPage.close();
+        data: { email: seeded.clientEmail, password: E2E_PASSWORD },
+      });
+      expect(clientSignIn.ok()).toBe(true);
+      const clientMsgRes = await clientContext.request.post(
+        `/api/v1/organisations/${seeded.orgId}/conversations/${seeded.conversationId}/messages`,
+        {
+          headers: ORIGIN_HEADER,
+          data: { text: 'Need help setting up ads for next Friday.', author: 'client' },
+        },
+      );
+      expect(clientMsgRes.status()).toBe(201);
+    } finally {
+      await clientContext.close();
+    }
 
     await page.reload();
     await panel.getByRole('tab', { name: 'Suggestions' }).click();
@@ -457,37 +464,42 @@ test.describe('happy paths', () => {
     await expect(sugPanel.getByText('Awaiting client response')).toBeVisible();
     await expect(sugPanel.getByText('You have answered the latest client message.')).toBeVisible();
 
-    // Multi-staff gating: Tanvir opens the same conversation held by Nusrat Jahan.
-    const tanvir = await context.newPage();
-    await signInViaApi(tanvir, 'tanvir');
-    await tanvir.goto(`/admin/inbox?conversation=${seeded.conversationId}`);
-    await expect(tanvir.getByText('Nusrat Jahan is answering', { exact: true })).toBeVisible();
-    await expect(replyBox(tanvir)).toBeDisabled();
-    await expect(tanvir.getByText('Nusrat Jahan is answering this conversation.')).toBeVisible();
+    // Multi-staff gating: Tanvir opens the same conversation held by Nusrat Jahan in an isolated context.
+    const tanvirContext = await browser.newContext();
+    try {
+      const tanvir = await tanvirContext.newPage();
+      await signInViaApi(tanvir, 'tanvir');
+      await tanvir.goto(`/admin/inbox?conversation=${seeded.conversationId}`);
+      await expect(tanvir.getByText('Nusrat Jahan is answering', { exact: true })).toBeVisible();
+      await expect(replyBox(tanvir)).toBeDisabled();
+      await expect(tanvir.getByText('Nusrat Jahan is answering this conversation.')).toBeVisible();
 
-    const tanvirPanel = tanvir.getByRole('complementary', { name: 'About this conversation' });
-    await tanvirPanel.getByRole('tab', { name: 'Suggestions' }).click();
-    const tanvirSugBtns = tanvirPanel
-      .getByRole('tabpanel', { name: 'Suggestions' })
-      .getByRole('button', { name: 'Use in reply' });
-    await expect(tanvirSugBtns).toHaveCount(3);
-    for (let i = 0; i < 3; i += 1) {
-      await expect(tanvirSugBtns.nth(i)).toBeDisabled();
-      await expect(tanvirSugBtns.nth(i)).toHaveAccessibleDescription('Nusrat Jahan is answering');
+      const tanvirPanel = tanvir.getByRole('complementary', { name: 'About this conversation' });
+      await tanvirPanel.getByRole('tab', { name: 'Suggestions' }).click();
+      const tanvirSugBtns = tanvirPanel
+        .getByRole('tabpanel', { name: 'Suggestions' })
+        .getByRole('button', { name: 'Use in reply' });
+      await expect(tanvirSugBtns).toHaveCount(3);
+      for (let i = 0; i < 3; i += 1) {
+        await expect(tanvirSugBtns.nth(i)).toBeDisabled();
+        await expect(tanvirSugBtns.nth(i)).toHaveAccessibleDescription('Nusrat Jahan is answering');
+      }
+
+      // Tanvir can still edit ClientFacts on Campaign brief even when Nusrat holds takeover.
+      await tanvirPanel.getByRole('tab', { name: 'Campaign brief' }).click();
+      const tanvirBrief = tanvirPanel.getByRole('tabpanel', { name: 'Campaign brief' });
+      await expect(
+        tanvirBrief.getByRole('button', { name: 'Nusrat Jahan is answering' }).first(),
+      ).toBeDisabled();
+      await tanvirBrief.getByRole('button', { name: 'Edit Product Name' }).click();
+      await tanvirBrief
+        .getByRole('textbox', { name: 'Value for Product Name' })
+        .fill('Handloom Shawl');
+      await tanvirBrief.getByRole('button', { name: 'Save' }).click();
+      await expect(tanvirBrief.getByText('Handloom Shawl')).toBeVisible();
+    } finally {
+      await tanvirContext.close();
     }
-
-    // Tanvir can still edit ClientFacts on Campaign brief even when Nusrat holds takeover.
-    await tanvirPanel.getByRole('tab', { name: 'Campaign brief' }).click();
-    const tanvirBrief = tanvirPanel.getByRole('tabpanel', { name: 'Campaign brief' });
-    await expect(
-      tanvirBrief.getByRole('button', { name: 'Nusrat Jahan is answering' }).first(),
-    ).toBeDisabled();
-    await tanvirBrief.getByRole('button', { name: 'Edit Product Name' }).click();
-    await tanvirBrief
-      .getByRole('textbox', { name: 'Value for Product Name' })
-      .fill('Handloom Shawl');
-    await tanvirBrief.getByRole('button', { name: 'Save' }).click();
-    await expect(tanvirBrief.getByText('Handloom Shawl')).toBeVisible();
   });
 });
 

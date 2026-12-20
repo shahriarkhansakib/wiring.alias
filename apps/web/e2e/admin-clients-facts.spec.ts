@@ -284,11 +284,11 @@ test.describe('edge and error cases', () => {
     });
     expect(patchFacts.status()).toBe(403);
 
-    // Client B cannot read or mutate Client A's KnowledgeFacts.
+    // Client B cannot read or mutate Client A's KnowledgeFacts (404 hides non-member orgs).
     const suffixB = uniqueSuffix();
     await signUpFreshClient(page, suffixB);
     const crossList = await page.request.get(`/api/v1/organisations/${orgA.id}/knowledge-facts`);
-    expect(crossList.status()).toBe(403);
+    expect(crossList.status()).toBe(404);
 
     const crossCreate = await page.request.post(
       `/api/v1/organisations/${orgA.id}/knowledge-facts`,
@@ -297,7 +297,7 @@ test.describe('edge and error cases', () => {
         data: { statement: 'Cross-tenant leak attempt', source: 'chat' },
       },
     );
-    expect(crossCreate.status()).toBe(403);
+    expect(crossCreate.status()).toBe(404);
   });
 
   for (const theme of ['light', 'dark'] as const) {
