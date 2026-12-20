@@ -237,10 +237,15 @@ test.describe('edge cases', () => {
     );
 
     await composer(page).fill('Pending check message');
-    await sendButton(page).click();
+    const submitButton = page.locator('form button[type="submit"]');
+    await submitButton.click();
 
-    await expect(sendButton(page)).toBeDisabled();
+    await expect(submitButton).toBeDisabled();
+    await expect(submitButton).toHaveAttribute('aria-busy', 'true');
     await expect(page.getByRole('status').filter({ hasText: 'typing' })).toBeVisible();
+
+    // Clicking while pending must not send a second request.
+    await submitButton.click({ force: true });
 
     releaseRequest();
     await expect(clientMessages(page).last()).toContainText('Pending check message');

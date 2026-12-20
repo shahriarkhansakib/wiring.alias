@@ -1,6 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import { buildCheckpoint } from '@/lib/data/checkpoints';
-import { applySendMessage } from '@/lib/data/conversations';
+import { applyAiReply, applySendMessage } from '@/lib/data/conversations';
 import { applySignIn, applySignOut } from '@/lib/data/session';
 import {
   adminNav,
@@ -231,7 +231,7 @@ test.describe('happy paths', () => {
     // Simulate incoming client messages via demo-store until PR 7 wires /admin/inbox to the API.
     const farzanaTab = await context.newPage();
     await farzanaTab.goto('/sign-in');
-    let nextState = applySignIn(checkpoint, { email: 'farzana@kanchan.example' });
+    let nextState = applySignIn(checkpoint, { email: 'farzana@kanchanbakehouse.example' });
     nextState = applySendMessage(nextState, {
       conversationId: kanchanConv.id,
       text: 'Checking in on the results.',
@@ -301,10 +301,11 @@ test.describe('happy paths', () => {
 
     const visitorTab = await context.newPage();
     await visitorTab.goto('/sign-in');
-    const afterVisitorReply = applySendMessage(applySignOut(savedState), {
+    let afterVisitorReply = applySendMessage(applySignOut(savedState), {
       conversationId: intakeConv.id,
       text: 'Dhanmondi and Lalmatia',
     });
+    afterVisitorReply = applyAiReply(afterVisitorReply, { conversationId: intakeConv.id });
     await visitorTab.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
       key: DEMO_STORAGE_KEY,
       value: JSON.stringify(afterVisitorReply),
@@ -1049,7 +1050,7 @@ test.describe('Suggestions tab', () => {
       const clientTab = await context.newPage();
       await clientTab.goto('/sign-in');
       const updatedState = applySendMessage(
-        applySignIn(savedState, { email: 'farzana@kanchan.example' }),
+        applySignIn(savedState, { email: 'farzana@kanchanbakehouse.example' }),
         {
           conversationId: shaplaConv.id,
           text: 'Can we boost Stories next week?',

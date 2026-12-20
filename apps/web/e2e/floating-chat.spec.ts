@@ -74,7 +74,7 @@ test.describe('happy paths', () => {
 
     // Start conversation from FloatingChat and close/reopen to verify no duplicate conversation.
     await dialog.getByRole('button', { name: 'Start a conversation' }).click();
-    await expect(dialog.getByRole('log')).toContainText('Welcome');
+    await expect(dialog.getByRole('log')).toContainText('Tell me what you want to promote');
 
     await dialog.getByRole('button', { name: 'Close chat' }).click();
     await openTrigger(page).click();
