@@ -13,6 +13,7 @@ import {
 } from './modules/authz/index.js';
 import { createCampaignsRouter } from './modules/campaigns/index.js';
 import { createConversationsRouter } from './modules/conversations/index.js';
+import { createFactsRouter } from './modules/facts/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
 import { createTenancyRouter } from './modules/tenancy/index.js';
 import { createErrorHandler } from './shared/http/error-handler.js';
@@ -35,6 +36,7 @@ export function createApiApp(container: AppContainer) {
     tenancyUseCases,
     campaigns,
     conversations,
+    facts,
     platformAdmin,
   } = container;
   const app = createOpenAPIApp();
@@ -115,6 +117,11 @@ export function createApiApp(container: AppContainer) {
     conversations,
   });
 
+  const factsRouter = createFactsRouter({
+    requireAuth,
+    facts,
+  });
+
   const tenancyRouter = createTenancyRouter({
     requireAuth,
     ...tenancyUseCases,
@@ -124,6 +131,7 @@ export function createApiApp(container: AppContainer) {
   app.route('/', accessContextRouter);
   app.route('/', campaignsRouter);
   app.route('/', conversationsRouter);
+  app.route('/', factsRouter);
   app.route('/', platformAdminRouter);
   app.route('/', tenancyRouter);
 
