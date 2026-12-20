@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  DEMO_STORAGE_KEY,
   expectNoAxeViolations,
   horizontalOverflow,
   ORGANISATIONS,
@@ -68,11 +69,21 @@ test.describe('happy paths', () => {
     await expect(v1.getByText(COMMENT)).toBeVisible();
 
     // Tanvir approves Bake House v2 in a staff tab; the client's tab updates without a reload.
+    const v2Id = await page.evaluate(
+      ({ key, orgId }) => {
+        const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+          runs?: Array<{ id: string; organisationId: string }>;
+          briefs?: Array<{ id: string; runId: string; version: number }>;
+        };
+        const run = saved.runs?.find((r) => r.organisationId === orgId);
+        return saved.briefs?.find((b) => b.runId === run?.id && b.version === 2)?.id ?? '';
+      },
+      { key: DEMO_STORAGE_KEY, orgId: ORGANISATIONS.kanchanBakeHouse },
+    );
+    expect(v2Id).not.toBe('');
     const staff = await context.newPage();
     await prepareDemo(staff, 'tanvir');
-    await staff.goto('/admin/inbox');
-    await staff.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await staff.getByRole('link', { name: 'Open brief v2' }).click();
+    await staff.goto(`/admin/briefs/${v2Id}`);
     await expect(staff.getByText('Version 2 of 2')).toBeVisible();
     await staff.getByRole('button', { name: 'Send to client' }).click();
     await staff.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();

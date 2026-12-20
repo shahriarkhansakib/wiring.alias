@@ -8,7 +8,7 @@ import { EmptyState } from '@/components/empty-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
-import { inboxSuggestionsOf } from '@/lib/data/conversations';
+import { inboxSuggestionsOf } from '@/lib/admin-inbox-api';
 
 type SuggestionsPanelProps = {
   conversationState: ConversationState;

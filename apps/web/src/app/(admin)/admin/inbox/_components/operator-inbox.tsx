@@ -1,18 +1,18 @@
 'use client';
 
 import type {
-  Brief,
-  Campaign,
-  ClientOrganisation,
-  Conversation,
+  CampaignDto,
+  ClientFacts,
   ConversationChannel,
+  ConversationDto,
+  ConversationState,
+  InboxConversationSummaryDto,
   Message,
-  MetaConnection,
+  Organisation,
 } from '@alias/contracts';
 import {
   ArrowLeft,
   Building2,
-  FileText,
   Megaphone,
   MessagesSquare,
   PanelRight,
@@ -21,15 +21,14 @@ import {
 } from 'lucide-react';
 import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useId, useRef, useState } from 'react';
+import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConversationLog } from '@/app/_components/conversation-log';
-import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { ChatComposer } from '@/components/chat-composer';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
-import { Money } from '@/components/money';
+import { useSession } from '@/components/session-provider';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
@@ -46,29 +45,24 @@ import {
 } from '@/components/ui/sheet';
 import { Switch } from '@/components/ui/switch';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { getBrief } from '@/lib/data/briefs';
-import { getCampaignForRun } from '@/lib/data/campaigns';
+import { adminCampaignHref } from '@/lib/admin-campaigns-api';
+import { fetchClientFacts, patchClientFacts } from '@/lib/admin-facts-api';
 import {
-  type ClientFactUpdateInput,
-  getClientFacts,
-  updateClientFact,
-} from '@/lib/data/client-facts';
-import {
-  getConversationStaff,
-  getMessages,
-  handBackConversation,
-  type InboxConversationItem,
-  listInboxConversations,
-  markConversationRead,
-  sendMessage,
-  takeOverConversation,
-} from '@/lib/data/conversations';
-import { getMetaConnection } from '@/lib/data/meta';
-import { listClientsFor } from '@/lib/data/organisations';
-import { getCurrentRun } from '@/lib/data/runs';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+  AdminInboxApiError,
+  deriveAdminInboxDisplayState,
+  fetchAdminConversationDetail,
+  fetchInboxConversations,
+  handBackAdminConversation,
+  mapAdminMessageDtoToLogMessage,
+  markAdminConversationRead,
+  resolveStaffDisplayName,
+  sendAdminStaffMessage,
+  sortInboxSummariesNewestFirst,
+  takeOverAdminConversation,
+} from '@/lib/admin-inbox-api';
+import { type ClientFactUpdateInput, clientFactPatchFromInput } from '@/lib/client-facts-helpers';
 import { initialsOf } from '@/lib/initials';
+import { fetchOrganisationCampaigns, fetchOrganisations } from '@/lib/organisations-api';
 import { cn } from '@/lib/utils';
 import { CampaignBriefPanel } from './campaign-brief-panel';
 import { ChannelIcon } from './channel-icon';
@@ -78,17 +72,17 @@ type ChannelFilter = 'all' | ConversationChannel;
 
 const CHANNELS: readonly ChannelFilter[] = ['all', 'website', 'whatsapp', 'messenger', 'instagram'];
 
-const STATE_BADGE = {
+const STATE_BADGE: Record<ConversationState, 'warning' | 'info' | 'neutral'> = {
   waiting_for_staff: 'warning',
   staff_handling: 'info',
   ai_handling: 'neutral',
-} as const;
+};
 
-const STATE_DOT = {
+const STATE_DOT: Record<ConversationState, string> = {
   waiting_for_staff: 'bg-warning',
   staff_handling: 'bg-info',
   ai_handling: 'bg-muted-foreground/60',
-} as const;
+};
 
 const CHANNEL_TEXT: Record<ConversationChannel, string> = {
   website: 'text-channel-website',
@@ -118,75 +112,68 @@ const CHANNEL_UNDERLINE_ACTIVE: Record<ConversationChannel, string> = {
   instagram: 'bg-channel-instagram',
 };
 
-type ConversationListEntry = InboxConversationItem & {
-  lastMessage: Message | null;
-};
+type InboxListState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | {
+      status: 'ready';
+      entries: InboxConversationSummaryDto[];
+      organisationsById: Map<string, Organisation>;
+    };
 
-/** Reads newest-first conversations with unread state, last messages, and explicit selection. */
-async function readInbox(selectedId: string | null) {
-  const [session, items, clients] = await Promise.all([
-    getSession(),
-    listInboxConversations(),
-    listClientsFor(),
-  ]);
-  const allMessages = await Promise.all(items.map((item) => getMessages(item.conversation.id)));
-  const entries: ConversationListEntry[] = items.map((item, index) => {
-    const thread = allMessages[index] ?? [];
-    const lastNonSystem =
-      thread.filter((m) => m.author !== 'system').at(-1) ?? thread.at(-1) ?? null;
-    return { ...item, lastMessage: lastNonSystem };
-  });
+type ClientFactsState =
+  | { status: 'loading'; data: null }
+  | { status: 'error'; data: null }
+  | { status: 'ready'; data: ClientFacts };
 
-  const selectedIndex =
-    selectedId !== null ? entries.findIndex((entry) => entry.conversation.id === selectedId) : -1;
-  const selectedEntry = selectedIndex >= 0 ? (entries[selectedIndex] ?? null) : null;
-  if (!selectedEntry) {
-    return { meId: session.persona?.id ?? null, entries, clients, open: null };
+type OpenConversationState =
+  | { status: 'idle' }
+  | { status: 'loading'; conversationId: string }
+  | { status: 'error'; conversationId: string }
+  | {
+      status: 'ready';
+      conversation: ConversationDto;
+      organisation: Organisation | null;
+      messages: Message[];
+      campaigns: CampaignDto[];
+    };
+
+function mergeUniqueMessages(
+  existing: readonly Message[],
+  incoming: readonly Message[],
+): Message[] {
+  const seen = new Set(existing.map((message) => message.id));
+  const merged = [...existing];
+  for (const message of incoming) {
+    if (!seen.has(message.id)) {
+      seen.add(message.id);
+      merged.push(message);
+    }
   }
-
-  const selected = selectedEntry.conversation;
-  const organisation = clients.find((client) => client.id === selected.organisationId) ?? null;
-  const run = organisation ? await getCurrentRun(organisation.id) : null;
-  const [staff, brief, meta, campaign, clientFacts] = await Promise.all([
-    getConversationStaff(selected.id),
-    run ? getBrief(run.id) : null,
-    organisation ? getMetaConnection(organisation.id) : null,
-    run ? getCampaignForRun(run.id) : null,
-    organisation ? getClientFacts(organisation.id) : null,
-  ]);
-  const messages = allMessages[selectedIndex] ?? [];
-
-  return {
-    meId: session.persona?.id ?? null,
-    entries,
-    clients,
-    open: {
-      conversation: selected,
-      unread: selectedEntry.unread,
-      organisation,
-      messages,
-      staff,
-      brief,
-      meta,
-      campaign,
-      clientFacts,
-    },
-  };
+  return merged;
 }
 
 /**
- * Full-page Messenger-style Operator Inbox combining the three-panel workspace, **Return to
- * dashboard**, **Unread** toggle beside **Inbox**, channel tabs (`All`, `Website`, `WhatsApp`,
- * `Messenger`, `Instagram`), search, newest-first list, no auto-selection, and per-staff read
- * tracking.
+ * Full-page Messenger-style Operator Inbox (`/admin/inbox`) backed by the real Conversations,
+ * Organisations, Campaigns, and Client Facts APIs.
  */
 export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
   const t = useTranslations('adminInbox');
   const labels = useTranslations('adminLabels');
   const format = useFormatter();
+  const session = useSession();
   const switchId = useId();
   const helpId = useId();
   const searchId = useId();
+
+  const meId = session.status === 'authenticated' ? session.access.user.userId : null;
+
+  const [listState, setListState] = useState<InboxListState>({ status: 'loading' });
+  const [listAttempt, setListAttempt] = useState(0);
+  const [openState, setOpenState] = useState<OpenConversationState>({ status: 'idle' });
+  const [openAttempt, setOpenAttempt] = useState(0);
+  const [factsState, setFactsState] = useState<ClientFactsState>({ status: 'loading', data: null });
+  const [factsAttempt, setFactsAttempt] = useState(0);
 
   const [switching, setSwitching] = useState(false);
   const [unreadOnly, setUnreadOnly] = useState(false);
@@ -198,8 +185,11 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     conversationId: selectedId,
     text: '',
   });
+
   const composerFieldRef = useRef<HTMLTextAreaElement>(null);
   const focusComposerOnCloseRef = useRef(false);
+  const switchingRef = useRef(false);
+  const markedReadKeyRef = useRef<string | null>(null);
 
   const replyDraft = draftState.conversationId === selectedId ? draftState.text : '';
   function updateReplyDraft(next: string | ((current: string) => string)) {
@@ -212,25 +202,169 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     });
   }
 
-  const inbox = useDemoQuery(() => readInbox(selectedId), [selectedId]);
+  const retryList = useCallback(() => {
+    setListAttempt((count) => count + 1);
+  }, []);
 
-  const openId = inbox.status === 'success' ? (inbox.data.open?.conversation.id ?? null) : null;
-  const openIsUnread = inbox.status === 'success' ? (inbox.data.open?.unread ?? false) : false;
+  const retryOpen = useCallback(() => {
+    setOpenAttempt((count) => count + 1);
+  }, []);
 
+  const retryFacts = useCallback(() => {
+    setFactsAttempt((count) => count + 1);
+  }, []);
+
+  // Load conversation list and client organisation directory from real APIs.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `listAttempt` triggers explicit retries.
   useEffect(() => {
-    if (openId && openIsUnread) {
-      void markConversationRead({ conversationId: openId });
+    if (session.status !== 'authenticated') {
+      return;
     }
-  }, [openId, openIsUnread]);
 
-  const entries: ConversationListEntry[] = inbox.status === 'success' ? inbox.data.entries : [];
+    let cancelled = false;
+    setListState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
+
+    Promise.all([fetchInboxConversations(), fetchOrganisations()])
+      .then(([entries, organisations]) => {
+        if (cancelled) return;
+        const organisationsById = new Map(organisations.map((org) => [org.id, org]));
+        setListState({ status: 'ready', entries, organisationsById });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setListState({ status: 'error' });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [session.status, listAttempt]);
+
+  const selectedSummary =
+    listState.status === 'ready' && selectedId !== null
+      ? (listState.entries.find((entry) => entry.conversation.id === selectedId) ?? null)
+      : null;
+
+  const selectedSummaryConvId = selectedSummary?.conversation.id ?? null;
+  const selectedSummaryOrgId = selectedSummary?.conversation.organisationId ?? null;
+  const selectedSummaryUnread = selectedSummary?.unread ?? false;
+  const selectedSummaryLastMessageAt = selectedSummary?.conversation.lastMessageAt ?? '';
+
+  // Load conversation messages and campaigns whenever selection changes.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `openAttempt` triggers explicit retries.
+  useEffect(() => {
+    if (listState.status !== 'ready') {
+      setOpenState({ status: 'idle' });
+      return;
+    }
+    if (!selectedId || !selectedSummaryConvId || !selectedSummaryOrgId) {
+      setOpenState({ status: 'idle' });
+      return;
+    }
+
+    let cancelled = false;
+    const organisation = listState.organisationsById.get(selectedSummaryOrgId) ?? null;
+    setOpenState({ status: 'loading', conversationId: selectedSummaryConvId });
+
+    Promise.all([
+      fetchAdminConversationDetail(selectedSummaryOrgId, selectedSummaryConvId),
+      fetchOrganisationCampaigns(selectedSummaryOrgId).catch(() => [] as CampaignDto[]),
+    ])
+      .then(([detail, campaigns]) => {
+        if (cancelled) return;
+        setOpenState({
+          status: 'ready',
+          conversation: detail.conversation,
+          organisation,
+          messages: detail.messages.map(mapAdminMessageDtoToLogMessage),
+          campaigns,
+        });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setOpenState({ status: 'error', conversationId: selectedSummaryConvId });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listState.status, selectedId, selectedSummaryConvId, selectedSummaryOrgId, openAttempt]);
+
+  // Load ClientFacts independently so transient facts failures show an inline retry inside the tab.
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `factsAttempt` triggers explicit retries.
+  useEffect(() => {
+    if (listState.status !== 'ready' || !selectedSummaryOrgId) {
+      setFactsState({ status: 'loading', data: null });
+      return;
+    }
+
+    let cancelled = false;
+    setFactsState({ status: 'loading', data: null });
+
+    fetchClientFacts(selectedSummaryOrgId)
+      .then((response) => {
+        if (cancelled) return;
+        setFactsState({ status: 'ready', data: response.clientFacts });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setFactsState({ status: 'error', data: null });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [listState.status, selectedSummaryOrgId, factsAttempt]);
+
+  // Record per-staff read timestamp only when opening an unread conversation.
+  useEffect(() => {
+    if (!selectedSummaryConvId || !selectedSummaryOrgId || !selectedSummaryUnread) {
+      return;
+    }
+    const key = `${selectedSummaryConvId}:${selectedSummaryLastMessageAt}`;
+    if (markedReadKeyRef.current === key) {
+      return;
+    }
+    markedReadKeyRef.current = key;
+
+    let cancelled = false;
+    markAdminConversationRead(selectedSummaryOrgId, selectedSummaryConvId)
+      .then(() => {
+        if (cancelled) return;
+        setListState((prev) => {
+          if (prev.status !== 'ready') return prev;
+          return {
+            ...prev,
+            entries: prev.entries.map((entry) =>
+              entry.conversation.id === selectedSummaryConvId ? { ...entry, unread: false } : entry,
+            ),
+          };
+        });
+      })
+      .catch(() => {
+        if (markedReadKeyRef.current === key) {
+          markedReadKeyRef.current = null;
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    selectedSummaryConvId,
+    selectedSummaryOrgId,
+    selectedSummaryUnread,
+    selectedSummaryLastMessageAt,
+  ]);
+
+  const entries = listState.status === 'ready' ? listState.entries : [];
   const unreadCount = entries.filter((entry) => entry.unread).length;
 
   const headerBar = (
     <div className="flex shrink-0 flex-wrap items-center justify-between gap-3 border-b border-border px-4 py-3 sm:px-6">
       <div className="flex flex-wrap items-center gap-3">
         <h1 className="text-xl font-semibold tracking-tight">{t('title')}</h1>
-        {inbox.status === 'success' && entries.length > 0 ? (
+        {listState.status === 'ready' && entries.length > 0 ? (
           <Button
             type="button"
             variant="outline"
@@ -251,7 +385,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     </div>
   );
 
-  if (inbox.status === 'loading') {
+  if (session.status === 'loading' || listState.status === 'loading') {
     return (
       <div className="flex flex-1 flex-col">
         {headerBar}
@@ -261,18 +395,17 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       </div>
     );
   }
-  if (inbox.status === 'error') {
+  if (listState.status === 'error') {
     return (
       <div className="flex flex-1 flex-col">
         {headerBar}
         <div className="px-4 py-6 sm:px-6">
-          <ErrorState message={t('loadError')} onRetry={inbox.retry} />
+          <ErrorState message={t('loadError')} onRetry={retryList} />
         </div>
       </div>
     );
   }
 
-  const { meId, clients, open } = inbox.data;
   if (entries.length === 0) {
     return (
       <div className="flex flex-1 flex-col">
@@ -288,9 +421,9 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     );
   }
 
-  const nameOf = (conversation: Conversation) =>
-    clients.find((client) => client.id === conversation.organisationId)?.name ??
-    labels('newVisitor');
+  const { organisationsById } = listState;
+  const nameOf = (conversation: ConversationDto) =>
+    organisationsById.get(conversation.organisationId)?.name ?? labels('newVisitor');
 
   const queryText = search.trim().toLowerCase();
   const channelCounts: Record<ChannelFilter, number> = {
@@ -340,8 +473,31 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     return { title: t('emptyTitle'), description: t('emptyDescription') };
   }
 
+  const updateListEntryAfterMutation = (
+    updatedConversation: ConversationDto,
+    latestMessageDto?: InboxConversationSummaryDto['latestMessage'],
+    markRead = false,
+  ) => {
+    setListState((prev) => {
+      if (prev.status !== 'ready') return prev;
+      const updatedEntries = prev.entries.map((entry) => {
+        if (entry.conversation.id !== updatedConversation.id) return entry;
+        return {
+          ...entry,
+          conversation: updatedConversation,
+          latestMessage: latestMessageDto !== undefined ? latestMessageDto : entry.latestMessage,
+          unread: markRead ? false : entry.unread,
+        };
+      });
+      return {
+        ...prev,
+        entries: sortInboxSummariesNewestFirst(updatedEntries),
+      };
+    });
+  };
+
   const renderOpenPane = () => {
-    if (!open) {
+    if (openState.status === 'idle') {
       return (
         <div className="hidden min-h-0 items-center justify-center p-6 lg:flex xl:col-span-2">
           <EmptyState
@@ -353,21 +509,41 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       );
     }
 
-    const { conversation, organisation, messages, staff, brief, meta, campaign, clientFacts } =
-      open;
+    if (openState.status === 'loading') {
+      return (
+        <div className="flex min-h-0 items-center justify-center p-6 lg:flex xl:col-span-2">
+          <LoadingState />
+        </div>
+      );
+    }
+
+    if (openState.status === 'error') {
+      return (
+        <div className="flex min-h-0 items-center justify-center p-6 lg:flex xl:col-span-2">
+          <ErrorState message={t('loadError')} onRetry={retryOpen} />
+        </div>
+      );
+    }
+
+    const { conversation, organisation, messages, campaigns } = openState;
+    const displayState = deriveAdminInboxDisplayState(conversation);
     const clientName = nameOf(conversation);
     const staffName = (id: string | null) =>
-      id === meId
-        ? t('you')
-        : (staff.find((member) => member.id === id)?.name ?? t('staffFallback'));
+      resolveStaffDisplayName(id, {
+        meId,
+        handlerUserId: conversation.handlerUserId,
+        messages,
+        youLabel: t('you'),
+        fallbackLabel: t('staffFallback'),
+      });
 
     const answering = conversation.state === 'staff_handling';
-    const answeringIsMe = answering && conversation.assignedStaffId === meId;
+    const answeringIsMe = answering && meId !== null && conversation.handlerUserId === meId;
     let switchLabel: string;
     if (answeringIsMe) switchLabel = t('switch.you');
     else if (answering) {
-      switchLabel = t('switch.other', { name: staffName(conversation.assignedStaffId) });
-    } else if (conversation.state === 'waiting_for_staff') {
+      switchLabel = t('switch.other', { name: staffName(conversation.handlerUserId) });
+    } else if (displayState === 'waiting_for_staff') {
       switchLabel = t('switch.waiting');
     } else {
       switchLabel = t('switch.ai');
@@ -377,30 +553,66 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     if (!answering) disabledReason = t('composerDisabled');
     else if (!answeringIsMe) {
       disabledReason = t('composerDisabledOther', {
-        name: staffName(conversation.assignedStaffId),
+        name: staffName(conversation.handlerUserId),
       });
     }
 
     async function toggleTakeover(takeOver: boolean) {
+      if (switchingRef.current) return;
+      switchingRef.current = true;
       setSwitching(true);
       try {
-        if (takeOver) {
-          await takeOverConversation({ conversationId: conversation.id });
-          toast.success(t('takeOverDone'));
-        } else {
-          await handBackConversation({ conversationId: conversation.id });
-          toast.success(t('handBackDone'));
-        }
-      } catch {
+        const result = takeOver
+          ? await takeOverAdminConversation(conversation.organisationId, conversation.id)
+          : await handBackAdminConversation(conversation.organisationId, conversation.id);
+        const systemMsg = mapAdminMessageDtoToLogMessage(result.systemMessage);
+
+        setOpenState((prev) => {
+          if (prev.status !== 'ready' || prev.conversation.id !== result.conversation.id) {
+            return prev;
+          }
+          return {
+            ...prev,
+            conversation: result.conversation,
+            messages: mergeUniqueMessages(prev.messages, [systemMsg]),
+          };
+        });
+        updateListEntryAfterMutation(result.conversation, result.systemMessage);
+        toast.success(takeOver ? t('takeOverDone') : t('handBackDone'));
+      } catch (error) {
         toast.error(t('switchError'));
+        if (error instanceof AdminInboxApiError && error.status === 409) {
+          retryOpen();
+          retryList();
+        }
       } finally {
+        switchingRef.current = false;
         setSwitching(false);
       }
     }
 
     async function send(text: string) {
+      if (!meId) {
+        toast.error(t('sendError'));
+        throw new Error('Staff session required to send messages');
+      }
       try {
-        await sendMessage({ conversationId: conversation.id, text });
+        const result = await sendAdminStaffMessage(conversation.organisationId, conversation.id, {
+          text,
+          staffUserId: meId,
+        });
+        const sentMsg = mapAdminMessageDtoToLogMessage(result.message);
+        setOpenState((prev) => {
+          if (prev.status !== 'ready' || prev.conversation.id !== result.conversation.id) {
+            return prev;
+          }
+          return {
+            ...prev,
+            conversation: result.conversation,
+            messages: mergeUniqueMessages(prev.messages, [sentMsg]),
+          };
+        });
+        updateListEntryAfterMutation(result.conversation, result.message, true);
       } catch (error) {
         toast.error(t('sendError'));
         throw error;
@@ -409,7 +621,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
 
     const handlerSummary =
       conversation.state === 'staff_handling'
-        ? staffName(conversation.assignedStaffId)
+        ? staffName(conversation.handlerUserId)
         : conversation.state === 'ai_handling'
           ? t('alias')
           : labels('unassigned');
@@ -418,9 +630,9 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       <ClientDetailsContent
         organisation={organisation}
         conversation={conversation}
-        brief={brief}
-        meta={meta}
-        campaign={campaign}
+        displayState={displayState}
+        clientFacts={factsState.data}
+        campaigns={campaigns}
         handlerSummary={handlerSummary}
       />
     );
@@ -430,7 +642,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
       askDisabledLabel = t('brief.takeOverToAsk');
     } else if (!answeringIsMe) {
       askDisabledLabel = t('brief.otherStaffAnswering', {
-        name: staffName(conversation.assignedStaffId),
+        name: staffName(conversation.handlerUserId),
       });
     }
 
@@ -454,33 +666,42 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     }
 
     async function handleUpdateFact(input: ClientFactUpdateInput) {
-      await updateClientFact(input);
+      const response = await patchClientFacts(
+        input.organisationId,
+        clientFactPatchFromInput(input),
+      );
+      setFactsState({ status: 'ready', data: response.clientFacts });
     }
 
-    const campaignBriefContent = (
-      <CampaignBriefPanel
-        key={clientFacts?.organisationId ?? 'visitor'}
-        clientFacts={clientFacts}
-        canAsk={answeringIsMe}
-        askDisabledLabel={askDisabledLabel}
-        askDisabledReason={disabledReason ?? null}
-        onAskClient={handleAskClient}
-        onUpdateFact={handleUpdateFact}
-      />
-    );
+    const campaignBriefContent =
+      factsState.status === 'loading' ? (
+        <LoadingState />
+      ) : factsState.status === 'error' ? (
+        <ErrorState message={t('brief.loadError')} onRetry={retryFacts} />
+      ) : (
+        <CampaignBriefPanel
+          key={factsState.data.organisationId}
+          clientFacts={factsState.data}
+          canAsk={answeringIsMe}
+          askDisabledLabel={askDisabledLabel}
+          askDisabledReason={disabledReason ?? null}
+          onAskClient={handleAskClient}
+          onUpdateFact={handleUpdateFact}
+        />
+      );
 
     let suggestionsDisabledNote: string | null = null;
     if (!answering) {
       suggestionsDisabledNote = t('suggestions.takeOverToReply');
     } else if (!answeringIsMe) {
       suggestionsDisabledNote = t('suggestions.otherStaffAnswering', {
-        name: staffName(conversation.assignedStaffId),
+        name: staffName(conversation.handlerUserId),
       });
     }
 
     const suggestionsContent = (
       <SuggestionsPanel
-        conversationState={conversation.state}
+        conversationState={displayState}
         messages={messages}
         brandName={organisation?.name ?? null}
         canReply={answeringIsMe}
@@ -591,7 +812,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           </div>
         </section>
 
-        {/* Panel 3 (desktop xl+): Tabbed Details and Campaign brief inspector */}
+        {/* Panel 3 (desktop xl+): Tabbed Details, Campaign brief, and Suggestions inspector */}
         <aside
           aria-label={t('sidePanel')}
           className="hidden min-h-0 flex-col border-l border-border xl:flex"
@@ -689,7 +910,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
         <div
           className={cn(
             'flex min-h-0 min-w-0 flex-col lg:border-r lg:border-border',
-            open ? 'hidden lg:flex' : 'flex',
+            selectedId && selectedSummary ? 'hidden lg:flex' : 'flex',
           )}
         >
           <div className="shrink-0 px-3 pt-3 pb-2">
@@ -773,11 +994,11 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
               <ul className="flex flex-col gap-1">
                 {filteredEntries.map((entry) => {
                   const item = entry.conversation;
-                  const isSelected = open?.conversation.id === item.id;
+                  const itemState = deriveAdminInboxDisplayState(item);
+                  const isSelected = selectedId === item.id;
                   const itemName = nameOf(item);
-                  const isVisitor = item.organisationId === null;
-                  const timeLabel = entry.lastMessage
-                    ? format.dateTime(new Date(entry.lastMessage.sentAt), {
+                  const timeLabel = entry.latestMessage
+                    ? format.dateTime(new Date(entry.latestMessage.sentAt), {
                         hour: 'numeric',
                         minute: '2-digit',
                       })
@@ -798,9 +1019,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                           aria-hidden="true"
                           className={cn('mt-0.5 shrink-0', CHANNEL_RING[item.channel])}
                         >
-                          <AvatarFallback>
-                            {isVisitor ? <UserRound className="size-3.5" /> : initialsOf(itemName)}
-                          </AvatarFallback>
+                          <AvatarFallback>{initialsOf(itemName)}</AvatarFallback>
                         </Avatar>
                         <div className="flex min-w-0 flex-1 flex-col gap-1">
                           <div className="flex items-center justify-between gap-2">
@@ -825,9 +1044,9 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                               ) : null}
                             </div>
                           </div>
-                          {entry.lastMessage ? (
+                          {entry.latestMessage ? (
                             <p className="truncate text-xs text-muted-foreground">
-                              {entry.lastMessage.text}
+                              {entry.latestMessage.text}
                             </p>
                           ) : null}
                           <div className="flex flex-wrap items-center gap-x-2.5 gap-y-1 text-xs text-muted-foreground">
@@ -845,11 +1064,11 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
                                 aria-hidden="true"
                                 className={cn(
                                   'size-1.5 shrink-0 rounded-full',
-                                  STATE_DOT[item.state],
+                                  STATE_DOT[itemState],
                                 )}
                               />
                               <span className="truncate">
-                                {labels(`conversationState.${item.state}`)}
+                                {labels(`conversationState.${itemState}`)}
                               </span>
                             </span>
                           </div>
@@ -872,20 +1091,21 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
 function ClientDetailsContent({
   organisation,
   conversation,
-  brief,
-  meta,
-  campaign,
+  displayState,
+  clientFacts,
+  campaigns,
   handlerSummary,
 }: {
-  organisation: ClientOrganisation | null;
-  conversation: Conversation;
-  brief: Brief | null;
-  meta: MetaConnection | null;
-  campaign: Campaign | null;
+  organisation: Organisation | null;
+  conversation: ConversationDto;
+  displayState: ConversationState;
+  clientFacts: ClientFacts | null;
+  campaigns: readonly CampaignDto[];
   handlerSummary: string;
 }) {
   const t = useTranslations('adminInbox');
   const labels = useTranslations('adminLabels');
+  const latestCampaign = campaigns[0] ?? null;
 
   return (
     <>
@@ -895,25 +1115,19 @@ function ClientDetailsContent({
           {t('clientTitle')}
         </h3>
         {organisation ? (
-          <div className="flex flex-col gap-3">
-            <div className="flex items-start gap-2.5">
-              <Avatar size="sm" aria-hidden="true" className="mt-0.5 shrink-0">
-                <AvatarFallback>{initialsOf(organisation.name)}</AvatarFallback>
-              </Avatar>
-              <div className="min-w-0 flex-1">
-                <p className="font-semibold text-foreground">{organisation.name}</p>
-                <p className="text-xs text-muted-foreground">{organisation.industry}</p>
-                <p className="text-xs text-muted-foreground">{organisation.city}</p>
-              </div>
+          <div className="flex items-start gap-2.5">
+            <Avatar size="sm" aria-hidden="true" className="mt-0.5 shrink-0">
+              <AvatarFallback>{initialsOf(organisation.name)}</AvatarFallback>
+            </Avatar>
+            <div className="min-w-0 flex-1">
+              <p className="font-semibold text-foreground">{organisation.name}</p>
+              {clientFacts?.industry ? (
+                <p className="text-xs text-muted-foreground">{clientFacts.industry}</p>
+              ) : null}
+              {clientFacts?.businessLocation ? (
+                <p className="text-xs text-muted-foreground">{clientFacts.businessLocation}</p>
+              ) : null}
             </div>
-            {meta ? (
-              <Badge
-                variant={meta.status === 'connected' ? 'success' : 'neutral'}
-                className="w-fit"
-              >
-                {labels(`metaStatus.${meta.status}`)}
-              </Badge>
-            ) : null}
           </div>
         ) : (
           <p className="text-xs text-muted-foreground">{t('visitorDescription')}</p>
@@ -941,48 +1155,15 @@ function ClientDetailsContent({
           <div className="flex items-center justify-between gap-2">
             <dt className="text-muted-foreground">{t('detailsStatus')}</dt>
             <dd>
-              <Badge variant={STATE_BADGE[conversation.state]}>
-                {labels(`conversationState.${conversation.state}`)}
+              <Badge variant={STATE_BADGE[displayState]}>
+                {labels(`conversationState.${displayState}`)}
               </Badge>
             </dd>
           </div>
         </dl>
       </div>
 
-      <Separator />
-
-      {/* Section 3: Current campaign brief */}
-      <div className="flex flex-col items-start gap-2.5 text-sm">
-        <h3 className="text-xs font-medium tracking-wide text-muted-foreground uppercase">
-          {t('briefTitle')}
-        </h3>
-        {brief ? (
-          <>
-            <div className="flex flex-wrap items-center gap-2">
-              <span className="font-medium text-foreground">
-                {t('briefVersion', { version: brief.version })}
-              </span>
-              <ApprovalStatusBadge status={brief.status} />
-            </div>
-            <p className="line-clamp-3 text-xs text-muted-foreground">{brief.offer}</p>
-            <p className="text-xs text-muted-foreground tabular-nums">
-              <Money amount={brief.budget} className="font-medium text-foreground" /> ·{' '}
-              {t('briefDuration', { days: brief.durationDays })}
-            </p>
-            <Link
-              href={`/admin/briefs/${brief.id}`}
-              className={buttonVariants({ variant: 'outline', size: 'sm' })}
-            >
-              <FileText aria-hidden="true" className="size-3.5" />
-              {t('openBrief', { version: brief.version })}
-            </Link>
-          </>
-        ) : (
-          <p className="text-xs text-muted-foreground">{t('noBrief')}</p>
-        )}
-      </div>
-
-      {/* Section 4: Quick actions (real routes only) */}
+      {/* Section 3: Quick actions (real routes only) */}
       {organisation ? (
         <>
           <Separator />
@@ -992,7 +1173,14 @@ function ClientDetailsContent({
             </h3>
             <div className="flex flex-col gap-1.5">
               <Link
-                href={`/admin/campaign?client=${organisation.id}`}
+                href={
+                  latestCampaign
+                    ? adminCampaignHref({
+                        organisationId: organisation.id,
+                        campaignId: latestCampaign.id,
+                      })
+                    : '/admin/campaign'
+                }
                 className={cn(buttonVariants({ variant: 'outline', size: 'sm' }), 'justify-start')}
               >
                 <Megaphone aria-hidden="true" className="size-3.5" />
@@ -1005,18 +1193,6 @@ function ClientDetailsContent({
                 <Building2 aria-hidden="true" className="size-3.5" />
                 {t('openClient')}
               </Link>
-              {campaign ? (
-                <Link
-                  href={`/admin/campaigns/${campaign.id}`}
-                  className={cn(
-                    buttonVariants({ variant: 'outline', size: 'sm' }),
-                    'justify-start',
-                  )}
-                >
-                  <Megaphone aria-hidden="true" className="size-3.5" />
-                  {t('openLiveCampaign')}
-                </Link>
-              ) : null}
             </div>
           </div>
         </>
