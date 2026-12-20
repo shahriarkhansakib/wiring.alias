@@ -375,13 +375,13 @@ describe('conversations, facts, and briefs repositories integration', () => {
       const { organisation: org } = await createOrgWithCampaign(owner, 'Concurrent Chat Org');
       const scope = await scopeFor(owner.identity, org.id, 'organisation:conversations:write');
 
+      const baseMs = Date.parse('2026-12-01T12:00:00.000Z');
       const conv = await conversationRepo.create(scope, {
         channel: 'website',
         state: 'ai_handling',
         handlerUserId: null,
+        lastMessageAt: new Date(baseMs),
       });
-
-      const baseMs = Date.parse('2026-12-01T12:00:00.000Z');
       const inserted = await Promise.all(
         [0, 3, 1, 2].map((offset) =>
           testDb.unitOfWork.runInTransaction((tx) =>
