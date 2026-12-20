@@ -83,7 +83,9 @@ test.describe('happy paths', () => {
 
     // Verify initial brief-stage campaign was created without duplicating on reload.
     await page.goto('/app/campaigns');
-    await expect(page.getByRole('link', { name: new RegExp(workspaceName) })).toBeVisible();
+    await expect(
+      page.getByRole('link', { name: `${workspaceName} (Custom cakes)`, exact: true }),
+    ).toBeVisible();
   });
 });
 

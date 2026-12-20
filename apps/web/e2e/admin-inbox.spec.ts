@@ -1042,17 +1042,18 @@ test.describe('Suggestions tab', () => {
         DEMO_STORAGE_KEY,
       );
       const savedState = JSON.parse(savedRaw ?? '{}');
-      const shaplaConv = savedState.conversations.find(
-        (c: { organisationId: string | null }) => c.organisationId === ORGANISATIONS.shaplaWeaves,
+      const kanchanConv = savedState.conversations.find(
+        (c: { organisationId: string | null }) =>
+          c.organisationId === ORGANISATIONS.kanchanBakeHouse,
       );
-      if (!shaplaConv) throw new Error('expected Shapla Weaves conversation');
+      if (!kanchanConv) throw new Error('expected Kanchan Bake House conversation');
 
       const clientTab = await context.newPage();
       await clientTab.goto('/sign-in');
       const updatedState = applySendMessage(
         applySignIn(savedState, { email: 'farzana@kanchanbakehouse.example' }),
         {
-          conversationId: shaplaConv.id,
+          conversationId: kanchanConv.id,
           text: 'Can we boost Stories next week?',
         },
       );
