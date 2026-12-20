@@ -14,6 +14,11 @@ import {
   createConversationsUseCases,
 } from '../modules/conversations/index.js';
 import {
+  createFactsInfrastructure,
+  createFactsUseCases,
+  type FactsUseCases,
+} from '../modules/facts/index.js';
+import {
   createPlatformAdminUseCases,
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
@@ -78,6 +83,7 @@ export interface AppContainer {
   tenancyUseCases: TenancyUseCases;
   campaigns: CampaignsUseCases;
   conversations: ConversationsUseCases;
+  facts: FactsUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
   close(): Promise<void>;
@@ -184,6 +190,19 @@ export function createContainer(
     findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
   });
 
+  const factsInfra = createFactsInfrastructure(database.db);
+  const facts = createFactsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    clientFactsRepository: factsInfra.clientFactsRepository,
+    knowledgeFactsRepository: factsInfra.knowledgeFactsRepository,
+    auditLog,
+    campaignExistsInOrg: async (scope, campaignId, tx) => {
+      const campaign = await campaignsInfra.campaignRepository.findById(scope, campaignId, tx);
+      return campaign !== null;
+    },
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -207,6 +226,7 @@ export function createContainer(
     tenancyUseCases,
     campaigns,
     conversations,
+    facts,
     platformAdmin,
     close() {
       closing ??= database.close();

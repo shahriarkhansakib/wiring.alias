@@ -18,6 +18,7 @@ export * from './creative-set.js';
 export * from './customer.js';
 export * from './demo-state.js';
 export * from './errors.js';
+export * from './facts-api.js';
 export * from './health.js';
 export * from './ids-and-times.js';
 export * from './insight.js';
