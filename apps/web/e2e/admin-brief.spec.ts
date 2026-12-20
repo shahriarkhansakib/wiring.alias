@@ -233,7 +233,7 @@ test.describe('happy paths', () => {
       await expect(clientPage.locator('[aria-current="step"]')).toContainText('Budget');
 
       // Navigating back to Brief step shows Approved read-only state and "See your next step".
-      await clientPage.getByRole('button', { name: /Brief/ }).click();
+      await clientPage.getByRole('button', { name: 'Brief (completed)' }).click();
       await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
       await expect(clientPage.getByRole('button', { name: 'See your next step' })).toBeVisible();
     } finally {
