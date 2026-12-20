@@ -119,25 +119,30 @@ export function StaffBriefReview({
   const [state, setState] = useState<ReviewState>({ status: 'loading' });
   const reqRef = useRef(0);
 
-  const loadReview = useCallback(async () => {
-    const reqId = ++reqRef.current;
-    setState({ status: 'loading' });
-    try {
-      const data = await fetchBriefReviewContext({ organisationId, briefId });
-      if (reqId !== reqRef.current) return;
-      if (!data) {
-        setState({ status: 'not_found' });
-        return;
+  const loadReview = useCallback(
+    async (silent = false) => {
+      const reqId = ++reqRef.current;
+      if (!silent) {
+        setState({ status: 'loading' });
       }
-      setState({ status: 'ready', data });
-    } catch {
-      if (reqId !== reqRef.current) return;
-      setState({ status: 'error' });
-    }
-  }, [organisationId, briefId]);
+      try {
+        const data = await fetchBriefReviewContext({ organisationId, briefId });
+        if (reqId !== reqRef.current) return;
+        if (!data) {
+          setState({ status: 'not_found' });
+          return;
+        }
+        setState({ status: 'ready', data });
+      } catch {
+        if (reqId !== reqRef.current) return;
+        setState({ status: 'error' });
+      }
+    },
+    [organisationId, briefId],
+  );
 
   useEffect(() => {
-    void loadReview();
+    void loadReview(false);
     return () => {
       reqRef.current += 1;
     };
@@ -196,11 +201,11 @@ export function StaffBriefReview({
         sendErrorMessage={t('approveError')}
         onInternalApprove={async () => {
           await approveBrief(organisation.id, brief.id, { internalOnly: true });
-          await loadReview();
+          await loadReview(true);
         }}
         onSendToClient={async () => {
           await approveBrief(organisation.id, brief.id);
-          await loadReview();
+          await loadReview(true);
         }}
       />
     );

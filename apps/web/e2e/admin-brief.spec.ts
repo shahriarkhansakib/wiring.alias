@@ -151,11 +151,14 @@ test.describe('happy paths', () => {
 
       // Cancelling Send to client leaves status in staff_review.
       await page.getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
       await page.getByRole('dialog').getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByRole('dialog')).toBeHidden();
       await expect(page.getByText('Staff review').first()).toBeVisible();
 
       // Confirming Send to client transitions v1 -> client_review.
       await page.getByRole('button', { name: 'Send to client' }).click();
+      await expect(page.getByRole('dialog')).toBeVisible();
       await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
       await expect(page.getByText('Brief sent to the client.')).toBeVisible();
       await expect(page.getByText('Client review').first()).toBeVisible();
