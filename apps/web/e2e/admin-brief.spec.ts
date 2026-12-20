@@ -112,7 +112,9 @@ test.describe('happy paths', () => {
 
     await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
     await expect(page.getByText('Staff review').first()).toBeVisible();
-    await expect(page.getByText('Artisan Eid Cake Box')).toBeVisible();
+    await expect(
+      page.getByRole('definition').filter({ hasText: 'Artisan Eid Cake Box' }),
+    ).toBeVisible();
     await expect(page.getByText('৳30,000.00').first()).toBeVisible();
     await expect(page.getByText('1 version')).toBeVisible();
 
@@ -191,9 +193,7 @@ test.describe('happy paths', () => {
       await expect(page.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
 
       // Brief version history lists Version 2 (Latest) above Version 1 (Viewing).
-      const historyCard = page
-        .getByRole('heading', { name: 'Brief version history' })
-        .locator('../..');
+      const historyCard = page.locator('[aria-labelledby="brief-version-history-title"]');
       await expect(page.getByText('2 versions')).toBeVisible();
       await expect(historyCard.locator('ol li').nth(0)).toContainText('Version 2');
       await expect(historyCard.locator('ol li').nth(0)).toContainText('Latest');
