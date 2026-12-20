@@ -16,19 +16,23 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { requestBriefChanges } from '@/lib/data/briefs';
 
 /**
  * Request changes on the brief (D6), the view's secondary action: a `Dialog` with a **required**
  * comment. An empty (or spaces-only) comment shows a message under the field and sends nothing.
- * Sending closes this version as `changes_requested`; the scripted AI writes the next version,
- * which goes to staff first (D8), so the screen then shows its waiting state.
+ * Submitting invokes `onSubmit` to close this version as `changes_requested` and create a new
+ * version for staff review.
  */
-export function RequestChangesDialog({ runId }: { runId: string }) {
+export function RequestChangesDialog({
+  onSubmit,
+}: {
+  onSubmit: (comment: string) => Promise<void>;
+}) {
   const t = useTranslations('clientBrief.requestChanges');
   const fieldId = useId();
   const errorId = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const sendingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [showRequired, setShowRequired] = useState(false);
@@ -41,21 +45,24 @@ export function RequestChangesDialog({ runId }: { runId: string }) {
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sendingRef.current) return;
     const text = comment.trim();
     if (text === '') {
       setShowRequired(true);
       fieldRef.current?.focus();
       return;
     }
+    sendingRef.current = true;
     setSending(true);
     try {
-      await requestBriefChanges({ runId, comment: text });
+      await onSubmit(text);
       setOpen(false);
       setComment('');
       toast.success(t('sent'));
     } catch {
       toast.error(t('error'));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }

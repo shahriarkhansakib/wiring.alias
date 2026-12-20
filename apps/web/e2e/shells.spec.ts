@@ -5,10 +5,12 @@ import {
   campaignNav,
   clientNav,
   collectConsoleProblems,
+  E2E_PASSWORD,
   horizontalOverflow,
   pageHeading,
   prepareDemo,
   seedCheckpoint,
+  signInViaApi,
   storyCampaignId,
   WCAG_22_AA,
 } from './support';
@@ -258,12 +260,49 @@ test.describe('edge cases', () => {
 
   test('the admin shell, with and without an [id] check, hydrates with no console problems', async ({
     page,
+    browser,
   }) => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const origin = { origin: 'http://localhost:3100' };
+    const ctx = await browser.newContext();
+    let orgId = '';
+    let campaignId = '';
+    try {
+      await ctx.request.post('/api/auth/sign-up/email', {
+        headers: origin,
+        data: {
+          name: `Shell Owner ${suffix}`,
+          email: `shells-${suffix}@e2e.alias.local`,
+          password: E2E_PASSWORD,
+        },
+      });
+      const orgRes = await ctx.request.post('/api/v1/organisations', {
+        headers: origin,
+        data: { name: `Shell Studio ${suffix}` },
+      });
+      orgId = ((await orgRes.json()) as { organisation: { id: string } }).organisation.id;
+      const campRes = await ctx.request.post(`/api/v1/organisations/${orgId}/campaigns`, {
+        headers: origin,
+        data: { name: `Shell Campaign ${suffix}` },
+      });
+      campaignId = ((await campRes.json()) as { campaign: { id: string } }).campaign.id;
+    } finally {
+      await ctx.close();
+    }
+
+    await signInViaApi(page, 'nusrat');
+    const briefRes = await page.request.post(`/api/v1/organisations/${orgId}/briefs`, {
+      headers: origin,
+      data: { campaignId },
+    });
+    expect(briefRes.status()).toBe(201);
+    const briefId = ((await briefRes.json()) as { brief: { id: string } }).brief.id;
+
     const problems = collectConsoleProblems(page);
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(pageHeading(page, 'Dashboard')).toBeVisible();
-    await page.goto('/admin/briefs/brief-shapla-1-v1');
+    await page.goto(`/admin/briefs/${briefId}?organisation=${orgId}`);
     await expect(pageHeading(page, 'Brief review')).toBeVisible();
     expect(problems).toEqual([]);
   });

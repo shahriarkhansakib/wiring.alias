@@ -1,7 +1,7 @@
 'use client';
 
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button } from '@/components/ui/button';
 import {
@@ -45,8 +45,11 @@ export function ApproveDialog({
   const t = useTranslations('approveDialog');
   const [open, setOpen] = useState(false);
   const [approving, setApproving] = useState(false);
+  const approvingRef = useRef(false);
 
   async function approve() {
+    if (approvingRef.current) return;
+    approvingRef.current = true;
     setApproving(true);
     try {
       await onApprove();
@@ -55,6 +58,7 @@ export function ApproveDialog({
     } catch {
       toast.error(errorMessage);
     } finally {
+      approvingRef.current = false;
       setApproving(false);
     }
   }

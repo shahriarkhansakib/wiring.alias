@@ -33,6 +33,7 @@ import { getSession, selectOrganisation } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { ClientCampaign } from '../[id]/_components/client-campaign';
 import { ClientBrief } from './client-brief';
+import { ClientCampaignBriefStep } from './client-campaign-brief-step';
 import { ClientCreatives } from './client-creatives';
 import { ClientPlan } from './client-plan';
 
@@ -189,12 +190,21 @@ export function ClientCampaignWorkspace({
         </CardContent>
       </Card>
 
-      {/* Active Step Content — empty / waiting states until B3 */}
-      <EmptyState
-        icon={StepIcon}
-        title={t(`emptySteps.${activeStep}.title`)}
-        description={t(`emptySteps.${activeStep}.description`)}
-      />
+      {/* Active Step Content — Brief step wired to real Briefs API; remaining steps await B3 */}
+      {activeStep === 'brief' ? (
+        <ClientCampaignBriefStep
+          organisation={organisation}
+          campaign={campaign}
+          onApproved={loadCampaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : (
+        <EmptyState
+          icon={StepIcon}
+          title={t(`emptySteps.${activeStep}.title`)}
+          description={t(`emptySteps.${activeStep}.description`)}
+        />
+      )}
     </div>
   );
 }

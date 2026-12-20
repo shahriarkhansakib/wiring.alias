@@ -1,12 +1,17 @@
-import type { Brief } from '@alias/contracts';
+import type { Brief, BriefDto } from '@alias/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import { DetailField } from '@/app/_components/detail-field';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { Money } from '@/components/money';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 
+type BriefFieldValues = Pick<
+  BriefDto,
+  'offer' | 'goal' | 'audience' | 'budget' | 'durationDays' | 'tone' | 'keyMessage'
+>;
+
 /** The brief's fields, as the client reads them. */
-export function BriefFields({ brief }: { brief: Brief }) {
+export function BriefFields({ brief }: { brief: BriefFieldValues }) {
   const t = useTranslations('clientBrief.fields');
   const format = useFormatter();
   return (
@@ -38,11 +43,13 @@ export function BriefFields({ brief }: { brief: Brief }) {
  * An earlier version, read-only: its status, the comment the client sent when they asked for
  * changes on it (D6), and its fields.
  */
-export function EarlierBriefVersion({ brief }: { brief: Brief }) {
+export function EarlierBriefVersion({ brief }: { brief: Brief | BriefDto }) {
   const t = useTranslations('clientBrief');
-  const changeRequest = brief.approvals.findLast(
-    (record) => record.decision === 'changes_requested',
-  );
+  const changeRequestComment =
+    'clientComment' in brief
+      ? brief.clientComment
+      : (brief.approvals.findLast((record) => record.decision === 'changes_requested')?.comment ??
+        null);
   const headingId = `brief-version-${brief.version}`;
 
   return (
@@ -56,11 +63,11 @@ export function EarlierBriefVersion({ brief }: { brief: Brief }) {
         </div>
       </CardHeader>
       <CardContent className="flex flex-col gap-4">
-        {changeRequest ? (
+        {changeRequestComment ? (
           <div className="flex flex-col gap-1">
             <p className="text-sm text-muted-foreground">{t('yourComment')}</p>
             <blockquote className="border-l-2 pl-3 whitespace-pre-wrap">
-              {changeRequest.comment}
+              {changeRequestComment}
             </blockquote>
           </div>
         ) : null}
