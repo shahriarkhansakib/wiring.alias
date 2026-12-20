@@ -440,13 +440,13 @@ describe('briefs PostgreSQL HTTP integration', () => {
       expect(clientListWhileV2InStaffReview.total).toBe(1);
       expect(clientListWhileV2InStaffReview.items[0]?.id).toBe(v1.id);
 
-      // Staff sees both v2 and v1 (newest first)
+      // Staff sees both v1 and v2 (ascending version order)
       const staffList = (await (
         await api.app.request(`/api/v1/organisations/${orgA.id}/briefs?campaignId=${campA.id}`, {
           headers: authHeaders(staff.cookie, false),
         })
       ).json()) as { items: BriefResponseBody['brief'][]; total: number };
-      expect(staffList.items.map((b) => b.version)).toEqual([2, 1]);
+      expect(staffList.items.map((b) => b.version)).toEqual([1, 2]);
 
       // Staff sends v2 to client_review
       expect(

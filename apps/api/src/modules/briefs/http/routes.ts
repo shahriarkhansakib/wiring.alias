@@ -56,7 +56,7 @@ const listBriefsRoute = createRoute({
   method: 'get',
   path: '/api/v1/organisations/{id}/briefs',
   tags: ['Briefs'],
-  summary: 'List brief versions for a campaign (newest version first)',
+  summary: 'List brief versions for a campaign (oldest version first)',
   request: {
     params: BriefOrganisationParamsSchema,
     query: ListBriefsQuerySchema,
