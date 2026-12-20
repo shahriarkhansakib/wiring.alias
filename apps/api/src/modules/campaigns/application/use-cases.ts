@@ -60,7 +60,7 @@ export function createCampaignsUseCases(deps: {
           scope,
           {
             name: trimmedName,
-            stage: 'brief',
+            stage: input.stage ?? 'brief',
             createdByUserId: input.actor.userId,
           },
           tx,

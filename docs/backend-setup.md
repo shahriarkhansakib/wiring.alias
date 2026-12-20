@@ -143,3 +143,29 @@ refuse to run unless:
    you will be prompted to set up TOTP two-factor authentication before accessing admin features.
 4. Additional staff (`platform_admin`) join only through single-use, expiring invite links created
    by the `super_admin` on `/admin/staff` (never matched by email).
+
+## 9. Demo data seed (`pnpm db:seed:demo`)
+
+`pnpm db:seed:demo` (`apps/api/src/db/seed-demo.ts`) idempotently seeds the nine fictional
+Bangladeshi demo client organisations, their `@demo.alias.local` owners and members, and campaigns
+across a spread of stages through the real application services (Better Auth sign-up, tenancy, and
+campaigns).
+
+- **Local Postgres:** pass `DEMO_SEED_PASSWORD` (at least 8 characters) in your shell or `.env`:
+
+  ```sh
+  DEMO_SEED_PASSWORD=your-local-demo-password pnpm db:seed:demo
+  ```
+
+- **Remote staging branch:** set `ALIAS_DB_ENV=staging`, `ALIAS_SEED_ALLOWED_HOST` to the exact
+  database hostname, and `DEMO_SEED_PASSWORD` in your shell:
+
+  ```sh
+  ALIAS_DB_ENV=staging ALIAS_SEED_ALLOWED_HOST=ep-staging-123.ap-southeast-1.aws.neon.tech DEMO_SEED_PASSWORD=your-staging-demo-password pnpm db:seed:demo
+  ```
+
+- **Idempotent:** running the command a second time creates nothing and prints `nothing to do`.
+- **Security rules:** `DEMO_SEED_PASSWORD` is never committed to the repository and the script
+  refuses to run without it. The seed never creates `super_admin`, `platform_admin`, or any other
+  staff account, and refuses production-looking URLs or non-local hosts without an exact
+  `ALIAS_SEED_ALLOWED_HOST` match.

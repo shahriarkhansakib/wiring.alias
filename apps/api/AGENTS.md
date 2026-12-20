@@ -47,8 +47,9 @@ src/
                          exact-match ALIAS_SEED_ALLOWED_HOST override for db:seed:demo)
     mandatory-seeds.ts   MANDATORY_SEEDS: data the app cannot run without (idempotent;
                          never demo data). Add new mandatory seeds here
-    seed-demo.ts         pnpm db:seed:demo: guarded demo seed entrypoint (local host by default;
-                         remote only when ALIAS_SEED_ALLOWED_HOST matches the database host exactly)
+    seed-demo.ts         pnpm db:seed:demo: guarded, idempotent demo seed of the 9 demo client
+                         organisations, @demo.alias.local owners/members, and campaigns through the
+                         application services (requires DEMO_SEED_PASSWORD; never seeds staff)
     seed-e2e.ts          seedE2eUsers(): E2E test user seed; always requires a local host
     seed-roles.ts        system roles and their permissions (a mandatory seed)
     reset-schema.ts      pnpm db:reset:schema: drop/recreate schemas, migrate, seed (dev/staging only;
