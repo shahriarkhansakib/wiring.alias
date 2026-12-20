@@ -490,10 +490,10 @@ describe('briefs PostgreSQL HTTP integration', () => {
         { headers: authHeaders(ownerA.cookie, false) },
       );
       const { campaign: campAfter } = (await campAfterRes.json()) as {
-        campaign: { stage: string; step: number };
+        campaign: { stage: string; step: string };
       };
       expect(campAfter.stage).toBe('plan');
-      expect(campAfter.step).toBe(2);
+      expect(campAfter.step).toBe('budget');
 
       // KnowledgeFact with source='brief' created automatically
       const kfRes = await api.app.request(
