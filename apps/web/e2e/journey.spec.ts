@@ -87,11 +87,18 @@ test.describe('happy paths', () => {
       value: JSON.stringify(buildCheckpoint('brief_in_staff_review')),
     });
 
-    // 2. Tanvir opens Kanchan Bake House brief v1 from the inbox and sends it to the client.
+    // 2. Tanvir opens Kanchan Bake House brief v1 in the still-mocked brief review screen and sends it to the client.
     await asTanvir(page);
-    await openAdmin(page, 'Inbox', 'Inbox');
-    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await page.getByRole('link', { name: 'Open brief v1' }).click();
+    const v1Id = await page.evaluate((key) => {
+      const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+        runs?: Array<{ id: string; organisationId: string }>;
+        briefs?: Array<{ id: string; runId: string; version: number }>;
+      };
+      const run = saved.runs?.find((r) => r.organisationId === 'org-kanchan-bake-house');
+      return saved.briefs?.find((b) => b.runId === run?.id && b.version === 1)?.id ?? '';
+    }, DEMO_STORAGE_KEY);
+    expect(v1Id).not.toBe('');
+    await page.goto(`/admin/briefs/${v1Id}`);
     await expect(pageHeading(page, 'Brief review')).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
@@ -107,9 +114,17 @@ test.describe('happy paths', () => {
     await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
 
     await asTanvir(page);
-    await openAdmin(page, 'Inbox', 'Inbox');
-    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await page.getByRole('link', { name: 'Open brief v2' }).click();
+    const v2Id = await page.evaluate((key) => {
+      const saved = JSON.parse(window.localStorage.getItem(key) ?? '{}') as {
+        runs?: Array<{ id: string; organisationId: string }>;
+        briefs?: Array<{ id: string; runId: string; version: number }>;
+      };
+      const run = saved.runs?.find((r) => r.organisationId === 'org-kanchan-bake-house');
+      return saved.briefs?.find((b) => b.runId === run?.id && b.version === 2)?.id ?? '';
+    }, DEMO_STORAGE_KEY);
+    expect(v2Id).not.toBe('');
+    await page.goto(`/admin/briefs/${v2Id}`);
+    await expect(pageHeading(page, 'Brief review')).toBeVisible();
     await expect(page.getByText('Version 2 of 2')).toBeVisible();
     await expect(page.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');

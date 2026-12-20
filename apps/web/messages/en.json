@@ -1841,6 +1841,7 @@
       "questionLoaded": "Question for {field} loaded into reply composer",
       "visitorEmptyTitle": "Client brief starts after intake",
       "visitorEmptyDescription": "Campaign brief fields become available once this visitor completes intake and joins as a client.",
+      "loadError": "We couldn't load the campaign brief facts.",
       "edit": {
         "editField": "Edit {field}",
         "inputLabel": "Value for {field}",
@@ -2051,6 +2052,25 @@
     },
     "knowledgeEmptyTitle": "Nothing learned yet",
     "knowledgeEmptyDescription": "Facts Alias learns in chats, briefs and campaigns appear here.",
+    "knowledge": {
+      "title": "What Alias knows about this client",
+      "addLabel": "Add a business fact",
+      "addPlaceholder": "Add a fact for Alias (e.g. Open 10 am – 10 pm daily)",
+      "addButton": "Add fact",
+      "editButton": "Edit fact",
+      "editLabel": "Edit business fact",
+      "deleteButton": "Delete fact",
+      "save": "Save",
+      "cancel": "Cancel",
+      "learned": "Learned {date}",
+      "added": "Fact added.",
+      "updated": "Fact updated.",
+      "deleted": "Fact removed.",
+      "loadError": "We couldn't load the knowledge base.",
+      "saveError": "Could not update facts. Please try again.",
+      "blankError": "Enter a fact before saving.",
+      "tooLongError": "Keep each fact under 1,000 characters."
+    },
     "source": {
       "chat": "From the chat",
       "brief": "From the brief",
@@ -2065,6 +2085,7 @@
     "assignedLine": "Assigned staff: {names}",
     "adAccountValue": "{name} ({id})",
     "facts": {
+      "loadError": "We couldn't load the client facts.",
       "summaryCount": "{provided} of {total} provided",
       "missingCount": "{missing, plural, one {# fact missing} other {# facts missing}}",
       "allProvided": "All facts provided",

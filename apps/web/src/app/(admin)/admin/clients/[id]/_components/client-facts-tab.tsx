@@ -13,7 +13,7 @@ import {
   type ClientFactFieldKey,
   countClientFacts,
   isClientFactProvided,
-} from '@/lib/data/client-facts';
+} from '@/lib/client-facts-helpers';
 import { cn } from '@/lib/utils';
 
 type ClientFactsTabProps = {
