@@ -3,6 +3,7 @@ export * from './approval-record.js';
 export * from './approval-status.js';
 export * from './auth.js';
 export * from './brief.js';
+export * from './briefs-api.js';
 export * from './budget-plan.js';
 export * from './campaign.js';
 export * from './campaign-metrics.js';

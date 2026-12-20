@@ -4,6 +4,11 @@ import { createDrizzleRateLimiter } from '../db/rate-limit-repository.js';
 import { type AuthnInfrastructure, createAuthnInfrastructure } from '../modules/authn/index.js';
 import { type AuthzInfrastructure, createAuthzInfrastructure } from '../modules/authz/index.js';
 import {
+  type BriefsUseCases,
+  createBriefsInfrastructure,
+  createBriefsUseCases,
+} from '../modules/briefs/index.js';
+import {
   type CampaignsUseCases,
   createCampaignsInfrastructure,
   createCampaignsUseCases,
@@ -81,6 +86,7 @@ export interface AppContainer {
   authz: AuthzInfrastructure;
   tenancy: TenancyInfrastructure;
   tenancyUseCases: TenancyUseCases;
+  briefs: BriefsUseCases;
   campaigns: CampaignsUseCases;
   conversations: ConversationsUseCases;
   facts: FactsUseCases;
@@ -203,6 +209,18 @@ export function createContainer(
     },
   });
 
+  const briefsInfra = createBriefsInfrastructure(database.db);
+  const briefs = createBriefsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    briefRepository: briefsInfra.briefRepository,
+    campaignRepository: campaignsInfra.campaignRepository,
+    clientFactsRepository: factsInfra.clientFactsRepository,
+    knowledgeFactsRepository: factsInfra.knowledgeFactsRepository,
+    auditLog,
+    findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -224,6 +242,7 @@ export function createContainer(
     authz,
     tenancy,
     tenancyUseCases,
+    briefs,
     campaigns,
     conversations,
     facts,

@@ -11,6 +11,7 @@ import {
   createRequireCustomerAccessMiddleware,
   createRequirePlatformPermissionMiddleware,
 } from './modules/authz/index.js';
+import { createBriefsRouter } from './modules/briefs/index.js';
 import { createCampaignsRouter } from './modules/campaigns/index.js';
 import { createConversationsRouter } from './modules/conversations/index.js';
 import { createFactsRouter } from './modules/facts/index.js';
@@ -34,6 +35,7 @@ export function createApiApp(container: AppContainer) {
     authn,
     authz,
     tenancyUseCases,
+    briefs,
     campaigns,
     conversations,
     facts,
@@ -122,6 +124,11 @@ export function createApiApp(container: AppContainer) {
     facts,
   });
 
+  const briefsRouter = createBriefsRouter({
+    requireAuth,
+    briefs,
+  });
+
   const tenancyRouter = createTenancyRouter({
     requireAuth,
     ...tenancyUseCases,
@@ -129,6 +136,7 @@ export function createApiApp(container: AppContainer) {
 
   app.route('/', authRouter);
   app.route('/', accessContextRouter);
+  app.route('/', briefsRouter);
   app.route('/', campaignsRouter);
   app.route('/', conversationsRouter);
   app.route('/', factsRouter);
