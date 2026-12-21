@@ -17,6 +17,7 @@ import { createConversationsRouter } from './modules/conversations/index.js';
 import { createCreativesRouter } from './modules/creatives/index.js';
 import { createFactsRouter } from './modules/facts/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
+import { createPublishingRouter } from './modules/publishing/index.js';
 import { createTenancyRouter } from './modules/tenancy/index.js';
 import { createErrorHandler } from './shared/http/error-handler.js';
 import { createOpenAPIApp } from './shared/http/openapi.js';
@@ -41,6 +42,7 @@ export function createApiApp(container: AppContainer) {
     conversations,
     creatives,
     facts,
+    publishing,
     platformAdmin,
   } = container;
   const app = createOpenAPIApp();
@@ -136,6 +138,11 @@ export function createApiApp(container: AppContainer) {
     creatives,
   });
 
+  const publishingRouter = createPublishingRouter({
+    requireAuth,
+    publishing,
+  });
+
   const tenancyRouter = createTenancyRouter({
     requireAuth,
     ...tenancyUseCases,
@@ -149,6 +156,7 @@ export function createApiApp(container: AppContainer) {
   app.route('/', creativesRouter);
   app.route('/', factsRouter);
   app.route('/', platformAdminRouter);
+  app.route('/', publishingRouter);
   app.route('/', tenancyRouter);
 
   app.doc31('/api/openapi.json', {

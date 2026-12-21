@@ -34,5 +34,6 @@ export * from './persona.js';
 export * from './platform.js';
 export * from './post-analytics.js';
 export * from './published-post.js';
+export * from './publishing-api.js';
 export * from './run.js';
 export * from './tenancy.js';
