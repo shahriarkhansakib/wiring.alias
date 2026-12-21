@@ -2336,6 +2336,9 @@
       "posts": "Published Posts",
       "analytics": "Analytics Overview"
     },
+    "orgLabel": "Organisation",
+    "noOrgTitle": "No organisations yet",
+    "noOrgDescription": "Create a client organisation to manage publishing and analytics.",
     "posts": {
       "title": "Published & scheduled Meta posts",
       "description": "Manage simulated Facebook and Instagram posts for active campaigns.",

@@ -1,0 +1,112 @@
+import { describe, expect, it, vi } from 'vitest';
+import {
+  connectMetaApi,
+  getAnalyticsOverviewApi,
+  getMetaConnectionApi,
+  listPublishedPostsApi,
+  type PublishingApiError,
+} from './publishing-api';
+
+const ORG_ID = '01900000-0000-7000-8000-000000000001';
+
+describe('publishing API client', () => {
+  describe('happy paths', () => {
+    it('fetches Meta connection and analytics overview', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              organisationId: ORG_ID,
+              status: 'not_connected',
+              adAccountName: null,
+              adAccountId: null,
+              pageName: null,
+              connectedByUserId: null,
+              connectedAt: null,
+            }),
+            { status: 200 },
+          ),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              totalPosts: 2,
+              impressions: 2000,
+              reach: 1500,
+              likes: 100,
+              comments: 15,
+              shares: 10,
+              clicks: 25,
+              engagementRate: 10,
+            }),
+            { status: 200 },
+          ),
+        );
+
+      const meta = await getMetaConnectionApi(ORG_ID, fetchMock);
+      expect(meta.status).toBe('not_connected');
+
+      const overview = await getAnalyticsOverviewApi(ORG_ID, 'all', fetchMock);
+      expect(overview.totalPosts).toBe(2);
+      expect(overview.engagementRate).toBe(10);
+    });
+
+    it('connects Meta via POST with JSON body', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            organisationId: ORG_ID,
+            status: 'connected',
+            adAccountName: 'Shapla Ads',
+            adAccountId: 'act_1',
+            pageName: 'Shapla Page',
+            connectedByUserId: ORG_ID,
+            connectedAt: '2026-04-01T10:00:00.000Z',
+          }),
+          { status: 200 },
+        ),
+      );
+
+      const result = await connectMetaApi(
+        ORG_ID,
+        { adAccountName: 'Shapla Ads', adAccountId: 'act_1', pageName: 'Shapla Page' },
+        fetchMock,
+      );
+      expect(result.status).toBe('connected');
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/v1/organisations/${ORG_ID}/meta-connection/connect`,
+        expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+      );
+    });
+  });
+
+  describe('edge cases', () => {
+    it('returns an empty list when no posts exist', async () => {
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(new Response(JSON.stringify({ items: [] }), { status: 200 }));
+      const items = await listPublishedPostsApi(ORG_ID, fetchMock);
+      expect(items).toEqual([]);
+    });
+  });
+
+  describe('error cases', () => {
+    it('throws PublishingApiError with status and code on HTTP errors', async () => {
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({ error: { code: 'CONFLICT', message: 'Already published' } }),
+          {
+            status: 409,
+          },
+        ),
+      );
+      await expect(listPublishedPostsApi(ORG_ID, fetchMock)).rejects.toMatchObject({
+        name: 'PublishingApiError',
+        status: 409,
+        code: 'CONFLICT',
+        message: 'Already published',
+      } satisfies Partial<PublishingApiError>);
+    });
+  });
+});
