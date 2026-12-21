@@ -300,16 +300,18 @@ test.describe('happy paths', () => {
       await expect(boxes.getByText('Eid Cake')).toBeVisible();
 
       await page.getByRole('button', { name: 'Generate creatives' }).click();
-      await expect(page.getByText('Creatives v1')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
       await page.reload();
       await expect(boxes.getByText('Eid Cake')).toBeVisible();
-      await expect(page.getByText('Creatives v1')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
       const editDialog = page.getByRole('dialog', { name: 'Edit creative copy and style' });
       await editDialog.getByLabel('Headline').fill('Fresh Eid Cakes');
       await editDialog.getByRole('button', { name: 'Save changes' }).click();
-      await expect(page.getByText('Fresh Eid Cakes')).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: 'Creatives v1' }).getByText('Fresh Eid Cakes'),
+      ).toBeVisible();
 
       await page.getByRole('button', { name: 'Send to client' }).click();
       await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
@@ -319,7 +321,9 @@ test.describe('happy paths', () => {
 
       // Client requests changes -> v2 created in staff_review.
       await clientPage.goto(`/app/campaigns/${campaignId}?org=${orgId}&step=creatives`);
-      await expect(clientPage.getByText('Fresh Eid Cakes')).toBeVisible();
+      await expect(
+        clientPage.getByRole('list', { name: 'Your creatives' }).getByText('Fresh Eid Cakes'),
+      ).toBeVisible();
       await clientPage.getByRole('button', { name: 'Request changes' }).click();
       const changeDialog = clientPage.getByRole('dialog', {
         name: 'Request changes to your creatives',
@@ -336,7 +340,7 @@ test.describe('happy paths', () => {
 
       // Staff sees v2 answering client feedback, sends v2 to client; client approves all.
       await page.reload();
-      await expect(page.getByText('Creatives v2')).toBeVisible();
+      await expect(page.getByRole('heading', { name: 'Creatives v2' })).toBeVisible();
       await expect(
         page.getByText('Answering client feedback: Highlight same-day delivery'),
       ).toBeVisible();
