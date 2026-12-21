@@ -20,6 +20,7 @@
     "apps/api/src/modules/creatives/CLAUDE.md",
     "apps/api/src/modules/facts/CLAUDE.md",
     "apps/api/src/modules/platform-admin/CLAUDE.md",
+    "apps/api/src/modules/publishing/CLAUDE.md",
     "apps/api/src/modules/tenancy/CLAUDE.md",
     "apps/web/CLAUDE.md",
     "apps/web/src/components/CLAUDE.md",
