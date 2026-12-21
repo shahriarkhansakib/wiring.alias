@@ -245,12 +245,13 @@ test.describe('happy paths', () => {
 
   test('creatives and board persist on the real API through generate, edit, send, request changes, and v2 approval', async ({
     page,
-    context,
+    browser,
   }) => {
     const suffix = uniqueSuffix();
     const orgName = `Creatives API Bakery ${suffix}`;
     const campaignName = `Creatives API Run ${suffix}`;
-    const clientPage = await context.newPage();
+    const clientContext = await browser.newContext();
+    const clientPage = await clientContext.newPage();
 
     let orgId = '';
     let campaignId = '';
@@ -353,7 +354,7 @@ test.describe('happy paths', () => {
       await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve all' }).click();
       await expect(clientPage.getByRole('button', { name: 'See your next step' })).toBeVisible();
     } finally {
-      await clientPage.close();
+      await clientContext.close();
     }
   });
 });
