@@ -34,6 +34,7 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { ClientCampaign } from '../[id]/_components/client-campaign';
 import { ClientBrief } from './client-brief';
 import { ClientCampaignBriefStep } from './client-campaign-brief-step';
+import { ClientCampaignCreativesStep } from './client-campaign-creatives-step';
 import { ClientCreatives } from './client-creatives';
 import { ClientPlan } from './client-plan';
 
@@ -190,12 +191,18 @@ export function ClientCampaignWorkspace({
         </CardContent>
       </Card>
 
-      {/* Active Step Content — Brief step wired to real Briefs API; remaining steps await B3 */}
+      {/* Active Step Content — Brief and Creatives wired to real API; remaining steps await B3 */}
       {activeStep === 'brief' ? (
         <ClientCampaignBriefStep
           organisation={organisation}
           campaign={campaign}
           onApproved={loadCampaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : activeStep === 'creatives' ? (
+        <ClientCampaignCreativesStep
+          organisation={organisation}
+          campaign={campaign}
           onSelectStep={handleSelectStep}
         />
       ) : (

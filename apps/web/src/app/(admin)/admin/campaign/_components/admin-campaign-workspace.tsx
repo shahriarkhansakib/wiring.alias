@@ -21,6 +21,7 @@ import {
   stepIndexFor,
 } from '@/lib/admin-campaigns-api';
 import { AdminCampaignBriefStep } from './admin-campaign-brief-step';
+import { AdminCampaignCreativesStep } from './admin-campaign-creatives-step';
 
 const STEP_ICON = {
   brief: FileText,
@@ -186,10 +187,12 @@ export function AdminCampaignWorkspace({
         </CardContent>
       </Card>
 
-      {/* Active Step Content — Brief step wired to real Briefs API; remaining steps await B3 */}
+      {/* Active Step Content — Brief and Creatives wired to real API; remaining steps await B3 */}
       <section aria-label={t(`steps.${activeStep}`)}>
         {activeStep === 'brief' ? (
           <AdminCampaignBriefStep organisation={organisation} campaign={campaign} />
+        ) : activeStep === 'creatives' ? (
+          <AdminCampaignCreativesStep organisation={organisation} campaign={campaign} />
         ) : (
           <EmptyState
             icon={StepIcon}

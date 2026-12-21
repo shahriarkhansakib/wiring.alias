@@ -98,6 +98,19 @@ async function mockAdminCampaignEndpoints(
         }),
       });
     });
+    await page.route(`**/api/v1/organisations/${org.id}/creative-board`, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          products: [],
+          backgrounds: [],
+          ideas: [],
+          folders: [],
+          selectedIdeaId: null,
+        }),
+      });
+    });
     for (const campaign of items) {
       await page.route(
         `**/api/v1/organisations/${org.id}/campaigns/${campaign.id}`,
@@ -106,6 +119,16 @@ async function mockAdminCampaignEndpoints(
             status: 200,
             contentType: 'application/json',
             body: JSON.stringify({ campaign }),
+          });
+        },
+      );
+      await page.route(
+        `**/api/v1/organisations/${org.id}/campaigns/${campaign.id}/creative-sets`,
+        async (route) => {
+          await route.fulfill({
+            status: 200,
+            contentType: 'application/json',
+            body: JSON.stringify({ items: [], total: 0 }),
           });
         },
       );
@@ -218,6 +241,116 @@ test.describe('happy paths', () => {
     await expect(pageHeading(page, 'Beta Creatives Run')).toBeVisible();
     await expect(page.locator('[aria-current="step"]')).toContainText('Creatives');
     await expect(page.getByText('No creatives yet')).toBeVisible();
+  });
+
+  test('creatives and board persist on the real API through generate, edit, send, request changes, and v2 approval', async ({
+    page,
+    context,
+  }) => {
+    const suffix = uniqueSuffix();
+    const orgName = `Creatives API Bakery ${suffix}`;
+    const campaignName = `Creatives API Run ${suffix}`;
+    const clientPage = await context.newPage();
+
+    let orgId = '';
+    let campaignId = '';
+    try {
+      const signUpRes = await clientPage.request.post(
+        'http://localhost:3100/api/auth/sign-up/email',
+        {
+          headers: ORIGIN_HEADER,
+          data: {
+            name: `Owner ${suffix}`,
+            email: `creatives-owner-${suffix}@e2e.alias.local`,
+            password: E2E_PASSWORD,
+          },
+        },
+      );
+      expect(signUpRes.ok()).toBe(true);
+
+      const orgRes = await clientPage.request.post('http://localhost:3100/api/v1/organisations', {
+        headers: ORIGIN_HEADER,
+        data: { name: orgName },
+      });
+      expect(orgRes.status()).toBe(201);
+      orgId = ((await orgRes.json()) as { organisation: Organisation }).organisation.id;
+
+      const campRes = await clientPage.request.post(
+        `http://localhost:3100/api/v1/organisations/${orgId}/campaigns`,
+        {
+          headers: ORIGIN_HEADER,
+          data: { name: campaignName },
+        },
+      );
+      expect(campRes.status()).toBe(201);
+      campaignId = ((await campRes.json()) as { campaign: CampaignDto }).campaign.id;
+
+      // Staff creates a board asset, folder, generates creatives v1, edits copy, and sends to client.
+      await prepareDemo(page, 'tanvir');
+      await page.goto(
+        `/admin/campaign?organisation=${orgId}&campaign=${campaignId}&step=creatives`,
+      );
+      await expect(page.getByText('No creatives yet')).toBeVisible();
+
+      const boxes = page.getByRole('region', { name: 'Creative assets and final ad' });
+      await boxes.getByRole('button', { name: 'Add' }).first().click();
+      const assetDialog = page.getByRole('dialog', { name: 'Add product image' });
+      await assetDialog.getByLabel('Image name').fill('Eid Cake');
+      await assetDialog.getByRole('button', { name: 'Save' }).click();
+      await expect(boxes.getByText('Eid Cake')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Generate creatives' }).click();
+      await expect(page.getByText('Creatives v1')).toBeVisible();
+      await page.reload();
+      await expect(boxes.getByText('Eid Cake')).toBeVisible();
+      await expect(page.getByText('Creatives v1')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
+      const editDialog = page.getByRole('dialog', { name: 'Edit creative copy and style' });
+      await editDialog.getByLabel('Headline').fill('Fresh Eid Cakes');
+      await editDialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText('Fresh Eid Cakes')).toBeVisible();
+
+      await page.getByRole('button', { name: 'Send to client' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
+      await expect(
+        page.getByText('Waiting for the client to approve the creatives.'),
+      ).toBeVisible();
+
+      // Client requests changes -> v2 created in staff_review.
+      await clientPage.goto(`/app/campaigns/${campaignId}?org=${orgId}&step=creatives`);
+      await expect(clientPage.getByText('Fresh Eid Cakes')).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Request changes' }).click();
+      const changeDialog = clientPage.getByRole('dialog', {
+        name: 'Request changes to your creatives',
+      });
+      await changeDialog
+        .getByLabel('What would you like changed?')
+        .fill('Highlight same-day delivery');
+      await changeDialog.getByRole('button', { name: 'Send request' }).click();
+      await expect(
+        clientPage.getByText(
+          'We are making your ads and checking them. We will tell you in your chat when they are ready.',
+        ),
+      ).toBeVisible();
+
+      // Staff sees v2 answering client feedback, sends v2 to client; client approves all.
+      await page.reload();
+      await expect(page.getByText('Creatives v2')).toBeVisible();
+      await expect(
+        page.getByText('Answering client feedback: Highlight same-day delivery'),
+      ).toBeVisible();
+      await page.getByRole('button', { name: 'Send to client' }).click();
+      await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
+
+      await clientPage.reload();
+      await expect(clientPage.getByRole('button', { name: 'Approve all' })).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Approve all' }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve all' }).click();
+      await expect(clientPage.getByRole('button', { name: 'See your next step' })).toBeVisible();
+    } finally {
+      await clientPage.close();
+    }
   });
 });
 
