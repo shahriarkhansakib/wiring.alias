@@ -303,10 +303,10 @@ const getPostAnalyticsRoute = createRoute({
   },
 });
 
-function requireIdentity(c: { get: (key: 'identity') => AppEnv['Variables']['identity'] }) {
-  const identity = c.get('identity');
-  if (!identity) throw new UnauthorizedError('Authentication required');
-  return identity;
+function requireIdentity(c: { get: (key: 'auth') => AppEnv['Variables']['auth'] }) {
+  const auth = c.get('auth');
+  if (!auth) throw new UnauthorizedError('Authentication required');
+  return auth;
 }
 
 export function createPublishingRouter(deps: {

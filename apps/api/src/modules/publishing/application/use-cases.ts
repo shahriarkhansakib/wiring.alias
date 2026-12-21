@@ -19,7 +19,7 @@ import {
 import { generateId } from '../../../shared/id.js';
 import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
-import type { AuthorizationEngine, OrganisationScope } from '../../authz/index.js';
+import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
 import type { PublishingRepositoryPort } from '../domain/ports.js';
 import {
   type CampaignInsightRecord,
@@ -35,7 +35,7 @@ import {
 
 export interface PublishingUseCasesDeps {
   unitOfWork: UnitOfWork;
-  authorizationEngine: AuthorizationEngine;
+  authorizationEngine: AuthorizationEnginePort;
   publishingRepository: PublishingRepositoryPort;
   findCampaignInOrganisation: (
     scope: OrganisationScope,
@@ -274,7 +274,7 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
       campaignId: string,
       input: PublishCampaignRequest,
     ): Promise<ApiPublishedCampaignResponse> {
-      return unitOfWork.run(async (tx) => {
+      return unitOfWork.runInTransaction(async (tx) => {
         const scope = await authorizationEngine.authorizeOrganisation(
           identity,
           organisationId,
@@ -430,7 +430,7 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
       campaignId: string,
       input: RecordCampaignResultsRequest,
     ): Promise<ApiCampaignMetricsResponse> {
-      return unitOfWork.run(async (tx) => {
+      return unitOfWork.runInTransaction(async (tx) => {
         const scope = await authorizationEngine.authorizeOrganisation(
           identity,
           organisationId,

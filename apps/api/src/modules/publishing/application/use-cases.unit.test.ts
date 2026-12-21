@@ -7,7 +7,7 @@ import {
 } from '../../../shared/errors.js';
 import type { UnitOfWork } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
-import type { AuthorizationEngine, OrganisationScope } from '../../authz/index.js';
+import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
 import type { PublishingRepositoryPort } from '../domain/ports.js';
 import type {
   CampaignInsightRecord,
@@ -35,6 +35,7 @@ function makeIdentity(userId: string): AuthenticatedIdentity {
     email: `${userId}@example.com`,
     name: userId,
     emailVerified: true,
+    mfaEnabled: false,
   };
 }
 
@@ -47,7 +48,10 @@ function createHarness(options?: { creativeStatus?: string | null }) {
   const insights: CampaignInsightRecord[] = [];
 
   const unitOfWork: UnitOfWork = {
-    async run(fn) {
+    async runInTransaction(fn) {
+      return fn({} as never);
+    },
+    async runWithAdvisoryLock(_key, fn) {
       return fn({} as never);
     },
   };
@@ -76,7 +80,7 @@ function createHarness(options?: { creativeStatus?: string | null }) {
       }
       return {} as never;
     },
-  } as unknown as AuthorizationEngine;
+  } as unknown as AuthorizationEnginePort;
 
   const repo: PublishingRepositoryPort = {
     async findMetaConnectionByOrganisation(orgId) {
