@@ -33,6 +33,11 @@ import {
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
 import {
+  createDrizzlePublishingRepository,
+  createPublishingUseCases,
+  type PublishingUseCases,
+} from '../modules/publishing/index.js';
+import {
   createTenancyInfrastructure,
   createTenancyUseCases,
   DEFAULT_ORGANISATION_CREATE_RATE_LIMIT,
@@ -96,6 +101,7 @@ export interface AppContainer {
   conversations: ConversationsUseCases;
   creatives: CreativesUseCases;
   facts: FactsUseCases;
+  publishing: PublishingUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
   close(): Promise<void>;
@@ -237,6 +243,24 @@ export function createContainer(
     auditLog,
   });
 
+  const publishingRepository = createDrizzlePublishingRepository(database.db);
+  const publishing = createPublishingUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    publishingRepository,
+    findCampaignInOrganisation: (scope, campaignId, tx) =>
+      campaignsInfra.campaignRepository.findById(scope, campaignId, tx),
+    findCreativeSetStatus: async (scope, campaignId, creativeSetId, tx) => {
+      const set = await creativesInfra.creativesRepository.findSetById(
+        scope,
+        campaignId,
+        creativeSetId,
+        tx,
+      );
+      return set ? set.status : null;
+    },
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -263,6 +287,7 @@ export function createContainer(
     conversations,
     creatives,
     facts,
+    publishing,
     platformAdmin,
     close() {
       closing ??= database.close();

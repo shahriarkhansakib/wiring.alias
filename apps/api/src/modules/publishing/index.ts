@@ -1,3 +1,8 @@
+export {
+  createPublishingUseCases,
+  type PublishingUseCases,
+  type PublishingUseCasesDeps,
+} from './application/use-cases.js';
 export type {
   CreateCampaignInsightInput,
   CreateMetricsSnapshotInput,
@@ -24,6 +29,7 @@ export {
   type PublishedPostStatus,
   type TimelinePoint,
 } from './domain/types.js';
+export { createPublishingRouter } from './http/routes.js';
 export { createDrizzlePublishingRepository } from './infrastructure/publishing-repository.js';
 export {
   campaignInsights,

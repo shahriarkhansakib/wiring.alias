@@ -87,7 +87,9 @@ export type OrganisationPermission =
   | 'organisation:briefs:read'
   | 'organisation:briefs:write'
   | 'organisation:creatives:read'
-  | 'organisation:creatives:write';
+  | 'organisation:creatives:write'
+  | 'organisation:publishing:read'
+  | 'organisation:publishing:write';
 
 export type OrganisationAccessRole = 'platform_staff' | 'owner' | 'member';
 
