@@ -164,7 +164,10 @@ export const campaignMetricsSnapshots = pgTable(
     check('chk_campaign_metrics_impressions_non_negative', sql`${table.impressions} >= 0`),
     check('chk_campaign_metrics_clicks_non_negative', sql`${table.clicks} >= 0`),
     check('chk_campaign_metrics_messages_non_negative', sql`${table.messages} >= 0`),
-    check('chk_campaign_metrics_clicks_lte_impressions', sql`${table.clicks} <= ${table.impressions}`),
+    check(
+      'chk_campaign_metrics_clicks_lte_impressions',
+      sql`${table.clicks} <= ${table.impressions}`,
+    ),
     check('chk_campaign_metrics_period_order', sql`${table.periodFrom} <= ${table.periodTo}`),
   ],
 );
@@ -186,10 +189,7 @@ export const postAnalytics = pgTable(
     comments: integer('comments').notNull(),
     shares: integer('shares').notNull(),
     clicks: integer('clicks').notNull(),
-    timeline: jsonb('timeline')
-      .$type<StoredTimelinePoint[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
+    timeline: jsonb('timeline').$type<StoredTimelinePoint[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
@@ -217,14 +217,8 @@ export const campaignInsights = pgTable(
       .notNull()
       .references(() => campaigns.id, { onDelete: 'restrict' }),
     summary: text('summary').notNull(),
-    findings: jsonb('findings')
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
-    recommendations: jsonb('recommendations')
-      .$type<string[]>()
-      .notNull()
-      .default(sql`'[]'::jsonb`),
+    findings: jsonb('findings').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
+    recommendations: jsonb('recommendations').$type<string[]>().notNull().default(sql`'[]'::jsonb`),
     createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
   },
