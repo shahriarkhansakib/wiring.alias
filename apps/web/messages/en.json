@@ -485,6 +485,8 @@
     "workspace": {
       "loadError": "We couldn't load this campaign.",
       "started": "Started {date}",
+      "creativesAnswering": "Answering client feedback: {comment}",
+      "previousVersions": "Previous versions",
       "emptySteps": {
         "brief": {
           "title": "No brief yet",
@@ -621,6 +623,7 @@
       "emptyTextFiles": "No text files added yet.",
       "deleteTextFile": "Delete {name}",
       "saveProject": "Save project",
+      "saveError": "Could not save changes. Please try again.",
       "showMore": "Show more ({count})",
       "showLess": "Show less",
       "previewImage": "View {name} larger",

@@ -24,11 +24,13 @@ import { Textarea } from '@/components/ui/textarea';
  * version for staff review.
  */
 export function RequestChangesDialog({
+  namespace = 'clientBrief.requestChanges',
   onSubmit,
 }: {
+  namespace?: 'clientBrief.requestChanges' | 'clientCreatives.requestChanges';
   onSubmit: (comment: string) => Promise<void>;
 }) {
-  const t = useTranslations('clientBrief.requestChanges');
+  const t = useTranslations(namespace);
   const fieldId = useId();
   const errorId = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
