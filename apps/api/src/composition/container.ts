@@ -19,6 +19,11 @@ import {
   createConversationsUseCases,
 } from '../modules/conversations/index.js';
 import {
+  type CreativesUseCases,
+  createCreativesInfrastructure,
+  createCreativesUseCases,
+} from '../modules/creatives/index.js';
+import {
   createFactsInfrastructure,
   createFactsUseCases,
   type FactsUseCases,
@@ -89,6 +94,7 @@ export interface AppContainer {
   briefs: BriefsUseCases;
   campaigns: CampaignsUseCases;
   conversations: ConversationsUseCases;
+  creatives: CreativesUseCases;
   facts: FactsUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
@@ -221,6 +227,16 @@ export function createContainer(
     findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
   });
 
+  const creativesInfra = createCreativesInfrastructure(database.db);
+  const creatives = createCreativesUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    creativesRepository: creativesInfra.creativesRepository,
+    creativeBoardRepository: creativesInfra.creativeBoardRepository,
+    campaignRepository: campaignsInfra.campaignRepository,
+    auditLog,
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -245,6 +261,7 @@ export function createContainer(
     briefs,
     campaigns,
     conversations,
+    creatives,
     facts,
     platformAdmin,
     close() {

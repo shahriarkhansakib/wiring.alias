@@ -16,6 +16,7 @@ export * from './conversations-api.js';
 export * from './creative.js';
 export * from './creative-board.js';
 export * from './creative-set.js';
+export * from './creatives-api.js';
 export * from './customer.js';
 export * from './demo-state.js';
 export * from './errors.js';

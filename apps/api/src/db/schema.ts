@@ -30,6 +30,17 @@ export {
   messages,
 } from '../modules/conversations/infrastructure/schema.js';
 export {
+  creativeBoardAssets,
+  creativeBoardFolderAssets,
+  creativeBoardFolders,
+  creativeBoardFolderTextFiles,
+  creativeBoardIdeas,
+  creativeSetApprovals,
+  creativeSets,
+  creatives,
+  creativesSchema,
+} from '../modules/creatives/infrastructure/schema.js';
+export {
   clientFacts,
   factsSchema,
   knowledgeFacts,
