@@ -19,6 +19,7 @@
     "apps/api/src/modules/conversations/CLAUDE.md",
     "apps/api/src/modules/creatives/CLAUDE.md",
     "apps/api/src/modules/facts/CLAUDE.md",
+    "apps/api/src/modules/plans/CLAUDE.md",
     "apps/api/src/modules/platform-admin/CLAUDE.md",
     "apps/api/src/modules/publishing/CLAUDE.md",
     "apps/api/src/modules/tenancy/CLAUDE.md",

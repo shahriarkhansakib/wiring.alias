@@ -86,6 +86,8 @@ export type OrganisationPermission =
   | 'organisation:facts:write'
   | 'organisation:briefs:read'
   | 'organisation:briefs:write'
+  | 'organisation:plans:read'
+  | 'organisation:plans:write'
   | 'organisation:creatives:read'
   | 'organisation:creatives:write'
   | 'organisation:publishing:read'
