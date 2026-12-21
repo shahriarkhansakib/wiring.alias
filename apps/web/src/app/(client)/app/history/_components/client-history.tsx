@@ -48,7 +48,7 @@ import { listRuns } from '@/lib/data/runs';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 
-const SEEDED_FLAG_KEY = 'alias-demo:v1:seeded';
+const SEEDED_FLAG_KEY = 'alias-demo:e2e-seeded';
 
 type HistoryFactItem = {
   id: string;
