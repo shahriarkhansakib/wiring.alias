@@ -46,6 +46,15 @@ export {
   knowledgeFacts,
 } from '../modules/facts/infrastructure/schema.js';
 export {
+  campaignInsights,
+  campaignMetricsSnapshots,
+  metaConnections,
+  postAnalytics,
+  publishedCampaigns,
+  publishedPosts,
+  publishingSchema,
+} from '../modules/publishing/infrastructure/schema.js';
+export {
   brands,
   organisationMembers,
   organisations,
