@@ -12,6 +12,9 @@ import {
   PlannerQueueResponseSchema,
   PlanOrganisationParamsSchema,
   PlanResponseSchema,
+  RequestPlanChangesRequestSchema,
+  type RequestPlanChangesResponse,
+  RequestPlanChangesResponseSchema,
 } from '@alias/contracts';
 
 export class PlansApiError extends Error {
@@ -235,4 +238,28 @@ export async function fetchPlannerQueue(
     return throwPlansApiError(response);
   }
   return PlannerQueueResponseSchema.parse(await response.json());
+}
+
+/** Records a client change request (`client_review` -> `changes_requested`) without returning hidden `staff_review` next version. */
+export async function requestPlanChanges(
+  organisationId: string,
+  planId: string,
+  input: { comment: string },
+  fetchImpl: FetchFn = fetch,
+): Promise<RequestPlanChangesResponse> {
+  const params = PlanIdParamsSchema.parse({ id: organisationId, planId });
+  const body = RequestPlanChangesRequestSchema.parse(input);
+  const response = await fetchJson(
+    `/api/v1/organisations/${params.id}/plans/${params.planId}/request-changes`,
+    {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    fetchImpl,
+  );
+  if (!response.ok) {
+    return throwPlansApiError(response);
+  }
+  return RequestPlanChangesResponseSchema.parse(await response.json());
 }

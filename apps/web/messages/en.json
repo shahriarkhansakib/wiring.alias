@@ -1312,6 +1312,16 @@
     "approved": "Plan approved. Alias is making your creatives.",
     "approveError": "Your approval wasn't saved. Please try again.",
     "nextStep": "See your next step",
+    "updatedFromNote": "Updated based on your previous note",
+    "waitingUpdate": "Your feedback was sent. The Alias team is preparing your updated budget plan.",
+    "yourComment": "Your comment",
+    "approvedStatus": "Plan approved. Creative work is ready to begin.",
+    "earlierVersions": "Earlier versions",
+    "versionTitle": "Version {version}",
+    "olderVersionNotice": "Viewing an older version (v{version}). Only the latest version can be reviewed.",
+    "openLatestVersion": "Open latest version (v{version})",
+    "inspectVersion": "Inspect version",
+    "latestBadge": "Latest",
     "requestChanges": {
       "open": "Request changes",
       "title": "Request changes to your budget plan",
@@ -1322,7 +1332,9 @@
       "cancel": "Cancel",
       "send": "Send request",
       "sent": "Your request was sent. Alias is updating your budget plan.",
-      "error": "Your request wasn't sent. Please try again."
+      "error": "Your request wasn't sent. Please try again.",
+      "validationError": "Write what you'd like changed before sending.",
+      "conflictError": "This budget plan can no longer be changed."
     }
   },
   "clientCreatives": {

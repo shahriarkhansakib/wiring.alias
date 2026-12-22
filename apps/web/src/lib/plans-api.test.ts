@@ -11,6 +11,7 @@ import {
   latestPlanVersion,
   orderPlanVersionsNewestFirst,
   PlansApiError,
+  requestPlanChanges,
 } from './plans-api';
 
 const ORG_ID = '11111111-1111-4111-8111-111111111111';
@@ -168,5 +169,46 @@ describe('plans-api', () => {
       status: 400,
       code: 'VALIDATION_ERROR',
     });
+  });
+
+  it('requests changes with trimmed comment, blocks blank comment locally, and surfaces 400/409 errors', async () => {
+    const changed = makePlan({
+      status: 'changes_requested',
+      staffApprovedAt: NOW,
+      clientDecision: 'changes_requested',
+      clientDecidedAt: NOW,
+      clientComment: 'Add Stories allocation',
+    });
+    const fetchMock = vi
+      .fn<typeof fetch>()
+      .mockResolvedValueOnce(jsonResponse({ plan: changed }))
+      .mockResolvedValueOnce(
+        jsonResponse({ error: { code: 'CONFLICT', message: 'Already approved' } }, 409),
+      );
+
+    await expect(
+      requestPlanChanges(ORG_ID, PLAN_V1_ID, { comment: '   ' }, fetchMock),
+    ).rejects.toThrow();
+    expect(fetchMock).not.toHaveBeenCalled();
+
+    const res = await requestPlanChanges(
+      ORG_ID,
+      PLAN_V1_ID,
+      { comment: '  Add Stories allocation  ' },
+      fetchMock,
+    );
+    expect(res.plan.status).toBe('changes_requested');
+    expect(fetchMock).toHaveBeenNthCalledWith(
+      1,
+      `/api/v1/organisations/${ORG_ID}/plans/${PLAN_V1_ID}/request-changes`,
+      expect.objectContaining({
+        method: 'POST',
+        body: JSON.stringify({ comment: 'Add Stories allocation' }),
+      }),
+    );
+
+    await expect(
+      requestPlanChanges(ORG_ID, PLAN_V1_ID, { comment: 'Update' }, fetchMock),
+    ).rejects.toMatchObject({ name: 'PlansApiError', status: 409, message: 'Already approved' });
   });
 });
