@@ -167,10 +167,10 @@ test.describe('edge cases and accessibility', () => {
 
     // Real API returns older startedAt before newer startedAt.
     await page.goto('/admin/planner');
-    const queueLinks = page
-      .getByRole('navigation', { name: 'Campaigns in budget planning' })
-      .getByRole('link');
-    const texts = await queueLinks.allTextContents();
+    const queueNav = page.getByRole('navigation', { name: 'Campaigns in budget planning' });
+    await expect(queueNav.getByRole('link').filter({ hasText: older.orgName })).toBeVisible();
+    await expect(queueNav.getByRole('link').filter({ hasText: newer.orgName })).toBeVisible();
+    const texts = await queueNav.getByRole('link').allTextContents();
     const olderIdx = texts.findIndex((text) => text.includes(older.orgName));
     const newerIdx = texts.findIndex((text) => text.includes(newer.orgName));
     expect(olderIdx).toBeGreaterThanOrEqual(0);
