@@ -136,6 +136,69 @@ async function mockAdminCampaignEndpoints(
   }
 }
 
+async function approveBriefAndPlanViaApi(
+  staffPage: Page,
+  clientPage: Page,
+  orgId: string,
+  campaignId: string,
+) {
+  const genBrief = await staffPage.request.post(`/api/v1/organisations/${orgId}/briefs`, {
+    headers: ORIGIN_HEADER,
+    data: { campaignId },
+  });
+  expect(genBrief.status()).toBe(201);
+  const { brief } = (await genBrief.json()) as { brief: { id: string } };
+
+  expect(
+    (
+      await staffPage.request.post(`/api/v1/organisations/${orgId}/briefs/${brief.id}/approve`, {
+        headers: ORIGIN_HEADER,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await clientPage.request.post(`/api/v1/organisations/${orgId}/briefs/${brief.id}/approve`, {
+        headers: ORIGIN_HEADER,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+
+  const genPlan = await staffPage.request.post(`/api/v1/organisations/${orgId}/plans`, {
+    headers: ORIGIN_HEADER,
+    data: { campaignId },
+  });
+  expect(genPlan.status()).toBe(201);
+  const { plan } = (await genPlan.json()) as { plan: { id: string } };
+
+  expect(
+    (
+      await staffPage.request.post(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+        headers: ORIGIN_HEADER,
+        data: { internalOnly: true },
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await staffPage.request.post(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+        headers: ORIGIN_HEADER,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+  expect(
+    (
+      await clientPage.request.post(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+        headers: ORIGIN_HEADER,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+}
+
 test.describe('happy paths', () => {
   test('admin sees a newly created client campaign from the real API and opens its four-step workspace with empty states', async ({
     page,
@@ -286,8 +349,9 @@ test.describe('happy paths', () => {
       expect(campRes.status()).toBe(201);
       campaignId = ((await campRes.json()) as { campaign: CampaignDto }).campaign.id;
 
-      // Staff creates a board asset, folder, generates creatives v1, edits copy, and sends to client.
+      // Staff approves brief + plan via API, creates a board asset, generates creatives v1, edits copy, and sends to client.
       await prepareDemo(page, 'tanvir');
+      await approveBriefAndPlanViaApi(page, clientPage, orgId, campaignId);
       await page.goto(
         `/admin/campaign?organisation=${orgId}&campaign=${campaignId}&step=creatives`,
       );
@@ -532,6 +596,73 @@ test.describe('edge cases', () => {
     await expect(pageHeading(page, 'Mobile Launch Campaign')).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
   });
+
+  test('fresh campaign without approved budget plan disables Generate creatives with reason and keeps client Creatives locked', async ({
+    page,
+    browser,
+  }) => {
+    const suffix = uniqueSuffix();
+    const clientContext = await browser.newContext();
+    const clientPage = await clientContext.newPage();
+
+    try {
+      const signUpRes = await clientPage.request.post(
+        'http://localhost:3100/api/auth/sign-up/email',
+        {
+          headers: ORIGIN_HEADER,
+          data: {
+            name: `Locked Owner ${suffix}`,
+            email: `locked-creatives-${suffix}@e2e.alias.local`,
+            password: E2E_PASSWORD,
+          },
+        },
+      );
+      expect(signUpRes.ok()).toBe(true);
+
+      const orgRes = await clientPage.request.post('http://localhost:3100/api/v1/organisations', {
+        headers: ORIGIN_HEADER,
+        data: { name: `Locked Creatives Bakery ${suffix}` },
+      });
+      expect(orgRes.status()).toBe(201);
+      const orgId = ((await orgRes.json()) as { organisation: Organisation }).organisation.id;
+
+      const campRes = await clientPage.request.post(
+        `http://localhost:3100/api/v1/organisations/${orgId}/campaigns`,
+        {
+          headers: ORIGIN_HEADER,
+          data: { name: `Locked Creatives Run ${suffix}` },
+        },
+      );
+      expect(campRes.status()).toBe(201);
+      const campaignId = ((await campRes.json()) as { campaign: CampaignDto }).campaign.id;
+
+      await prepareDemo(page, 'tanvir');
+      await page.goto(
+        `/admin/campaign?organisation=${orgId}&campaign=${campaignId}&step=creatives`,
+      );
+      const generateButton = page.getByRole('button', { name: 'Generate creatives' });
+      await expect(page.getByText('No creatives yet')).toHaveText('No creatives yet');
+      await expect(
+        page.getByText('Approve the campaign budget plan first before generating creatives.'),
+      ).toHaveText('Approve the campaign budget plan first before generating creatives.');
+      await expect(generateButton).toBeDisabled();
+      await expect(generateButton).toHaveAccessibleDescription(
+        'Approve the campaign budget plan first before generating creatives.',
+      );
+
+      await clientPage.goto(`/app/campaigns/${campaignId}?org=${orgId}&step=creatives`);
+      await expect(clientPage.getByText('No creatives yet')).toHaveText('No creatives yet');
+      await expect(
+        clientPage.getByText(
+          'Once your budget plan is approved, Alias will create your Facebook and Instagram ad previews here.',
+        ),
+      ).toHaveText(
+        'Once your budget plan is approved, Alias will create your Facebook and Instagram ad previews here.',
+      );
+    } finally {
+      await clientContext.close();
+    }
+  });
 });
 
 test.describe('error cases', () => {
@@ -636,5 +767,42 @@ test.describe('error cases', () => {
     await expect(page.getByText("We couldn't load this campaign.")).toBeVisible();
     await page.getByRole('button', { name: 'Try again' }).click();
     await expect(pageHeading(page, 'Retry Campaign')).toBeVisible();
+  });
+
+  test('API 409 on Generate creatives shows a clean message', async ({ page }) => {
+    const org = makeOrg(ORG_A_ID, 'Conflict Creatives Studio');
+    const campaign = makeCampaign(
+      CAMP_1_ID,
+      ORG_A_ID,
+      'Conflict Creatives Campaign',
+      'creatives',
+      'creatives',
+    );
+
+    await prepareDemo(page, 'tanvir');
+    await mockAdminCampaignEndpoints(page, [org], { [ORG_A_ID]: [campaign] });
+    await page.route(
+      `**/api/v1/organisations/${ORG_A_ID}/campaigns/${CAMP_1_ID}/creative-sets/generate`,
+      async (route) => {
+        await route.fulfill({
+          status: 409,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            error: {
+              code: 'CONFLICT',
+              message: 'A creative set can only be generated after the budget plan is approved.',
+            },
+          }),
+        });
+      },
+    );
+
+    await page.goto(
+      `/admin/campaign?organisation=${ORG_A_ID}&campaign=${CAMP_1_ID}&step=creatives`,
+    );
+    await page.getByRole('button', { name: 'Generate creatives' }).click();
+    await expect(
+      page.getByText('Creatives can only be generated once after the budget plan is approved.'),
+    ).toHaveText('Creatives can only be generated once after the budget plan is approved.');
   });
 });

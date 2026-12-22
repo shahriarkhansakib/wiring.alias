@@ -265,6 +265,8 @@ export function createContainer(
     creativesRepository: creativesInfra.creativesRepository,
     creativeBoardRepository: creativesInfra.creativeBoardRepository,
     campaignRepository: campaignsInfra.campaignRepository,
+    hasApprovedBudgetPlan: (scope, campaignId, tx) =>
+      plans.hasApprovedBudgetPlan(scope, campaignId, tx),
     auditLog,
   });
 

@@ -15,9 +15,7 @@ repository, use cases, and HTTP OpenAPI routes (`#157`, PR 1 + PR 2a + PR 2b + P
 - `application/use-cases.ts`, `http/routes.ts`, `index.ts`: `generatePlan`, `listPlans`,
   `getLatestPlan`, `getPlan`, `listPlannerQueue` (`GET /api/v1/planner-queue`), `approvePlan`
   (`POST .../plans/{planId}/approve`), `requestPlanChanges` (`POST .../plans/{planId}/request-changes`),
-  and `hasApprovedBudgetPlan(scope, campaignId, tx?)` for the later creatives gate.
-
-Wiring `hasApprovedBudgetPlan` into `creatives` and frontend UI integration belong to follow-up PRs.
+  and `hasApprovedBudgetPlan(scope, campaignId, tx?)` wired into `creatives` via `composition/container.ts`.
 
 ## How it works
 
