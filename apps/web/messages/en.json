@@ -1982,7 +1982,25 @@
     "loadError": "We couldn't load the planner.",
     "totalLine": "Total: {amount} · {days, plural, one {# day} other {# days}}",
     "expectedLine": "Expected results: {low} to {high} message conversations",
-    "itemLine": "Run {number} · {state}"
+    "itemLine": "Run {number} · {state}",
+    "realEmptyTitle": "No campaigns waiting",
+    "realEmptyDescription": "Campaigns appear here once a client approves their brief and stay until their budget plan is approved.",
+    "realIntro": "Campaigns waiting for budget planning or plan approval, oldest first.",
+    "realQueueLabel": "Campaigns in budget planning",
+    "realCount": "{count, plural, one {# campaign waiting} other {# campaigns waiting}}",
+    "realItemLine": "Campaign {number}: {name} · {state}",
+    "openBudgetStep": "Open budget step",
+    "realState": {
+      "needsPlan": "Needs a plan",
+      "staffReview": "Plan v{version} · Staff review",
+      "clientReview": "Plan v{version} · Client review",
+      "changesRequested": "Plan v{version} · Changes requested",
+      "approved": "Plan v{version} · Approved"
+    },
+    "paginationLabel": "Planner pagination",
+    "paginationStatus": "Page {page} of {totalPages}",
+    "previousPage": "Previous",
+    "nextPage": "Next"
   },
   "adminClients": {
     "title": "Clients",
