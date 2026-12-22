@@ -16,7 +16,7 @@ Backend module for **creative sets** (versioned creatives + staff-first, then cl
 - `image_src` is validated on write (`isSafeImageSrc` in `@alias/contracts`: app-served `/demo/...` paths or `https:` URLs only) and guarded by a DB `CHECK` constraint (`LIKE '/demo/%' OR LIKE 'https://%'`). Static images live in `apps/web/public/demo/` and `apps/web/public/demo/board/` until an upload/storage issue is added.
 - Clients only see sets in `client_review`, `changes_requested`, or `approved` (`staff_review` returns `404`). Only platform staff can generate, edit, regenerate, internally approve, send to client, or access the creative board (`403` for clients in the same org; `404` cross-tenant).
 - Deleting a board asset removes dependent ideas and clears any final selection in the same transaction. `select-final` locks the organisation row (`FOR UPDATE`) so concurrent calls serialize cleanly and leave exactly one selected idea.
-- Budget-approved gating before generating creatives is intentionally deferred to `#157`.
+- Generating a v1 creative set enforces the approved-budget-plan gate inside the transaction via the injected `hasApprovedBudgetPlan(scope, campaignId, tx)` predicate (wired in `composition/container.ts` to `plans`), rejecting unapproved campaigns with `409 Conflict` (`ConflictError`).
 
 ## Why
 

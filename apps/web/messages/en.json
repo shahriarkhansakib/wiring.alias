@@ -559,6 +559,11 @@
           "viewingBadge": "Viewing",
           "inspectVersion": "Inspect version"
         }
+      },
+      "creatives": {
+        "emptyBlockedDescription": "Approve the campaign budget plan first before generating creatives.",
+        "emptyReadyDescription": "The budget plan is approved. Generate the deterministic v1 creative set for staff review.",
+        "generateConflict": "Creatives can only be generated once after the budget plan is approved."
       }
     },
     "selectClient": "Select client",

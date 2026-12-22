@@ -5,6 +5,8 @@ import { type AppContainer, createContainer } from '../composition/container.js'
 import { resetLocalDatabase } from '../db/reset-schema.js';
 import {
   auditLogs,
+  briefs,
+  budgetPlans,
   campaigns,
   creativeBoardAssets,
   creativeBoardFolderAssets,
@@ -108,6 +110,85 @@ describe('creatives PostgreSQL HTTP integration', () => {
     return { orgId: organisation.id, campaignId: campaign.id };
   }
 
+  async function approveBrief(
+    clientCookie: string,
+    staffCookie: string,
+    orgId: string,
+    campaignId: string,
+  ) {
+    const genBrief = await api.app.request(`/api/v1/organisations/${orgId}/briefs`, {
+      method: 'POST',
+      headers: authHeaders(staffCookie),
+      body: JSON.stringify({ campaignId }),
+    });
+    expect(genBrief.status).toBe(201);
+    const { brief } = (await genBrief.json()) as { brief: { id: string } };
+
+    expect(
+      (
+        await api.app.request(`/api/v1/organisations/${orgId}/briefs/${brief.id}/approve`, {
+          method: 'POST',
+          headers: authHeaders(staffCookie),
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await api.app.request(`/api/v1/organisations/${orgId}/briefs/${brief.id}/approve`, {
+          method: 'POST',
+          headers: authHeaders(clientCookie),
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(200);
+  }
+
+  async function seedApprovedPlan(
+    clientCookie: string,
+    staffCookie: string,
+    orgId: string,
+    campaignId: string,
+  ) {
+    await approveBrief(clientCookie, staffCookie, orgId, campaignId);
+
+    const genPlan = await api.app.request(`/api/v1/organisations/${orgId}/plans`, {
+      method: 'POST',
+      headers: authHeaders(staffCookie),
+      body: JSON.stringify({ campaignId }),
+    });
+    expect(genPlan.status).toBe(201);
+    const { plan } = (await genPlan.json()) as { plan: { id: string } };
+
+    expect(
+      (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+          method: 'POST',
+          headers: authHeaders(staffCookie),
+          body: JSON.stringify({ internalOnly: true }),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+          method: 'POST',
+          headers: authHeaders(staffCookie),
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(200);
+    expect(
+      (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+          method: 'POST',
+          headers: authHeaders(clientCookie),
+          body: JSON.stringify({}),
+        })
+      ).status,
+    ).toBe(200);
+  }
+
   beforeAll(async () => {
     await resetLocalDatabase(env.databaseUrl);
     container = createContainer(env, { mailer: noopMailer });
@@ -125,6 +206,8 @@ describe('creatives PostgreSQL HTTP integration', () => {
     await database.db.delete(creativeSetApprovals);
     await database.db.delete(creatives);
     await database.db.delete(creativeSets);
+    await database.db.delete(budgetPlans);
+    await database.db.delete(briefs);
     await database.db.delete(campaigns);
     await database.db.delete(organisationMembers);
     await database.db.delete(organisations);
@@ -147,6 +230,7 @@ describe('creatives PostgreSQL HTTP integration', () => {
         'Kanchan Bake House',
         'Eid Cakes',
       );
+      await seedApprovedPlan(client.cookie, staff.cookie, orgId, campaignId);
 
       // Staff generates v1, edits copy, regenerates, internally approves, sends to client.
       const genRes = await api.app.request(
@@ -467,6 +551,117 @@ describe('creatives PostgreSQL HTTP integration', () => {
           position: 0,
         }),
       ).rejects.toThrow();
+    });
+
+    it('rejects generate with 409 when no plan exists or plan is staff_review, client_review, or changes_requested, and succeeds once approved', async () => {
+      const staff = await signUpUser('Staff Gate', 'platform_admin');
+      const client = await signUpUser('Client Gate');
+      const { orgId, campaignId } = await createOrgAndCampaign(
+        client.cookie,
+        'Plan Gate Bakery',
+        'Gate Campaign',
+      );
+
+      const generate = () =>
+        api.app.request(
+          `/api/v1/organisations/${orgId}/campaigns/${campaignId}/creative-sets/generate`,
+          { method: 'POST', headers: authHeaders(staff.cookie, false) },
+        );
+
+      // 1. No plan exists -> 409
+      const noPlanRes = await generate();
+      expect(noPlanRes.status).toBe(409);
+      const noPlanPayload = (await noPlanRes.json()) as { error: { message: string } };
+      expect(noPlanPayload.error.message).toBe(
+        'A creative set can only be generated after the budget plan is approved.',
+      );
+
+      // 2. Plan v1 in staff_review -> 409
+      await approveBrief(client.cookie, staff.cookie, orgId, campaignId);
+      const genPlanRes = await api.app.request(`/api/v1/organisations/${orgId}/plans`, {
+        method: 'POST',
+        headers: authHeaders(staff.cookie),
+        body: JSON.stringify({ campaignId }),
+      });
+      expect(genPlanRes.status).toBe(201);
+      const { plan: v1 } = (await genPlanRes.json()) as { plan: { id: string } };
+      expect((await generate()).status).toBe(409);
+
+      // 3. Plan v1 in client_review -> 409
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: authHeaders(staff.cookie),
+            body: JSON.stringify({ internalOnly: true }),
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: authHeaders(staff.cookie),
+            body: JSON.stringify({}),
+          })
+        ).status,
+      ).toBe(200);
+      expect((await generate()).status).toBe(409);
+
+      // 4. Client requests changes (v1 changes_requested, v2 staff_review) -> 409
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/request-changes`, {
+            method: 'POST',
+            headers: authHeaders(client.cookie),
+            body: JSON.stringify({ comment: 'Shift more budget to Stories' }),
+          })
+        ).status,
+      ).toBe(200);
+      expect((await generate()).status).toBe(409);
+
+      // 5. Staff approves and sends v2, client approves v2 -> generate succeeds with 201
+      const listPlansRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/plans?campaignId=${campaignId}`,
+        { headers: authHeaders(staff.cookie, false) },
+      );
+      expect(listPlansRes.status).toBe(200);
+      const { items } = (await listPlansRes.json()) as {
+        items: { id: string; version: number }[];
+      };
+      const v2 = items.find((item) => item.version === 2);
+      if (!v2) throw new Error('Expected v2 budget plan');
+
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v2.id}/approve`, {
+            method: 'POST',
+            headers: authHeaders(staff.cookie),
+            body: JSON.stringify({ internalOnly: true }),
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v2.id}/approve`, {
+            method: 'POST',
+            headers: authHeaders(staff.cookie),
+            body: JSON.stringify({}),
+          })
+        ).status,
+      ).toBe(200);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v2.id}/approve`, {
+            method: 'POST',
+            headers: authHeaders(client.cookie),
+            body: JSON.stringify({}),
+          })
+        ).status,
+      ).toBe(200);
+
+      const okRes = await generate();
+      expect(okRes.status).toBe(201);
     });
   });
 });

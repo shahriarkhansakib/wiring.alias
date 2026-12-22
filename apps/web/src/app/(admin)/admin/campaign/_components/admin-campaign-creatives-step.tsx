@@ -47,6 +47,7 @@ import { Textarea } from '@/components/ui/textarea';
 import {
   answeredCreativeChangeRequest,
   approveCreativeSet,
+  CreativesApiError,
   fetchCreativeBoard,
   fetchCreativeSets,
   generateCreativeSet,
@@ -58,6 +59,8 @@ import {
   updateCreativeItem,
 } from '@/lib/creatives-api';
 import { ApiCreativeBoard } from './api-creative-board';
+
+const APPROVED_PLAN_STAGES = new Set(['creatives', 'publishing', 'live', 'results']);
 
 type LoadState =
   | { status: 'loading' }
@@ -242,6 +245,8 @@ export function AdminCampaignCreativesStep({
 }) {
   const t = useTranslations('adminCampaignWorkspace');
   const studioT = useTranslations('adminStudio');
+  const blockedReasonId = useId();
+  const canGenerate = APPROVED_PLAN_STAGES.has(campaign.stage);
 
   const [state, setState] = useState<LoadState>({ status: 'loading' });
   const [generating, setGenerating] = useState(false);
@@ -286,14 +291,19 @@ export function AdminCampaignCreativesStep({
   }
 
   async function handleGenerate() {
-    if (generating) return;
+    if (generating || !canGenerate) return;
     setGenerating(true);
     try {
       const res = await generateCreativeSet(organisation.id, campaign.id);
       replaceSet(res.creativeSet);
       toast.success(studioT('generated', { version: res.creativeSet.version }));
-    } catch {
-      toast.error(studioT('generateError'));
+    } catch (error) {
+      if (error instanceof CreativesApiError && error.status === 409) {
+        toast.error(t('workspace.creatives.generateConflict'));
+        await loadAll(true);
+      } else {
+        toast.error(studioT('generateError'));
+      }
     } finally {
       setGenerating(false);
     }
@@ -448,11 +458,22 @@ export function AdminCampaignCreativesStep({
         <EmptyState
           icon={Images}
           title={t('noCreativesTitle')}
-          description={t('workspace.emptySteps.creatives.description')}
+          description={
+            canGenerate
+              ? t('workspace.creatives.emptyReadyDescription')
+              : t('workspace.creatives.emptyBlockedDescription')
+          }
+          descriptionId={canGenerate ? undefined : blockedReasonId}
           action={
-            <Button type="button" loading={generating} onClick={() => void handleGenerate()}>
-              {generating ? studioT('generating') : studioT('generate')}
-            </Button>
+            canGenerate ? (
+              <Button type="button" loading={generating} onClick={() => void handleGenerate()}>
+                {generating ? studioT('generating') : studioT('generate')}
+              </Button>
+            ) : (
+              <Button type="button" disabled aria-describedby={blockedReasonId}>
+                {studioT('generate')}
+              </Button>
+            )
           }
         />
       )}

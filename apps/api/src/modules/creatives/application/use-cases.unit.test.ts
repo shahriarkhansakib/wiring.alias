@@ -48,7 +48,7 @@ const clientActor: AuthenticatedIdentity = {
   mfaEnabled: false,
 };
 
-function makeHarness() {
+function makeHarness(options: { hasApprovedBudgetPlan?: boolean } = {}) {
   let idSeq = 0;
   const nextId = (prefix: string) => `${prefix}-${++idSeq}`;
 
@@ -385,6 +385,7 @@ function makeHarness() {
     creativesRepository,
     creativeBoardRepository,
     campaignRepository,
+    hasApprovedBudgetPlan: async () => options.hasApprovedBudgetPlan ?? true,
     auditLog,
   });
 
@@ -649,6 +650,22 @@ describe('creatives use cases', () => {
           requestId: null,
         }),
       ).rejects.toBeInstanceOf(ValidationError);
+    });
+
+    it('rejects generating creatives with ConflictError when no approved budget plan exists', async () => {
+      const { useCases } = makeHarness({ hasApprovedBudgetPlan: false });
+
+      await expect(
+        useCases.generateCreativeSet({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          campaignId: CAMP_ID,
+          requestId: null,
+        }),
+      ).rejects.toMatchObject({
+        name: 'ConflictError',
+        message: 'A creative set can only be generated after the budget plan is approved.',
+      });
     });
   });
 });

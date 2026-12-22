@@ -355,6 +355,11 @@ export function createCreativesUseCases(deps: {
   creativesRepository: CreativesRepositoryPort;
   creativeBoardRepository: CreativeBoardRepositoryPort;
   campaignRepository: CampaignRepositoryPort;
+  hasApprovedBudgetPlan: (
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ) => Promise<boolean>;
   auditLog: AuditLogPort;
 }): CreativesUseCases {
   async function requireCampaignInOrg(
@@ -432,7 +437,13 @@ export function createCreativesUseCases(deps: {
           throw new ConflictError('This campaign already has a creative set.');
         }
 
-        // Note: Budget-approved gate is intentionally deferred to #157 per #141 decision.
+        const hasApprovedPlan = await deps.hasApprovedBudgetPlan(scope, input.campaignId, tx);
+        if (!hasApprovedPlan) {
+          throw new ConflictError(
+            'A creative set can only be generated after the budget plan is approved.',
+          );
+        }
+
         const created = await deps.creativesRepository.createSetWithItems(
           scope,
           {
