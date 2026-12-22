@@ -254,6 +254,8 @@ export function createContainer(
         { visibility: 'all' },
         tx,
       ),
+    updateCampaignStage: (scope, campaignId, stage, tx) =>
+      campaignsInfra.campaignRepository.updateStage(scope, campaignId, stage, tx),
   });
 
   const creativesInfra = createCreativesInfrastructure(database.db);

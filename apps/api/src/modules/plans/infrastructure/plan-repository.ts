@@ -19,6 +19,8 @@ import {
   type PlannerQueueRowRecord,
   type PlanReadOptions,
   type PlanVisibility,
+  type RecordPlanClientDecisionInput,
+  type RecordPlanStaffApprovalInput,
 } from '../domain/types.js';
 import { budgetPlans } from './schema.js';
 
@@ -155,6 +157,70 @@ export function createDrizzlePlanRepository(
         .from(budgetPlans)
         .where(scopedWhere(scope, eq(budgetPlans.id, planId), options?.visibility))
         .limit(1);
+      return row ? mapPlanRow(row) : null;
+    },
+
+    async findByIdForUpdate(scope, planId, tx: TransactionContext) {
+      const [row] = await resolveExecutor(db, tx)
+        .select()
+        .from(budgetPlans)
+        .where(scopedWhere(scope, eq(budgetPlans.id, planId)))
+        .for('update')
+        .limit(1);
+      return row ? mapPlanRow(row) : null;
+    },
+
+    async recordStaffApproval(
+      scope: OrganisationScope,
+      input: RecordPlanStaffApprovalInput,
+      tx?: TransactionContext,
+    ) {
+      const conditions = [
+        eq(budgetPlans.organisationId, scope.organisationId),
+        eq(budgetPlans.id, input.planId),
+      ];
+      if (input.expectedCurrentStatus) {
+        conditions.push(eq(budgetPlans.status, input.expectedCurrentStatus));
+      }
+
+      const [row] = await resolveExecutor(db, tx)
+        .update(budgetPlans)
+        .set({
+          status: input.nextStatus,
+          staffApprovedByUserId: input.staffApprovedByUserId,
+          staffApprovedAt: input.staffApprovedAt,
+          updatedAt: new Date(),
+        })
+        .where(and(...conditions))
+        .returning();
+      return row ? mapPlanRow(row) : null;
+    },
+
+    async recordClientDecision(
+      scope: OrganisationScope,
+      input: RecordPlanClientDecisionInput,
+      tx?: TransactionContext,
+    ) {
+      const conditions = [
+        eq(budgetPlans.organisationId, scope.organisationId),
+        eq(budgetPlans.id, input.planId),
+      ];
+      if (input.expectedCurrentStatus) {
+        conditions.push(eq(budgetPlans.status, input.expectedCurrentStatus));
+      }
+
+      const [row] = await resolveExecutor(db, tx)
+        .update(budgetPlans)
+        .set({
+          status: input.clientDecision,
+          clientDecision: input.clientDecision,
+          clientDecidedByUserId: input.clientDecidedByUserId,
+          clientDecidedAt: input.clientDecidedAt,
+          clientComment: input.clientComment,
+          updatedAt: new Date(),
+        })
+        .where(and(...conditions))
+        .returning();
       return row ? mapPlanRow(row) : null;
     },
 

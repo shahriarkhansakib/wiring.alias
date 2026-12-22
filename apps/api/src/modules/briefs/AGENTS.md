@@ -43,7 +43,8 @@ concurrent status transitions:
     and `staffApprovedAt` while keeping `staff_review`; without `internalOnly`, moves status to
     `client_review`.
   - Client `owner`/`member` on `client_review` sets `clientDecision: 'approved'`, moves status to
-    `approved`, advances the campaign `stage` to `'plan'`, and appends a `'brief'` `KnowledgeFact`.
+    `approved`, advances the campaign `stage` to `'plan'` via `POST_APPROVAL_CAMPAIGN_STAGE.brief`
+    (`campaigns/index.ts`), and appends a `'brief'` `KnowledgeFact`.
 - `requestBriefChanges` (client `owner`/`member` on `client_review`, non-blank comment required)
   marks the current version `changes_requested` with `clientComment`, generates a deterministic next
   version (`version + 1`) incorporating the feedback, and saves it in `staff_review`.

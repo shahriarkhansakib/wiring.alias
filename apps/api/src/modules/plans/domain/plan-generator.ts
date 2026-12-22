@@ -22,12 +22,25 @@ export interface DeterministicPlanOutput {
   assumptions: string[];
 }
 
+export interface DeterministicPlanV2Input extends DeterministicPlanInput {
+  clientComment: string;
+}
+
 function truncateLine(text: string): string {
   const trimmed = text.trim();
   if (trimmed.length <= PLAN_TEXT_MAX_LENGTH) {
     return trimmed;
   }
-  return `${trimmed.slice(0, PLAN_TEXT_MAX_LENGTH - 1).trimEnd()}…`;
+  let end = PLAN_TEXT_MAX_LENGTH - 1;
+  const code = trimmed.charCodeAt(end - 1);
+  if (code >= 0xd800 && code <= 0xdbff) {
+    end -= 1;
+  }
+  return `${trimmed.slice(0, end).trimEnd()}…`;
+}
+
+function normalizeRevisionComment(comment: string): string {
+  return comment.trim().replace(/\s+/g, ' ');
 }
 
 /**
@@ -85,5 +98,32 @@ export function generateDeterministicPlan(input: DeterministicPlanInput): Determ
       truncateLine(`Delivery stays focused on ${areaList} for ${input.durationDays} days.`),
       'Orders are handled directly in Facebook and Instagram messages.',
     ],
+  };
+}
+
+/**
+ * Regenerates the next immutable budget plan version from the approved brief and appends a
+ * deterministic revision note derived from the client's change-request comment (mirroring
+ * `generateDeterministicBriefV2`, bounded to `PLAN_TEXT_MAX_LENGTH`).
+ */
+export function generateDeterministicPlanV2(
+  input: DeterministicPlanV2Input,
+): DeterministicPlanOutput {
+  const base = generateDeterministicPlan(input);
+  const cleanComment = normalizeRevisionComment(input.clientComment);
+  if (cleanComment.length === 0) {
+    return base;
+  }
+
+  const basePoint = base.researchPoints[base.researchPoints.length - 1] ?? '';
+  const suffix = ` — Revised per feedback: ${cleanComment}`;
+  const revisedPoint =
+    basePoint.length > 0
+      ? truncateLine(`${basePoint}${suffix}`)
+      : truncateLine(`Revised per feedback: ${cleanComment}`);
+
+  return {
+    ...base,
+    researchPoints: [...base.researchPoints.slice(0, -1), revisedPoint],
   };
 }

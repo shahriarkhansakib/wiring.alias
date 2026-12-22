@@ -9,6 +9,7 @@ export {
 } from './application/use-cases.js';
 export type { PlanRepositoryPort } from './domain/ports.js';
 export {
+  type ApprovePlanInput,
   type BudgetPlanRecord,
   CLIENT_VISIBLE_PLAN_STATUSES,
   type CreatePlanVersionInput,
@@ -18,6 +19,9 @@ export {
   type PlannerQueueRowRecord,
   type PlanReadOptions,
   type PlanVisibility,
+  type RecordPlanClientDecisionInput,
+  type RecordPlanStaffApprovalInput,
+  type RequestPlanChangesInput,
 } from './domain/types.js';
 export { createPlansRouter } from './http/routes.js';
 
