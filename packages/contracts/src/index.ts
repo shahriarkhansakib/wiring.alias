@@ -31,6 +31,7 @@ export * from './meta-connection.js';
 export * from './money.js';
 export * from './pagination.js';
 export * from './persona.js';
+export * from './plans-api.js';
 export * from './platform.js';
 export * from './post-analytics.js';
 export * from './published-post.js';
