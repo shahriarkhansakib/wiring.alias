@@ -34,6 +34,7 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { ClientCampaign } from '../[id]/_components/client-campaign';
 import { ClientBrief } from './client-brief';
 import { ClientCampaignBriefStep } from './client-campaign-brief-step';
+import { ClientCampaignBudgetStep } from './client-campaign-budget-step';
 import { ClientCampaignCreativesStep } from './client-campaign-creatives-step';
 import { ClientCreatives } from './client-creatives';
 import { ClientPlan } from './client-plan';
@@ -61,10 +62,12 @@ export function ClientCampaignWorkspace({
   campaignId,
   organisationId,
   initialStep,
+  selectedPlanId,
 }: {
   campaignId: string;
   organisationId?: string | null;
   initialStep?: string | null;
+  selectedPlanId?: string | null;
 }) {
   const t = useTranslations('clientCampaignWorkspace');
   const titleT = useTranslations('screens.titles');
@@ -191,11 +194,19 @@ export function ClientCampaignWorkspace({
         </CardContent>
       </Card>
 
-      {/* Active Step Content — Brief and Creatives wired to real API; remaining steps await B3 */}
+      {/* Active Step Content — Brief, Budget, and Creatives wired to real API */}
       {activeStep === 'brief' ? (
         <ClientCampaignBriefStep
           organisation={organisation}
           campaign={campaign}
+          onApproved={loadCampaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : activeStep === 'budget' ? (
+        <ClientCampaignBudgetStep
+          organisation={organisation}
+          campaign={campaign}
+          selectedPlanId={selectedPlanId}
           onApproved={loadCampaign}
           onSelectStep={handleSelectStep}
         />

@@ -25,9 +25,16 @@ import { Textarea } from '@/components/ui/textarea';
  */
 export function RequestChangesDialog({
   namespace = 'clientBrief.requestChanges',
+  disableWhenBlank = false,
+  onErrorMessage,
   onSubmit,
 }: {
-  namespace?: 'clientBrief.requestChanges' | 'clientCreatives.requestChanges';
+  namespace?:
+    | 'clientBrief.requestChanges'
+    | 'clientCreatives.requestChanges'
+    | 'clientPlan.requestChanges';
+  disableWhenBlank?: boolean;
+  onErrorMessage?: (error: unknown) => string | null;
   onSubmit: (comment: string) => Promise<void>;
 }) {
   const t = useTranslations(namespace);
@@ -38,11 +45,17 @@ export function RequestChangesDialog({
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [showRequired, setShowRequired] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+
+  const submitDisabled = Boolean(disableWhenBlank && comment.trim() === '');
 
   function changeOpen(next: boolean) {
     setOpen(next);
-    if (!next) setShowRequired(false);
+    if (!next) {
+      setShowRequired(false);
+      setSubmitError(null);
+    }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
@@ -56,13 +69,18 @@ export function RequestChangesDialog({
     }
     sendingRef.current = true;
     setSending(true);
+    setSubmitError(null);
     try {
       await onSubmit(text);
       setOpen(false);
       setComment('');
       toast.success(t('sent'));
-    } catch {
-      toast.error(t('error'));
+    } catch (error) {
+      const msg = onErrorMessage?.(error) ?? null;
+      if (msg) {
+        setSubmitError(msg);
+      }
+      toast.error(msg ?? t('error'));
     } finally {
       sendingRef.current = false;
       setSending(false);
@@ -93,12 +111,18 @@ export function RequestChangesDialog({
               aria-describedby={showRequired ? errorId : undefined}
               onChange={(event) => {
                 setComment(event.target.value);
+                setSubmitError(null);
                 if (event.target.value.trim() !== '') setShowRequired(false);
               }}
             />
             {showRequired ? (
               <p id={errorId} className="text-sm text-destructive">
                 {t('required')}
+              </p>
+            ) : null}
+            {submitError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {submitError}
               </p>
             ) : null}
           </div>
@@ -108,7 +132,7 @@ export function RequestChangesDialog({
                 {t('cancel')}
               </Button>
             </DialogClose>
-            <Button type="submit" loading={sending}>
+            <Button type="submit" loading={sending} disabled={submitDisabled}>
               {t('send')}
             </Button>
           </DialogFooter>

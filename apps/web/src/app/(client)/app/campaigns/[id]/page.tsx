@@ -19,13 +19,19 @@ export default async function ClientCampaignPage({
   params,
   searchParams,
 }: PageProps<'/app/campaigns/[id]'>) {
-  const [{ id }, { org, step }] = await Promise.all([params, searchParams]);
+  const [{ id }, { org, step, plan }] = await Promise.all([params, searchParams]);
   const orgParam = typeof org === 'string' && org.length > 0 ? org : null;
   const stepParam = typeof step === 'string' ? step : null;
+  const planId = typeof plan === 'string' && plan.length > 0 ? plan : null;
 
   if (isApiUuid(id)) {
     return (
-      <ClientCampaignWorkspace campaignId={id} organisationId={orgParam} initialStep={stepParam} />
+      <ClientCampaignWorkspace
+        campaignId={id}
+        organisationId={orgParam}
+        initialStep={stepParam}
+        selectedPlanId={planId}
+      />
     );
   }
 

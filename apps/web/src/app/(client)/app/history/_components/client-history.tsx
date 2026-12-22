@@ -47,6 +47,7 @@ import { getPlan } from '@/lib/data/plans';
 import { listRuns } from '@/lib/data/runs';
 import { getSession } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { fetchLatestPlan } from '@/lib/plans-api';
 
 const SEEDED_FLAG_KEY = 'alias-demo:e2e-seeded';
 
@@ -435,11 +436,18 @@ function RealClientHistory() {
         fetchKnowledgeFacts(selectedOrganisationId),
         fetchClientCampaigns(selectedOrganisationId),
       ]);
-      const briefs = await Promise.all(
-        campaigns.map((campaign) =>
-          fetchLatestBrief(selectedOrganisationId, campaign.id).catch(() => null),
+      const [briefs, plans] = await Promise.all([
+        Promise.all(
+          campaigns.map((campaign) =>
+            fetchLatestBrief(selectedOrganisationId, campaign.id).catch(() => null),
+          ),
         ),
-      );
+        Promise.all(
+          campaigns.map((campaign) =>
+            fetchLatestPlan(selectedOrganisationId, campaign.id).catch(() => null),
+          ),
+        ),
+      ]);
       if (reqId !== reqRef.current) return;
 
       const runs: HistoryRunItem[] = campaigns.map((campaign, index) => ({
@@ -452,7 +460,7 @@ function RealClientHistory() {
           name: campaign.name,
         },
         brief: mapBriefToSummary(briefs[index] ?? null),
-        planTotal: null,
+        planTotal: plans[index]?.totalPoisha ?? null,
         creativesCount: null,
       }));
       setState({ status: 'ready', facts, runs });
