@@ -11,6 +11,7 @@ import {
   PlanAllocationSchema,
   PlanAmountPoishaSchema,
   PlanExpectedMessagesSchema,
+  PlannerQueueQuerySchema,
   PlannerQueueResponseSchema,
   PlanResponseSchema,
   RequestPlanChangesRequestSchema,
@@ -98,12 +99,19 @@ describe('plans-api contracts', () => {
             plan: dto,
           },
         ],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 },
       });
       expect(queue.items).toHaveLength(1);
+      expect(queue.pagination.total).toBe(1);
     });
 
     it('validates query and request payloads', () => {
       expect(ListPlansQuerySchema.parse({ campaignId: CAMPAIGN_ID }).campaignId).toBe(CAMPAIGN_ID);
+      expect(PlannerQueueQuerySchema.parse({ page: '2', limit: '50' })).toEqual({
+        page: 2,
+        limit: 50,
+      });
+      expect(PlannerQueueQuerySchema.safeParse({ limit: 101 }).success).toBe(false);
       expect(GeneratePlanRequestSchema.parse({ campaignId: CAMPAIGN_ID }).campaignId).toBe(
         CAMPAIGN_ID,
       );

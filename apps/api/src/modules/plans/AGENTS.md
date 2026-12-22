@@ -1,34 +1,37 @@
 # AGENTS.md — apps/api/src/modules/plans
 
-Database foundation for per-campaign budget plan versions, two-sided approvals, and client
-change requests (`#157`, PR 1). Read `apps/api/AGENTS.md` and `apps/api/src/modules/briefs/AGENTS.md`
-first.
+Per-campaign budget plan domain rules, Drizzle PostgreSQL schema, deterministic generator, and
+repository layer (`#157`, PR 1 + PR 2a). Read `apps/api/AGENTS.md` and
+`apps/api/src/modules/briefs/AGENTS.md` first.
 
-## What it does (PR 1 scope)
+## What it does (PR 1 + PR 2a scope)
 
-Defines the Drizzle PostgreSQL schema in `infrastructure/schema.ts` for `budget_plans` and
-re-exports it from `apps/api/src/db/schema.ts`. Domain types, repositories, deterministic plan
-generation, HTTP OpenAPI routes, and container wiring are deferred to PR 2.
+- `infrastructure/schema.ts`: defines the immutable `budget_plans` table (re-exported via
+  `apps/api/src/db/schema.ts`).
+- `domain/types.ts` & `domain/ports.ts`: defines Q1 visibility helpers
+  (`CLIENT_VISIBLE_PLAN_STATUSES`), domain record/input types, and `PlanRepositoryPort`.
+- `domain/plan-generator.ts`: deterministically generates budget plans from an approved brief using
+  the AG-4 50% / 30% / 20% placement split (`facebook_feed` gets any rounding remainder) and the
+  `total / 20_000` to `total / 12_000` message-range ratio, throwing `ValidationError` (`400`) if
+  budget falls outside `0..2_147_483_647` poisha or `durationDays <= 0`.
+- `infrastructure/plan-repository.ts`: implements `PlanRepositoryPort` (`createNextVersion` with
+  parent campaign lock + `23505` -> `ConflictError`, Q1-filtered reads, oldest-first paginated
+  `listPlannerQueue`, and `hasApprovedForCampaign`).
+
+Application use cases, HTTP OpenAPI routes, approvals/`request-changes`, and `container.ts`/`app.ts`
+wiring are deferred to PR 2b and follow-up PRs.
 
 ## How it works
 
-- **Immutable version rows:** each campaign has sequential versions (`version > 0`, enforced unique
-  by `uq_budget_plans_campaign_version` on `(campaign_id, version)`). Client change requests close
-  the current version (`changes_requested`) so `version + 1` can be inserted without mutating history.
-- **No separate approvals table:** following the `briefs` schema pattern approved in `#140`,
-  `staff_approved_by_user_id` / `staff_approved_at` and paired client decision fields
-  (`client_decision`, `client_decided_by_user_id`, `client_decided_at`, `client_comment`) live
-  directly on `budget_plans` with SQL `CHECK` constraints enforcing valid state combinations.
-- **Money and ranges:** `total_poisha` is stored as a non-negative `integer` (poisha, capped at
-  `PLAN_MAX_AMOUNT_POISHA = 2_147_483_647` in `@alias/contracts`), `duration_days > 0`, and
-  `expected_messages_high >= expected_messages_low >= 0`. Placement split (`allocations`) and
-  research lists are non-empty JSONB arrays checked at both SQL and contract boundaries.
-- **Tenant & referential integrity:** `organisation_id` (`on delete restrict`, indexed) and
-  `campaign_id` (`on delete restrict`, indexed) isolate data per organisation; user foreign keys
-  use `on delete restrict`.
+- **Immutable versions:** each campaign has sequential versions (`version > 0`, unique
+  `(campaign_id, version)`). `createNextVersion` locks the parent `campaigns` row (`FOR UPDATE`)
+  before computing `max(version) + 1`, and maps `23505` unique violations to `ConflictError` (`409`).
+- **No separate approvals table:** staff and paired client decision fields live directly on
+  `budget_plans` with SQL `CHECK` constraints, matching `briefs`.
+- **Q1 & tenant scoping:** organisation-scoped queries require a branded `OrganisationScope`;
+  `listPlannerQueue` filters to accessible organisations in `stage = 'plan'` with an approved brief.
 
 ## Why
 
-Keeping the PR 1 foundation limited to contracts, permissions (`organisation:plans:read`,
-`organisation:plans:write`), schema, migration, and Postgres constraint tests keeps migration reviews
-small and avoids journal collisions before PR 2 adds runtime use cases and routes.
+Splitting domain + generator + repository (PR 2a) from use cases + HTTP routes (PR 2b) keeps PRs
+within reviewable size while pinning every calculation, SQL check, and boundary rule with tests.
