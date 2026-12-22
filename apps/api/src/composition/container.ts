@@ -29,6 +29,11 @@ import {
   type FactsUseCases,
 } from '../modules/facts/index.js';
 import {
+  createPlansInfrastructure,
+  createPlansUseCases,
+  type PlansUseCases,
+} from '../modules/plans/index.js';
+import {
   createPlatformAdminUseCases,
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
@@ -101,6 +106,7 @@ export interface AppContainer {
   conversations: ConversationsUseCases;
   creatives: CreativesUseCases;
   facts: FactsUseCases;
+  plans: PlansUseCases;
   publishing: PublishingUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
@@ -233,6 +239,23 @@ export function createContainer(
     findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
   });
 
+  const plansInfra = createPlansInfrastructure(database.db);
+  const plans = createPlansUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    planRepository: plansInfra.planRepository,
+    auditLog,
+    findCampaignInOrg: (scope, campaignId, tx) =>
+      campaignsInfra.campaignRepository.findById(scope, campaignId, tx),
+    findLatestBriefInOrg: (scope, campaignId, tx) =>
+      briefsInfra.briefRepository.findLatestByCampaign(
+        scope,
+        campaignId,
+        { visibility: 'all' },
+        tx,
+      ),
+  });
+
   const creativesInfra = createCreativesInfrastructure(database.db);
   const creatives = createCreativesUseCases({
     unitOfWork: database.unitOfWork,
@@ -287,6 +310,7 @@ export function createContainer(
     conversations,
     creatives,
     facts,
+    plans,
     publishing,
     platformAdmin,
     close() {
