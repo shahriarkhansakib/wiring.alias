@@ -25,7 +25,10 @@ import type {
   OrganisationAccessRole,
   OrganisationScope,
 } from '../../authz/index.js';
-import type { CampaignRepositoryPort } from '../../campaigns/index.js';
+import {
+  type CampaignRepositoryPort,
+  POST_APPROVAL_CAMPAIGN_STAGE,
+} from '../../campaigns/index.js';
 import type { ClientFactsRepositoryPort, KnowledgeFactsRepositoryPort } from '../../facts/index.js';
 import {
   generateDeterministicBriefV1,
@@ -458,7 +461,7 @@ export function createBriefsUseCases(deps: {
           const advancedCampaign = await deps.campaignRepository.updateStage(
             scope,
             existing.campaignId,
-            'plan',
+            POST_APPROVAL_CAMPAIGN_STAGE.brief,
             tx,
           );
           if (!advancedCampaign) {

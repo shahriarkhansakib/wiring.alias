@@ -5,6 +5,8 @@ import type {
   CreatePlanVersionInput,
   PlannerQueueRowRecord,
   PlanReadOptions,
+  RecordPlanClientDecisionInput,
+  RecordPlanStaffApprovalInput,
 } from './types.js';
 
 export interface PlanRepositoryPort {
@@ -32,6 +34,24 @@ export interface PlanRepositoryPort {
     scope: OrganisationScope,
     planId: string,
     options?: PlanReadOptions,
+    tx?: TransactionContext,
+  ): Promise<BudgetPlanRecord | null>;
+
+  findByIdForUpdate(
+    scope: OrganisationScope,
+    planId: string,
+    tx: TransactionContext,
+  ): Promise<BudgetPlanRecord | null>;
+
+  recordStaffApproval(
+    scope: OrganisationScope,
+    input: RecordPlanStaffApprovalInput,
+    tx?: TransactionContext,
+  ): Promise<BudgetPlanRecord | null>;
+
+  recordClientDecision(
+    scope: OrganisationScope,
+    input: RecordPlanClientDecisionInput,
     tx?: TransactionContext,
   ): Promise<BudgetPlanRecord | null>;
 

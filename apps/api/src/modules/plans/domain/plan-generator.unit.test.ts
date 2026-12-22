@@ -1,7 +1,7 @@
 import { PLAN_MAX_AMOUNT_POISHA, PLAN_TEXT_MAX_LENGTH } from '@alias/contracts';
 import { describe, expect, it } from 'vitest';
 import { ValidationError } from '../../../shared/errors.js';
-import { generateDeterministicPlan } from './plan-generator.js';
+import { generateDeterministicPlan, generateDeterministicPlanV2 } from './plan-generator.js';
 
 function makeBrief(overrides: Partial<Parameters<typeof generateDeterministicPlan>[0]> = {}) {
   return {
@@ -62,9 +62,57 @@ describe('deterministic budget plan generator', () => {
         ],
       });
     });
+
+    it('adds a deterministic revision note to researchPoints for short client comments in v2', () => {
+      const v1 = generateDeterministicPlan(makeBrief());
+      const v2 = generateDeterministicPlanV2({
+        ...makeBrief(),
+        clientComment: 'Shift 10% more toward Instagram Stories.',
+      });
+      expect(v2).toEqual(
+        generateDeterministicPlanV2({
+          ...makeBrief(),
+          clientComment: 'Shift 10% more toward Instagram Stories.',
+        }),
+      );
+      expect(v2.totalPoisha).toBe(v1.totalPoisha);
+      expect(v2.allocations).toEqual(v1.allocations);
+      expect(v2.researchPoints[1]).toBe(
+        `${v1.researchPoints[1]} — Revised per feedback: Shift 10% more toward Instagram Stories.`,
+      );
+    });
   });
 
   describe('edge cases', () => {
+    it('normalizes newlines and bounds very long or Unicode comments in v2 without breaking surrogates', () => {
+      const multiline = generateDeterministicPlanV2({
+        ...makeBrief(),
+        clientComment: 'Line one\n  Line two\r\nLine three',
+      });
+      expect(multiline.researchPoints[1]).toContain(
+        'Revised per feedback: Line one Line two Line three',
+      );
+      expect(multiline.researchPoints[1]).not.toMatch(/[\r\n]/);
+
+      const unicodeComment = `বাজেট বাড়াও ${'🎯'.repeat(5)}`;
+      const unicodeV2 = generateDeterministicPlanV2({
+        ...makeBrief(),
+        clientComment: unicodeComment,
+      });
+      expect(unicodeV2.researchPoints[1]).toContain('বাজেট বাড়াও');
+      expect(unicodeV2.researchPoints[1]).toContain('🎯');
+
+      const oversizedUnicode = `Eid focus ${'🎂'.repeat(1500)}`;
+      const capped = generateDeterministicPlanV2({
+        ...makeBrief(),
+        clientComment: oversizedUnicode,
+      });
+      const lastPoint = capped.researchPoints[1] ?? '';
+      expect(lastPoint.length).toBeGreaterThan(0);
+      expect(lastPoint.length).toBeLessThanOrEqual(PLAN_TEXT_MAX_LENGTH);
+      expect(lastPoint.endsWith('…')).toBe(true);
+      expect(() => encodeURIComponent(lastPoint)).not.toThrow();
+    });
     it.each([0, 1, 7, 99, PLAN_MAX_AMOUNT_POISHA])(
       'preserves exact sum, non-negative values, and high >= low for %i poisha',
       (budget) => {

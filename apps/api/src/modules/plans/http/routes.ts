@@ -1,5 +1,6 @@
 import {
   ApiErrorEnvelopeSchema,
+  ApprovePlanRequestSchema,
   GeneratePlanRequestSchema,
   LatestPlanResponseSchema,
   ListPlansQuerySchema,
@@ -10,6 +11,8 @@ import {
   PlannerQueueResponseSchema,
   PlanOrganisationParamsSchema,
   PlanResponseSchema,
+  RequestPlanChangesRequestSchema,
+  RequestPlanChangesResponseSchema,
 } from '@alias/contracts';
 import { createRoute } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
@@ -132,6 +135,51 @@ const getPlanRoute = createRoute({
   },
 });
 
+const approvePlanRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/plans/{planId}/approve',
+  tags: ['Plans'],
+  summary:
+    'Approve a budget plan (staff review -> client_review/staff_review, or client final approval)',
+  request: {
+    params: PlanIdParamsSchema,
+    body: {
+      required: false,
+      content: { 'application/json': { schema: ApprovePlanRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Updated budget plan after staff or client approval',
+      content: { 'application/json': { schema: PlanResponseSchema } },
+    },
+    ...errorResponses(true, true),
+  },
+});
+
+const requestPlanChangesRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/plans/{planId}/request-changes',
+  tags: ['Plans'],
+  summary:
+    'Request changes to a client_review budget plan and create an immutable next version (client only)',
+  request: {
+    params: PlanIdParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: RequestPlanChangesRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description:
+        'Budget plan marked changes_requested; immutable next version created in staff_review (hidden by Q1)',
+      content: { 'application/json': { schema: RequestPlanChangesResponseSchema } },
+    },
+    ...errorResponses(true, true),
+  },
+});
+
 function requireIdentity(c: { get: (key: 'auth') => AppEnv['Variables']['auth'] }) {
   const auth = c.get('auth');
   if (!auth) throw new UnauthorizedError();
@@ -192,6 +240,36 @@ export function createPlansRouter(deps: {
     const { id, planId } = c.req.valid('param');
     return c.json(
       await deps.plans.getPlan({ actor: requireIdentity(c), organisationId: id, planId }),
+      200,
+    );
+  });
+
+  router.openapi(approvePlanRoute, async (c) => {
+    const { id, planId } = c.req.valid('param');
+    const body = c.req.valid('json');
+    return c.json(
+      await deps.plans.approvePlan({
+        actor: requireIdentity(c),
+        organisationId: id,
+        planId,
+        internalOnly: body?.internalOnly,
+        requestId: c.get('requestId') ?? null,
+      }),
+      200,
+    );
+  });
+
+  router.openapi(requestPlanChangesRoute, async (c) => {
+    const { id, planId } = c.req.valid('param');
+    const { comment } = c.req.valid('json');
+    return c.json(
+      await deps.plans.requestPlanChanges({
+        actor: requireIdentity(c),
+        organisationId: id,
+        planId,
+        comment,
+        requestId: c.get('requestId') ?? null,
+      }),
       200,
     );
   });

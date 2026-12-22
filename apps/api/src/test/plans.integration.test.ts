@@ -19,6 +19,7 @@ import {
 } from '../db/schema.js';
 import type { OrganisationScope, PlatformRoleKey } from '../modules/authz/index.js';
 import { createDrizzlePlanRepository } from '../modules/plans/infrastructure/plan-repository.js';
+import type { AuditLogPort } from '../shared/audit.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
@@ -279,6 +280,222 @@ describe('plans PostgreSQL HTTP integration', () => {
         .where(eq(budgetPlans.id, plan.id));
       expect(await repo.hasApprovedForCampaign(scope, campaignId)).toBe(true);
     });
+
+    it('approves full flow (staff approve, client approve advancing stage to creatives, reload, audit logs, and hasApprovedBudgetPlan)', async () => {
+      const staff = await signUpUser('Nusrat Jahan', 'platform_admin');
+      const client = await signUpUser('Farzana');
+      const { orgId, campaignId } = await seedCampaignWithBrief(client.cookie, staff.cookie);
+      const scope = { organisationId: orgId } as OrganisationScope;
+
+      const { plan: v1 } = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans`, {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: JSON.stringify({ campaignId }),
+        })
+      ).json()) as { plan: { id: string; status: string } };
+      expect(await container.plans.hasApprovedBudgetPlan(scope, campaignId)).toBe(false);
+
+      const internalRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/plans/${v1.id}/approve`,
+        {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: JSON.stringify({ internalOnly: true }),
+        },
+      );
+      expect(internalRes.status).toBe(200);
+      expect(((await internalRes.json()) as { plan: { status: string } }).plan.status).toBe(
+        'staff_review',
+      );
+
+      const sendRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/plans/${v1.id}/approve`,
+        {
+          method: 'POST',
+          headers: headers(staff.cookie, false),
+        },
+      );
+      expect(sendRes.status).toBe(200);
+      expect(((await sendRes.json()) as { plan: { status: string } }).plan.status).toBe(
+        'client_review',
+      );
+
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: JSON.stringify({ internalOnly: true }),
+          })
+        ).status,
+      ).toBe(403);
+
+      const approveRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/plans/${v1.id}/approve`,
+        { method: 'POST', headers: headers(client.cookie), body: '{}' },
+      );
+      expect(approveRes.status).toBe(200);
+      expect(((await approveRes.json()) as { plan: { status: string } }).plan.status).toBe(
+        'approved',
+      );
+
+      // Re-approving or staff-approving an approved plan gives 409.
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(409);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: headers(staff.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(409);
+
+      const reloadedCamp = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}`, {
+          headers: headers(client.cookie, false),
+        })
+      ).json()) as { campaign: { stage: string; step: string } };
+      expect(reloadedCamp.campaign).toMatchObject({ stage: 'creatives', step: 'creatives' });
+      const reloadedPlan = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/plan`, {
+          headers: headers(client.cookie, false),
+        })
+      ).json()) as { plan: { status: string } | null };
+      expect(reloadedPlan.plan?.status).toBe('approved');
+      expect(await container.plans.hasApprovedBudgetPlan(scope, campaignId)).toBe(true);
+
+      const actions = (await database.db.select().from(auditLogs)).map((l) => l.action);
+      expect(actions).toEqual(
+        expect.arrayContaining([
+          'plans.generated',
+          'plans.staff_approved',
+          'plans.client_approved',
+        ]),
+      );
+
+      const doc = (await (await api.app.request('/api/openapi.json')).json()) as {
+        paths: Record<string, unknown>;
+      };
+      expect(Object.keys(doc.paths)).toEqual(
+        expect.arrayContaining([
+          '/api/v1/organisations/{id}/plans/{planId}/approve',
+          '/api/v1/organisations/{id}/plans/{planId}/request-changes',
+        ]),
+      );
+    });
+
+    it('enforces Q1 visibility across request-changes revisions (v1 changes_requested visible, v2 staff_review hidden until staff approve)', async () => {
+      const staff = await signUpUser('Nusrat Jahan', 'platform_admin');
+      const client = await signUpUser('Farzana');
+      const { orgId, campaignId } = await seedCampaignWithBrief(client.cookie, staff.cookie);
+
+      const { plan: v1 } = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans`, {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: JSON.stringify({ campaignId }),
+        })
+      ).json()) as { plan: { id: string } };
+
+      await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+        method: 'POST',
+        headers: headers(staff.cookie),
+        body: '{}',
+      });
+
+      const fullComment = 'Shift more budget to Stories for evening cake buyers.';
+      const chgRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/plans/${v1.id}/request-changes`,
+        {
+          method: 'POST',
+          headers: headers(client.cookie),
+          body: JSON.stringify({ comment: fullComment }),
+        },
+      );
+      expect(chgRes.status).toBe(200);
+      const { plan: closedV1 } = (await chgRes.json()) as {
+        plan: { status: string; clientDecision: string | null; clientComment: string | null };
+      };
+      expect(closedV1.status).toBe('changes_requested');
+      expect(closedV1.clientDecision).toBe('changes_requested');
+      expect(closedV1.clientComment).toBe(fullComment);
+
+      const clientList = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans?campaignId=${campaignId}`, {
+          headers: headers(client.cookie, false),
+        })
+      ).json()) as { items: { id: string; status: string }[]; total: number };
+      expect(clientList.total).toBe(1);
+      expect(clientList.items[0]).toMatchObject({ id: v1.id, status: 'changes_requested' });
+
+      const staffList = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans?campaignId=${campaignId}`, {
+          headers: headers(staff.cookie, false),
+        })
+      ).json()) as {
+        items: {
+          id: string;
+          version: number;
+          status: string;
+          researchSummary: { points: string[] };
+        }[];
+      };
+      expect(staffList.items.map((p) => [p.version, p.status])).toEqual([
+        [1, 'changes_requested'],
+        [2, 'staff_review'],
+      ]);
+      const v2 = staffList.items[1];
+      expect(v2?.researchSummary.points[1]).toContain(`Revised per feedback: ${fullComment}`);
+
+      // Staff cannot approve closed v1 (409); client cannot see/approve staff_review v2 yet (404).
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v1.id}/approve`, {
+            method: 'POST',
+            headers: headers(staff.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(409);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v2?.id}/approve`, {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(404);
+
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/plans/${v2?.id}/approve`, {
+            method: 'POST',
+            headers: headers(staff.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(200);
+      const latestClient = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/plan`, {
+          headers: headers(client.cookie, false),
+        })
+      ).json()) as { plan: { id: string; version: number; status: string } | null };
+      expect(latestClient.plan).toMatchObject({ id: v2?.id, version: 2, status: 'client_review' });
+
+      const actions = (await database.db.select().from(auditLogs)).map((l) => l.action);
+      expect(actions).toContain('plans.changes_requested');
+    });
   });
 
   describe('edge cases', () => {
@@ -355,6 +572,77 @@ describe('plans PostgreSQL HTTP integration', () => {
         })
       ).json()) as typeof page1;
       expect(page3.items).toEqual([]);
+    });
+
+    it('serializes parallel client approvals and approve vs request-changes races without 500 or duplicate versions', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const client = await signUpUser('Owner');
+
+      const seedReadyPlan = async (orgName: string) => {
+        const seeded = await seedCampaignWithBrief(client.cookie, staff.cookie, { orgName });
+        const { plan } = (await (
+          await api.app.request(`/api/v1/organisations/${seeded.orgId}/plans`, {
+            method: 'POST',
+            headers: headers(staff.cookie),
+            body: JSON.stringify({ campaignId: seeded.campaignId }),
+          })
+        ).json()) as { plan: { id: string } };
+        await api.app.request(`/api/v1/organisations/${seeded.orgId}/plans/${plan.id}/approve`, {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: '{}',
+        });
+        return { ...seeded, planId: plan.id };
+      };
+
+      const raceApprove = await seedReadyPlan('Race Approve Org');
+      const [app1, app2] = await Promise.all([
+        api.app.request(
+          `/api/v1/organisations/${raceApprove.orgId}/plans/${raceApprove.planId}/approve`,
+          {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: '{}',
+          },
+        ),
+        api.app.request(
+          `/api/v1/organisations/${raceApprove.orgId}/plans/${raceApprove.planId}/approve`,
+          {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: '{}',
+          },
+        ),
+      ]);
+      expect([app1.status, app2.status].sort()).toEqual([200, 409]);
+
+      const raceMixed = await seedReadyPlan('Race Mixed Org');
+      const [mixApprove, mixChanges] = await Promise.all([
+        api.app.request(
+          `/api/v1/organisations/${raceMixed.orgId}/plans/${raceMixed.planId}/approve`,
+          {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: '{}',
+          },
+        ),
+        api.app.request(
+          `/api/v1/organisations/${raceMixed.orgId}/plans/${raceMixed.planId}/request-changes`,
+          {
+            method: 'POST',
+            headers: headers(client.cookie),
+            body: JSON.stringify({ comment: 'Increase stories budget.' }),
+          },
+        ),
+      ]);
+      expect([mixApprove.status, mixChanges.status].sort()).toEqual([200, 409]);
+
+      const mixedRows = await database.db
+        .select()
+        .from(budgetPlans)
+        .where(eq(budgetPlans.campaignId, raceMixed.campaignId));
+      const versions = mixedRows.map((r) => r.version).sort((a, b) => a - b);
+      expect(versions).toEqual(mixApprove.status === 200 ? [1] : [1, 2]);
     });
   });
 
@@ -448,6 +736,140 @@ describe('plans PostgreSQL HTTP integration', () => {
           })
         ).status,
       ).toBe(404);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${ready.orgId}/plans/${plan.id}/approve`, {
+            method: 'POST',
+            headers: headers(clientB.cookie),
+            body: '{}',
+          })
+        ).status,
+      ).toBe(404);
+      expect(
+        (
+          await api.app.request(
+            `/api/v1/organisations/${ready.orgId}/plans/${plan.id}/request-changes`,
+            {
+              method: 'POST',
+              headers: headers(clientB.cookie),
+              body: JSON.stringify({ comment: 'Cross tenant' }),
+            },
+          )
+        ).status,
+      ).toBe(404);
+
+      // Staff cannot call request-changes (403); client blank comment -> 400.
+      await api.app.request(`/api/v1/organisations/${ready.orgId}/plans/${plan.id}/approve`, {
+        method: 'POST',
+        headers: headers(staff.cookie),
+        body: '{}',
+      });
+      expect(
+        (
+          await api.app.request(
+            `/api/v1/organisations/${ready.orgId}/plans/${plan.id}/request-changes`,
+            {
+              method: 'POST',
+              headers: headers(staff.cookie),
+              body: JSON.stringify({ comment: 'Staff rejected' }),
+            },
+          )
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await api.app.request(
+            `/api/v1/organisations/${ready.orgId}/plans/${plan.id}/request-changes`,
+            {
+              method: 'POST',
+              headers: headers(clientA.cookie),
+              body: JSON.stringify({ comment: '   ' }),
+            },
+          )
+        ).status,
+      ).toBe(400);
+    });
+
+    it('rolls back plan status and campaign stage if audit write fails after stage update', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const client = await signUpUser('Owner');
+      const { orgId, campaignId } = await seedCampaignWithBrief(client.cookie, staff.cookie);
+      const { plan } = (await (
+        await api.app.request(`/api/v1/organisations/${orgId}/plans`, {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: JSON.stringify({ campaignId }),
+        })
+      ).json()) as { plan: { id: string } };
+      await api.app.request(`/api/v1/organisations/${orgId}/plans/${plan.id}/approve`, {
+        method: 'POST',
+        headers: headers(staff.cookie),
+        body: '{}',
+      });
+
+      let failSuccessAudit = false;
+      const realAudit = container.auditLog;
+      const failingAuditLog: AuditLogPort = {
+        async append(entry, tx) {
+          if (failSuccessAudit && entry.outcome === 'success') {
+            throw new Error('simulated plan audit failure');
+          }
+          await realAudit.append(entry, tx);
+        },
+      };
+      const failingContainer = createContainer(env, {
+        mailer: noopMailer,
+        auditLog: failingAuditLog,
+      });
+      const failingApi = createApiApp(failingContainer);
+
+      try {
+        failSuccessAudit = true;
+        expect(
+          (
+            await failingApi.app.request(
+              `/api/v1/organisations/${orgId}/plans/${plan.id}/approve`,
+              {
+                method: 'POST',
+                headers: headers(client.cookie),
+                body: '{}',
+              },
+            )
+          ).status,
+        ).toBe(500);
+        expect(
+          (
+            await failingApi.app.request(
+              `/api/v1/organisations/${orgId}/plans/${plan.id}/request-changes`,
+              {
+                method: 'POST',
+                headers: headers(client.cookie),
+                body: JSON.stringify({ comment: 'Should roll back v2' }),
+              },
+            )
+          ).status,
+        ).toBe(500);
+
+        const [planRow] = await database.db
+          .select()
+          .from(budgetPlans)
+          .where(eq(budgetPlans.id, plan.id));
+        expect(planRow?.status).toBe('client_review');
+        expect(planRow?.clientDecision).toBeNull();
+        expect(
+          await database.db
+            .select()
+            .from(budgetPlans)
+            .where(eq(budgetPlans.campaignId, campaignId)),
+        ).toHaveLength(1);
+        const [campRow] = await database.db
+          .select()
+          .from(campaigns)
+          .where(eq(campaigns.id, campaignId));
+        expect(campRow?.stage).toBe('plan');
+      } finally {
+        await failingContainer.close();
+      }
     });
   });
 });

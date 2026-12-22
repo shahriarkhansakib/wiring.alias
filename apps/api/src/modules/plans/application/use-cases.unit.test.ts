@@ -108,6 +108,25 @@ function makeHarness(accessRole: 'platform_staff' | 'owner' = 'platform_staff') 
     listByCampaign: vi.fn(async () => [makePlan()]),
     findLatestByCampaign: vi.fn(async () => null),
     findById: vi.fn(async () => makePlan()),
+    findByIdForUpdate: vi.fn(async () => makePlan()),
+    recordStaffApproval: vi.fn(async (_scope, input) =>
+      makePlan({
+        status: input.nextStatus,
+        staffApprovedByUserId: input.staffApprovedByUserId,
+        staffApprovedAt: input.staffApprovedAt,
+      }),
+    ),
+    recordClientDecision: vi.fn(async (_scope, input) =>
+      makePlan({
+        status: input.clientDecision,
+        staffApprovedByUserId: STAFF_ID,
+        staffApprovedAt: NOW,
+        clientDecision: input.clientDecision,
+        clientDecidedByUserId: input.clientDecidedByUserId,
+        clientDecidedAt: input.clientDecidedAt,
+        clientComment: input.clientComment,
+      }),
+    ),
     listPlannerQueue: vi.fn(async () => ({ items: [], total: 0 })),
     hasApprovedForCampaign: vi.fn(async () => false),
   };
@@ -153,6 +172,10 @@ function makeHarness(accessRole: 'platform_staff' | 'owner' = 'platform_staff') 
 
   const findCampaignInOrg = vi.fn(async () => campaign);
   const findLatestBriefInOrg = vi.fn(async () => brief);
+  const updateCampaignStage = vi.fn(async (_scope, _campaignId, stage) => ({
+    ...campaign,
+    stage,
+  }));
 
   const useCases = createPlansUseCases({
     unitOfWork,
@@ -161,6 +184,7 @@ function makeHarness(accessRole: 'platform_staff' | 'owner' = 'platform_staff') 
     auditLog: { append: auditAppend } as AuditLogPort,
     findCampaignInOrg,
     findLatestBriefInOrg,
+    updateCampaignStage,
   });
 
   return {
@@ -169,9 +193,20 @@ function makeHarness(accessRole: 'platform_staff' | 'owner' = 'platform_staff') 
     auditAppend,
     findCampaignInOrg,
     findLatestBriefInOrg,
+    updateCampaignStage,
     brief,
+    scope: makeScope(accessRole),
     authorizationEngine,
   };
+}
+
+function makeScope(accessRole: 'platform_staff' | 'owner') {
+  return {
+    organisationId: ORG_ID,
+    actorUserId: accessRole === 'platform_staff' ? STAFF_ID : CLIENT_ID,
+    accessRole,
+    permission: 'organisation:plans:write',
+  } as unknown as OrganisationScope;
 }
 
 describe('plans use cases', () => {
@@ -224,6 +259,75 @@ describe('plans use cases', () => {
         total: 0,
         totalPages: 0,
       });
+    });
+
+    it('supports staff approval, client approval advancing stage to creatives, request-changes v2 revision, and hasApprovedBudgetPlan', async () => {
+      const staffHarness = makeHarness('platform_staff');
+      const internal = await staffHarness.useCases.approvePlan({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        planId: PLAN_ID,
+        internalOnly: true,
+        requestId: 'req-staff-int',
+      });
+      expect(internal.plan.status).toBe('staff_review');
+
+      const sent = await staffHarness.useCases.approvePlan({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        planId: PLAN_ID,
+        requestId: 'req-staff-send',
+      });
+      expect(sent.plan.status).toBe('client_review');
+
+      const clientHarness = makeHarness('owner');
+      vi.mocked(clientHarness.planRepository.findByIdForUpdate).mockResolvedValue(
+        makePlan({
+          status: 'client_review',
+          staffApprovedByUserId: STAFF_ID,
+          staffApprovedAt: NOW,
+        }),
+      );
+      const approved = await clientHarness.useCases.approvePlan({
+        actor: clientActor,
+        organisationId: ORG_ID,
+        planId: PLAN_ID,
+        requestId: 'req-client-app',
+      });
+      expect(approved.plan.status).toBe('approved');
+      expect(clientHarness.updateCampaignStage).toHaveBeenCalledWith(
+        expect.anything(),
+        CAMP_ID,
+        'creatives',
+        expect.anything(),
+      );
+
+      await clientHarness.useCases.requestPlanChanges({
+        actor: clientActor,
+        organisationId: ORG_ID,
+        planId: PLAN_ID,
+        comment: 'Focus on Eid dinner boxes',
+        requestId: 'req-chg',
+      });
+      expect(clientHarness.planRepository.createNextVersion).toHaveBeenCalledWith(
+        expect.anything(),
+        expect.objectContaining({
+          campaignId: CAMP_ID,
+          status: 'staff_review',
+          researchPoints: expect.arrayContaining([
+            expect.stringContaining('Revised per feedback: Focus on Eid dinner boxes'),
+          ]),
+        }),
+        expect.anything(),
+      );
+
+      expect(await clientHarness.useCases.hasApprovedBudgetPlan(clientHarness.scope, CAMP_ID)).toBe(
+        false,
+      );
+      vi.mocked(clientHarness.planRepository.hasApprovedForCampaign).mockResolvedValueOnce(true);
+      expect(await clientHarness.useCases.hasApprovedBudgetPlan(clientHarness.scope, CAMP_ID)).toBe(
+        true,
+      );
     });
   });
 
@@ -304,6 +408,79 @@ describe('plans use cases', () => {
           planId: PLAN_ID,
         }),
       ).rejects.toBeInstanceOf(NotFoundError);
+    });
+
+    it('enforces approval & request-changes role/Q1/status error order (400, 403, 404, 409)', async () => {
+      const staffHarness = makeHarness('platform_staff');
+      vi.mocked(staffHarness.planRepository.findByIdForUpdate).mockResolvedValueOnce(
+        makePlan({ status: 'client_review' }),
+      );
+      await expect(
+        staffHarness.useCases.approvePlan({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      await expect(
+        staffHarness.useCases.requestPlanChanges({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          comment: 'Staff cannot request changes',
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+
+      const clientHarness = makeHarness('owner');
+      await expect(
+        clientHarness.useCases.requestPlanChanges({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          comment: '   ',
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ValidationError);
+
+      vi.mocked(clientHarness.planRepository.findByIdForUpdate).mockResolvedValueOnce(
+        makePlan({ status: 'staff_review' }),
+      );
+      await expect(
+        clientHarness.useCases.approvePlan({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(NotFoundError);
+
+      vi.mocked(clientHarness.planRepository.findByIdForUpdate).mockResolvedValueOnce(
+        makePlan({ status: 'client_review' }),
+      );
+      await expect(
+        clientHarness.useCases.approvePlan({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          internalOnly: true,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+
+      vi.mocked(clientHarness.planRepository.findByIdForUpdate).mockResolvedValueOnce(
+        makePlan({ status: 'approved' }),
+      );
+      await expect(
+        clientHarness.useCases.approvePlan({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          planId: PLAN_ID,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
     });
   });
 });

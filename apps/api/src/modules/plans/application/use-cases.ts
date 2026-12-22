@@ -1,17 +1,25 @@
-import type {
-  BudgetPlanDto,
-  GeneratePlanRequest,
-  LatestPlanResponse,
-  ListPlansResponse,
-  PlannerQueueResponse,
-  PlanResponse,
+import {
+  type BudgetPlanDto,
+  type GeneratePlanRequest,
+  type LatestPlanResponse,
+  type ListPlansResponse,
+  type PlannerQueueResponse,
+  type PlanResponse,
+  RequestPlanChangesRequestSchema,
+  type RequestPlanChangesResponse,
+  type RunStage,
 } from '@alias/contracts';
 import {
   type AuditLogPort,
   AuditRejectedError,
   runWithRejectionAudit,
 } from '../../../shared/audit.js';
-import { ConflictError, ForbiddenError, NotFoundError } from '../../../shared/errors.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../../shared/errors.js';
 import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type {
@@ -20,13 +28,50 @@ import type {
   OrganisationScope,
 } from '../../authz/index.js';
 import type { BriefRecord } from '../../briefs/index.js';
-import type { CampaignRecord } from '../../campaigns/index.js';
-import { generateDeterministicPlan } from '../domain/plan-generator.js';
+import { type CampaignRecord, POST_APPROVAL_CAMPAIGN_STAGE } from '../../campaigns/index.js';
+import {
+  generateDeterministicPlan,
+  generateDeterministicPlanV2,
+} from '../domain/plan-generator.js';
 import type { PlanRepositoryPort } from '../domain/ports.js';
-import type { BudgetPlanRecord, PlanVisibility } from '../domain/types.js';
+import {
+  type ApprovePlanInput,
+  type BudgetPlanRecord,
+  isClientVisiblePlanStatus,
+  type PlanVisibility,
+  type RequestPlanChangesInput,
+} from '../domain/types.js';
 
 function actorTypeForScope(accessRole: OrganisationAccessRole): 'admin' | 'user' {
   return accessRole === 'platform_staff' ? 'admin' : 'user';
+}
+
+function rejectPlanAction(
+  ctx: {
+    actorUserId: string;
+    actorType: 'admin' | 'user';
+    organisationId: string;
+    requestId: string | null;
+  },
+  action: string,
+  targetType: 'campaign' | 'budget_plan',
+  targetId: string,
+  metadata: Record<string, unknown>,
+  error: Error,
+): AuditRejectedError {
+  return new AuditRejectedError(
+    {
+      actorUserId: ctx.actorUserId,
+      actorType: ctx.actorType,
+      action,
+      outcome: 'rejected',
+      targetType,
+      targetId,
+      requestId: ctx.requestId,
+      metadata: { organisationId: ctx.organisationId, ...metadata },
+    },
+    error,
+  );
 }
 
 function visibilityForScope(accessRole: OrganisationAccessRole): PlanVisibility {
@@ -86,6 +131,12 @@ export interface PlansUseCasesDeps {
     campaignId: string,
     tx?: TransactionContext,
   ) => Promise<BriefRecord | null>;
+  updateCampaignStage: (
+    scope: OrganisationScope,
+    campaignId: string,
+    stage: RunStage,
+    tx?: TransactionContext,
+  ) => Promise<CampaignRecord | null>;
 }
 
 export interface PlansUseCases {
@@ -119,6 +170,16 @@ export interface PlansUseCases {
     page: number;
     limit: number;
   }): Promise<PlannerQueueResponse>;
+
+  approvePlan(input: ApprovePlanInput): Promise<PlanResponse>;
+
+  requestPlanChanges(input: RequestPlanChangesInput): Promise<RequestPlanChangesResponse>;
+
+  hasApprovedBudgetPlan(
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ): Promise<boolean>;
 }
 
 export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
@@ -151,19 +212,20 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
             tx,
           );
           const actorType = actorTypeForScope(scope.accessRole);
+          const rejectCtx = {
+            actorUserId: input.actor.userId,
+            actorType,
+            organisationId: scope.organisationId,
+            requestId: input.requestId,
+          };
 
           if (scope.accessRole !== 'platform_staff') {
-            throw new AuditRejectedError(
-              {
-                actorUserId: input.actor.userId,
-                actorType,
-                action: 'plans.generate.rejected',
-                outcome: 'rejected',
-                targetType: 'campaign',
-                targetId: campaignId,
-                requestId: input.requestId,
-                metadata: { organisationId: scope.organisationId, reason: 'STAFF_ONLY' },
-              },
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.generate.rejected',
+              'campaign',
+              campaignId,
+              { reason: 'STAFF_ONLY' },
               new ForbiddenError('Only Alias staff may generate budget plans'),
             );
           }
@@ -175,20 +237,12 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
 
           const latestBrief = await deps.findLatestBriefInOrg(scope, campaign.id, tx);
           if (latestBrief?.status !== 'approved') {
-            throw new AuditRejectedError(
-              {
-                actorUserId: input.actor.userId,
-                actorType,
-                action: 'plans.generate.rejected',
-                outcome: 'rejected',
-                targetType: 'campaign',
-                targetId: campaign.id,
-                requestId: input.requestId,
-                metadata: {
-                  organisationId: scope.organisationId,
-                  reason: 'BRIEF_NOT_APPROVED',
-                },
-              },
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.generate.rejected',
+              'campaign',
+              campaign.id,
+              { reason: 'BRIEF_NOT_APPROVED' },
               new ConflictError('Budget plan can only be generated after the brief is approved'),
             );
           }
@@ -200,21 +254,12 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
             tx,
           );
           if (existing) {
-            throw new AuditRejectedError(
-              {
-                actorUserId: input.actor.userId,
-                actorType,
-                action: 'plans.generate.rejected',
-                outcome: 'rejected',
-                targetType: 'budget_plan',
-                targetId: existing.id,
-                requestId: input.requestId,
-                metadata: {
-                  organisationId: scope.organisationId,
-                  campaignId: campaign.id,
-                  reason: 'PLAN_ALREADY_EXISTS',
-                },
-              },
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.generate.rejected',
+              'budget_plan',
+              existing.id,
+              { campaignId: campaign.id, reason: 'PLAN_ALREADY_EXISTS' },
               new ConflictError('A budget plan already exists for this campaign'),
             );
           }
@@ -334,6 +379,288 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
           totalPages,
         },
       };
+    },
+
+    async approvePlan(input): Promise<PlanResponse> {
+      return runWithRejectionAudit(deps.auditLog, () =>
+        deps.unitOfWork.runInTransaction(async (tx) => {
+          const scope = await deps.authorizationEngine.authorizeOrganisation(
+            input.actor,
+            input.organisationId,
+            'organisation:plans:write',
+            tx,
+          );
+          const actorType = actorTypeForScope(scope.accessRole);
+          const rejectCtx = {
+            actorUserId: input.actor.userId,
+            actorType,
+            organisationId: scope.organisationId,
+            requestId: input.requestId,
+          };
+
+          const existing = await deps.planRepository.findByIdForUpdate(scope, input.planId, tx);
+          if (!existing) {
+            throw new NotFoundError('Budget plan not found');
+          }
+
+          if (scope.accessRole === 'platform_staff') {
+            if (existing.status !== 'staff_review') {
+              throw rejectPlanAction(
+                rejectCtx,
+                'plans.approve.rejected',
+                'budget_plan',
+                existing.id,
+                { currentStatus: existing.status, reason: 'INVALID_STATUS_FOR_STAFF_APPROVAL' },
+                new ConflictError(
+                  `Budget plan cannot be approved by staff in status "${existing.status}"`,
+                ),
+              );
+            }
+
+            const internalOnly = Boolean(input.internalOnly);
+            const nextStatus = internalOnly ? 'staff_review' : 'client_review';
+            const updated = await deps.planRepository.recordStaffApproval(
+              scope,
+              {
+                planId: existing.id,
+                staffApprovedByUserId: input.actor.userId,
+                staffApprovedAt: new Date(),
+                nextStatus,
+                expectedCurrentStatus: 'staff_review',
+              },
+              tx,
+            );
+            if (!updated) {
+              throw new ConflictError('Budget plan status changed concurrently');
+            }
+
+            await deps.auditLog.append(
+              {
+                actorUserId: input.actor.userId,
+                actorType,
+                action: 'plans.staff_approved',
+                outcome: 'success',
+                targetType: 'budget_plan',
+                targetId: updated.id,
+                requestId: input.requestId,
+                metadata: {
+                  organisationId: scope.organisationId,
+                  campaignId: updated.campaignId,
+                  version: updated.version,
+                  nextStatus,
+                  internalOnly,
+                },
+              },
+              tx,
+            );
+
+            return { plan: toBudgetPlanDto(updated) };
+          }
+
+          if (!isClientVisiblePlanStatus(existing.status)) {
+            throw new NotFoundError('Budget plan not found');
+          }
+
+          if (input.internalOnly) {
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.approve.rejected',
+              'budget_plan',
+              existing.id,
+              { reason: 'STAFF_ONLY_INTERNAL_APPROVAL' },
+              new ForbiddenError('Only Alias staff may perform internal budget plan approval'),
+            );
+          }
+
+          if (existing.status !== 'client_review') {
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.approve.rejected',
+              'budget_plan',
+              existing.id,
+              { currentStatus: existing.status, reason: 'INVALID_STATUS_FOR_CLIENT_APPROVAL' },
+              new ConflictError(
+                `Budget plan cannot be approved by client in status "${existing.status}"`,
+              ),
+            );
+          }
+
+          const updated = await deps.planRepository.recordClientDecision(
+            scope,
+            {
+              planId: existing.id,
+              clientDecision: 'approved',
+              clientDecidedByUserId: input.actor.userId,
+              clientDecidedAt: new Date(),
+              clientComment: null,
+              expectedCurrentStatus: 'client_review',
+            },
+            tx,
+          );
+          if (!updated) {
+            throw new ConflictError('Budget plan status changed concurrently');
+          }
+
+          const advancedCampaign = await deps.updateCampaignStage(
+            scope,
+            existing.campaignId,
+            POST_APPROVAL_CAMPAIGN_STAGE.plan,
+            tx,
+          );
+          if (!advancedCampaign) {
+            throw new NotFoundError('Campaign not found');
+          }
+
+          await deps.auditLog.append(
+            {
+              actorUserId: input.actor.userId,
+              actorType,
+              action: 'plans.client_approved',
+              outcome: 'success',
+              targetType: 'budget_plan',
+              targetId: updated.id,
+              requestId: input.requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                campaignId: updated.campaignId,
+                version: updated.version,
+                nextStage: advancedCampaign.stage,
+              },
+            },
+            tx,
+          );
+
+          return { plan: toBudgetPlanDto(updated) };
+        }),
+      );
+    },
+
+    async requestPlanChanges(input): Promise<RequestPlanChangesResponse> {
+      const parsed = RequestPlanChangesRequestSchema.safeParse({ comment: input.comment });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ?? 'Change request comment is required',
+        );
+      }
+
+      return runWithRejectionAudit(deps.auditLog, () =>
+        deps.unitOfWork.runInTransaction(async (tx) => {
+          const scope = await deps.authorizationEngine.authorizeOrganisation(
+            input.actor,
+            input.organisationId,
+            'organisation:plans:write',
+            tx,
+          );
+          const actorType = actorTypeForScope(scope.accessRole);
+          const rejectCtx = {
+            actorUserId: input.actor.userId,
+            actorType,
+            organisationId: scope.organisationId,
+            requestId: input.requestId,
+          };
+
+          if (scope.accessRole === 'platform_staff') {
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.request_changes.rejected',
+              'budget_plan',
+              input.planId,
+              { reason: 'CLIENT_ONLY' },
+              new ForbiddenError(
+                'Only organisation owners or members may request budget plan changes',
+              ),
+            );
+          }
+
+          const existing = await deps.planRepository.findByIdForUpdate(scope, input.planId, tx);
+          if (!existing || !isClientVisiblePlanStatus(existing.status)) {
+            throw new NotFoundError('Budget plan not found');
+          }
+
+          if (existing.status !== 'client_review') {
+            throw rejectPlanAction(
+              rejectCtx,
+              'plans.request_changes.rejected',
+              'budget_plan',
+              existing.id,
+              { currentStatus: existing.status, reason: 'INVALID_STATUS_FOR_CHANGE_REQUEST' },
+              new ConflictError(
+                `Changes can only be requested on a budget plan in "client_review" status (got "${existing.status}")`,
+              ),
+            );
+          }
+
+          const updated = await deps.planRepository.recordClientDecision(
+            scope,
+            {
+              planId: existing.id,
+              clientDecision: 'changes_requested',
+              clientDecidedByUserId: input.actor.userId,
+              clientDecidedAt: new Date(),
+              clientComment: parsed.data.comment,
+              expectedCurrentStatus: 'client_review',
+            },
+            tx,
+          );
+          if (!updated) {
+            throw new ConflictError('Budget plan status changed concurrently');
+          }
+
+          const latestBrief = await deps.findLatestBriefInOrg(scope, existing.campaignId, tx);
+          if (latestBrief?.status !== 'approved') {
+            throw new ConflictError(
+              'Budget plan revision requires an approved brief for this campaign',
+            );
+          }
+
+          const nextContent = generateDeterministicPlanV2({
+            businessName: latestBrief.businessName,
+            offer: latestBrief.offer,
+            goal: latestBrief.goal,
+            audienceAreas: latestBrief.audienceAreas,
+            budget: latestBrief.budget,
+            durationDays: latestBrief.durationDays,
+            clientComment: parsed.data.comment,
+          });
+
+          const nextVersion = await deps.planRepository.createNextVersion(
+            scope,
+            {
+              campaignId: existing.campaignId,
+              status: 'staff_review',
+              ...nextContent,
+              createdByUserId: input.actor.userId,
+            },
+            tx,
+          );
+
+          await deps.auditLog.append(
+            {
+              actorUserId: input.actor.userId,
+              actorType,
+              action: 'plans.changes_requested',
+              outcome: 'success',
+              targetType: 'budget_plan',
+              targetId: updated.id,
+              requestId: input.requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                campaignId: existing.campaignId,
+                version: updated.version,
+                nextVersionId: nextVersion.id,
+                nextVersionNumber: nextVersion.version,
+              },
+            },
+            tx,
+          );
+
+          return { plan: toBudgetPlanDto(updated) };
+        }),
+      );
+    },
+
+    hasApprovedBudgetPlan(scope, campaignId, tx) {
+      return deps.planRepository.hasApprovedForCampaign(scope, campaignId, tx);
     },
   };
 }
