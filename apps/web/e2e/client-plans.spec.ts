@@ -307,8 +307,10 @@ test.describe('happy paths', () => {
     }
 
     await page.reload();
-    await expect(page.getByText('Client review', { exact: true })).toHaveText('Client review');
-    await expect(page.getByText('Version 2', { exact: true })).toHaveText('Version 2');
+    await expect(page.getByText('Client review', { exact: true }).first()).toHaveText(
+      'Client review',
+    );
+    await expect(page.getByText('Version 2', { exact: true }).first()).toHaveText('Version 2');
     await expect(page.getByText('Updated based on your previous note')).toHaveText(
       'Updated based on your previous note',
     );
@@ -326,12 +328,12 @@ test.describe('happy paths', () => {
     await expect(
       page.getByText('Viewing an older version (v1). Only the latest version can be reviewed.'),
     ).toHaveText('Viewing an older version (v1). Only the latest version can be reviewed.');
-    await expect(page.getByText('Version 1', { exact: true })).toHaveText('Version 1');
+    await expect(page.getByText('Version 1', { exact: true }).first()).toHaveText('Version 1');
     await expect(approveButton(page)).toHaveCount(0);
     await expect(requestButton(page)).toHaveCount(0);
 
     await page.getByRole('link', { name: 'Open latest version (v2)' }).click();
-    await expect(page.getByText('Version 2', { exact: true })).toHaveText('Version 2');
+    await expect(page.getByText('Version 2', { exact: true }).first()).toHaveText('Version 2');
     await expect(approveButton(page)).toBeVisible();
   });
 });
@@ -358,8 +360,8 @@ test.describe('edge cases and accessibility', () => {
     ).toHaveText(
       'We are working out where your budget goes. We will tell you in your chat when it is ready.',
     );
-    await expect(page.getByRole('link', { name: 'Back to home' })).toHaveAttribute('href', '/app');
-    await expect(page.getByRole('link', { name: 'Ask in chat' })).toHaveAttribute(
+    await expect(page.getByRole('link', { name: 'Back to Home' })).toHaveAttribute('href', '/app');
+    await expect(page.getByRole('link', { name: 'Ask Alias in chat' })).toHaveAttribute(
       'href',
       '/app/chat',
     );
