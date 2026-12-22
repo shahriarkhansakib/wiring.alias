@@ -15,7 +15,7 @@ export const generateMetadata = () => screenMetadata('adminCampaignWorkspace');
  * - Otherwise shows the API-backed campaign directory across all organisations.
  */
 export default async function AdminCampaignPage({ searchParams }: PageProps<'/admin/campaign'>) {
-  const [t, { organisation, campaign, client, step }] = await Promise.all([
+  const [t, { organisation, campaign, client, step, plan }] = await Promise.all([
     getTranslations('screens.titles'),
     searchParams,
   ]);
@@ -24,6 +24,7 @@ export default async function AdminCampaignPage({ searchParams }: PageProps<'/ad
   const campaignId = typeof campaign === 'string' && campaign.length > 0 ? campaign : null;
   const clientId = typeof client === 'string' && client.length > 0 ? client : null;
   const stepParam = typeof step === 'string' ? step : null;
+  const planId = typeof plan === 'string' && plan.length > 0 ? plan : null;
 
   if (campaignId) {
     return (
@@ -31,6 +32,7 @@ export default async function AdminCampaignPage({ searchParams }: PageProps<'/ad
         campaignId={campaignId}
         organisationId={organisationId}
         initialStep={stepParam}
+        selectedPlanId={planId}
       />
     );
   }
