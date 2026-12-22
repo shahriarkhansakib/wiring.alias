@@ -8,6 +8,7 @@ import {
   briefs,
   budgetPlans,
   campaigns,
+  clientFacts,
   creativeBoardAssets,
   creativeBoardFolderAssets,
   creativeBoardFolders,
@@ -16,6 +17,7 @@ import {
   creativeSetApprovals,
   creativeSets,
   creatives,
+  knowledgeFacts,
   organisationMembers,
   organisations,
   platformRoleAssignments,
@@ -208,6 +210,8 @@ describe('creatives PostgreSQL HTTP integration', () => {
     await database.db.delete(creativeSets);
     await database.db.delete(budgetPlans);
     await database.db.delete(briefs);
+    await database.db.delete(knowledgeFacts);
+    await database.db.delete(clientFacts);
     await database.db.delete(campaigns);
     await database.db.delete(organisationMembers);
     await database.db.delete(organisations);
