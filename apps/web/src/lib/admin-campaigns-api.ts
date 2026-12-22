@@ -94,6 +94,7 @@ export function adminCampaignHref(input: {
   organisationId: string;
   campaignId: string;
   step?: CampaignStep;
+  planId?: string;
 }): string {
   const params = new URLSearchParams({
     organisation: input.organisationId,
@@ -101,6 +102,9 @@ export function adminCampaignHref(input: {
   });
   if (input.step) {
     params.set('step', input.step);
+  }
+  if (input.planId) {
+    params.set('plan', input.planId);
   }
   return `/admin/campaign?${params.toString()}`;
 }
