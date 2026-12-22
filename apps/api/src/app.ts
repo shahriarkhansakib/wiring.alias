@@ -16,6 +16,7 @@ import { createCampaignsRouter } from './modules/campaigns/index.js';
 import { createConversationsRouter } from './modules/conversations/index.js';
 import { createCreativesRouter } from './modules/creatives/index.js';
 import { createFactsRouter } from './modules/facts/index.js';
+import { createPlansRouter } from './modules/plans/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
 import { createPublishingRouter } from './modules/publishing/index.js';
 import { createTenancyRouter } from './modules/tenancy/index.js';
@@ -42,6 +43,7 @@ export function createApiApp(container: AppContainer) {
     conversations,
     creatives,
     facts,
+    plans,
     publishing,
     platformAdmin,
   } = container;
@@ -128,6 +130,11 @@ export function createApiApp(container: AppContainer) {
     facts,
   });
 
+  const plansRouter = createPlansRouter({
+    requireAuth,
+    plans,
+  });
+
   const briefsRouter = createBriefsRouter({
     requireAuth,
     briefs,
@@ -155,6 +162,7 @@ export function createApiApp(container: AppContainer) {
   app.route('/', conversationsRouter);
   app.route('/', creativesRouter);
   app.route('/', factsRouter);
+  app.route('/', plansRouter);
   app.route('/', platformAdminRouter);
   app.route('/', publishingRouter);
   app.route('/', tenancyRouter);
