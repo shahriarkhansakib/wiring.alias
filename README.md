@@ -84,7 +84,8 @@ results`, `/design`, theme toggle — no persona picker) controls browser-stored
 ## Demo the workflow
 
 Start the database and app ([Getting started](#getting-started)), then open http://localhost:3000.
-The **Demo** toolbar at the top of every page is a tool for the team, not part of the product.
+The **Demo** toolbar at the top of every page is a tool for the team, not part of the product. It
+exists only under `pnpm dev`; deployed builds show just the theme toggle.
 
 **To test both sides locally:**
 

@@ -32,6 +32,12 @@ function saveCollapsed(collapsed: boolean): void {
 }
 
 /**
+ * The demo controls act on fake data in the browser, so they exist only under `pnpm dev`. Next.js
+ * replaces `NODE_ENV` at build time: production and preview builds keep only the theme toggle.
+ */
+const areDemoToolsEnabled = () => process.env.NODE_ENV === 'development';
+
+/**
  * The demo toolbar (D10), on every page: a tool for the team, not part of the product, so it is
  * muted and labelled **Demo**. It sits in the normal flow at the top of the page, so it pushes the
  * page down and never covers it. Collapsing hides everything but the label and the toggle.
@@ -39,6 +45,9 @@ function saveCollapsed(collapsed: boolean): void {
  * It renders expanded on the server and reads the saved state after mounting: the server can't
  * read `localStorage`, and rendering it differently would be a hydration mismatch. A collapsed
  * toolbar therefore shows expanded for a moment after a reload.
+ *
+ * Outside development it is a plain strip with the theme toggle: no **Demo** label, no demo
+ * controls, nothing to collapse.
  */
 export function DemoToolbar() {
   const t = useTranslations('demoToolbar');
@@ -78,6 +87,18 @@ export function DemoToolbar() {
     const next = !collapsed;
     setCollapsed(next);
     saveCollapsed(next);
+  }
+
+  if (!areDemoToolsEnabled()) {
+    return (
+      <section
+        ref={sectionRef}
+        aria-label={t('themeRegion')}
+        className="flex justify-end border-b border-border bg-muted px-4 py-1.5 text-xs text-muted-foreground"
+      >
+        <ThemeToggle />
+      </section>
+    );
   }
 
   return (

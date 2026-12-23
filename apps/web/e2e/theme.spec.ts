@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { waitForDemoReady } from './support';
 
 /** The toggle has no checked option until React has hydrated and read the saved theme. */
 async function waitForThemeToggle(page: Page, checkedOption: string) {
@@ -79,9 +80,7 @@ test.describe('edge cases', () => {
     await page.goto('/');
     await waitForThemeToggle(page, 'System');
 
-    // The toggle comes right after the Design system link (header.spec.ts checks the whole Tab
-    // order). Tab from that link lands on the checked radio of the group.
-    await page.getByRole('link', { name: 'Design system' }).focus();
+    // The toggle is the first thing on the page, so the first Tab lands on its checked radio.
     await page.keyboard.press('Tab');
     await expect(page.getByRole('radio', { name: 'System' })).toBeFocused();
 
@@ -125,7 +124,7 @@ test.describe('error cases', () => {
     ).toBeVisible();
     // Wait for client hydration before clicking the theme toggle (none of the radios is checked
     // for an unknown saved theme, so `waitForThemeToggle` cannot be used here).
-    await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeEnabled();
+    await waitForDemoReady(page);
     await chooseTheme(page, 'Dark');
     await expect(html(page)).toHaveClass(/\bdark\b/);
     expect(errors).toEqual([]);
