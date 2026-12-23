@@ -1,8 +1,12 @@
-import { and, desc, eq } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import { databaseErrorCode } from '../../../db/connection-error.js';
 import { resolveExecutor } from '../../../db/executor.js';
 import { ConflictError } from '../../../shared/errors.js';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
+import { campaigns } from '../../campaigns/infrastructure/schema.js';
+import { creativeSets } from '../../creatives/infrastructure/schema.js';
+import { budgetPlans } from '../../plans/infrastructure/schema.js';
+import { organisations } from '../../tenancy/infrastructure/schema.js';
 import type {
   CreateCampaignInsightInput,
   CreateMetricsSnapshotInput,
@@ -23,6 +27,9 @@ import type {
   PublishedCampaignStatus,
   PublishedPostRecord,
   PublishedPostStatus,
+  PublishingQueueItemRecord,
+  PublishingQueueMissingReason,
+  PublishingQueueStatus,
 } from '../domain/types.js';
 import {
   campaignInsights,
@@ -203,6 +210,188 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
       return rows.map(mapPublishedCampaign);
     },
 
+    async listPublishingQueue(
+      organisationIds: readonly string[],
+      pagination: { page: number; limit: number },
+      tx?: TransactionContext,
+    ): Promise<{ items: PublishingQueueItemRecord[]; total: number }> {
+      if (organisationIds.length === 0) return { items: [], total: 0 };
+      const executor = resolveExecutor(db, tx);
+      const orgIds = [...organisationIds];
+      const offset = (pagination.page - 1) * pagination.limit;
+
+      const whereCondition = and(
+        inArray(campaigns.organisationId, orgIds),
+        or(
+          inArray(campaigns.stage, ['publishing', 'live', 'results']),
+          sql`EXISTS (SELECT 1 FROM ${creativeSets} WHERE ${creativeSets.campaignId} = ${campaigns.id} AND ${creativeSets.status} = 'approved')`,
+          sql`EXISTS (SELECT 1 FROM ${publishedCampaigns} WHERE ${publishedCampaigns.campaignId} = ${campaigns.id})`,
+        ),
+      );
+
+      const [totalRows, campaignRows] = await Promise.all([
+        executor.select({ total: count() }).from(campaigns).where(whereCondition),
+        executor
+          .select({
+            campaignId: campaigns.id,
+            campaignNumber: campaigns.number,
+            campaignName: campaigns.name,
+            campaignStage: campaigns.stage,
+            campaignStartedAt: campaigns.startedAt,
+            organisationId: organisations.id,
+            organisationName: organisations.name,
+          })
+          .from(campaigns)
+          .innerJoin(organisations, eq(organisations.id, campaigns.organisationId))
+          .where(whereCondition)
+          .orderBy(
+            sql`CASE WHEN EXISTS (SELECT 1 FROM ${publishedCampaigns} WHERE ${publishedCampaigns.campaignId} = ${campaigns.id}) THEN 1 ELSE 0 END ASC`,
+            asc(campaigns.startedAt),
+            asc(campaigns.createdAt),
+            asc(campaigns.id),
+          )
+          .limit(pagination.limit)
+          .offset(offset),
+      ]);
+
+      const total = Number(totalRows[0]?.total ?? 0);
+      if (campaignRows.length === 0) return { items: [], total };
+
+      const pageOrgIds = [...new Set(campaignRows.map((row) => row.organisationId))];
+      const campaignIds = campaignRows.map((row) => row.campaignId);
+
+      const [metaRows, creativeSetRows, approvedPlanRows, publishedRows] = await Promise.all([
+        executor
+          .select()
+          .from(metaConnections)
+          .where(inArray(metaConnections.organisationId, pageOrgIds)),
+        executor
+          .select({
+            id: creativeSets.id,
+            campaignId: creativeSets.campaignId,
+            version: creativeSets.version,
+            status: creativeSets.status,
+          })
+          .from(creativeSets)
+          .where(inArray(creativeSets.campaignId, campaignIds))
+          .orderBy(desc(creativeSets.version)),
+        executor
+          .select({
+            id: budgetPlans.id,
+            campaignId: budgetPlans.campaignId,
+            version: budgetPlans.version,
+            totalPoisha: budgetPlans.totalPoisha,
+          })
+          .from(budgetPlans)
+          .where(
+            and(inArray(budgetPlans.campaignId, campaignIds), eq(budgetPlans.status, 'approved')),
+          )
+          .orderBy(desc(budgetPlans.version)),
+        executor
+          .select()
+          .from(publishedCampaigns)
+          .where(inArray(publishedCampaigns.campaignId, campaignIds)),
+      ]);
+
+      const metaMap = new Map(metaRows.map((row) => [row.organisationId, mapMetaConnection(row)]));
+      const publishedMap = new Map(
+        publishedRows.map((row) => [row.campaignId, mapPublishedCampaign(row)]),
+      );
+
+      const creativeSetMap = new Map<
+        string,
+        {
+          id: string;
+          version: number;
+          status: 'staff_review' | 'client_review' | 'changes_requested' | 'approved';
+        }
+      >();
+      for (const row of creativeSetRows) {
+        const existing = creativeSetMap.get(row.campaignId);
+        if (!existing || (existing.status !== 'approved' && row.status === 'approved')) {
+          creativeSetMap.set(row.campaignId, {
+            id: row.id,
+            version: row.version,
+            status: row.status as
+              | 'staff_review'
+              | 'client_review'
+              | 'changes_requested'
+              | 'approved',
+          });
+        }
+      }
+
+      const planMap = new Map<string, { id: string; version: number; totalPoisha: number }>();
+      for (const row of approvedPlanRows) {
+        if (!planMap.has(row.campaignId)) {
+          planMap.set(row.campaignId, {
+            id: row.id,
+            version: row.version,
+            totalPoisha: row.totalPoisha,
+          });
+        }
+      }
+
+      const items: PublishingQueueItemRecord[] = campaignRows.map((row) => {
+        const metaRow = metaMap.get(row.organisationId) ?? null;
+        const meta: PublishingQueueItemRecord['meta'] = metaRow
+          ? {
+              status: metaRow.status,
+              adAccountName: metaRow.adAccountName,
+              adAccountId: metaRow.adAccountId,
+              pageName: metaRow.pageName,
+            }
+          : {
+              status: 'not_connected',
+              adAccountName: null,
+              adAccountId: null,
+              pageName: null,
+            };
+
+        const creativeSet = creativeSetMap.get(row.campaignId) ?? null;
+        const approvedPlan = planMap.get(row.campaignId) ?? null;
+        const publishedCampaign = publishedMap.get(row.campaignId) ?? null;
+
+        const missing: PublishingQueueMissingReason[] = [];
+        let queueStatus: PublishingQueueStatus;
+
+        if (publishedCampaign) {
+          queueStatus = publishedCampaign.status;
+        } else {
+          if (meta.status !== 'connected') missing.push('meta_not_connected');
+          if (creativeSet?.status !== 'approved') missing.push('creative_set_not_approved');
+          if (!approvedPlan) missing.push('budget_plan_not_approved');
+
+          if (creativeSet?.status !== 'approved' || !approvedPlan) {
+            queueStatus = 'blocked';
+          } else if (meta.status !== 'connected') {
+            queueStatus = 'waiting_for_meta';
+          } else {
+            queueStatus = 'ready_to_publish';
+          }
+        }
+
+        return {
+          organisation: { id: row.organisationId, name: row.organisationName },
+          campaign: {
+            id: row.campaignId,
+            number: row.campaignNumber,
+            name: row.campaignName,
+            stage: row.campaignStage,
+            startedAt: row.campaignStartedAt,
+          },
+          meta,
+          creativeSet,
+          approvedPlan,
+          publishedCampaign,
+          queueStatus,
+          missing,
+        };
+      });
+
+      return { items, total };
+    },
+
     async createPublishedCampaign(
       input: CreatePublishedCampaignInput,
       tx?: TransactionContext,
@@ -228,6 +417,29 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
       } catch (error) {
         rethrowConflict(error, 'This campaign has already been published.');
       }
+    },
+
+    async updatePublishedCampaignStatus(
+      organisationId: string,
+      campaignId: string,
+      expectedStatuses: readonly PublishedCampaignStatus[],
+      nextStatus: PublishedCampaignStatus,
+      tx?: TransactionContext,
+    ): Promise<PublishedCampaignRecord | null> {
+      if (expectedStatuses.length === 0) return null;
+      const executor = resolveExecutor(db, tx);
+      const [row] = await executor
+        .update(publishedCampaigns)
+        .set({ status: nextStatus, updatedAt: new Date() })
+        .where(
+          and(
+            eq(publishedCampaigns.organisationId, organisationId),
+            eq(publishedCampaigns.campaignId, campaignId),
+            inArray(publishedCampaigns.status, [...expectedStatuses]),
+          ),
+        )
+        .returning();
+      return row ? mapPublishedCampaign(row) : null;
     },
 
     async createPublishedPost(

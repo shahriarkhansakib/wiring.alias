@@ -2,6 +2,50 @@ export type MetaConnectionStatus = 'not_connected' | 'connected';
 export type PublishedCampaignStatus = 'live' | 'paused' | 'ended';
 export type MetaPlatform = 'facebook' | 'instagram';
 export type PublishedPostStatus = 'scheduled' | 'published' | 'failed';
+export type PublishingQueueStatus =
+  | 'waiting_for_meta'
+  | 'ready_to_publish'
+  | 'live'
+  | 'paused'
+  | 'ended'
+  | 'blocked';
+export type PublishingQueueMissingReason =
+  | 'meta_not_connected'
+  | 'creative_set_not_approved'
+  | 'budget_plan_not_approved';
+
+export interface PublishingQueueItemRecord {
+  organisation: {
+    id: string;
+    name: string;
+  };
+  campaign: {
+    id: string;
+    number: number;
+    name: string;
+    stage: string;
+    startedAt: Date;
+  };
+  meta: {
+    status: MetaConnectionStatus;
+    adAccountName: string | null;
+    adAccountId: string | null;
+    pageName: string | null;
+  };
+  creativeSet: {
+    id: string;
+    version: number;
+    status: 'staff_review' | 'client_review' | 'changes_requested' | 'approved';
+  } | null;
+  approvedPlan: {
+    id: string;
+    version: number;
+    totalPoisha: number;
+  } | null;
+  publishedCampaign: PublishedCampaignRecord | null;
+  queueStatus: PublishingQueueStatus;
+  missing: PublishingQueueMissingReason[];
+}
 
 export const PUBLISHED_POST_CONTENT_MAX_LENGTH = 2200;
 

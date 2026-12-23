@@ -531,5 +531,272 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
         ).status,
       ).toBe(409);
     });
+
+    it('supports pause/resume/end lifecycle transitions, stage=results pause/resume, concurrent pause, audit logs, and paginated staff publishing queue', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const member = await signUpUser('Member');
+      const otherOwner = await signUpUser('Other Owner');
+
+      const { orgId, campaignId } = await createOrgAndCampaign(owner.cookie, 'Lifecycle Org');
+      await database.db.insert(organisationMembers).values({
+        id: generateId(),
+        organisationId: orgId,
+        userId: member.id,
+        role: 'member',
+      });
+
+      // Second org: ready without Meta connected -> waiting_for_meta in queue
+      const secondOrg = await createOrgAndCampaign(otherOwner.cookie, 'Waiting Meta Org');
+      await approveBrief(otherOwner.cookie, staff.cookie, secondOrg.orgId, secondOrg.campaignId);
+      await approvePlan(otherOwner.cookie, staff.cookie, secondOrg.orgId, secondOrg.campaignId);
+      await approveCreatives(
+        otherOwner.cookie,
+        staff.cookie,
+        secondOrg.orgId,
+        secondOrg.campaignId,
+      );
+
+      // Third org: legacy 'creatives' stage with approved creative set (no plan yet -> blocked)
+      const thirdOrg = await createOrgAndCampaign(otherOwner.cookie, 'Legacy Creatives Org');
+      await approveBrief(otherOwner.cookie, staff.cookie, thirdOrg.orgId, thirdOrg.campaignId);
+      await approvePlan(otherOwner.cookie, staff.cookie, thirdOrg.orgId, thirdOrg.campaignId);
+      const legacySet = await approveCreatives(
+        otherOwner.cookie,
+        staff.cookie,
+        thirdOrg.orgId,
+        thirdOrg.campaignId,
+      );
+      await database.db
+        .update(campaigns)
+        .set({ stage: 'creatives' })
+        .where(eq(campaigns.id, thirdOrg.campaignId));
+
+      // Unpublished campaign lifecycle -> 404
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+            method: 'POST',
+            headers: headers(owner.cookie, false),
+          })
+        ).status,
+      ).toBe(404);
+
+      // Prepare orgId campaign for publish
+      await approveBrief(owner.cookie, staff.cookie, orgId, campaignId);
+      await approvePlan(owner.cookie, staff.cookie, orgId, campaignId);
+      const creativeSet = await approveCreatives(owner.cookie, staff.cookie, orgId, campaignId);
+      await api.app.request(`/api/v1/organisations/${orgId}/meta-connection/connect`, {
+        method: 'POST',
+        headers: headers(owner.cookie),
+        body: JSON.stringify({
+          adAccountName: 'Lifecycle Ads',
+          adAccountId: 'act_lc1',
+          pageName: 'Lifecycle Page',
+        }),
+      });
+
+      // Queue before publishing: orgId is ready_to_publish, secondOrg is waiting_for_meta, thirdOrg is ready_to_publish (legacy creatives)
+      const nonStaffQueueRes = await api.app.request('/api/v1/publishing-queue', {
+        headers: headers(owner.cookie, false),
+      });
+      expect(nonStaffQueueRes.status).toBe(403);
+
+      const queuePage1 = await api.app.request('/api/v1/publishing-queue?page=1&limit=2', {
+        headers: headers(staff.cookie, false),
+      });
+      expect(queuePage1.status).toBe(200);
+      const q1Json = (await queuePage1.json()) as {
+        items: Array<{
+          campaign: { id: string };
+          queueStatus: string;
+          missing: string[];
+        }>;
+        pagination: {
+          page: number;
+          limit: number;
+          total: number;
+          totalPages: number;
+        };
+      };
+      expect(q1Json.pagination.page).toBe(1);
+      expect(q1Json.pagination.limit).toBe(2);
+      expect(q1Json.pagination.total).toBe(3);
+      expect(q1Json.pagination.totalPages).toBe(2);
+      expect(q1Json.items).toHaveLength(2);
+
+      const queueAll = await api.app.request('/api/v1/publishing-queue?page=1&limit=20', {
+        headers: headers(staff.cookie, false),
+      });
+      expect(queueAll.status).toBe(200);
+      const allJson = (await queueAll.json()) as {
+        items: Array<{
+          campaign: { id: string; stage: string };
+          creativeSet: { id: string } | null;
+          queueStatus: string;
+          missing: string[];
+        }>;
+      };
+      const byCamp = new Map(allJson.items.map((item) => [item.campaign.id, item]));
+      expect(byCamp.get(campaignId)?.queueStatus).toBe('ready_to_publish');
+      expect(byCamp.get(campaignId)?.missing).toEqual([]);
+      expect(byCamp.get(secondOrg.campaignId)?.queueStatus).toBe('waiting_for_meta');
+      expect(byCamp.get(secondOrg.campaignId)?.missing).toEqual(['meta_not_connected']);
+      expect(byCamp.get(thirdOrg.campaignId)?.campaign.stage).toBe('creatives');
+      expect(byCamp.get(thirdOrg.campaignId)?.creativeSet?.id).toBe(legacySet.id);
+      expect(byCamp.get(thirdOrg.campaignId)?.queueStatus).toBe('waiting_for_meta');
+
+      // Publish orgId campaign -> live
+      const pubRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/publish`,
+        {
+          method: 'POST',
+          headers: headers(staff.cookie),
+          body: JSON.stringify({ creativeSetId: creativeSet.id, name: 'Lifecycle Launch' }),
+        },
+      );
+      expect(pubRes.status).toBe(201);
+
+      // Member cannot pause, resume, or end (403); Owner cannot end (403); Cross-tenant gets 404
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+            method: 'POST',
+            headers: headers(member.cookie, false),
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/end`, {
+            method: 'POST',
+            headers: headers(owner.cookie, false),
+          })
+        ).status,
+      ).toBe(403);
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+            method: 'POST',
+            headers: headers(otherOwner.cookie, false),
+          })
+        ).status,
+      ).toBe(404);
+
+      // Concurrent pause: one 200, one 409
+      const [p1, p2] = await Promise.all([
+        api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+          method: 'POST',
+          headers: headers(owner.cookie, false),
+        }),
+        api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+          method: 'POST',
+          headers: headers(staff.cookie, false),
+        }),
+      ]);
+      expect([p1.status, p2.status].sort((a, b) => a - b)).toEqual([200, 409]);
+
+      // Already paused -> 409
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`, {
+            method: 'POST',
+            headers: headers(owner.cookie, false),
+          })
+        ).status,
+      ).toBe(409);
+
+      // Owner resumes -> 200, resume again -> 409
+      const resumed = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/resume`,
+        { method: 'POST', headers: headers(owner.cookie, false) },
+      );
+      expect(resumed.status).toBe(200);
+      expect(((await resumed.json()) as { status: string }).status).toBe('live');
+
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/resume`, {
+            method: 'POST',
+            headers: headers(staff.cookie, false),
+          })
+        ).status,
+      ).toBe(409);
+
+      // Record results -> stage advances to 'results'; pause & resume still work and keep stage='results'
+      expect(
+        (
+          await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/results`, {
+            method: 'POST',
+            headers: headers(staff.cookie),
+            body: JSON.stringify({
+              periodFrom: '2026-04-01T00:00:00.000Z',
+              periodTo: '2026-04-14T00:00:00.000Z',
+              spendPoisha: 1000,
+              impressions: 100,
+              clicks: 5,
+              messages: 1,
+            }),
+          })
+        ).status,
+      ).toBe(201);
+      expect(await readCampaignStage(owner.cookie, orgId, campaignId)).toBe('results');
+
+      const pausedAtResults = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/pause`,
+        { method: 'POST', headers: headers(owner.cookie, false) },
+      );
+      expect(pausedAtResults.status).toBe(200);
+      expect(((await pausedAtResults.json()) as { status: string }).status).toBe('paused');
+      expect(await readCampaignStage(owner.cookie, orgId, campaignId)).toBe('results');
+
+      const resumedAtResults = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/resume`,
+        { method: 'POST', headers: headers(staff.cookie, false) },
+      );
+      expect(resumedAtResults.status).toBe(200);
+      expect(((await resumedAtResults.json()) as { status: string }).status).toBe('live');
+      expect(await readCampaignStage(owner.cookie, orgId, campaignId)).toBe('results');
+
+      // Staff ends campaign -> ended; further pause/resume/end -> 409
+      const endedRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/end`,
+        { method: 'POST', headers: headers(staff.cookie, false) },
+      );
+      expect(endedRes.status).toBe(200);
+      expect(((await endedRes.json()) as { status: string }).status).toBe('ended');
+      expect(await readCampaignStage(owner.cookie, orgId, campaignId)).toBe('results');
+
+      for (const op of ['pause', 'resume', 'end']) {
+        expect(
+          (
+            await api.app.request(`/api/v1/organisations/${orgId}/campaigns/${campaignId}/${op}`, {
+              method: 'POST',
+              headers: headers(staff.cookie, false),
+            })
+          ).status,
+        ).toBe(409);
+      }
+
+      // Queue reflects ended status and orders unpublished items first
+      const queueAfter = await api.app.request('/api/v1/publishing-queue?page=1&limit=20', {
+        headers: headers(staff.cookie, false),
+      });
+      expect(queueAfter.status).toBe(200);
+      const afterJson = (await queueAfter.json()) as {
+        items: Array<{ campaign: { id: string }; queueStatus: string }>;
+      };
+      expect(afterJson.items.at(-1)?.campaign.id).toBe(campaignId);
+      expect(afterJson.items.at(-1)?.queueStatus).toBe('ended');
+
+      // Audit logs contain pause, resume, end, and rejected entries
+      const logs = await database.db.select().from(auditLogs);
+      const actions = logs.map((l) => l.action);
+      expect(actions).toContain('publishing.campaign_paused');
+      expect(actions).toContain('publishing.campaign_resumed');
+      expect(actions).toContain('publishing.campaign_ended');
+      expect(actions).toContain('publishing.pause.rejected');
+      expect(actions).toContain('publishing.end.rejected');
+    });
   });
 });

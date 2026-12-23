@@ -18,6 +18,7 @@ import {
   PublishingInsightParamsSchema,
   PublishingOrgParamsSchema,
   PublishingPostParamsSchema,
+  PublishingQueueQuerySchema,
   PublishingQueueResponseSchema,
   RecordCampaignResultsRequestSchema,
 } from '@alias/contracts';
@@ -100,6 +101,9 @@ const listPublishingQueueRoute = createRoute({
   method: 'get',
   path: '/api/v1/publishing-queue',
   tags: ['Publishing'],
+  request: {
+    query: PublishingQueueQuerySchema,
+  },
   responses: {
     200: {
       description: 'Staff publishing queue',
@@ -123,6 +127,54 @@ const publishCampaignRoute = createRoute({
   responses: {
     201: {
       description: 'Campaign published',
+      content: { 'application/json': { schema: ApiPublishedCampaignResponseSchema } },
+    },
+    ...errorResponses,
+  },
+});
+
+const pauseCampaignRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/campaigns/{campaignId}/pause',
+  tags: ['Publishing'],
+  request: {
+    params: PublishingCampaignParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'Campaign paused',
+      content: { 'application/json': { schema: ApiPublishedCampaignResponseSchema } },
+    },
+    ...errorResponses,
+  },
+});
+
+const resumeCampaignRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/campaigns/{campaignId}/resume',
+  tags: ['Publishing'],
+  request: {
+    params: PublishingCampaignParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'Campaign resumed',
+      content: { 'application/json': { schema: ApiPublishedCampaignResponseSchema } },
+    },
+    ...errorResponses,
+  },
+});
+
+const endCampaignRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/campaigns/{campaignId}/end',
+  tags: ['Publishing'],
+  request: {
+    params: PublishingCampaignParamsSchema,
+  },
+  responses: {
+    200: {
+      description: 'Campaign ended',
       content: { 'application/json': { schema: ApiPublishedCampaignResponseSchema } },
     },
     ...errorResponses,
@@ -320,6 +372,9 @@ export function createPublishingRouter(deps: {
   app.use('/api/v1/organisations/*/meta-connection', requireAuth);
   app.use('/api/v1/organisations/*/meta-connection/*', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/publish', requireAuth);
+  app.use('/api/v1/organisations/*/campaigns/*/pause', requireAuth);
+  app.use('/api/v1/organisations/*/campaigns/*/resume', requireAuth);
+  app.use('/api/v1/organisations/*/campaigns/*/end', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/published', requireAuth);
   app.use('/api/v1/organisations/*/published-posts', requireAuth);
   app.use('/api/v1/organisations/*/published-posts/*', requireAuth);
@@ -353,8 +408,8 @@ export function createPublishingRouter(deps: {
   });
 
   app.openapi(listPublishingQueueRoute, async (c) => {
-    const items = await publishing.listPublishingQueue(requireIdentity(c));
-    return c.json({ items }, 200);
+    const query = c.req.valid('query');
+    return c.json(await publishing.listPublishingQueue(requireIdentity(c), query), 200);
   });
 
   app.openapi(publishCampaignRoute, async (c) => {
@@ -369,6 +424,40 @@ export function createPublishingRouter(deps: {
         c.get('requestId') ?? null,
       ),
       201,
+    );
+  });
+
+  app.openapi(pauseCampaignRoute, async (c) => {
+    const { id, campaignId } = c.req.valid('param');
+    return c.json(
+      await publishing.pauseCampaign(
+        requireIdentity(c),
+        id,
+        campaignId,
+        c.get('requestId') ?? null,
+      ),
+      200,
+    );
+  });
+
+  app.openapi(resumeCampaignRoute, async (c) => {
+    const { id, campaignId } = c.req.valid('param');
+    return c.json(
+      await publishing.resumeCampaign(
+        requireIdentity(c),
+        id,
+        campaignId,
+        c.get('requestId') ?? null,
+      ),
+      200,
+    );
+  });
+
+  app.openapi(endCampaignRoute, async (c) => {
+    const { id, campaignId } = c.req.valid('param');
+    return c.json(
+      await publishing.endCampaign(requireIdentity(c), id, campaignId, c.get('requestId') ?? null),
+      200,
     );
   });
 
