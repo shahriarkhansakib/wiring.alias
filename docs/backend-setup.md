@@ -19,32 +19,30 @@ environment variables per environment, and keeping preview and production data s
    acts as a second line of defence so `apps/api/src/db/env-guard.ts` still blocks destructive and
    seed scripts even if a Neon endpoint hostname has no `prod` token.
 
-## 2. Production database and preview branch strategy
+## 2. Two database modes: local and production
 
-Preview deployments must **never** share a database with production.
+There are only two databases:
 
-1. In the Neon Console, open **Branches** and create one shared long-lived `preview` branch from
-   `main`.
-2. Verify that the production and preview branches have **different** endpoints and credentials:
+| Mode           | Database                               | Used by                                    |
+| -------------- | -------------------------------------- | ------------------------------------------ |
+| **Local**      | Docker Postgres (`pnpm dev:services`)  | Every developer and agent, for all testing |
+| **Production** | Neon `main` branch (e.g. `alias_prod`) | The Vercel **Production** deployment only  |
 
-| Environment    | Neon branch | Pooled `DATABASE_URL` (example)                                                                                                  | Direct `DATABASE_URL_DIRECT` (example)                                                                                    |
-| -------------- | ----------- | -------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
-| **Production** | `main`      | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456-pooler.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       | `postgresql://neondb_owner:REDACTED@ep-prod-example-123456.ap-southeast-1.aws.neon.tech/alias_prod?sslmode=require`       |
-| **Preview**    | `preview`   | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321-pooler.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` | `postgresql://neondb_owner:REDACTED@ep-preview-example-654321.ap-southeast-1.aws.neon.tech/alias_preview?sslmode=require` |
+**Preview deployments have no database.** Vercel Preview gets no `DATABASE_URL`,
+`DATABASE_URL_DIRECT` or auth variables, so `/api/*` and sign-in are expected to fail on preview
+URLs. Use a preview only to look at pages that need no sign-in, and test everything else locally.
+A preview must **never** be given the production database.
 
-### Preview migration policy
+### Migrations
 
-- **One shared `preview` branch:** All PR preview deployments share the single `preview` Neon
-  branch, and `pnpm db:migrate:deploy` intentionally skips migrations on `VERCEL_ENV=preview`.
-- **One migration PR at a time:** At most one PR that adds or changes database migrations may be in
-  flight at a time, because schema changes on `preview` affect every open PR preview.
-- **Who migrates and when:** The **PR author** runs `pnpm db:migrate` locally against the `preview`
-  branch's `DATABASE_URL_DIRECT` **before pushing a migration PR**, and coordinates with the team so
-  no other migration PR is open concurrently.
+- Test a migration locally with `pnpm db:migrate`. Merging to `main` applies it to production during
+  the deploy (section 5).
+- **One migration PR at a time:** two open PRs that both generate a migration collide in the Drizzle
+  journal. The later one merges `main` and generates its migration again.
 
 ## 3. Pooled vs direct URLs
 
-Neon provides two connection strings for each branch:
+Neon provides two connection strings:
 
 - **`DATABASE_URL` (pooled, `-pooler` hostname):** Used by the API at runtime inside serverless
   functions (`apps/api`). Connection pooling prevents exhausting Postgres connections under
@@ -55,27 +53,28 @@ Neon provides two connection strings for each branch:
 
 ## 4. Vercel environment variables per environment
 
-Set these in **Vercel → Project → Settings → Environment Variables**. Email verification is turned
-off at launch (B1.5), so no SMTP provider is required yet. Self-service password reset screens are
-not built at launch; a locked-out user is reset by a super admin. Google OAuth (`GOOGLE_CLIENT_ID` /
+Set these in **Vercel → Project → Settings → Environment Variables**, for the **Production**
+environment only (untick Preview and Development). Email verification is turned off at launch
+(B1.5), so no SMTP provider is required yet. Self-service password reset screens are not built at
+launch; a locked-out user is reset by a super admin. Google OAuth (`GOOGLE_CLIENT_ID` /
 `GOOGLE_CLIENT_SECRET`) is optional.
 
-| Variable                          | Production                                      | Preview                                         | Local development (`.env`)                      |
-| --------------------------------- | ----------------------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
-| `NODE_ENV`                        | `production` _(set by Vercel)_                  | `production` _(set by Vercel)_                  | `development`                                   |
-| `ALIAS_DB_ENV`                    | _(unset, or `production`)_                      | `staging`                                       | `dev`                                           |
-| `DATABASE_URL`                    | Neon `main` **pooled** URL                      | Neon `preview` **pooled** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
-| `DATABASE_URL_DIRECT`             | Neon `main` **direct** URL                      | Neon `preview` **direct** URL                   | `postgresql://alias:alias@localhost:5433/alias` |
-| `DATABASE_POOL_MAX`               | _(optional, default `5`)_                       | _(optional, default `5`)_                       | _(optional, default `5`)_                       |
-| `BETTER_AUTH_SECRET`              | Random 32+ char secret (`openssl rand -hex 32`) | Distinct random 32+ char secret                 | Any 32+ char local string                       |
-| `BETTER_AUTH_URL`                 | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `WEB_ORIGIN`                      | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `TRUSTED_ORIGINS`                 | `https://app.example.com`                       | _(optional; defaults to `https://$VERCEL_URL`)_ | `http://localhost:3000`                         |
-| `AUTH_RATE_LIMIT_ENABLED`         | `true`                                          | `true`                                          | `false`                                         |
-| `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` _(default at launch)_                   | `false` _(default at launch)_                   | `false` _(default at launch)_                   |
-| `LOG_LEVEL`                       | `info`                                          | `info`                                          | `info`                                          |
-| `GOOGLE_CLIENT_ID`                | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
-| `GOOGLE_CLIENT_SECRET`            | _(optional)_                                    | _(optional)_                                    | _(optional)_                                    |
+| Variable                          | Production                                      | Local development (`.env`)                      |
+| --------------------------------- | ----------------------------------------------- | ----------------------------------------------- |
+| `NODE_ENV`                        | `production` _(set by Vercel)_                  | `development`                                   |
+| `ALIAS_DB_ENV`                    | _(unset, or `production`)_                      | `dev`                                           |
+| `DATABASE_URL`                    | Neon `main` **pooled** URL                      | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_URL_DIRECT`             | Neon `main` **direct** URL                      | `postgresql://alias:alias@localhost:5433/alias` |
+| `DATABASE_POOL_MAX`               | _(optional, default `5`)_                       | _(optional, default `5`)_                       |
+| `BETTER_AUTH_SECRET`              | Random 32+ char secret (`openssl rand -hex 32`) | Any 32+ char local string                       |
+| `BETTER_AUTH_URL`                 | `https://app.example.com`                       | `http://localhost:3000`                         |
+| `WEB_ORIGIN`                      | `https://app.example.com`                       | `http://localhost:3000`                         |
+| `TRUSTED_ORIGINS`                 | `https://app.example.com`                       | `http://localhost:3000`                         |
+| `AUTH_RATE_LIMIT_ENABLED`         | `true`                                          | `false`                                         |
+| `AUTH_REQUIRE_EMAIL_VERIFICATION` | `false` _(default at launch)_                   | `false` _(default at launch)_                   |
+| `LOG_LEVEL`                       | `info`                                          | `info`                                          |
+| `GOOGLE_CLIENT_ID`                | _(optional)_                                    | _(optional)_                                    |
+| `GOOGLE_CLIENT_SECRET`            | _(optional)_                                    | _(optional)_                                    |
 
 > **Note:** In `apps/api/src/shared/env.ts`, `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS`
 > are **required** whenever `NODE_ENV=production` (which Vercel sets for both Production and
@@ -104,9 +103,6 @@ How `pnpm db:migrate:deploy` (`apps/api/src/db/migrate-on-deploy.ts`) behaves:
 2. **Preview (`VERCEL_ENV=preview`):** Skips automatic migrations so a preview deploy **never**
    migrates the production database. It also refuses to proceed if `ALIAS_DB_ENV=production` or if
    `DATABASE_URL` / `DATABASE_URL_DIRECT` looks like a production URL.
-   Per the [preview migration policy](#preview-migration-policy), the **PR author** runs
-   `pnpm db:migrate` locally with the `preview` branch's `DATABASE_URL_DIRECT` in their shell
-   **before pushing a migration PR**, with at most one migration PR in flight at a time.
 
 ## 6. Database safety guard (`ALIAS_DB_ENV`)
 
@@ -124,15 +120,12 @@ refuse to run unless:
      `ALIAS_SEED_ALLOWED_HOST` is set in the shell to the **exact** database hostname. **Never set
      `ALIAS_SEED_ALLOWED_HOST` in Vercel** or leave it in `.env`.
 
-## 7. Checklist: setting up a preview environment from scratch
+## 7. Checklist: keeping preview away from production
 
-1. Create the Neon project (`alias`, Postgres 18) and create the shared `preview` branch from `main`.
-2. Copy the `preview` branch's **pooled** connection string to Vercel **Preview** `DATABASE_URL`,
-   and its **direct** connection string to Vercel **Preview** `DATABASE_URL_DIRECT`.
-3. Set Vercel **Preview** `ALIAS_DB_ENV=staging`, plus `BETTER_AUTH_SECRET` (and optionally
-   `BETTER_AUTH_URL`, `WEB_ORIGIN`, and `TRUSTED_ORIGINS` if using a custom preview domain).
-4. Confirm none of the Preview database URLs match the Production `main` branch endpoint.
-5. Push a PR branch and confirm the Vercel preview deploys cleanly without touching `main`.
+1. In **Vercel → Project → Settings → Environment Variables**, confirm that `DATABASE_URL`,
+   `DATABASE_URL_DIRECT` and `BETTER_AUTH_SECRET` are set for **Production** only.
+2. Push a PR branch and confirm that the preview builds, and that `/api/health` on the preview URL
+   does not report a connected database.
 
 ## 8. First super admin (`bootstrap:admin`) and staff invites
 

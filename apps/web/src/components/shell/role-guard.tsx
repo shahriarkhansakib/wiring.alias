@@ -35,10 +35,9 @@ type RoleGuardProps = {
  * `LoadingState` and never flashes the wrong screen. It keeps showing it while it redirects, and
  * while "View as" is moving to another page (see `src/lib/session-navigation.ts`).
  *
- * This is a UI convenience, not security. The data layer enforces the same rules on every read
- * only for the mock data layer until B2.2 moves organisation and resource access checks to the
- * server; until then, client-side guards are the only protection for screens reading mock data
- * (real B1 API endpoints enforce authentication and platform authorization on the server).
+ * This is a UI convenience, not security. The server checks access on every API request. The few
+ * screens still on the browser-only mock layer hold no real data, and rely on this guard until
+ * #152 removes that layer.
  */
 export function RoleGuard({ allow, whenDenied, standalone = false, children }: RoleGuardProps) {
   const t = useTranslations('access');
