@@ -95,7 +95,7 @@ export function AdminCampaignLiveStep({
         getMetaConnectionApi(organisation.id),
         getPublishedCampaignApi(organisation.id, campaign.id),
       ]);
-      const latestSet = latestCreativeSet(sets);
+      const latestSet = latestCreativeSet(sets.items);
       setBriefApproved(brief?.status === 'approved');
       setBudgetApproved(plan?.status === 'approved');
       setApprovedBudgetPoisha(plan?.totalPoisha ?? 0);
@@ -141,7 +141,6 @@ export function AdminCampaignLiveStep({
       await publishCampaignApi(organisation.id, campaign.id, {
         creativeSetId,
         name: campaign.name,
-        budgetPoisha: approvedBudgetPoisha,
       });
       toast.success(t('checklist.publishSuccess'));
       await loadData();
