@@ -7,9 +7,8 @@ import { buildCheckpoint } from '@/lib/data/checkpoints';
  * Shared helpers for the skeleton's Playwright specs.
  *
  * The demo session lives in the tab's `sessionStorage` (`src/lib/data/AGENTS.md`), so most tests
- * sign in by writing it before the page loads, which is fast and needs no clicks. One test in
- * `demo-toolbar.spec.ts` signs in through **View as** and one in `sign-in.spec.ts` through
- * `/sign-in`, so the real ways in are covered too.
+ * sign in by writing it before the page loads, which is fast and needs no clicks. `sign-in.spec.ts`
+ * goes through `/sign-in`, so the real way in is covered too.
  */
 
 /** axe rule tags for WCAG 2.0, 2.1 and 2.2, levels A and AA. */
@@ -107,7 +106,6 @@ const SEEDED_FLAG_KEY = 'alias-demo:e2e-seeded';
  * out; the session is per tab), then calls `prepareDemo` for the delays and the persona. The
  * state is written once per tab, so a reload in the test keeps the changes made since. For the
  * same reason a second call on the same page has no effect: seed once, before the first `goto`.
- * `demo-toolbar.spec.ts` keeps the one test that resets through the UI.
  */
 export async function seedDemo(
   page: Page,
@@ -185,7 +183,9 @@ export function collectConsoleProblems(page: Page): string[] {
   return problems;
 }
 
-/** Waits until the toolbar's Checkpoint select is interactive: the page has hydrated. */
+/** Waits until the page has hydrated: the top strip sets this variable in an effect. */
 export async function waitForDemoReady(page: Page) {
-  await expect(page.getByRole('combobox', { name: 'Checkpoint' })).toBeEnabled();
+  await page.waitForFunction(
+    () => document.documentElement.style.getPropertyValue('--demo-toolbar-h') !== '',
+  );
 }

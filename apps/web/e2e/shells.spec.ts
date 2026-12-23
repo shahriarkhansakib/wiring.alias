@@ -13,6 +13,7 @@ import {
   signInViaApi,
   storyCampaignId,
   WCAG_22_AA,
+  waitForDemoReady,
 } from './support';
 
 // The unified top-bar + horizontal tab shell (D15) for both client (`/app/*`, max-w-5xl) and
@@ -307,11 +308,12 @@ test.describe('edge cases', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Tab goes from the demo toolbar into the admin sidebar and nav', async ({ page }) => {
+  test('Tab goes from the theme toggle into the admin sidebar and nav', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin');
     await expect(adminNav(page)).toBeVisible();
-    await page.getByRole('button', { name: 'Hide demo tools' }).focus();
+    await waitForDemoReady(page);
+    await page.getByRole('radio', { name: 'System' }).focus();
     await page.keyboard.press('Tab');
     await expect(
       page.getByRole('complementary').getByRole('link', { name: 'Alias' }),

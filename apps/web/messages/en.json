@@ -732,6 +732,7 @@
   },
   "demoToolbar": {
     "label": "Demo",
+    "themeRegion": "Appearance",
     "hide": "Hide demo tools",
     "show": "Show demo tools",
     "viewAs": "View as",
