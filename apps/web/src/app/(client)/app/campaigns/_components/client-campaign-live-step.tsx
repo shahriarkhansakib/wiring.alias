@@ -44,7 +44,9 @@ export function ClientCampaignLiveStep({
   const t = useTranslations('campaignLive');
   const format = useFormatter();
   const { access } = useSession();
-  const isOwner = Boolean(access?.user.id && access.user.id === organisation.createdByUserId);
+  const isOwner = Boolean(
+    access?.user.userId && access.user.userId === organisation.createdByUserId,
+  );
 
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [published, setPublished] = useState<ApiPublishedCampaignResponse | null>(null);
