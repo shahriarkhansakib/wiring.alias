@@ -154,6 +154,24 @@ function isRetryableConnectError(error: unknown): boolean {
   return isDatabaseUnavailableError(error);
 }
 
+/** Runs `connectOnce`, and once more after a short pause when it fails for a passing reason. */
+async function connectWithRetry(
+  connectOnce: () => Promise<pg.PoolClient>,
+  logger: DatabaseOptions['logger'],
+): Promise<pg.PoolClient> {
+  try {
+    return await connectOnce();
+  } catch (error) {
+    if (!isRetryableConnectError(error)) throw error;
+    logger?.warn(
+      { code: 'DATABASE_CONNECT_RETRY' },
+      'Could not open a database connection; trying once more',
+    );
+    await new Promise((resolve) => setTimeout(resolve, DATABASE_CONNECT_RETRY_DELAY_MS));
+    return connectOnce();
+  }
+}
+
 /**
  * A `pg.Pool` that tries once more when opening a connection fails. Every query and transaction
  * gets its client from `connect()` (`pool.query` calls it too), and at that point no SQL has been
@@ -164,7 +182,7 @@ function createRetryingPoolClass(logger: DatabaseOptions['logger']) {
     override connect(): Promise<pg.PoolClient>;
     override connect(callback: ConnectCallback): void;
     override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | undefined {
-      const connected = this.connectWithRetry();
+      const connected = connectWithRetry(() => super.connect(), logger);
       if (!callback) return connected;
       // pg-pool's callback form, used by `pool.query`. `setImmediate` leaves the promise chain, so
       // an error thrown by the callback is not turned into an unhandled rejection.
@@ -173,20 +191,6 @@ function createRetryingPoolClass(logger: DatabaseOptions['logger']) {
         (error: Error) => setImmediate(() => callback(error, undefined, () => {})),
       );
       return undefined;
-    }
-
-    private async connectWithRetry(): Promise<pg.PoolClient> {
-      try {
-        return await super.connect();
-      } catch (error) {
-        if (!isRetryableConnectError(error)) throw error;
-        logger?.warn(
-          { code: 'DATABASE_CONNECT_RETRY' },
-          'Could not open a database connection; trying once more',
-        );
-        await new Promise((resolve) => setTimeout(resolve, DATABASE_CONNECT_RETRY_DELAY_MS));
-        return super.connect();
-      }
     }
   };
 }
