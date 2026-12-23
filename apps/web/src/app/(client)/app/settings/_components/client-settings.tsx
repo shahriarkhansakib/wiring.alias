@@ -1,6 +1,10 @@
 'use client';
 
-import type { Persona } from '@alias/contracts';
+import {
+  type ApiMetaConnectionResponse,
+  ORGANISATION_NAME_MAX_LENGTH,
+  type Organisation,
+} from '@alias/contracts';
 import {
   Building2,
   Check,
@@ -13,17 +17,28 @@ import {
   Unplug,
   User,
 } from 'lucide-react';
+import Link from 'next/link';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useTheme } from 'next-themes';
-import { type FormEvent, useId, useState, useSyncExternalStore } from 'react';
+import {
+  type FormEvent,
+  useCallback,
+  useEffect,
+  useId,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { toast } from 'sonner';
 import { DetailField } from '@/app/_components/detail-field';
+import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
+import { useSession } from '@/components/session-provider';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { Card, CardContent } from '@/components/ui/card';
 import {
   Dialog,
   DialogClose,
@@ -37,13 +52,12 @@ import {
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Separator } from '@/components/ui/separator';
-import { Switch } from '@/components/ui/switch';
-import { Textarea } from '@/components/ui/textarea';
-import { disconnectMeta, getMetaConnection, listMetaAdAccounts } from '@/lib/data/meta';
-import { getOrganisation, updateOrganisation } from '@/lib/data/organisations';
-import { getSession, updateProfile } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { Skeleton } from '@/components/ui/skeleton';
+import { useWorkspaces } from '@/components/workspace-provider';
+import { authClient } from '@/lib/auth-client';
 import { initialsOf } from '@/lib/initials';
+import { OrganisationsApiError } from '@/lib/organisations-api';
+import { disconnectMetaApi, getMetaConnectionApi, PublishingApiError } from '@/lib/publishing-api';
 import { cn } from '@/lib/utils';
 import { ConnectMetaDialog } from './connect-meta-dialog';
 
@@ -56,6 +70,11 @@ const SETTINGS_SECTIONS = [
   { id: 'profile', icon: User },
 ] as const satisfies readonly { id: SettingsSection; icon: typeof PlugZap }[];
 
+type MetaLoadState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'ready'; connection: ApiMetaConnectionResponse };
+
 /** `false` while rendering on the server and during hydration, `true` once mounted in the browser. */
 function useIsMounted(): boolean {
   return useSyncExternalStore(
@@ -65,41 +84,78 @@ function useIsMounted(): boolean {
   );
 }
 
-/** The signed-in client, the selected workspace, its Meta connection and the accounts to pick. */
-async function readSettings() {
-  const { persona, selectedOrganisationId } = await getSession();
-  if (!persona || !selectedOrganisationId) return null;
-  const [organisation, meta, accounts] = await Promise.all([
-    getOrganisation(selectedOrganisationId),
-    getMetaConnection(selectedOrganisationId),
-    listMetaAdAccounts(selectedOrganisationId),
-  ]);
-  if (!organisation) return null;
-  return { persona, organisation, meta, accounts };
-}
-
 /**
- * Settings (`/app/settings`): a section sidebar (sticky left column on `md+`, horizontal strip
- * below `md`) switching between Meta ad account, Business details, Appearance (visual skeleton
- * previews), and an editable Your profile view.
+ * Settings (`/app/settings`): backed by real REST APIs and Better Auth:
+ * - Meta ad account: `getMetaConnectionApi`, `connectMetaApi`, `disconnectMetaApi`
+ * - Business: rename via `PATCH /api/v1/organisations/{id}`
+ * - Appearance: light/dark/system theme selector
+ * - Profile: real Better Auth user name & email (`authClient.updateUser`)
  */
 export function ClientSettings({ title }: { title: string }) {
   const t = useTranslations('clientSettings');
   const format = useFormatter();
-  const screen = useDemoQuery(readSettings, []);
+  const session = useSession();
+  const {
+    status: workspacesStatus,
+    organisations,
+    selectedOrganisation,
+    renameWorkspace,
+    retry: retryWorkspaces,
+  } = useWorkspaces();
+
   const [section, setSection] = useState<SettingsSection>('meta');
+  const [metaState, setMetaState] = useState<MetaLoadState>({ status: 'loading' });
+  const [metaAttempt, setMetaAttempt] = useState(0);
   const [disconnectOpen, setDisconnectOpen] = useState(false);
   const [disconnecting, setDisconnecting] = useState(false);
+  const [disconnectError, setDisconnectError] = useState<string | null>(null);
 
-  if (screen.status === 'error') {
+  const selectedOrgId = selectedOrganisation?.id ?? null;
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `metaAttempt` triggers manual retry.
+  useEffect(() => {
+    if (!selectedOrgId) {
+      setMetaState({ status: 'loading' });
+      return;
+    }
+
+    let cancelled = false;
+    setMetaState({ status: 'loading' });
+    setDisconnectOpen(false);
+    setDisconnectError(null);
+
+    getMetaConnectionApi(selectedOrgId)
+      .then((connection) => {
+        if (cancelled) return;
+        setMetaState({ status: 'ready', connection });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setMetaState({ status: 'error' });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [selectedOrgId, metaAttempt]);
+
+  const retryMeta = useCallback(() => {
+    setMetaAttempt((count) => count + 1);
+  }, []);
+
+  if (session.status === 'error' || workspacesStatus === 'error') {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-        <ErrorState message={t('loadError')} onRetry={screen.retry} />
+        <ErrorState
+          message={t('loadError')}
+          onRetry={session.status === 'error' ? session.retry : retryWorkspaces}
+        />
       </div>
     );
   }
-  if (screen.status === 'loading' || screen.data === null) {
+
+  if (session.status !== 'authenticated' || workspacesStatus === 'loading') {
     return (
       <div className="mx-auto flex w-full max-w-3xl flex-col gap-6">
         <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
@@ -108,17 +164,27 @@ export function ClientSettings({ title }: { title: string }) {
     );
   }
 
-  const { persona, organisation, meta, accounts } = screen.data;
+  const user = session.access.user;
+  const meta = metaState.status === 'ready' ? metaState.connection : null;
+  const canManageWorkspace =
+    meta?.canManage ??
+    (selectedOrganisation ? selectedOrganisation.createdByUserId === user.userId : false);
 
   async function handleDisconnect() {
-    if (disconnecting) return;
+    if (!selectedOrganisation || disconnecting) return;
     setDisconnecting(true);
+    setDisconnectError(null);
     try {
-      await disconnectMeta({ organisationId: organisation.id });
+      const updated = await disconnectMetaApi(selectedOrganisation.id);
+      setMetaState({ status: 'ready', connection: updated });
       setDisconnectOpen(false);
       toast.success(t('disconnected'));
-    } catch {
-      toast.error(t('disconnectError'));
+    } catch (error) {
+      if (error instanceof PublishingApiError && error.status === 403) {
+        setDisconnectError(t('memberOnlyReason'));
+      } else {
+        setDisconnectError(t('disconnectError'));
+      }
     } finally {
       setDisconnecting(false);
     }
@@ -152,7 +218,7 @@ export function ClientSettings({ title }: { title: string }) {
                 >
                   <Icon aria-hidden="true" className="size-4 shrink-0" />
                   <span className="flex-1">{t(`nav.${id}`)}</span>
-                  {id === 'meta' && meta.status !== 'connected' ? (
+                  {id === 'meta' && meta && meta.status !== 'connected' ? (
                     <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-primary" />
                   ) : null}
                 </button>
@@ -167,7 +233,7 @@ export function ClientSettings({ title }: { title: string }) {
           <div className="flex flex-col gap-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h1 className="text-2xl font-semibold tracking-tight">{t(`nav.${section}`)}</h1>
-              {section === 'meta' ? (
+              {section === 'meta' && meta ? (
                 meta.status === 'connected' ? (
                   <Badge variant="success">
                     <CircleCheck aria-hidden="true" />
@@ -181,11 +247,13 @@ export function ClientSettings({ title }: { title: string }) {
                 )
               ) : null}
             </div>
-            <p className="text-sm text-muted-foreground">
+            <p className="text-sm text-muted-foreground break-words">
               {section === 'meta'
-                ? meta.status === 'connected'
-                  ? t('connectedDescription')
-                  : t('notConnectedDescription', { organisation: organisation.name })
+                ? !selectedOrganisation
+                  ? t('noWorkspaceDescription')
+                  : meta?.status === 'connected'
+                    ? t('connectedDescription')
+                    : t('notConnectedDescription', { organisation: selectedOrganisation.name })
                 : section === 'business'
                   ? t('businessDescription')
                   : section === 'appearance'
@@ -195,71 +263,160 @@ export function ClientSettings({ title }: { title: string }) {
           </div>
 
           {section === 'meta' ? (
-            <Card role="region" aria-label={t('metaTitle')}>
-              <CardContent className="flex flex-col gap-4">
-                {meta.status === 'connected' ? (
-                  <>
-                    <dl className="grid gap-4 sm:grid-cols-2">
-                      <DetailField label={t('adAccount')}>{meta.adAccountName}</DetailField>
-                      <DetailField label={t('adAccountId')}>{meta.adAccountId}</DetailField>
-                      <DetailField label={t('page')}>{meta.pageName}</DetailField>
-                      <DetailField label={t('connectedAt')}>
-                        {format.dateTime(new Date(meta.connectedAt), { dateStyle: 'medium' })}
-                      </DetailField>
-                    </dl>
-                    <div>
-                      <Dialog open={disconnectOpen} onOpenChange={setDisconnectOpen}>
-                        <DialogTrigger asChild>
-                          <Button type="button" variant="outline" size="sm">
-                            {t('disconnect')}
-                          </Button>
-                        </DialogTrigger>
-                        <DialogContent>
-                          <DialogHeader>
-                            <DialogTitle>{t('disconnectTitle')}</DialogTitle>
-                            <DialogDescription>{t('disconnectDescription')}</DialogDescription>
-                          </DialogHeader>
-                          <DialogFooter>
-                            <DialogClose asChild>
-                              <Button type="button" variant="outline">
-                                {t('cancel')}
+            !selectedOrganisation ? (
+              <EmptyState
+                icon={Building2}
+                title={t('noWorkspaceTitle')}
+                description={t('noWorkspaceDescription')}
+                action={
+                  <Link href="/app" className={buttonVariants({ size: 'sm' })}>
+                    {t('createWorkspaceAction')}
+                  </Link>
+                }
+              />
+            ) : metaState.status === 'loading' ? (
+              <Card role="region" aria-label={t('metaTitle')}>
+                <CardContent className="flex flex-col gap-3">
+                  <Skeleton className="h-5 w-48" />
+                  <Skeleton className="h-9 w-36" />
+                </CardContent>
+              </Card>
+            ) : metaState.status === 'error' ? (
+              <ErrorState message={t('metaLoadError')} onRetry={retryMeta} />
+            ) : (
+              <Card role="region" aria-label={t('metaTitle')}>
+                <CardContent className="flex flex-col gap-4">
+                  {metaState.connection.status === 'connected' ? (
+                    <>
+                      <dl className="grid gap-4 sm:grid-cols-2">
+                        <DetailField label={t('adAccount')}>
+                          {metaState.connection.adAccountName}
+                        </DetailField>
+                        <DetailField label={t('adAccountId')}>
+                          {metaState.connection.adAccountId}
+                        </DetailField>
+                        <DetailField label={t('page')}>{metaState.connection.pageName}</DetailField>
+                        {metaState.connection.connectedAt ? (
+                          <DetailField label={t('connectedAt')}>
+                            {format.dateTime(new Date(metaState.connection.connectedAt), {
+                              dateStyle: 'medium',
+                            })}
+                          </DetailField>
+                        ) : null}
+                      </dl>
+                      <div className="flex flex-col gap-2">
+                        <div>
+                          <Dialog
+                            open={disconnectOpen}
+                            onOpenChange={(next) => {
+                              setDisconnectOpen(next);
+                              if (!next) setDisconnectError(null);
+                            }}
+                          >
+                            <DialogTrigger asChild>
+                              <Button
+                                type="button"
+                                variant="outline"
+                                size="sm"
+                                disabled={!canManageWorkspace}
+                              >
+                                {t('disconnect')}
                               </Button>
-                            </DialogClose>
-                            <Button
-                              type="button"
-                              variant="destructive"
-                              loading={disconnecting}
-                              onClick={() => void handleDisconnect()}
-                            >
-                              {t('disconnectConfirm')}
-                            </Button>
-                          </DialogFooter>
-                        </DialogContent>
-                      </Dialog>
+                            </DialogTrigger>
+                            <DialogContent>
+                              <DialogHeader>
+                                <DialogTitle>{t('disconnectTitle')}</DialogTitle>
+                                <DialogDescription>{t('disconnectDescription')}</DialogDescription>
+                              </DialogHeader>
+                              {disconnectError ? (
+                                <div
+                                  role="alert"
+                                  className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+                                >
+                                  <span>{disconnectError}</span>
+                                  <Button
+                                    type="button"
+                                    variant="outline"
+                                    size="sm"
+                                    disabled={disconnecting}
+                                    onClick={() => void handleDisconnect()}
+                                  >
+                                    {t('retry')}
+                                  </Button>
+                                </div>
+                              ) : null}
+                              <DialogFooter>
+                                <DialogClose asChild>
+                                  <Button type="button" variant="outline" disabled={disconnecting}>
+                                    {t('cancel')}
+                                  </Button>
+                                </DialogClose>
+                                <Button
+                                  type="button"
+                                  variant="destructive"
+                                  loading={disconnecting}
+                                  onClick={() => void handleDisconnect()}
+                                >
+                                  {t('disconnectConfirm')}
+                                </Button>
+                              </DialogFooter>
+                            </DialogContent>
+                          </Dialog>
+                        </div>
+                        {!canManageWorkspace ? (
+                          <p className="text-xs text-muted-foreground">{t('memberOnlyReason')}</p>
+                        ) : null}
+                      </div>
+                    </>
+                  ) : (
+                    <div className="flex flex-col items-start gap-2">
+                      <ConnectMetaDialog
+                        key={selectedOrganisation.id}
+                        organisationId={selectedOrganisation.id}
+                        disabled={!canManageWorkspace}
+                        onConnected={(connection) => setMetaState({ status: 'ready', connection })}
+                      />
+                      {!canManageWorkspace ? (
+                        <p className="text-xs text-muted-foreground">{t('memberOnlyReason')}</p>
+                      ) : null}
                     </div>
-                  </>
-                ) : (
-                  <ConnectMetaDialog
-                    key={organisation.id}
-                    organisationId={organisation.id}
-                    accounts={accounts}
-                  />
-                )}
-              </CardContent>
-            </Card>
+                  )}
+                </CardContent>
+              </Card>
+            )
           ) : null}
 
           {section === 'business' ? (
-            <BusinessDetailsCard key={organisation.id} organisation={organisation} />
+            !selectedOrganisation ? (
+              <EmptyState
+                icon={Building2}
+                title={t('noWorkspaceTitle')}
+                description={t('noWorkspaceDescription')}
+                action={
+                  <Link href="/app" className={buttonVariants({ size: 'sm' })}>
+                    {t('createWorkspaceAction')}
+                  </Link>
+                }
+              />
+            ) : (
+              <BusinessDetailsCard
+                key={selectedOrganisation.id}
+                organisation={selectedOrganisation}
+                canManage={canManageWorkspace}
+                onRename={renameWorkspace}
+              />
+            )
           ) : null}
 
           {section === 'appearance' ? <AppearanceSection /> : null}
 
           {section === 'profile' ? (
             <ProfileSection
-              key={`${persona.id}-${persona.name}-${persona.email}`}
-              persona={persona}
-              organisationName={organisation.name}
+              key={`${user.userId}-${user.name}`}
+              name={user.name}
+              email={user.email}
+              workspaceCount={organisations.length}
+              onRefreshSession={session.refresh}
             />
           ) : null}
         </div>
@@ -270,72 +427,93 @@ export function ClientSettings({ title }: { title: string }) {
 
 function BusinessDetailsCard({
   organisation,
+  canManage,
+  onRename,
 }: {
-  organisation: { id: string; name: string; city: string; industry: string };
+  organisation: Organisation;
+  canManage: boolean;
+  onRename: (organisationId: string, name: string) => Promise<Organisation>;
 }) {
   const t = useTranslations('clientSettings');
+  const inputId = useId();
   const [name, setName] = useState(organisation.name);
-  const [city, setCity] = useState(organisation.city);
-  const [industry, setIndustry] = useState(organisation.industry);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const dirty =
-    name.trim() !== organisation.name ||
-    city.trim() !== organisation.city ||
-    industry.trim() !== organisation.industry;
-  const valid = name.trim() !== '' && city.trim() !== '' && industry.trim() !== '';
+  useEffect(() => {
+    setName(organisation.name);
+  }, [organisation.name]);
 
-  async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
-    if (!dirty || !valid || saving) return;
+  const trimmed = name.trim();
+  const dirty = trimmed !== organisation.name;
+  const valid = trimmed.length > 0 && trimmed.length <= ORGANISATION_NAME_MAX_LENGTH;
+
+  async function submitRename() {
+    if (!canManage || !dirty || !valid || saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
-      await updateOrganisation({
-        organisationId: organisation.id,
-        name,
-        city,
-        industry,
-      });
+      const updated = await onRename(organisation.id, trimmed);
+      setName(updated.name);
       toast.success(t('businessSaved'));
-    } catch {
-      toast.error(t('businessSaveError'));
+    } catch (error) {
+      if (error instanceof OrganisationsApiError && error.status === 403) {
+        setSaveError(t('businessMemberOnlyReason'));
+      } else {
+        setSaveError(t('businessSaveError'));
+      }
     } finally {
       setSaving(false);
     }
   }
 
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitRename();
+  }
+
   return (
     <Card role="region" aria-label={t('businessTitle')}>
       <CardContent>
-        <form onSubmit={handleSave} className="flex flex-col gap-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="business-name">{t('businessName')}</Label>
-              <Input
-                id="business-name"
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="business-city">{t('businessCity')}</Label>
-              <Input
-                id="business-city"
-                value={city}
-                onChange={(event) => setCity(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="business-industry">{t('businessIndustry')}</Label>
-              <Input
-                id="business-industry"
-                value={industry}
-                onChange={(event) => setIndustry(event.target.value)}
-              />
-            </div>
+        <form onSubmit={handleSave} className="flex flex-col gap-4" noValidate>
+          <div className="flex flex-col gap-1.5">
+            <Label htmlFor={inputId}>{t('businessName')}</Label>
+            <Input
+              id={inputId}
+              value={name}
+              onChange={(event) => {
+                setName(event.target.value);
+                if (saveError) setSaveError(null);
+              }}
+              maxLength={ORGANISATION_NAME_MAX_LENGTH}
+              disabled={!canManage || saving}
+            />
           </div>
+
+          {!canManage ? (
+            <p className="text-xs text-muted-foreground">{t('businessMemberOnlyReason')}</p>
+          ) : null}
+
+          {saveError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              <span>{saveError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => void submitRename()}
+              >
+                {t('retry')}
+              </Button>
+            </div>
+          ) : null}
+
           <div>
-            <Button type="submit" loading={saving} disabled={!dirty || !valid}>
+            <Button type="submit" loading={saving} disabled={!canManage || !dirty || !valid}>
               {t('saveBusiness')}
             </Button>
           </div>
@@ -355,7 +533,6 @@ function ThemeSkeletonMockup({ mode }: { mode: 'light' | 'dark' }) {
         'flex h-28 flex-col overflow-hidden rounded-lg border border-border bg-background p-2.5 text-foreground',
       )}
     >
-      {/* Top bar */}
       <div className="flex items-center justify-between border-b border-border pb-2">
         <div className="flex items-center gap-1.5">
           <span className="h-2 w-8 rounded-full bg-foreground/80" />
@@ -363,7 +540,6 @@ function ThemeSkeletonMockup({ mode }: { mode: 'light' | 'dark' }) {
         </div>
         <span className="size-3.5 rounded-full bg-muted" />
       </div>
-      {/* Body with mini sidebar + cards */}
       <div className="mt-2 flex flex-1 gap-2">
         <div className="flex w-10 flex-col gap-1.5">
           <span className="h-2 w-full rounded-sm bg-primary/80" />
@@ -470,95 +646,69 @@ function AppearanceSection() {
 }
 
 function ProfileSection({
-  persona,
-  organisationName,
+  name: initialName,
+  email,
+  workspaceCount,
+  onRefreshSession,
 }: {
-  persona: Persona;
-  organisationName: string;
+  name: string;
+  email: string;
+  workspaceCount: number;
+  onRefreshSession: () => Promise<unknown>;
 }) {
   const t = useTranslations('clientSettings');
-  const [name, setName] = useState(persona.name);
-  const [email, setEmail] = useState(persona.email);
-  const [phone, setPhone] = useState('+880 1711-000123');
-  const [jobTitle, setJobTitle] = useState('Founder & Owner');
-  const [location, setLocation] = useState('Dhaka, Bangladesh');
-  const [bio, setBio] = useState(`Managing Meta ad campaigns for ${organisationName}.`);
-  const [notifyReview, setNotifyReview] = useState(true);
-  const [notifyWeekly, setNotifyWeekly] = useState(true);
+  const nameId = useId();
+  const emailId = useId();
+  const [name, setName] = useState(initialName);
   const [saving, setSaving] = useState(false);
+  const [saveError, setSaveError] = useState<string | null>(null);
 
-  const [savedExtras, setSavedExtras] = useState({
-    phone: '+880 1711-000123',
-    jobTitle: 'Founder & Owner',
-    location: 'Dhaka, Bangladesh',
-    bio: `Managing Meta ad campaigns for ${organisationName}.`,
-    notifyReview: true,
-    notifyWeekly: true,
-  });
+  const trimmed = name.trim();
+  const dirty = trimmed !== initialName;
+  const valid = trimmed.length > 0;
 
-  const dirty =
-    name.trim() !== persona.name ||
-    email.trim() !== persona.email ||
-    phone.trim() !== savedExtras.phone ||
-    jobTitle.trim() !== savedExtras.jobTitle ||
-    location.trim() !== savedExtras.location ||
-    bio.trim() !== savedExtras.bio ||
-    notifyReview !== savedExtras.notifyReview ||
-    notifyWeekly !== savedExtras.notifyWeekly;
-
-  const valid = name.trim() !== '' && email.trim() !== '';
-
-  async function handleSave(event: FormEvent<HTMLFormElement>) {
-    event.preventDefault();
+  async function submitProfile() {
     if (!dirty || !valid || saving) return;
     setSaving(true);
+    setSaveError(null);
     try {
-      await updateProfile({ name, email });
-      setSavedExtras({
-        phone: phone.trim(),
-        jobTitle: jobTitle.trim(),
-        location: location.trim(),
-        bio: bio.trim(),
-        notifyReview,
-        notifyWeekly,
-      });
+      const { error } = await authClient.updateUser({ name: trimmed });
+      if (error) {
+        setSaveError(t('profile.saveError'));
+        return;
+      }
+      await onRefreshSession();
       toast.success(t('profile.saved'));
     } catch {
-      toast.error(t('profile.saveError'));
+      setSaveError(t('profile.saveError'));
     } finally {
       setSaving(false);
     }
   }
 
-  function handleReset() {
-    setName(persona.name);
-    setEmail(persona.email);
-    setPhone(savedExtras.phone);
-    setJobTitle(savedExtras.jobTitle);
-    setLocation(savedExtras.location);
-    setBio(savedExtras.bio);
-    setNotifyReview(savedExtras.notifyReview);
-    setNotifyWeekly(savedExtras.notifyWeekly);
+  function handleSave(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    void submitProfile();
   }
 
   return (
-    <form onSubmit={handleSave} className="flex flex-col gap-6">
+    <form onSubmit={handleSave} className="flex flex-col gap-6" noValidate>
       <Card role="region" aria-label={t('profileTitle')}>
         <CardContent className="flex flex-col gap-6">
           <div className="flex flex-wrap items-center gap-4">
             <Avatar size="lg" aria-hidden="true">
-              <AvatarFallback>{initialsOf(name.trim() || persona.name)}</AvatarFallback>
+              <AvatarFallback>{initialsOf(trimmed || initialName)}</AvatarFallback>
             </Avatar>
             <div className="flex min-w-0 flex-col gap-1">
               <div className="flex flex-wrap items-center gap-2">
-                <p className="font-semibold text-card-foreground">{name.trim() || persona.name}</p>
+                <p className="font-semibold text-card-foreground break-words">
+                  {trimmed || initialName}
+                </p>
                 <Badge variant="neutral">{t('profile.roleBadge')}</Badge>
               </div>
-              <p className="text-sm text-muted-foreground break-all">
-                {email.trim() || persona.email}
-              </p>
+              <p className="text-sm text-muted-foreground break-all">{email}</p>
               <p className="text-xs text-muted-foreground">
-                {t('profile.workspacesCount', { count: persona.organisationIds.length })}
+                {t('profile.workspacesCount', { count: workspaceCount })}
               </p>
             </div>
           </div>
@@ -567,83 +717,40 @@ function ProfileSection({
 
           <div className="grid gap-4 sm:grid-cols-2">
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-name">{t('name')}</Label>
+              <Label htmlFor={nameId}>{t('name')}</Label>
               <Input
-                id="profile-name"
+                id={nameId}
                 value={name}
-                onChange={(event) => setName(event.target.value)}
+                onChange={(event) => {
+                  setName(event.target.value);
+                  if (saveError) setSaveError(null);
+                }}
+                disabled={saving}
               />
             </div>
             <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-email">{t('email')}</Label>
-              <Input
-                id="profile-email"
-                type="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-phone">{t('profile.phone')}</Label>
-              <Input
-                id="profile-phone"
-                type="tel"
-                value={phone}
-                onChange={(event) => setPhone(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-job-title">{t('profile.jobTitle')}</Label>
-              <Input
-                id="profile-job-title"
-                value={jobTitle}
-                onChange={(event) => setJobTitle(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-location">{t('profile.location')}</Label>
-              <Input
-                id="profile-location"
-                value={location}
-                onChange={(event) => setLocation(event.target.value)}
-              />
-            </div>
-            <div className="flex flex-col gap-1.5">
-              <Label htmlFor="profile-timezone">{t('profile.timezone')}</Label>
-              <Input id="profile-timezone" value={t('profile.timezoneValue')} disabled />
-            </div>
-            <div className="flex flex-col gap-1.5 sm:col-span-2">
-              <Label htmlFor="profile-bio">{t('profile.bio')}</Label>
-              <Textarea
-                id="profile-bio"
-                rows={3}
-                value={bio}
-                onChange={(event) => setBio(event.target.value)}
-              />
+              <Label htmlFor={emailId}>{t('email')}</Label>
+              <Input id={emailId} type="email" value={email} disabled />
             </div>
           </div>
-        </CardContent>
-      </Card>
 
-      <Card role="region" aria-labelledby="notifications-title">
-        <CardHeader>
-          <CardTitle>
-            <h2 id="notifications-title">{t('profile.notificationsTitle')}</h2>
-          </CardTitle>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-3">
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="notify-review" className="font-normal">
-              {t('profile.notifyReview')}
-            </Label>
-            <Switch id="notify-review" checked={notifyReview} onCheckedChange={setNotifyReview} />
-          </div>
-          <div className="flex items-center justify-between gap-4">
-            <Label htmlFor="notify-weekly" className="font-normal">
-              {t('profile.notifyWeekly')}
-            </Label>
-            <Switch id="notify-weekly" checked={notifyWeekly} onCheckedChange={setNotifyWeekly} />
-          </div>
+          {saveError ? (
+            <div
+              role="alert"
+              className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-xs text-destructive"
+            >
+              <span>{saveError}</span>
+              <Button
+                type="button"
+                variant="outline"
+                size="sm"
+                disabled={saving}
+                onClick={() => void submitProfile()}
+              >
+                {t('retry')}
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
 
@@ -652,7 +759,15 @@ function ProfileSection({
           {t('profile.save')}
         </Button>
         {dirty ? (
-          <Button type="button" variant="outline" onClick={handleReset}>
+          <Button
+            type="button"
+            variant="outline"
+            disabled={saving}
+            onClick={() => {
+              setName(initialName);
+              setSaveError(null);
+            }}
+          >
             {t('profile.reset')}
           </Button>
         ) : null}
