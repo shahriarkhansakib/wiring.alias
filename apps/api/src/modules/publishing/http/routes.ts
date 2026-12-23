@@ -338,12 +338,18 @@ export function createPublishingRouter(deps: {
   app.openapi(connectMetaRoute, async (c) => {
     const { id } = c.req.valid('param');
     const body = c.req.valid('json');
-    return c.json(await publishing.connectMeta(requireIdentity(c), id, body), 200);
+    return c.json(
+      await publishing.connectMeta(requireIdentity(c), id, body, c.get('requestId') ?? null),
+      200,
+    );
   });
 
   app.openapi(disconnectMetaRoute, async (c) => {
     const { id } = c.req.valid('param');
-    return c.json(await publishing.disconnectMeta(requireIdentity(c), id), 200);
+    return c.json(
+      await publishing.disconnectMeta(requireIdentity(c), id, c.get('requestId') ?? null),
+      200,
+    );
   });
 
   app.openapi(listPublishingQueueRoute, async (c) => {
@@ -354,7 +360,16 @@ export function createPublishingRouter(deps: {
   app.openapi(publishCampaignRoute, async (c) => {
     const { id, campaignId } = c.req.valid('param');
     const body = c.req.valid('json');
-    return c.json(await publishing.publishCampaign(requireIdentity(c), id, campaignId, body), 201);
+    return c.json(
+      await publishing.publishCampaign(
+        requireIdentity(c),
+        id,
+        campaignId,
+        body,
+        c.get('requestId') ?? null,
+      ),
+      201,
+    );
   });
 
   app.openapi(getPublishedCampaignRoute, async (c) => {
@@ -388,7 +403,13 @@ export function createPublishingRouter(deps: {
     const { id, campaignId } = c.req.valid('param');
     const body = c.req.valid('json');
     return c.json(
-      await publishing.recordCampaignResults(requireIdentity(c), id, campaignId, body),
+      await publishing.recordCampaignResults(
+        requireIdentity(c),
+        id,
+        campaignId,
+        body,
+        c.get('requestId') ?? null,
+      ),
       201,
     );
   });

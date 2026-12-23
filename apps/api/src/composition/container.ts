@@ -275,8 +275,11 @@ export function createContainer(
     unitOfWork: database.unitOfWork,
     authorizationEngine: authz.authorizationEngine,
     publishingRepository,
+    auditLog,
     findCampaignInOrganisation: (scope, campaignId, tx) =>
       campaignsInfra.campaignRepository.findById(scope, campaignId, tx),
+    updateCampaignStage: (scope, campaignId, stage, tx, expectedStages) =>
+      campaignsInfra.campaignRepository.updateStage(scope, campaignId, stage, tx, expectedStages),
     findCreativeSetStatus: async (scope, campaignId, creativeSetId, tx) => {
       const set = await creativesInfra.creativesRepository.findSetById(
         scope,
@@ -286,6 +289,8 @@ export function createContainer(
       );
       return set ? set.status : null;
     },
+    findApprovedBudgetPlan: (scope, campaignId, tx) =>
+      plans.findApprovedBudgetPlan(scope, campaignId, tx),
   });
 
   const platformAdmin = createPlatformAdminUseCases({

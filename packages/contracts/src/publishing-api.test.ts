@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   CreatePublishedPostRequestSchema,
+  PublishCampaignRequestSchema,
   PublishingImageUrlSchema,
   RecordCampaignResultsRequestSchema,
 } from './publishing-api.js';
@@ -19,6 +20,15 @@ describe('publishing API contracts', () => {
           imageUrl: '/demo/eid.png',
         }).platform,
       ).toBe('facebook');
+      expect(
+        PublishCampaignRequestSchema.parse({
+          creativeSetId: '01900000-0000-7000-8000-000000000003',
+          name: 'Eid Launch',
+        }),
+      ).toEqual({
+        creativeSetId: '01900000-0000-7000-8000-000000000003',
+        name: 'Eid Launch',
+      });
     });
   });
 

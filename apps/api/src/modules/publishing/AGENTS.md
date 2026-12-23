@@ -25,7 +25,7 @@ campaign metrics snapshots, post analytics, and campaign insights (Issue #142, B
   not null references organisations(id) on delete restrict` (indexed).
 - `infrastructure/publishing-repository.ts`: Drizzle repository using `resolveExecutor(db, tx)` and
   mapping Postgres unique violations (`23505`) to `ConflictError` (`409`).
-- `application/use-cases.ts`: owner/staff Meta connection gating, publishing gates (connected Meta + approved creative set → `409`), idempotent duplicate checks (`23505` → `409`), D14 insights split, and derived CTR/CPC/engagementRate.
+- `application/use-cases.ts`: owner/staff Meta connection gating, publishing gates (`publishing` stage or legacy `creatives` recovery + connected Meta + approved creative set + approved budget plan from `plans` -> `409`, server reads `budgetPoisha` from the approved plan, advisory lock + `23505` -> `409`, guarded stage advancement `publishing -> live`), `recordCampaignResults` published-campaign gate (`409` before publish, allowed after Meta disconnect, advances `live -> results` on first snapshot), idempotent duplicate checks (`23505` → `409`), transactional `audit_logs` (`publishing.meta_connected`, `publishing.meta_disconnected`, `publishing.campaign_published`, `publishing.results_recorded`, plus `rejected` audits via `runWithRejectionAudit`), D14 insights split, and derived CTR/CPC/engagementRate.
 - `http/routes.ts`: OpenAPI routes under `/api/v1/organisations/{id}/...` plus staff-only `GET /api/v1/publishing-queue`.
 - `index.ts`: public entry point for the module.
 

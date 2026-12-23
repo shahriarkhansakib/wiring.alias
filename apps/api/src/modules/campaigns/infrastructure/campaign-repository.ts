@@ -1,5 +1,5 @@
 import type { RunStage } from '@alias/contracts';
-import { and, count, desc, eq, max } from 'drizzle-orm';
+import { and, count, desc, eq, inArray, max } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { resolveExecutor } from '../../../db/executor.js';
 import { NotFoundError } from '../../../shared/errors.js';
@@ -141,14 +141,20 @@ export function createDrizzleCampaignRepository(
       campaignId: string,
       stage: RunStage,
       tx?: TransactionContext,
+      expectedStages?: readonly RunStage[],
     ): Promise<CampaignRecord | null> {
       const executor = resolveExecutor(db, tx);
+      const conditions = [
+        eq(campaigns.organisationId, scope.organisationId),
+        eq(campaigns.id, campaignId),
+      ];
+      if (expectedStages && expectedStages.length > 0) {
+        conditions.push(inArray(campaigns.stage, [...expectedStages]));
+      }
       const rows = await executor
         .update(campaigns)
         .set({ stage, updatedAt: new Date() })
-        .where(
-          and(eq(campaigns.organisationId, scope.organisationId), eq(campaigns.id, campaignId)),
-        )
+        .where(and(...conditions))
         .returning();
       const row = rows[0];
       return row ? mapCampaignRow(row) : null;
