@@ -18,9 +18,10 @@ const MIN_PASSWORD_LENGTH = 8;
 
 type SignUpFormProps = {
   nextPath?: string | null;
+  initialEmail?: string;
 };
 
-export function SignUpForm({ nextPath }: SignUpFormProps) {
+export function SignUpForm({ nextPath, initialEmail = '' }: SignUpFormProps) {
   const t = useTranslations('signUp');
   const router = useRouter();
   const session = useSession();
@@ -35,7 +36,7 @@ export function SignUpForm({ nextPath }: SignUpFormProps) {
   const formErrorId = useId();
 
   const [name, setName] = useState('');
-  const [email, setEmail] = useState('');
+  const [email, setEmail] = useState(initialEmail);
   const [password, setPassword] = useState('');
   const [nameError, setNameError] = useState<'emptyName' | null>(null);
   const [emailError, setEmailError] = useState<'emptyEmail' | 'invalidEmail' | null>(null);

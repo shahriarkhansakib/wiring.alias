@@ -13,7 +13,7 @@ import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent } from '@/components/ui/card';
-import { approveBrief, getBriefVersions } from '@/lib/data/briefs';
+import { approveBrief, getBriefVersions, requestBriefChanges } from '@/lib/data/briefs';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { BriefFields, EarlierBriefVersion } from './brief-version';
 import { RequestChangesDialog } from './request-changes-dialog';
@@ -88,7 +88,11 @@ export function ClientBrief() {
                     router.push('/app');
                   }}
                 />
-                <RequestChangesDialog runId={runId} />
+                <RequestChangesDialog
+                  onSubmit={async (comment) => {
+                    await requestBriefChanges({ runId, comment });
+                  }}
+                />
               </>
             ) : (
               <Link href="/app" className={buttonVariants()}>

@@ -11,6 +11,7 @@ import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { AppShell } from './app-shell';
 import { CampaignNav } from './campaign-nav';
 import { isCurrentPath, type NavItem } from './nav-link';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 /** Routes that belong to the Campaign section (D16). */
 export const CAMPAIGN_PREFIXES = ['/app/campaigns', '/app/history'] as const;
@@ -129,6 +130,7 @@ export function ClientShell({ children }: { children: ReactNode }) {
         menuTitle={t('menuTitle')}
         menuDescription={t('menuDescription')}
         openMenu={t('openMenu')}
+        headerSlot={<WorkspaceSwitcher />}
         items={items}
       >
         {inLegacyCampaignSubpage ? (

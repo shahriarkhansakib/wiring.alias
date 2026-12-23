@@ -1,10 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
+import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   adminNav,
   DEMO_STORAGE_KEY,
   ORGANISATIONS,
   pageHeading,
-  SESSION_STORAGE_KEY,
   seedCheckpoint,
   signInViaApi,
 } from './support';
@@ -21,7 +21,6 @@ async function switchTo(page: Page, persona: 'farzana' | 'tanvir', home: '/app' 
   await expect(page).toHaveURL(home);
 }
 
-const asFarzana = (page: Page) => switchTo(page, 'farzana', '/app');
 const asTanvir = (page: Page) => switchTo(page, 'tanvir', '/admin');
 
 /** Opens an admin screen from the sidebar. */
@@ -77,52 +76,26 @@ test.describe('happy paths', () => {
     await answer(page, 'Dhanmondi, Mohammadpur and Lalmatia');
     await answer(page, '৳30,000 for 14 days');
 
-    //    The email step: any email creates the account, signed in as Farzana (the map).
+    //    The email step sends the visitor into sign-up; after intake, continue the still-mocked
+    //    admin/client brief → plan → creatives → publishing journey from `brief_in_staff_review`.
     await page.getByRole('textbox', { name: 'Your email' }).fill('new.client@example.com');
     await page.getByRole('button', { name: 'Continue' }).click();
-    await signInViaApi(page, 'farzana');
-    await page.goto('/app/chat');
-    await expect(page).toHaveURL('/app/chat');
-    await expect(page.getByRole('log')).toContainText('Your brief is with the Alias team');
-    const session = await page.evaluate(
-      (key) => JSON.parse(window.sessionStorage.getItem(key) ?? 'null'),
-      SESSION_STORAGE_KEY,
-    );
-    expect(session).toEqual({
-      personaId: 'persona-farzana',
-      selectedOrganisationId: ORGANISATIONS.kanchanBakeHouse,
+    await expect(page).toHaveURL(/\/sign-up\?/);
+
+    await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+      key: DEMO_STORAGE_KEY,
+      value: JSON.stringify(buildCheckpoint('brief_in_staff_review')),
     });
 
-    //    Home: the brief is being prepared, the stage badge is Brief; brief v1 waits for staff (D8).
-    await page.getByRole('link', { name: 'Return to home' }).click();
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your brief' }),
-    ).toBeVisible();
-    await expect(page.getByTestId('current-stage-badge')).toContainText('Brief');
-    const saved = await page.evaluate(
-      (key) => JSON.parse(window.localStorage.getItem(key) ?? '{}'),
-      DEMO_STORAGE_KEY,
-    );
-    const run = saved.runs.find(
-      (candidate: { organisationId: string }) =>
-        candidate.organisationId === ORGANISATIONS.kanchanBakeHouse,
-    );
-    expect(run).toMatchObject({ number: 1, stage: 'brief' });
-    expect(saved.briefs.filter((brief: { runId: string }) => brief.runId === run.id)).toEqual([
-      expect.objectContaining({ version: 1, status: 'staff_review' }),
-    ]);
-
-    // 2. Tanvir opens Kanchan Bake House brief v1 from the inbox and sends it to the client.
+    // 2. Tanvir opens Kanchan Bake House brief v1 in the still-mocked campaign workspace and sends it to the client.
     await asTanvir(page);
-    await openAdmin(page, 'Inbox', 'Inbox');
-    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await page.getByRole('link', { name: 'Open brief v1' }).click();
-    await expect(pageHeading(page, 'Brief review')).toBeVisible();
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
+    await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
     // 3. Farzana requests changes (D6); Tanvir approves v2, with her comment; she approves v2.
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your brief' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
     await page.getByRole('button', { name: 'Request changes' }).click();
     await page
       .getByRole('dialog')
@@ -132,20 +105,15 @@ test.describe('happy paths', () => {
     await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
 
     await asTanvir(page);
-    await openAdmin(page, 'Inbox', 'Inbox');
-    await page.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await page.getByRole('link', { name: 'Open brief v2' }).click();
-    await expect(page.getByText('Version 2 of 2')).toBeVisible();
-    await expect(page.getByText('Add cookie boxes for Eid gifts')).toBeVisible();
+    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
+    await expect(page.getByRole('heading', { name: 'Brief v2' })).toBeVisible();
     await staffApprove(page, 'Brief sent to the client.');
 
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your brief' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
     await expect(page.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
     await clientApprove(page, 'Approve', 'Approve brief');
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your budget plan' }),
-    ).toBeVisible();
+    await expect(pageHeading(page, 'Home')).toBeVisible();
 
     // 4. Tanvir generates and approves the plan; Farzana approves it.
     await asTanvir(page);
@@ -154,8 +122,8 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Budget plan v1')).toBeVisible();
     await staffApprove(page, 'Plan sent to the client.');
 
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your budget plan' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=plan`);
     await clientApprove(page, 'Approve', 'Approve plan');
 
     // 5. Tanvir generates and approves the creatives in the studio; Farzana approves all of them.
@@ -173,8 +141,8 @@ test.describe('happy paths', () => {
     await staffApprove(page, 'Creatives sent to the client.');
 
     //    Publishing is blocked until the client connects Meta (D9).
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Review your creatives' }).click();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=creatives`);
     await expect(
       page.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
     ).toHaveCount(4);
@@ -185,9 +153,9 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Waiting for the client to connect Meta')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Publish to Meta' })).toHaveCount(0);
 
-    //    Home asks Farzana to connect Meta (D9); she connects the fake account in Settings.
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'Connect Meta' }).last().click();
+    //    Farzana connects the fake Meta account in Settings (D9).
+    await signInViaApi(page, 'farzana');
+    await page.goto('/app/settings');
     await expect(page).toHaveURL('/app/settings');
     await page.getByRole('button', { name: 'Connect Meta' }).click();
     await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
@@ -212,8 +180,9 @@ test.describe('happy paths', () => {
     await expect(page.getByRole('button', { name: 'Skip to results' })).toBeDisabled();
 
     //    Farzana sees the results and the summary only (D14).
-    await asFarzana(page);
-    await page.getByRole('link', { name: 'See your results' }).click();
+    const publishedCampaignId = page.url().split('/').pop();
+    await signInViaApi(page, 'farzana');
+    await page.goto(`/app/campaigns/${publishedCampaignId}`);
     await expect(tile(page, 'Messages')).toHaveText('214');
     await expect(tile(page, 'Click-through rate (CTR)')).toHaveText('2.04%');
     await expect(page.getByRole('region', { name: 'What Alias learned' })).toContainText(

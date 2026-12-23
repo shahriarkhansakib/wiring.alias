@@ -1,6 +1,15 @@
 'use client';
 
-import { Bot, ChevronLeft, ChevronRight, Clock, MessagesSquare, UserCheck } from 'lucide-react';
+import {
+  Bot,
+  Building2,
+  ChevronLeft,
+  ChevronRight,
+  Clock,
+  MessagesSquare,
+  UserCheck,
+} from 'lucide-react';
+import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { type RefObject, useCallback, useEffect, useRef, useState } from 'react';
 import { ConversationLog } from '@/app/_components/conversation-log';
@@ -9,15 +18,16 @@ import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Button } from '@/components/ui/button';
+import { buttonVariants } from '@/components/ui/button-variants';
 import { cn } from '@/lib/utils';
 import { useClientChat } from './use-client-chat';
 
 type ClientChatThreadProps = {
-  /** Optional page heading shown inline with the handler status pill (full `/app/chat` page). */
+  /** Optional page heading shown inline with the handler status pill. */
   title?: string;
   /** Compact mode for the floating mini chat: quiet status line and single-row prompt chips. */
   compact?: boolean;
-  /** Pins the quick prompts + composer to the bottom of the viewport (ChatGPT-style open canvas). */
+  /** Pins the quick prompts + composer to the bottom of the viewport. */
   stickyComposer?: boolean;
   /** Extra classes on the outer container (e.g. `min-h-0 flex-1` inside the floating panel). */
   className?: string;
@@ -31,10 +41,11 @@ const QUICK_PROMPTS = ['status', 'budget', 'creatives'] as const;
 
 type QuickPromptsBarProps = {
   compact: boolean;
+  disabled: boolean;
   onSelect: (text: string) => void;
 };
 
-function QuickPromptsBar({ compact, onSelect }: QuickPromptsBarProps) {
+function QuickPromptsBar({ compact, disabled, onSelect }: QuickPromptsBarProps) {
   const t = useTranslations('clientChat');
   const scrollRef = useRef<HTMLDivElement>(null);
   const [canScrollLeft, setCanScrollLeft] = useState(false);
@@ -73,6 +84,7 @@ function QuickPromptsBar({ compact, onSelect }: QuickPromptsBarProps) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={disabled}
               className="rounded-full"
               onClick={() => onSelect(promptText)}
             >
@@ -100,6 +112,7 @@ function QuickPromptsBar({ compact, onSelect }: QuickPromptsBarProps) {
               type="button"
               variant="outline"
               size="sm"
+              disabled={disabled}
               className="h-7 shrink-0 rounded-full px-2.5 text-xs text-muted-foreground hover:text-foreground"
               onClick={() => onSelect(promptText)}
             >
@@ -139,8 +152,8 @@ function QuickPromptsBar({ compact, onSelect }: QuickPromptsBarProps) {
 }
 
 /**
- * The workspace's conversation thread and composer, shared between `/app/chat` and the floating
- * mini chat so both stay in sync with the demo store.
+ * The active workspace's conversation thread and composer, backed by the Conversations REST API
+ * and shared with `FloatingChat`.
  */
 export function ClientChatThread({
   title,
@@ -151,19 +164,20 @@ export function ClientChatThread({
   fieldRef,
 }: ClientChatThreadProps) {
   const t = useTranslations('clientChat');
-  const { chat, send, typing, start, starting } = useClientChat();
+  const { chat, retry, send, start, starting, typing, pending } = useClientChat({
+    loadAllOrganisations: false,
+  });
 
   if (chat.status === 'error') {
     return (
       <div className="flex flex-col gap-4">
         {title ? <h1 className="text-2xl font-semibold tracking-tight">{title}</h1> : null}
-        <ErrorState message={t('loadError')} onRetry={chat.retry} />
+        <ErrorState message={t('loadError')} onRetry={retry} />
       </div>
     );
   }
-  // `null`: no workspace selected yet. A client always has one (the session picks their first
-  // organisation), so this is only the moment before the session is read.
-  if (chat.status === 'loading' || chat.data === null) {
+
+  if (chat.status === 'loading') {
     return (
       <div className="flex flex-col gap-4">
         {title ? <h1 className="text-2xl font-semibold tracking-tight">{title}</h1> : null}
@@ -172,8 +186,26 @@ export function ClientChatThread({
     );
   }
 
-  const { conversation, messages, staff } = chat.data;
-  if (!conversation) {
+  if (chat.status === 'no_workspace') {
+    return (
+      <div className="flex flex-col gap-4">
+        {title ? <h1 className="text-2xl font-semibold tracking-tight">{title}</h1> : null}
+        <EmptyState
+          icon={Building2}
+          title={t('noWorkspaceTitle')}
+          description={t('noWorkspaceDescription')}
+          action={
+            <Link href="/app" className={buttonVariants()}>
+              {t('createWorkspace')}
+            </Link>
+          }
+        />
+      </div>
+    );
+  }
+
+  const { conversation, messages, displayState } = chat.activeEntry;
+  if (!conversation || displayState === 'not_started') {
     return (
       <div className="flex flex-col gap-4">
         {title ? <h1 className="text-2xl font-semibold tracking-tight">{title}</h1> : null}
@@ -191,43 +223,42 @@ export function ClientChatThread({
     );
   }
 
-  const assignedStaffName = conversation.assignedStaffId
-    ? (staff.find((member) => member.id === conversation.assignedStaffId)?.name ??
-      t('staffFallback'))
-    : t('staffFallback');
-
   const statusPill = compact ? (
     <div className="flex items-center gap-1.5 text-xs text-muted-foreground">
       <span
         aria-hidden="true"
         className={cn(
           'size-1.5 shrink-0 rounded-full',
-          conversation.state === 'waiting_for_staff' ? 'bg-muted-foreground' : 'bg-success',
+          displayState === 'waiting_for_staff'
+            ? 'bg-warning'
+            : displayState === 'staff_handling'
+              ? 'bg-info'
+              : 'bg-success',
         )}
       />
       <span>
-        {conversation.state === 'staff_handling'
-          ? t('handler.staff', { name: assignedStaffName })
-          : conversation.state === 'waiting_for_staff'
+        {displayState === 'staff_handling'
+          ? t('handler.staffUnnamed')
+          : displayState === 'waiting_for_staff'
             ? t('handler.waiting')
             : t('handler.ai')}
       </span>
     </div>
   ) : (
     <div className="inline-flex w-fit items-center gap-2 rounded-full border border-border bg-muted/50 px-3 py-1 text-xs text-muted-foreground">
-      {conversation.state === 'staff_handling' ? (
+      {displayState === 'staff_handling' ? (
         <>
-          <UserCheck aria-hidden="true" className="size-3.5 shrink-0 text-foreground" />
-          <span>{t('handler.staff', { name: assignedStaffName })}</span>
+          <UserCheck aria-hidden="true" className="size-3.5 shrink-0 text-info" />
+          <span>{t('handler.staffUnnamed')}</span>
         </>
-      ) : conversation.state === 'waiting_for_staff' ? (
+      ) : displayState === 'waiting_for_staff' ? (
         <>
-          <Clock aria-hidden="true" className="size-3.5 shrink-0" />
+          <Clock aria-hidden="true" className="size-3.5 shrink-0 text-warning" />
           <span>{t('handler.waiting')}</span>
         </>
       ) : (
         <>
-          <Bot aria-hidden="true" className="size-3.5 shrink-0 text-foreground" />
+          <Bot aria-hidden="true" className="size-3.5 shrink-0 text-success" />
           <span>{t('handler.ai')}</span>
         </>
       )}
@@ -241,7 +272,7 @@ export function ClientChatThread({
       names={{
         client: t('you'),
         ai: t('alias'),
-        staff: (id) => staff.find((member) => member.id === id)?.name ?? t('staffFallback'),
+        staff: () => t('staffFallback'),
       }}
       typing={typing}
     />
@@ -259,7 +290,11 @@ export function ClientChatThread({
       )}
     >
       {conversation.state === 'ai_handling' && !typing ? (
-        <QuickPromptsBar compact={compact} onSelect={(text) => void send(text)} />
+        <QuickPromptsBar
+          compact={compact}
+          disabled={pending}
+          onSelect={(text) => void send(text)}
+        />
       ) : null}
 
       <ChatComposer

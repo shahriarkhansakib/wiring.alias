@@ -43,10 +43,9 @@ test.describe('happy paths', () => {
     await expect(metaCard(page).getByText('Kanchan Bake House', { exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Connect Meta', exact: true })).toHaveCount(0);
 
-    await page.goto('/app');
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is publishing your campaign' }),
-    ).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Connected', { exact: true })).toBeVisible();
+    await expect(metaCard(page).getByText('Kanchan Bake House Ads')).toBeVisible();
   });
 
   test('the profile section shows Farzana’s details and can be edited', async ({ page }) => {
@@ -122,7 +121,7 @@ test.describe('error cases', () => {
     await dialog(page).getByRole('button', { name: 'Cancel' }).click();
     await expect(dialog(page)).toHaveCount(0);
     await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
-    await page.goto('/app');
-    await expect(page.getByRole('heading', { name: 'Connect your Meta ad account' })).toBeVisible();
+    await page.reload();
+    await expect(page.getByText('Not connected', { exact: true })).toBeVisible();
   });
 });

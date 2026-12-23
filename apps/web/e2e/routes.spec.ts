@@ -2,11 +2,12 @@ import { expect, test } from '@playwright/test';
 import {
   adminNav,
   clientNav,
-  ORGANISATIONS,
+  E2E_PASSWORD,
   type PersonaKey,
   pageHeading,
   prepareDemo,
   seedCheckpoint,
+  signInViaApi,
   storyCampaignId,
 } from './support';
 
@@ -34,19 +35,6 @@ const ROUTES: RouteCase[] = [
   { path: '/admin', title: 'Dashboard', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/inbox', title: 'Inbox', persona: 'tanvir', shell: 'inbox' },
   { path: '/admin/clients', title: 'Clients', persona: 'tanvir', shell: 'admin' },
-  {
-    path: `/admin/clients/${ORGANISATIONS.kanchanBakeHouse}`,
-    // The client detail's heading is the client's name (skeleton C).
-    title: 'Kanchan Bake House',
-    persona: 'tanvir',
-    shell: 'admin',
-  },
-  {
-    path: '/admin/briefs/brief-shapla-1-v1',
-    title: 'Brief review',
-    persona: 'nusrat',
-    shell: 'admin',
-  },
   { path: '/admin/planner', title: 'Budget planner', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/studio', title: 'Creative studio', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/publishing', title: 'Publishing queue', persona: 'tanvir', shell: 'admin' },
@@ -63,7 +51,7 @@ const ROUTES: RouteCase[] = [
 /** Every route behind a guard (the `[id]` routes with any id: the guard runs first). */
 const GUARDED_PATHS = ROUTES.filter((route) => route.shell)
   .map((route) => route.path)
-  .concat('/app/campaigns/any-id');
+  .concat('/app/campaigns/any-id', '/admin/briefs/any-id');
 
 test.describe('happy paths', () => {
   for (const { path, title, persona, shell } of ROUTES) {
@@ -101,6 +89,51 @@ test.describe('happy paths', () => {
     ).toBeVisible();
     await expect(clientNav(page)).toBeVisible();
   });
+
+  test('/admin/briefs/[id] shows "Brief review" to nusrat for a real brief', async ({
+    page,
+    browser,
+  }) => {
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const origin = { origin: 'http://localhost:3100' };
+    const ctx = await browser.newContext();
+    let orgId = '';
+    let campaignId = '';
+    try {
+      await ctx.request.post('/api/auth/sign-up/email', {
+        headers: origin,
+        data: {
+          name: `Route Owner ${suffix}`,
+          email: `routes-${suffix}@e2e.alias.local`,
+          password: E2E_PASSWORD,
+        },
+      });
+      const orgRes = await ctx.request.post('/api/v1/organisations', {
+        headers: origin,
+        data: { name: `Route Studio ${suffix}` },
+      });
+      orgId = ((await orgRes.json()) as { organisation: { id: string } }).organisation.id;
+      const campRes = await ctx.request.post(`/api/v1/organisations/${orgId}/campaigns`, {
+        headers: origin,
+        data: { name: `Route Campaign ${suffix}` },
+      });
+      campaignId = ((await campRes.json()) as { campaign: { id: string } }).campaign.id;
+    } finally {
+      await ctx.close();
+    }
+
+    await signInViaApi(page, 'nusrat');
+    const briefRes = await page.request.post(`/api/v1/organisations/${orgId}/briefs`, {
+      headers: origin,
+      data: { campaignId },
+    });
+    expect(briefRes.status()).toBe(201);
+    const briefId = ((await briefRes.json()) as { brief: { id: string } }).brief.id;
+
+    await page.goto(`/admin/briefs/${briefId}?organisation=${orgId}`);
+    await expect(pageHeading(page, 'Brief review')).toBeVisible();
+    await expect(adminNav(page)).toBeVisible();
+  });
 });
 
 test.describe('edge cases', () => {
@@ -115,23 +148,10 @@ test.describe('edge cases', () => {
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
   });
 
-  test('an operator never sees Shapla Weaves: its client page says "no access"', async ({
-    page,
-  }) => {
+  test('an operator gets "no access" on Shapla Weaves’ campaign too', async ({ page }) => {
     await prepareDemo(page, 'tanvir');
-    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
+    await page.goto('/admin/campaigns/campaign-shapla-1');
     await expect(page.getByText("You don't have access to this client")).toBeVisible();
-    await expect(pageHeading(page, 'Shapla Weaves')).toHaveCount(0);
-  });
-
-  test('an operator gets "no access" on Shapla Weaves’ brief and campaign too', async ({
-    page,
-  }) => {
-    await prepareDemo(page, 'tanvir');
-    for (const path of ['/admin/briefs/brief-shapla-1-v1', '/admin/campaigns/campaign-shapla-1']) {
-      await page.goto(path);
-      await expect(page.getByText("You don't have access to this client")).toBeVisible();
-    }
   });
 
   test('a client opening another business’s campaign sees "no access", worded for a client', async ({
@@ -144,10 +164,10 @@ test.describe('edge cases', () => {
     await expect(pageHeading(page, 'Campaign')).toHaveCount(0);
   });
 
-  test('the admin sees Shapla Weaves and the Staff item', async ({ page }) => {
+  test('the admin sees the Staff item on /admin/clients', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
-    await page.goto(`/admin/clients/${ORGANISATIONS.shaplaWeaves}`);
-    await expect(pageHeading(page, 'Shapla Weaves')).toBeVisible();
+    await page.goto('/admin/clients');
+    await expect(pageHeading(page, 'Clients')).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
   });
 });

@@ -1,0 +1,212 @@
+import { z } from 'zod';
+
+const UuidSchema = z.string().uuid();
+const IsoDateTimeSchema = z.string().datetime();
+const NonNegativeIntSchema = z.number().int().min(0);
+
+export const PublishingMetaPlatformSchema = z.enum(['facebook', 'instagram']);
+export type PublishingMetaPlatform = z.infer<typeof PublishingMetaPlatformSchema>;
+
+export const PublishingImageUrlSchema = z
+  .string()
+  .min(1)
+  .max(2048)
+  .refine((value) => value.startsWith('/demo/') || value.startsWith('https://'), {
+    message: 'imageUrl must start with /demo/ or https://',
+  });
+
+export const PublishingOrgParamsSchema = z.object({
+  id: UuidSchema,
+});
+
+export const PublishingCampaignParamsSchema = z.object({
+  id: UuidSchema,
+  campaignId: UuidSchema,
+});
+
+export const PublishingPostParamsSchema = z.object({
+  id: UuidSchema,
+  postId: UuidSchema,
+});
+
+export const PublishingInsightParamsSchema = z.object({
+  id: UuidSchema,
+  campaignId: UuidSchema,
+  insightId: UuidSchema,
+});
+
+export const AnalyticsPlatformQuerySchema = z.object({
+  platform: z.enum(['all', 'facebook', 'instagram']).optional(),
+});
+
+export const ApiMetaConnectionResponseSchema = z.object({
+  organisationId: UuidSchema,
+  status: z.enum(['not_connected', 'connected']),
+  adAccountName: z.string().nullable(),
+  adAccountId: z.string().nullable(),
+  pageName: z.string().nullable(),
+  connectedByUserId: UuidSchema.nullable(),
+  connectedAt: IsoDateTimeSchema.nullable(),
+});
+export type ApiMetaConnectionResponse = z.infer<typeof ApiMetaConnectionResponseSchema>;
+
+export const ConnectMetaRequestSchema = z.object({
+  adAccountName: z.string().trim().min(1).max(160),
+  adAccountId: z.string().trim().min(1).max(80),
+  pageName: z.string().trim().min(1).max(160),
+});
+export type ConnectMetaRequest = z.infer<typeof ConnectMetaRequestSchema>;
+
+export const PublishCampaignRequestSchema = z.object({
+  creativeSetId: UuidSchema,
+  name: z.string().trim().min(1).max(160),
+  budgetPoisha: NonNegativeIntSchema,
+});
+export type PublishCampaignRequest = z.infer<typeof PublishCampaignRequestSchema>;
+
+export const ApiPublishedCampaignResponseSchema = z.object({
+  id: UuidSchema,
+  organisationId: UuidSchema,
+  campaignId: UuidSchema,
+  creativeSetId: UuidSchema,
+  name: z.string(),
+  status: z.enum(['live', 'paused', 'ended']),
+  budgetPoisha: NonNegativeIntSchema,
+  publishedByUserId: UuidSchema,
+  publishedAt: IsoDateTimeSchema,
+});
+export type ApiPublishedCampaignResponse = z.infer<typeof ApiPublishedCampaignResponseSchema>;
+
+export const PublishingQueueResponseSchema = z.object({
+  items: z.array(ApiPublishedCampaignResponseSchema),
+});
+
+export const CreatePublishedPostRequestSchema = z.object({
+  platform: PublishingMetaPlatformSchema,
+  content: z.string().trim().min(1).max(2200),
+  imageUrl: PublishingImageUrlSchema.optional(),
+  scheduledAt: IsoDateTimeSchema.optional(),
+});
+export type CreatePublishedPostRequest = z.infer<typeof CreatePublishedPostRequestSchema>;
+
+export const ApiPublishedPostResponseSchema = z.object({
+  id: UuidSchema,
+  organisationId: UuidSchema,
+  campaignId: UuidSchema,
+  platform: PublishingMetaPlatformSchema,
+  content: z.string(),
+  imageUrl: z.string().nullable(),
+  status: z.enum(['scheduled', 'published', 'failed']),
+  scheduledAt: IsoDateTimeSchema.nullable(),
+  publishedAt: IsoDateTimeSchema.nullable(),
+  createdByUserId: UuidSchema,
+  createdAt: IsoDateTimeSchema,
+});
+export type ApiPublishedPostResponse = z.infer<typeof ApiPublishedPostResponseSchema>;
+
+export const ListPublishedPostsResponseSchema = z.object({
+  items: z.array(ApiPublishedPostResponseSchema),
+});
+
+export const RecordCampaignResultsRequestSchema = z
+  .object({
+    periodFrom: IsoDateTimeSchema,
+    periodTo: IsoDateTimeSchema,
+    spendPoisha: NonNegativeIntSchema,
+    impressions: NonNegativeIntSchema,
+    clicks: NonNegativeIntSchema,
+    messages: NonNegativeIntSchema,
+  })
+  .refine((v) => v.clicks <= v.impressions, {
+    message: 'clicks cannot exceed impressions',
+    path: ['clicks'],
+  })
+  .refine((v) => Date.parse(v.periodFrom) <= Date.parse(v.periodTo), {
+    message: 'periodFrom must not be after periodTo',
+    path: ['periodTo'],
+  });
+export type RecordCampaignResultsRequest = z.infer<typeof RecordCampaignResultsRequestSchema>;
+
+export const ApiCampaignMetricsResponseSchema = z.object({
+  id: UuidSchema,
+  organisationId: UuidSchema,
+  campaignId: UuidSchema,
+  periodFrom: IsoDateTimeSchema,
+  periodTo: IsoDateTimeSchema,
+  spendPoisha: NonNegativeIntSchema,
+  impressions: NonNegativeIntSchema,
+  clicks: NonNegativeIntSchema,
+  messages: NonNegativeIntSchema,
+  ctr: z.number().min(0),
+  cpcPoisha: z.number().min(0),
+  createdAt: IsoDateTimeSchema,
+});
+export type ApiCampaignMetricsResponse = z.infer<typeof ApiCampaignMetricsResponseSchema>;
+
+export const ListCampaignMetricsResponseSchema = z.object({
+  items: z.array(ApiCampaignMetricsResponseSchema),
+});
+
+export const ApiTimelinePointSchema = z.object({
+  date: z.string(),
+  impressions: NonNegativeIntSchema,
+  reach: NonNegativeIntSchema,
+  likes: NonNegativeIntSchema,
+  comments: NonNegativeIntSchema,
+  shares: NonNegativeIntSchema,
+  clicks: NonNegativeIntSchema,
+  engagementRate: z.number().min(0),
+});
+
+export const ApiPostAnalyticsResponseSchema = z.object({
+  postId: UuidSchema,
+  organisationId: UuidSchema,
+  platform: PublishingMetaPlatformSchema,
+  impressions: NonNegativeIntSchema,
+  reach: NonNegativeIntSchema,
+  likes: NonNegativeIntSchema,
+  comments: NonNegativeIntSchema,
+  shares: NonNegativeIntSchema,
+  clicks: NonNegativeIntSchema,
+  engagementRate: z.number().min(0),
+  timeline: z.array(ApiTimelinePointSchema),
+});
+export type ApiPostAnalyticsResponse = z.infer<typeof ApiPostAnalyticsResponseSchema>;
+
+export const ListPostAnalyticsResponseSchema = z.object({
+  items: z.array(ApiPostAnalyticsResponseSchema),
+});
+
+export const ApiAnalyticsOverviewResponseSchema = z.object({
+  totalPosts: NonNegativeIntSchema,
+  impressions: NonNegativeIntSchema,
+  reach: NonNegativeIntSchema,
+  likes: NonNegativeIntSchema,
+  comments: NonNegativeIntSchema,
+  shares: NonNegativeIntSchema,
+  clicks: NonNegativeIntSchema,
+  engagementRate: z.number().min(0),
+});
+export type ApiAnalyticsOverviewResponse = z.infer<typeof ApiAnalyticsOverviewResponseSchema>;
+
+export const ApiCampaignInsightClientSchema = z.object({
+  id: UuidSchema,
+  organisationId: UuidSchema,
+  campaignId: UuidSchema,
+  summary: z.string(),
+  createdAt: IsoDateTimeSchema,
+});
+
+export const ApiCampaignInsightStaffSchema = ApiCampaignInsightClientSchema.extend({
+  findings: z.array(z.string()),
+  recommendations: z.array(z.string()),
+});
+
+export const ApiCampaignInsightResponseSchema = z.union([
+  ApiCampaignInsightStaffSchema,
+  ApiCampaignInsightClientSchema,
+]);
+
+export const ListCampaignInsightsResponseSchema = z.object({
+  items: z.array(ApiCampaignInsightResponseSchema),
+});

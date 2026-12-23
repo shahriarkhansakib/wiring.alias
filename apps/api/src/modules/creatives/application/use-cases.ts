@@ -1,0 +1,1303 @@
+import {
+  type BoardAssetDto,
+  type BoardFolderDto,
+  type BoardFolderTextFileDto,
+  type BoardIdeaDto,
+  type CallToAction,
+  type CreativeBoardResponse,
+  type CreativeItemDto,
+  type CreativeSetApprovalDto,
+  type CreativeSetDto,
+  type CreativeSetResponse,
+  type CreativeTextAlign,
+  type FolderAssetInput,
+  type FolderTextFileInput,
+  isSafeImageSrc,
+  type ListCreativeSetsResponse,
+  RequestCreativeSetChangesRequestSchema,
+  type RequestCreativeSetChangesResponse,
+  SafeImageSrcSchema,
+} from '@alias/contracts';
+import type { AuditLogPort } from '../../../shared/audit.js';
+import {
+  ConflictError,
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from '../../../shared/errors.js';
+import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
+import type { AuthenticatedIdentity } from '../../authn/index.js';
+import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
+import type { CampaignRepositoryPort } from '../../campaigns/index.js';
+import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
+import {
+  type BoardAssetRecord,
+  type BoardFolderRecord,
+  type BoardFolderTextFileRecord,
+  type BoardIdeaRecord,
+  type CreativeBoardRecord,
+  type CreativeRecord,
+  type CreativeSetApprovalRecord,
+  type CreativeSetRecord,
+  isStaffInternallyApproved,
+  SCRIPTED_CREATIVE_TEMPLATES,
+  SCRIPTED_CREATIVE_VARIANTS,
+} from '../domain/types.js';
+
+function assertStaff(scope: OrganisationScope): void {
+  if (scope.accessRole !== 'platform_staff') {
+    throw new ForbiddenError('Only Alias staff can perform this action');
+  }
+}
+
+function assertValidImageSrc(value: string): void {
+  if (!isSafeImageSrc(value) || !SafeImageSrcSchema.safeParse(value).success) {
+    throw new ValidationError('Image URL must be an https:// URL or an app-served /demo/ path');
+  }
+}
+
+function assertExactPermutation(
+  existingIds: readonly string[],
+  orderedIds: readonly string[],
+): void {
+  if (existingIds.length !== orderedIds.length) {
+    throw new ValidationError('orderedIds must contain every item id exactly once');
+  }
+  const existingSet = new Set(existingIds);
+  const seen = new Set<string>();
+  for (const id of orderedIds) {
+    if (!existingSet.has(id) || seen.has(id)) {
+      throw new ValidationError('orderedIds must contain every item id exactly once');
+    }
+    seen.add(id);
+  }
+}
+
+function toApprovalDto(record: CreativeSetApprovalRecord): CreativeSetApprovalDto {
+  return {
+    id: record.id,
+    side: record.side,
+    decision: record.decision,
+    decidedById: record.decidedById,
+    comment: record.comment,
+    createdAt: record.createdAt.toISOString(),
+  };
+}
+
+function toCreativeItemDto(record: CreativeRecord): CreativeItemDto {
+  return {
+    id: record.id,
+    placement: record.placement,
+    imageSrc: record.imageSrc,
+    imageAlt: record.imageAlt,
+    primaryText: record.primaryText,
+    headline: record.headline,
+    callToAction: record.callToAction,
+    textAlign: record.textAlign,
+    scrim: record.scrim,
+    position: record.position,
+    variantIndex: record.variantIndex,
+  };
+}
+
+function toCreativeSetDto(record: CreativeSetRecord): CreativeSetDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    campaignId: record.campaignId,
+    version: record.version,
+    status: record.status,
+    approvals: record.approvals.map(toApprovalDto),
+    creatives: record.creatives.map(toCreativeItemDto),
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function toAssetDto(record: BoardAssetRecord): BoardAssetDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    kind: record.kind,
+    label: record.label,
+    imageSrc: record.imageSrc,
+    tag: record.tag,
+    position: record.position,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function toIdeaDto(record: BoardIdeaRecord): BoardIdeaDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    name: record.name,
+    productAssetId: record.productAssetId,
+    backgroundAssetId: record.backgroundAssetId,
+    description: record.description,
+    position: record.position,
+    isSelectedFinal: record.isSelectedFinal,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function toTextFileDto(record: BoardFolderTextFileRecord): BoardFolderTextFileDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    folderId: record.folderId,
+    name: record.name,
+    content: record.content,
+    position: record.position,
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function toFolderDto(record: BoardFolderRecord): BoardFolderDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    name: record.name,
+    position: record.position,
+    products: record.products.map(toAssetDto),
+    backgrounds: record.backgrounds.map(toAssetDto),
+    textFiles: record.textFiles.map(toTextFileDto),
+    createdAt: record.createdAt.toISOString(),
+    updatedAt: record.updatedAt.toISOString(),
+  };
+}
+
+function toBoardResponse(board: CreativeBoardRecord): CreativeBoardResponse {
+  return {
+    products: board.products.map(toAssetDto),
+    backgrounds: board.backgrounds.map(toAssetDto),
+    ideas: board.ideas.map(toIdeaDto),
+    folders: board.folders.map(toFolderDto),
+    selectedIdeaId: board.selectedIdeaId,
+  };
+}
+
+export interface CreativesUseCases {
+  listCreativeSets(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+  }): Promise<ListCreativeSetsResponse>;
+
+  generateCreativeSet(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    requestId: string | null;
+  }): Promise<CreativeSetResponse>;
+
+  updateCreativeItem(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    setId: string;
+    creativeId: string;
+    primaryText: string;
+    headline: string;
+    callToAction: CallToAction;
+    textAlign?: CreativeTextAlign;
+    scrim?: boolean;
+    imageSrc?: string;
+    requestId: string | null;
+  }): Promise<CreativeSetResponse>;
+
+  regenerateCreativeItem(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    setId: string;
+    creativeId: string;
+    feedback?: string;
+    requestId: string | null;
+  }): Promise<CreativeSetResponse>;
+
+  internalApproveCreativeSet(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    setId: string;
+    requestId: string | null;
+  }): Promise<CreativeSetResponse>;
+
+  approveCreativeSet(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    setId: string;
+    requestId: string | null;
+  }): Promise<CreativeSetResponse>;
+
+  requestCreativeSetChanges(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    campaignId: string;
+    setId: string;
+    comment: string;
+    requestId: string | null;
+  }): Promise<RequestCreativeSetChangesResponse>;
+
+  getBoard(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+  }): Promise<CreativeBoardResponse>;
+
+  createBoardAsset(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    kind: 'product' | 'background';
+    label: string;
+    imageSrc: string;
+    tag: 'taken_from_brief' | 'added_by_us' | 'created_by_agents';
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  deleteBoardAsset(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    assetId: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  createBoardIdea(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    name: string;
+    productAssetId: string;
+    backgroundAssetId: string;
+    description: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  updateBoardIdea(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    ideaId: string;
+    name?: string;
+    productAssetId?: string;
+    backgroundAssetId?: string;
+    description?: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  deleteBoardIdea(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    ideaId: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  reorderBoardIdeas(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    orderedIds: readonly string[];
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  selectFinalIdea(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    ideaId: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  createBoardFolder(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    name: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  renameBoardFolder(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    folderId: string;
+    name: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  deleteBoardFolder(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    folderId: string;
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  reorderBoardFolders(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    orderedIds: readonly string[];
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+
+  saveBoardFolderContents(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    folderId: string;
+    name?: string;
+    products: readonly FolderAssetInput[];
+    backgrounds: readonly FolderAssetInput[];
+    textFiles: readonly FolderTextFileInput[];
+    requestId: string | null;
+  }): Promise<CreativeBoardResponse>;
+}
+
+export function createCreativesUseCases(deps: {
+  unitOfWork: UnitOfWork;
+  authorizationEngine: AuthorizationEnginePort;
+  creativesRepository: CreativesRepositoryPort;
+  creativeBoardRepository: CreativeBoardRepositoryPort;
+  campaignRepository: CampaignRepositoryPort;
+  hasApprovedBudgetPlan: (
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ) => Promise<boolean>;
+  auditLog: AuditLogPort;
+}): CreativesUseCases {
+  async function requireCampaignInOrg(
+    scope: OrganisationScope,
+    campaignId: string,
+    tx: TransactionContext,
+  ) {
+    const campaign = await deps.campaignRepository.findById(scope, campaignId, tx);
+    if (!campaign) {
+      throw new NotFoundError('Campaign not found');
+    }
+    return campaign;
+  }
+
+  async function requireIdeaAssets(
+    scope: OrganisationScope,
+    productAssetId: string,
+    backgroundAssetId: string,
+    tx: TransactionContext,
+  ) {
+    const [product, background] = await Promise.all([
+      deps.creativeBoardRepository.findAssetById(scope, productAssetId, tx),
+      deps.creativeBoardRepository.findAssetById(scope, backgroundAssetId, tx),
+    ]);
+    if (product?.kind !== 'product') {
+      throw new NotFoundError('Product asset not found');
+    }
+    if (background?.kind !== 'background') {
+      throw new NotFoundError('Background asset not found');
+    }
+  }
+
+  return {
+    async listCreativeSets(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:read',
+          tx,
+        );
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+        const sets = await deps.creativesRepository.listSetsByCampaign(
+          scope,
+          input.campaignId,
+          { clientVisibleOnly: scope.accessRole !== 'platform_staff' },
+          tx,
+        );
+        return {
+          items: sets.map(toCreativeSetDto),
+          total: sets.length,
+        };
+      });
+    },
+
+    async generateCreativeSet(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+
+        const existing = await deps.creativesRepository.listSetsByCampaign(
+          scope,
+          input.campaignId,
+          { clientVisibleOnly: false },
+          tx,
+        );
+        if (existing.length > 0) {
+          throw new ConflictError('This campaign already has a creative set.');
+        }
+
+        const hasApprovedPlan = await deps.hasApprovedBudgetPlan(scope, input.campaignId, tx);
+        if (!hasApprovedPlan) {
+          throw new ConflictError(
+            'A creative set can only be generated after the budget plan is approved.',
+          );
+        }
+
+        const created = await deps.creativesRepository.createSetWithItems(
+          scope,
+          {
+            campaignId: input.campaignId,
+            version: 1,
+            status: 'staff_review',
+            items: SCRIPTED_CREATIVE_TEMPLATES,
+          },
+          tx,
+        );
+
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_set.generate',
+            outcome: 'success',
+            targetType: 'creative_set',
+            targetId: created.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId, campaignId: input.campaignId },
+          },
+          tx,
+        );
+
+        return { creativeSet: toCreativeSetDto(created) };
+      });
+    },
+
+    async updateCreativeItem(input) {
+      if (input.imageSrc !== undefined) {
+        assertValidImageSrc(input.imageSrc);
+      }
+
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+
+        const set = await deps.creativesRepository.findSetByIdForUpdate(
+          scope,
+          input.campaignId,
+          input.setId,
+          tx,
+        );
+        if (!set) {
+          throw new NotFoundError('Creative set not found');
+        }
+        if (set.status !== 'staff_review') {
+          throw new ConflictError('Creatives can only be edited while in staff review.');
+        }
+
+        const item = set.creatives.find((c) => c.id === input.creativeId);
+        if (!item) {
+          throw new NotFoundError('Creative not found');
+        }
+
+        await deps.creativesRepository.updateCreativeItem(
+          scope,
+          {
+            creativeSetId: set.id,
+            creativeId: item.id,
+            primaryText: input.primaryText.trim(),
+            headline: input.headline.trim(),
+            callToAction: input.callToAction,
+            textAlign: input.textAlign ?? item.textAlign,
+            scrim: input.scrim ?? item.scrim,
+            imageSrc: input.imageSrc ?? item.imageSrc,
+            imageAlt: item.imageAlt,
+            variantIndex: item.variantIndex,
+          },
+          tx,
+        );
+
+        const refreshed = await deps.creativesRepository.findSetById(
+          scope,
+          input.campaignId,
+          set.id,
+          tx,
+        );
+        if (!refreshed) {
+          throw new NotFoundError('Creative set not found');
+        }
+
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_item.update',
+            outcome: 'success',
+            targetType: 'creative',
+            targetId: item.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId, creativeSetId: set.id },
+          },
+          tx,
+        );
+
+        return { creativeSet: toCreativeSetDto(refreshed) };
+      });
+    },
+
+    async regenerateCreativeItem(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+
+        const set = await deps.creativesRepository.findSetByIdForUpdate(
+          scope,
+          input.campaignId,
+          input.setId,
+          tx,
+        );
+        if (!set) {
+          throw new NotFoundError('Creative set not found');
+        }
+        if (set.status !== 'staff_review') {
+          throw new ConflictError('Creatives can only be regenerated while in staff review.');
+        }
+
+        const item = set.creatives.find((c) => c.id === input.creativeId);
+        if (!item) {
+          throw new NotFoundError('Creative not found');
+        }
+
+        const variants = SCRIPTED_CREATIVE_VARIANTS[item.placement];
+        const nextIndex = (item.variantIndex + 1) % variants.length;
+        const variant = variants[nextIndex] ?? variants[0];
+        if (!variant) {
+          throw new ConflictError('No scripted creative variant available');
+        }
+
+        await deps.creativesRepository.updateCreativeItem(
+          scope,
+          {
+            creativeSetId: set.id,
+            creativeId: item.id,
+            primaryText: variant.primaryText,
+            headline: variant.headline,
+            callToAction: variant.callToAction,
+            textAlign: item.textAlign,
+            scrim: item.scrim,
+            imageSrc: variant.imageSrc,
+            imageAlt: variant.imageAlt,
+            variantIndex: nextIndex,
+          },
+          tx,
+        );
+
+        const refreshed = await deps.creativesRepository.findSetById(
+          scope,
+          input.campaignId,
+          set.id,
+          tx,
+        );
+        if (!refreshed) {
+          throw new NotFoundError('Creative set not found');
+        }
+
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_item.regenerate',
+            outcome: 'success',
+            targetType: 'creative',
+            targetId: item.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId, creativeSetId: set.id, nextIndex },
+          },
+          tx,
+        );
+
+        return { creativeSet: toCreativeSetDto(refreshed) };
+      });
+    },
+
+    async internalApproveCreativeSet(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+
+        const set = await deps.creativesRepository.findSetByIdForUpdate(
+          scope,
+          input.campaignId,
+          input.setId,
+          tx,
+        );
+        if (!set) {
+          throw new NotFoundError('Creative set not found');
+        }
+        if (set.status !== 'staff_review') {
+          throw new ConflictError('Only creative sets in staff review can be internally approved.');
+        }
+        if (isStaffInternallyApproved(set.approvals)) {
+          return { creativeSet: toCreativeSetDto(set) };
+        }
+
+        const updated = await deps.creativesRepository.updateSetStatusAndRecordApproval(
+          scope,
+          {
+            creativeSetId: set.id,
+            status: 'staff_review',
+            side: 'staff',
+            decision: 'internal_approved',
+            decidedById: input.actor.userId,
+            comment: null,
+          },
+          tx,
+        );
+        if (!updated) {
+          throw new NotFoundError('Creative set not found');
+        }
+
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_set.internal_approve',
+            outcome: 'success',
+            targetType: 'creative_set',
+            targetId: set.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+
+        return { creativeSet: toCreativeSetDto(updated) };
+      });
+    },
+
+    async approveCreativeSet(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+
+        const set = await deps.creativesRepository.findSetByIdForUpdate(
+          scope,
+          input.campaignId,
+          input.setId,
+          tx,
+        );
+        if (!set) {
+          throw new NotFoundError('Creative set not found');
+        }
+
+        const isStaff = scope.accessRole === 'platform_staff';
+        if (isStaff) {
+          if (set.status !== 'staff_review') {
+            throw new ConflictError(
+              'Only creative sets in staff review can be sent to the client.',
+            );
+          }
+          const updated = await deps.creativesRepository.updateSetStatusAndRecordApproval(
+            scope,
+            {
+              creativeSetId: set.id,
+              status: 'client_review',
+              side: 'staff',
+              decision: 'approved',
+              decidedById: input.actor.userId,
+              comment: null,
+            },
+            tx,
+          );
+          if (!updated) {
+            throw new NotFoundError('Creative set not found');
+          }
+          await deps.auditLog.append(
+            {
+              actorUserId: input.actor.userId,
+              actorType: 'admin',
+              action: 'creative_set.approve_staff',
+              outcome: 'success',
+              targetType: 'creative_set',
+              targetId: set.id,
+              requestId: input.requestId,
+              metadata: { organisationId: scope.organisationId },
+            },
+            tx,
+          );
+          return { creativeSet: toCreativeSetDto(updated) };
+        }
+
+        if (set.status === 'staff_review') {
+          throw new NotFoundError('Creative set not found');
+        }
+        if (set.status !== 'client_review') {
+          throw new ConflictError('Only creative sets in client review can be approved.');
+        }
+
+        const updated = await deps.creativesRepository.updateSetStatusAndRecordApproval(
+          scope,
+          {
+            creativeSetId: set.id,
+            status: 'approved',
+            side: 'client',
+            decision: 'approved',
+            decidedById: input.actor.userId,
+            comment: null,
+          },
+          tx,
+        );
+        if (!updated) {
+          throw new NotFoundError('Creative set not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'user',
+            action: 'creative_set.approve_client',
+            outcome: 'success',
+            targetType: 'creative_set',
+            targetId: set.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return { creativeSet: toCreativeSetDto(updated) };
+      });
+    },
+
+    async requestCreativeSetChanges(input) {
+      const parsed = RequestCreativeSetChangesRequestSchema.safeParse({ comment: input.comment });
+      if (!parsed.success) {
+        throw new ValidationError(
+          parsed.error.issues[0]?.message ?? 'Change request comment is required',
+        );
+      }
+
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        if (scope.accessRole === 'platform_staff') {
+          throw new ForbiddenError('Only the client can request changes on a creative set');
+        }
+        await requireCampaignInOrg(scope, input.campaignId, tx);
+
+        const set = await deps.creativesRepository.findSetByIdForUpdate(
+          scope,
+          input.campaignId,
+          input.setId,
+          tx,
+        );
+        if (!set || set.status === 'staff_review') {
+          throw new NotFoundError('Creative set not found');
+        }
+        if (set.status !== 'client_review') {
+          throw new ConflictError('Changes can only be requested during client review.');
+        }
+
+        const updated = await deps.creativesRepository.updateSetStatusAndRecordApproval(
+          scope,
+          {
+            creativeSetId: set.id,
+            status: 'changes_requested',
+            side: 'client',
+            decision: 'changes_requested',
+            decidedById: input.actor.userId,
+            comment: parsed.data.comment,
+          },
+          tx,
+        );
+        if (!updated) {
+          throw new NotFoundError('Creative set not found');
+        }
+
+        const nextVersion = await deps.creativesRepository.createSetWithItems(
+          scope,
+          {
+            campaignId: input.campaignId,
+            version: set.version + 1,
+            status: 'staff_review',
+            items: set.creatives.map((creative) => ({
+              placement: creative.placement,
+              imageSrc: creative.imageSrc,
+              imageAlt: creative.imageAlt,
+              primaryText: creative.primaryText,
+              headline: creative.headline,
+              callToAction: creative.callToAction,
+              textAlign: creative.textAlign,
+              scrim: creative.scrim,
+            })),
+          },
+          tx,
+        );
+
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'user',
+            action: 'creative_set.request_changes',
+            outcome: 'success',
+            targetType: 'creative_set',
+            targetId: set.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId, nextVersionId: nextVersion.id },
+          },
+          tx,
+        );
+
+        return {
+          creativeSet: toCreativeSetDto(updated),
+          nextVersion: toCreativeSetDto(nextVersion),
+        };
+      });
+    },
+
+    async getBoard(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:read',
+          tx,
+        );
+        assertStaff(scope);
+        const board = await deps.creativeBoardRepository.getBoard(scope, tx);
+        return toBoardResponse(board);
+      });
+    },
+
+    async createBoardAsset(input) {
+      assertValidImageSrc(input.imageSrc);
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const asset = await deps.creativeBoardRepository.createAsset(
+          scope,
+          {
+            kind: input.kind,
+            label: input.label.trim(),
+            imageSrc: input.imageSrc,
+            tag: input.tag,
+          },
+          tx,
+        );
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.asset_create',
+            outcome: 'success',
+            targetType: 'creative_board_asset',
+            targetId: asset.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId, kind: input.kind },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async deleteBoardAsset(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const deleted = await deps.creativeBoardRepository.deleteAssetAndDependentIdeas(
+          scope,
+          input.assetId,
+          tx,
+        );
+        if (!deleted) {
+          throw new NotFoundError('Asset not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.asset_delete',
+            outcome: 'success',
+            targetType: 'creative_board_asset',
+            targetId: input.assetId,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async createBoardIdea(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        await requireIdeaAssets(scope, input.productAssetId, input.backgroundAssetId, tx);
+        const idea = await deps.creativeBoardRepository.createIdea(
+          scope,
+          {
+            name: input.name.trim(),
+            productAssetId: input.productAssetId,
+            backgroundAssetId: input.backgroundAssetId,
+            description: input.description.trim(),
+          },
+          tx,
+        );
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.idea_create',
+            outcome: 'success',
+            targetType: 'creative_board_idea',
+            targetId: idea.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async updateBoardIdea(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        const existing = await deps.creativeBoardRepository.findIdeaById(scope, input.ideaId, tx);
+        if (!existing) {
+          throw new NotFoundError('Idea not found');
+        }
+        const productAssetId = input.productAssetId ?? existing.productAssetId;
+        const backgroundAssetId = input.backgroundAssetId ?? existing.backgroundAssetId;
+        await requireIdeaAssets(scope, productAssetId, backgroundAssetId, tx);
+        await deps.creativeBoardRepository.updateIdea(
+          scope,
+          {
+            ideaId: existing.id,
+            name: (input.name ?? existing.name).trim(),
+            productAssetId,
+            backgroundAssetId,
+            description: (input.description ?? existing.description).trim(),
+          },
+          tx,
+        );
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.idea_update',
+            outcome: 'success',
+            targetType: 'creative_board_idea',
+            targetId: existing.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async deleteBoardIdea(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        const deleted = await deps.creativeBoardRepository.deleteIdea(scope, input.ideaId, tx);
+        if (!deleted) {
+          throw new NotFoundError('Idea not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.idea_delete',
+            outcome: 'success',
+            targetType: 'creative_board_idea',
+            targetId: input.ideaId,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async reorderBoardIdeas(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const board = await deps.creativeBoardRepository.getBoard(scope, tx);
+        assertExactPermutation(
+          board.ideas.map((idea) => idea.id),
+          input.orderedIds,
+        );
+        await deps.creativeBoardRepository.reorderIdeas(scope, input.orderedIds, tx);
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async selectFinalIdea(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        // Serialize concurrent select-final requests for this org so the partial unique index stays happy.
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const selected = await deps.creativeBoardRepository.selectFinalIdea(
+          scope,
+          input.ideaId,
+          tx,
+        );
+        if (!selected) {
+          throw new NotFoundError('Idea not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.idea_select_final',
+            outcome: 'success',
+            targetType: 'creative_board_idea',
+            targetId: selected.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async createBoardFolder(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const folder = await deps.creativeBoardRepository.createFolder(
+          scope,
+          input.name.trim(),
+          tx,
+        );
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.folder_create',
+            outcome: 'success',
+            targetType: 'creative_board_folder',
+            targetId: folder.id,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async renameBoardFolder(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        const updated = await deps.creativeBoardRepository.renameFolder(
+          scope,
+          input.folderId,
+          input.name.trim(),
+          tx,
+        );
+        if (!updated) {
+          throw new NotFoundError('Folder not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.folder_rename',
+            outcome: 'success',
+            targetType: 'creative_board_folder',
+            targetId: input.folderId,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async deleteBoardFolder(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        const deleted = await deps.creativeBoardRepository.deleteFolder(scope, input.folderId, tx);
+        if (!deleted) {
+          throw new NotFoundError('Folder not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.folder_delete',
+            outcome: 'success',
+            targetType: 'creative_board_folder',
+            targetId: input.folderId,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async reorderBoardFolders(input) {
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const board = await deps.creativeBoardRepository.getBoard(scope, tx);
+        assertExactPermutation(
+          board.folders.map((folder) => folder.id),
+          input.orderedIds,
+        );
+        await deps.creativeBoardRepository.reorderFolders(scope, input.orderedIds, tx);
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+
+    async saveBoardFolderContents(input) {
+      for (const item of input.products) {
+        assertValidImageSrc(item.imageSrc);
+      }
+      for (const item of input.backgrounds) {
+        assertValidImageSrc(item.imageSrc);
+      }
+
+      return deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(scope);
+        await deps.creativeBoardRepository.lockOrganisation(scope, tx);
+        const updated = await deps.creativeBoardRepository.replaceFolderContents(
+          scope,
+          {
+            folderId: input.folderId,
+            name: input.name !== undefined ? input.name.trim() : undefined,
+            products: input.products.map((item) => ({ ...item, label: item.label.trim() })),
+            backgrounds: input.backgrounds.map((item) => ({ ...item, label: item.label.trim() })),
+            textFiles: input.textFiles.map((file) => ({ ...file, name: file.name.trim() })),
+          },
+          tx,
+        );
+        if (!updated) {
+          throw new NotFoundError('Folder not found');
+        }
+        await deps.auditLog.append(
+          {
+            actorUserId: input.actor.userId,
+            actorType: 'admin',
+            action: 'creative_board.folder_save_contents',
+            outcome: 'success',
+            targetType: 'creative_board_folder',
+            targetId: input.folderId,
+            requestId: input.requestId,
+            metadata: { organisationId: scope.organisationId },
+          },
+          tx,
+        );
+        return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
+      });
+    },
+  };
+}

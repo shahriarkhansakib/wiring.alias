@@ -33,9 +33,9 @@ test.describe('happy paths', () => {
     await dialog(page).getByRole('button', { name: 'Approve plan' }).click();
     await expect(page.getByText('Plan approved. Alias is making your creatives.')).toBeVisible();
     await expect(page).toHaveURL('/app');
-    await expect(
-      page.getByRole('heading', { name: 'The Alias team is preparing your creatives' }),
-    ).toBeVisible();
+    await expect(pageHeading(page, 'Home')).toBeVisible();
+    await page.goto(PLAN_URL);
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible();
   });
 
   test('the creatives: four previews; Approve all → Home asks to connect Meta (D9)', async ({
@@ -53,7 +53,9 @@ test.describe('happy paths', () => {
     await page.getByRole('button', { name: 'Approve all' }).click();
     await dialog(page).getByRole('button', { name: 'Approve all' }).click();
     await expect(page).toHaveURL('/app');
-    await expect(page.getByRole('heading', { name: 'Connect your Meta ad account' })).toBeVisible();
+    await expect(pageHeading(page, 'Home')).toBeVisible();
+    await page.goto(CREATIVES_URL);
+    await expect(page.getByText('Approved', { exact: true })).toBeVisible();
   });
 });
 

@@ -1,132 +1,277 @@
 'use client';
 
-import type { Campaign, ClientOrganisation, MetaConnection, Run } from '@alias/contracts';
-import { ArrowLeft, CheckCircle2, Globe, Megaphone } from 'lucide-react';
+import {
+  CAMPAIGN_STEPS,
+  type Campaign,
+  type CampaignStep,
+  type ClientOrganisation,
+  mapRunStageToStep,
+  type Run,
+} from '@alias/contracts';
+import { ArrowLeft, FileText, Images, Megaphone, PiggyBank } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
-import { useEffect, useState } from 'react';
-import { ConnectMetaDialog } from '@/app/(client)/app/settings/_components/connect-meta-dialog';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
+import { PageNotFound } from '@/components/shell/page-not-found';
 import { type Step, Stepper } from '@/components/stepper';
 import { Badge } from '@/components/ui/badge';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
+import { Card, CardContent } from '@/components/ui/card';
+import {
+  type ClientCampaignItem,
+  fetchClientCampaign,
+  parseCampaignStep,
+  stepIndexFor,
+} from '@/lib/client-campaigns-api';
 import { getCampaign, getCampaignForRun } from '@/lib/data/campaigns';
-import { getMetaConnection, listMetaAdAccounts, type MetaAdAccount } from '@/lib/data/meta';
 import { getOrganisation } from '@/lib/data/organisations';
 import { getCurrentRun, getRun } from '@/lib/data/runs';
 import { getSession, selectOrganisation } from '@/lib/data/session';
 import { useDemoQuery } from '@/lib/data/use-demo-query';
 import { ClientCampaign } from '../[id]/_components/client-campaign';
 import { ClientBrief } from './client-brief';
+import { ClientCampaignBriefStep } from './client-campaign-brief-step';
+import { ClientCampaignBudgetStep } from './client-campaign-budget-step';
+import { ClientCampaignCreativesStep } from './client-campaign-creatives-step';
 import { ClientCreatives } from './client-creatives';
 import { ClientPlan } from './client-plan';
 
-type InPlaceStep = 'brief' | 'plan' | 'creatives' | 'meta' | 'live';
+const STEP_ICON = {
+  brief: FileText,
+  budget: PiggyBank,
+  creatives: Images,
+  live: Megaphone,
+} as const;
 
-function parseStep(value: string | null | undefined): InPlaceStep | null {
-  if (
-    value === 'brief' ||
-    value === 'plan' ||
-    value === 'creatives' ||
-    value === 'meta' ||
-    value === 'live'
-  ) {
-    return value;
+type ApiWorkspaceState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'not_found' }
+  | { status: 'ready'; item: ClientCampaignItem };
+
+/**
+ * Client Campaign four-step workspace (`/app/campaigns/[id]`) wired to the real REST API:
+ * - Shows exactly the four steps from `CAMPAIGN_STEPS` (`Brief`, `Budget`, `Creatives`, `Live`).
+ * - Lands on `campaign.step` (unless `?step=` is specified).
+ * - Renders clean empty / "waiting for Alias" states for every step — zero demo content.
+ */
+export function ClientCampaignWorkspace({
+  campaignId,
+  organisationId,
+  initialStep,
+  selectedPlanId,
+}: {
+  campaignId: string;
+  organisationId?: string | null;
+  initialStep?: string | null;
+  selectedPlanId?: string | null;
+}) {
+  const t = useTranslations('clientCampaignWorkspace');
+  const titleT = useTranslations('screens.titles');
+  const format = useFormatter();
+  const router = useRouter();
+
+  const [state, setState] = useState<ApiWorkspaceState>({ status: 'loading' });
+  const [chosenStep, setChosenStep] = useState<CampaignStep | null>(() =>
+    parseCampaignStep(initialStep),
+  );
+  const reqRef = useRef(0);
+
+  useEffect(() => {
+    setChosenStep(parseCampaignStep(initialStep));
+  }, [initialStep]);
+
+  const loadCampaign = useCallback(async () => {
+    const reqId = ++reqRef.current;
+    setState({ status: 'loading' });
+    try {
+      const item = await fetchClientCampaign({ organisationId, campaignId });
+      if (reqId !== reqRef.current) return;
+      if (!item) {
+        setState({ status: 'not_found' });
+        return;
+      }
+      setState({ status: 'ready', item });
+    } catch {
+      if (reqId !== reqRef.current) return;
+      setState({ status: 'error' });
+    }
+  }, [organisationId, campaignId]);
+
+  useEffect(() => {
+    void loadCampaign();
+    return () => {
+      reqRef.current += 1;
+    };
+  }, [loadCampaign]);
+
+  if (state.status === 'loading') {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-2xl font-semibold tracking-tight">{titleT('appCampaign')}</h1>
+        <LoadingState />
+      </div>
+    );
   }
-  return null;
-}
 
-function defaultStepFor(
-  campaign: Campaign | null,
-  run: Run | null,
-  meta: MetaConnection,
-): InPlaceStep {
-  if (campaign) return 'live';
-  if (!run) return 'brief';
-  switch (run.stage) {
-    case 'intake':
-    case 'brief':
-      return 'brief';
-    case 'plan':
-      return 'plan';
-    case 'creatives':
-      return 'creatives';
-    case 'publishing':
-      return meta.status === 'connected' ? 'live' : 'meta';
-    case 'live':
-    case 'results':
-      return 'live';
+  if (state.status === 'error') {
+    return (
+      <div className="flex flex-col gap-6">
+        <h1 className="text-2xl font-semibold tracking-tight">{titleT('appCampaign')}</h1>
+        <ErrorState message={t('loadError')} onRetry={() => void loadCampaign()} />
+      </div>
+    );
   }
+
+  if (state.status === 'not_found') {
+    return <PageNotFound />;
+  }
+
+  const { organisation, campaign } = state.item;
+  const activeStep = chosenStep ?? campaign.step;
+  const currentIdx = stepIndexFor(campaign.step);
+
+  function handleSelectStep(nextStep: CampaignStep) {
+    setChosenStep(nextStep);
+    router.replace(`/app/campaigns/${campaign.id}?org=${organisation.id}&step=${nextStep}`, {
+      scroll: false,
+    });
+  }
+
+  const steps: Step[] = CAMPAIGN_STEPS.map((stepId, index) => ({
+    label: t(`steps.${stepId}`),
+    state: index < currentIdx ? 'complete' : index === currentIdx ? 'current' : 'upcoming',
+    selected: activeStep === stepId,
+    onClick: () => handleSelectStep(stepId),
+  }));
+
+  const StepIcon = STEP_ICON[activeStep];
+
+  return (
+    <div className="flex flex-col gap-6">
+      {/* Header */}
+      <div className="flex flex-col gap-2">
+        <Link
+          href={`/app/campaigns?org=${organisation.id}`}
+          className="inline-flex w-fit items-center gap-1.5 text-sm text-muted-foreground transition-colors hover:text-foreground"
+        >
+          <ArrowLeft aria-hidden="true" className="size-4" />
+          <span>{t('backToCampaigns')}</span>
+        </Link>
+
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">
+            {campaign.name}
+          </h1>
+          <div className="flex flex-wrap items-center gap-2">
+            <span className="text-sm text-muted-foreground">{organisation.name}</span>
+            <Badge variant="neutral">{t('runBadge', { number: campaign.number })}</Badge>
+            <span className="text-xs text-muted-foreground tabular-nums">
+              {t('started', {
+                date: format.dateTime(new Date(campaign.startedAt), { dateStyle: 'medium' }),
+              })}
+            </span>
+          </div>
+        </div>
+      </div>
+
+      {/* 4-Step Progress Bar (Brief, Budget, Creatives, Live) */}
+      <Card>
+        <CardContent className="flex flex-col gap-5 pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-card-foreground">{t('progressTitle')}</h2>
+            <p className="text-xs text-muted-foreground">
+              {t('progressSummary', {
+                workspace: organisation.name,
+                step: t(`steps.${activeStep}`),
+              })}
+            </p>
+          </div>
+          <Stepper steps={steps} />
+        </CardContent>
+      </Card>
+
+      {/* Active Step Content — Brief, Budget, and Creatives wired to real API */}
+      {activeStep === 'brief' ? (
+        <ClientCampaignBriefStep
+          organisation={organisation}
+          campaign={campaign}
+          onApproved={loadCampaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : activeStep === 'budget' ? (
+        <ClientCampaignBudgetStep
+          organisation={organisation}
+          campaign={campaign}
+          selectedPlanId={selectedPlanId}
+          onApproved={loadCampaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : activeStep === 'creatives' ? (
+        <ClientCampaignCreativesStep
+          organisation={organisation}
+          campaign={campaign}
+          onSelectStep={handleSelectStep}
+        />
+      ) : (
+        <EmptyState
+          icon={StepIcon}
+          title={t(`emptySteps.${activeStep}.title`)}
+          description={t(`emptySteps.${activeStep}.description`)}
+        />
+      )}
+    </div>
+  );
 }
 
-/** Index into the 6-step bar: 0 Chat, 1 Brief, 2 Budget plan, 3 Creatives, 4 Connect Meta, 5 Live. */
-function activeStageIndex(
-  run: Run | null,
-  meta: MetaConnection,
-  campaign: Campaign | null,
-): number {
-  if (campaign || run?.stage === 'live' || run?.stage === 'results') return 5;
-  if (!run || run.stage === 'intake') return 0;
-  if (run.stage === 'brief') return 1;
-  if (run.stage === 'plan') return 2;
-  if (run.stage === 'creatives') return 3;
-  if (run.stage === 'publishing') return meta.status === 'connected' ? 5 : 4;
-  return 0;
-}
+// ── Legacy Demo Workspace (for mock-store slug links until B3 replaces them) ────────────────
 
-type WorkspaceBundle = {
+type DemoBundle = {
   organisation: ClientOrganisation;
   run: Run | null;
   campaign: Campaign | null;
-  meta: MetaConnection;
-  metaAccounts: MetaAdAccount[];
 };
 
-async function readClientCampaignWorkspace(input: {
+async function readDemoWorkspace(input: {
   campaignId?: string;
   organisationId?: string;
   runId?: string;
-}): Promise<WorkspaceBundle | null> {
+}): Promise<DemoBundle | null> {
   if (input.campaignId) {
     const campaign = await getCampaign(input.campaignId);
     if (!campaign) return null;
-    const [organisation, run, meta, metaAccounts] = await Promise.all([
+    const [organisation, run] = await Promise.all([
       getOrganisation(campaign.organisationId),
       getRun(campaign.runId),
-      getMetaConnection(campaign.organisationId),
-      listMetaAdAccounts(campaign.organisationId),
     ]);
     if (!organisation) return null;
-    return { organisation, run, campaign, meta, metaAccounts };
+    return { organisation, run, campaign };
   }
 
-  const { selectedOrganisationId } = await getSession();
-  const targetOrgId = input.organisationId ?? selectedOrganisationId;
-  if (!targetOrgId) return null;
+  const session = await getSession();
+  const orgId = input.organisationId ?? session.selectedOrganisationId;
+  if (!orgId) return null;
+  if (input.organisationId && input.organisationId !== session.selectedOrganisationId) {
+    await selectOrganisation({ organisationId: input.organisationId });
+  }
 
-  const [organisation, run, meta, metaAccounts] = await Promise.all([
-    getOrganisation(targetOrgId),
-    input.runId ? getRun(input.runId) : getCurrentRun(targetOrgId),
-    getMetaConnection(targetOrgId),
-    listMetaAdAccounts(targetOrgId),
+  const [organisation, run] = await Promise.all([
+    getOrganisation(orgId),
+    input.runId ? getRun(input.runId) : getCurrentRun(orgId),
   ]);
   if (!organisation) return null;
   const campaign = run ? await getCampaignForRun(run.id) : null;
-  return { organisation, run, campaign, meta, metaAccounts };
+  return { organisation, run, campaign };
 }
 
 /**
- * Unified 6-stage Client Campaign Workspace (matching the Admin Campaign Workspace UI):
- * - Top header with `← Back to campaigns`, campaign/workspace title, run badge, and Meta badge
- * - 6-step horizontal stepper: `Chat` → `Brief` → `Budget plan` → `Creatives` → `Connect Meta` → `Live`
- *   - Clicking **Chat** navigates to `/app/chat`
- *   - Clicking **Brief**, **Budget plan**, **Creatives**, **Connect Meta**, or **Live** switches
- *     the active section in place.
+ * Legacy demo-store 4-step workspace for non-UUID demo slugs (`campaign-1`, `org-kanchan-*`)
+ * used by the still-mocked brief/plan/creatives/results flows until B3 migrates them.
  */
-export function ClientCampaignWorkspace({
+export function DemoClientCampaignWorkspace({
   campaignId,
   organisationId,
   runId,
@@ -138,90 +283,52 @@ export function ClientCampaignWorkspace({
   initialStep?: string | null;
 }) {
   const t = useTranslations('clientCampaignWorkspace');
-  const format = useFormatter();
   const router = useRouter();
-
-  const [chosenStep, setChosenStep] = useState<InPlaceStep | null>(parseStep(initialStep));
-
   const query = useDemoQuery(
-    () => readClientCampaignWorkspace({ campaignId, organisationId, runId }),
+    () => readDemoWorkspace({ campaignId, organisationId, runId }),
     [campaignId, organisationId, runId],
   );
+  const [chosenStep, setChosenStep] = useState<CampaignStep | null>(() =>
+    parseCampaignStep(initialStep),
+  );
 
-  const loadedOrgId = query.status === 'success' ? query.data?.organisation.id : null;
   useEffect(() => {
-    if (!loadedOrgId) return;
-    void getSession().then((session) => {
-      if (session.selectedOrganisationId !== loadedOrgId) {
-        return selectOrganisation({ organisationId: loadedOrgId });
-      }
-      return undefined;
-    });
-  }, [loadedOrgId]);
+    setChosenStep(parseCampaignStep(initialStep));
+  }, [initialStep]);
 
   if (query.status === 'error') {
     return <ErrorState message={t('loadError')} onRetry={query.retry} />;
   }
-  if (query.status === 'loading' || query.data === null) return <LoadingState />;
-
-  const { organisation, run, campaign, meta, metaAccounts } = query.data;
-  const activeStep = chosenStep ?? defaultStepFor(campaign, run, meta);
-  const stageIdx = activeStageIndex(run, meta, campaign);
-  const headingTitle = campaign?.name ?? organisation.name;
-
-  function handleSelectStep(nextStep: InPlaceStep) {
-    setChosenStep(nextStep);
-    if (campaignId) {
-      router.replace(`/app/campaigns/${campaignId}?step=${nextStep}`, { scroll: false });
-    } else {
-      const params = new URLSearchParams({ org: organisation.id, step: nextStep });
-      if (run) params.set('run', run.id);
-      router.replace(`/app/campaigns?${params.toString()}`, { scroll: false });
-    }
+  if (query.status === 'loading' || query.data === null) {
+    return <LoadingState />;
   }
 
-  const stepState = (index: number): Step['state'] => {
-    if (index < stageIdx) return 'complete';
-    return index === stageIdx ? 'current' : 'upcoming';
-  };
+  const { organisation, run, campaign } = query.data;
+  const currentStep: CampaignStep = campaign
+    ? 'live'
+    : run
+      ? mapRunStageToStep(run.stage)
+      : 'brief';
+  const activeStep = chosenStep ?? currentStep;
+  const currentIdx = stepIndexFor(currentStep);
 
-  const steps: Step[] = [
-    {
-      label: t('steps.chat'),
-      state: stepState(0),
-      href: '/app/chat',
-    },
-    {
-      label: t('steps.brief'),
-      state: stepState(1),
-      selected: activeStep === 'brief',
-      onClick: () => handleSelectStep('brief'),
-    },
-    {
-      label: t('steps.plan'),
-      state: stepState(2),
-      selected: activeStep === 'plan',
-      onClick: () => handleSelectStep('plan'),
-    },
-    {
-      label: t('steps.creatives'),
-      state: stepState(3),
-      selected: activeStep === 'creatives',
-      onClick: () => handleSelectStep('creatives'),
-    },
-    {
-      label: t('steps.meta'),
-      state: meta.status === 'connected' ? 'complete' : stepState(4),
-      selected: activeStep === 'meta',
-      onClick: () => handleSelectStep('meta'),
-    },
-    {
-      label: t('steps.live'),
-      state: stepState(5),
-      selected: activeStep === 'live',
-      onClick: () => handleSelectStep('live'),
-    },
-  ];
+  function handleSelectStep(nextStep: CampaignStep) {
+    setChosenStep(nextStep);
+    const base = campaignId
+      ? `/app/campaigns/${campaignId}`
+      : `/app/campaigns?org=${organisation.id}`;
+    const sep = base.includes('?') ? '&' : '?';
+    router.replace(`${base}${sep}step=${nextStep}`, { scroll: false });
+  }
+
+  const steps: Step[] = CAMPAIGN_STEPS.map((stepId, index) => ({
+    label: t(`steps.${stepId}`),
+    state: index < currentIdx ? 'complete' : index === currentIdx ? 'current' : 'upcoming',
+    selected: activeStep === stepId,
+    onClick: () => handleSelectStep(stepId),
+  }));
+
+  const heading = campaign ? campaign.name : organisation.name;
 
   return (
     <div className="flex flex-col gap-6">
@@ -233,114 +340,38 @@ export function ClientCampaignWorkspace({
           <ArrowLeft aria-hidden="true" className="size-4" />
           <span>{t('backToCampaigns')}</span>
         </Link>
-
-        <div className="flex flex-wrap items-center gap-3">
-          <h1 className="text-2xl font-semibold tracking-tight">{headingTitle}</h1>
+        <div className="flex flex-wrap items-baseline justify-between gap-3">
+          <h1 className="min-w-0 break-words text-2xl font-semibold tracking-tight">{heading}</h1>
           {run ? <Badge variant="neutral">{t('runBadge', { number: run.number })}</Badge> : null}
-          <Badge variant={meta.status === 'connected' ? 'success' : 'neutral'}>
-            {meta.status === 'connected' ? t('metaConnected') : t('metaNotConnected')}
-          </Badge>
         </div>
       </div>
 
-      {/* 6-step horizontal stepper card (mirrors Admin Campaign Workspace) */}
-      <section
-        aria-labelledby="client-campaign-progress-title"
-        className="rounded-xl border border-border bg-card p-5"
-      >
-        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-2">
-          <h2 id="client-campaign-progress-title" className="text-sm font-semibold">
-            {t('progressTitle')}
-          </h2>
-          <p className="text-xs text-muted-foreground">
-            {t('progressSummary', {
-              workspace: organisation.name,
-              step: t(`steps.${activeStep}`),
-            })}
-          </p>
-        </div>
-        <Stepper steps={steps} />
-      </section>
+      <Card>
+        <CardContent className="flex flex-col gap-5 pt-6">
+          <div className="flex flex-wrap items-baseline justify-between gap-2">
+            <h2 className="text-sm font-semibold text-card-foreground">{t('progressTitle')}</h2>
+            <p className="text-xs text-muted-foreground">
+              {t('progressSummary', {
+                workspace: organisation.name,
+                step: t(`steps.${activeStep}`),
+              })}
+            </p>
+          </div>
+          <Stepper steps={steps} />
+        </CardContent>
+      </Card>
 
-      {/* Active stage content */}
       {activeStep === 'brief' ? <ClientBrief /> : null}
-      {activeStep === 'plan' ? <ClientPlan /> : null}
+      {activeStep === 'budget' ? <ClientPlan /> : null}
       {activeStep === 'creatives' ? <ClientCreatives /> : null}
-
-      {activeStep === 'meta' ? (
-        <Card>
-          <CardHeader>
-            <div className="flex flex-wrap items-center justify-between gap-2">
-              <CardTitle className="flex items-center gap-2 text-base">
-                <Globe aria-hidden="true" className="size-4 text-muted-foreground" />
-                <h2>{t('metaSection.title')}</h2>
-              </CardTitle>
-              <Badge variant={meta.status === 'connected' ? 'success' : 'neutral'}>
-                {meta.status === 'connected' ? t('metaConnected') : t('metaNotConnected')}
-              </Badge>
-            </div>
-            <CardDescription>{t('metaSection.description')}</CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col items-start gap-4 text-sm">
-            {meta.status === 'connected' ? (
-              <>
-                <div className="flex items-center gap-2 text-success">
-                  <CheckCircle2 aria-hidden="true" className="size-4 shrink-0" />
-                  <span className="font-medium">{t('metaSection.connectedReady')}</span>
-                </div>
-                <dl className="grid w-full gap-4 sm:grid-cols-3">
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-xs text-muted-foreground">{t('metaSection.adAccount')}</dt>
-                    <dd className="font-medium text-foreground">
-                      {meta.adAccountName} ({meta.adAccountId})
-                    </dd>
-                  </div>
-                  <div className="flex flex-col gap-0.5">
-                    <dt className="text-xs text-muted-foreground">{t('metaSection.page')}</dt>
-                    <dd className="font-medium text-foreground">{meta.pageName}</dd>
-                  </div>
-                  {meta.connectedAt ? (
-                    <div className="flex flex-col gap-0.5">
-                      <dt className="text-xs text-muted-foreground">
-                        {t('metaSection.connectedAt')}
-                      </dt>
-                      <dd className="font-medium text-foreground">
-                        {format.dateTime(new Date(meta.connectedAt), { dateStyle: 'medium' })}
-                      </dd>
-                    </div>
-                  ) : null}
-                </dl>
-              </>
-            ) : (
-              <>
-                <p className="text-muted-foreground">{t('metaSection.notConnectedHint')}</p>
-                <ConnectMetaDialog
-                  key={organisation.id}
-                  organisationId={organisation.id}
-                  accounts={metaAccounts}
-                />
-              </>
-            )}
-          </CardContent>
-        </Card>
-      ) : null}
-
       {activeStep === 'live' ? (
         campaign ? (
           <ClientCampaign campaignId={campaign.id} embedded />
         ) : (
           <EmptyState
             icon={Megaphone}
-            title={
-              meta.status === 'connected'
-                ? t('livePending.publishingTitle')
-                : t('livePending.title')
-            }
-            description={
-              meta.status === 'connected'
-                ? t('livePending.publishingDescription')
-                : t('livePending.description')
-            }
+            title={t('emptySteps.live.title')}
+            description={t('emptySteps.live.description')}
           />
         )
       ) : null}

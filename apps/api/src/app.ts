@@ -11,8 +11,14 @@ import {
   createRequireCustomerAccessMiddleware,
   createRequirePlatformPermissionMiddleware,
 } from './modules/authz/index.js';
+import { createBriefsRouter } from './modules/briefs/index.js';
 import { createCampaignsRouter } from './modules/campaigns/index.js';
+import { createConversationsRouter } from './modules/conversations/index.js';
+import { createCreativesRouter } from './modules/creatives/index.js';
+import { createFactsRouter } from './modules/facts/index.js';
+import { createPlansRouter } from './modules/plans/index.js';
 import { createPlatformAdminRouter } from './modules/platform-admin/index.js';
+import { createPublishingRouter } from './modules/publishing/index.js';
 import { createTenancyRouter } from './modules/tenancy/index.js';
 import { createErrorHandler } from './shared/http/error-handler.js';
 import { createOpenAPIApp } from './shared/http/openapi.js';
@@ -25,8 +31,22 @@ import { generateId } from './shared/id.js';
  * Constructs no repositories, use cases or adapters; those come from `createContainer`.
  */
 export function createApiApp(container: AppContainer) {
-  const { env, logger, database, authn, authz, tenancyUseCases, campaigns, platformAdmin } =
-    container;
+  const {
+    env,
+    logger,
+    database,
+    authn,
+    authz,
+    tenancyUseCases,
+    briefs,
+    campaigns,
+    conversations,
+    creatives,
+    facts,
+    plans,
+    publishing,
+    platformAdmin,
+  } = container;
   const app = createOpenAPIApp();
 
   app.use('*', async (c, next) => {
@@ -100,6 +120,36 @@ export function createApiApp(container: AppContainer) {
     campaigns,
   });
 
+  const conversationsRouter = createConversationsRouter({
+    requireAuth,
+    conversations,
+  });
+
+  const factsRouter = createFactsRouter({
+    requireAuth,
+    facts,
+  });
+
+  const plansRouter = createPlansRouter({
+    requireAuth,
+    plans,
+  });
+
+  const briefsRouter = createBriefsRouter({
+    requireAuth,
+    briefs,
+  });
+
+  const creativesRouter = createCreativesRouter({
+    requireAuth,
+    creatives,
+  });
+
+  const publishingRouter = createPublishingRouter({
+    requireAuth,
+    publishing,
+  });
+
   const tenancyRouter = createTenancyRouter({
     requireAuth,
     ...tenancyUseCases,
@@ -107,8 +157,14 @@ export function createApiApp(container: AppContainer) {
 
   app.route('/', authRouter);
   app.route('/', accessContextRouter);
+  app.route('/', briefsRouter);
   app.route('/', campaignsRouter);
+  app.route('/', conversationsRouter);
+  app.route('/', creativesRouter);
+  app.route('/', factsRouter);
+  app.route('/', plansRouter);
   app.route('/', platformAdminRouter);
+  app.route('/', publishingRouter);
   app.route('/', tenancyRouter);
 
   app.doc31('/api/openapi.json', {

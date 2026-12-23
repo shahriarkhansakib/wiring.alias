@@ -28,7 +28,9 @@ races under concurrent `POST` requests.
 `publishing`, `live`, `results`) are mapped to the four UI steps (`brief`, `budget`, `creatives`,
 `live`) in `packages/contracts/src/run.ts` (`mapRunStageToStep` / `RUN_STAGE_TO_STEP`). Dashboard
 creation starts at `stage: 'brief'` (`step: 'brief'`); `intake` is reserved for chat-created
-campaigns (B4).
+campaigns (B4). Client output approvals advance `campaigns.stage` via the shared
+`POST_APPROVAL_CAMPAIGN_STAGE` map exported from `domain/stage-transitions.ts` (`brief -> 'plan'`,
+`plan -> 'creatives'`).
 
 **Audit.** `createCampaign` (`campaigns.created`) and `renameCampaign` (`campaigns.renamed`) append
 an `audit_logs` entry inside the same transaction.
