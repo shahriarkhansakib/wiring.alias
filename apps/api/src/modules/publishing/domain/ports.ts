@@ -9,6 +9,7 @@ import type {
   PublishedCampaignStatus,
   PublishedPostRecord,
   PublishedPostStatus,
+  PublishingQueueItemRecord,
   TimelinePoint,
 } from './types.js';
 
@@ -98,10 +99,22 @@ export interface PublishingRepositoryPort {
     tx?: TransactionContext,
   ): Promise<PublishedCampaignRecord | null>;
   listPublishedCampaigns(tx?: TransactionContext): Promise<PublishedCampaignRecord[]>;
+  listPublishingQueue(
+    organisationIds: readonly string[],
+    pagination: { page: number; limit: number },
+    tx?: TransactionContext,
+  ): Promise<{ items: PublishingQueueItemRecord[]; total: number }>;
   createPublishedCampaign(
     input: CreatePublishedCampaignInput,
     tx?: TransactionContext,
   ): Promise<PublishedCampaignRecord>;
+  updatePublishedCampaignStatus(
+    organisationId: string,
+    campaignId: string,
+    expectedStatuses: readonly PublishedCampaignStatus[],
+    nextStatus: PublishedCampaignStatus,
+    tx?: TransactionContext,
+  ): Promise<PublishedCampaignRecord | null>;
 
   createPublishedPost(
     input: CreatePublishedPostInput,

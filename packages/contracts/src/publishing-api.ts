@@ -1,4 +1,6 @@
 import { z } from 'zod';
+import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { RunStageSchema } from './run.js';
 
 const UuidSchema = z.string().uuid();
 const IsoDateTimeSchema = z.string().datetime();
@@ -47,6 +49,7 @@ export const ApiMetaConnectionResponseSchema = z.object({
   pageName: z.string().nullable(),
   connectedByUserId: UuidSchema.nullable(),
   connectedAt: IsoDateTimeSchema.nullable(),
+  canManage: z.boolean().optional(),
 });
 export type ApiMetaConnectionResponse = z.infer<typeof ApiMetaConnectionResponseSchema>;
 
@@ -60,7 +63,6 @@ export type ConnectMetaRequest = z.infer<typeof ConnectMetaRequestSchema>;
 export const PublishCampaignRequestSchema = z.object({
   creativeSetId: UuidSchema,
   name: z.string().trim().min(1).max(160),
-  budgetPoisha: NonNegativeIntSchema,
 });
 export type PublishCampaignRequest = z.infer<typeof PublishCampaignRequestSchema>;
 
@@ -77,9 +79,67 @@ export const ApiPublishedCampaignResponseSchema = z.object({
 });
 export type ApiPublishedCampaignResponse = z.infer<typeof ApiPublishedCampaignResponseSchema>;
 
-export const PublishingQueueResponseSchema = z.object({
-  items: z.array(ApiPublishedCampaignResponseSchema),
+export const PublishingQueueStatusSchema = z.enum([
+  'waiting_for_meta',
+  'ready_to_publish',
+  'live',
+  'paused',
+  'ended',
+  'blocked',
+]);
+export type PublishingQueueStatus = z.infer<typeof PublishingQueueStatusSchema>;
+
+export const PublishingQueueMissingReasonSchema = z.enum([
+  'meta_not_connected',
+  'creative_set_not_approved',
+  'budget_plan_not_approved',
+]);
+export type PublishingQueueMissingReason = z.infer<typeof PublishingQueueMissingReasonSchema>;
+
+export const PublishingQueueQuerySchema = PaginationQuerySchema;
+export type PublishingQueueQuery = z.infer<typeof PublishingQueueQuerySchema>;
+
+export const PublishingQueueItemSchema = z.object({
+  organisation: z.object({
+    id: UuidSchema,
+    name: z.string(),
+  }),
+  campaign: z.object({
+    id: UuidSchema,
+    number: z.int().positive(),
+    name: z.string(),
+    stage: RunStageSchema,
+    startedAt: IsoDateTimeSchema,
+  }),
+  meta: z.object({
+    status: z.enum(['not_connected', 'connected']),
+    adAccountName: z.string().nullable(),
+    adAccountId: z.string().nullable(),
+    pageName: z.string().nullable(),
+  }),
+  creativeSet: z
+    .object({
+      id: UuidSchema,
+      version: z.int().positive(),
+      status: z.enum(['staff_review', 'client_review', 'changes_requested', 'approved']),
+    })
+    .nullable(),
+  approvedPlan: z
+    .object({
+      id: UuidSchema,
+      version: z.int().positive(),
+      totalPoisha: NonNegativeIntSchema,
+    })
+    .nullable(),
+  publishedCampaign: ApiPublishedCampaignResponseSchema.nullable(),
+  queueStatus: PublishingQueueStatusSchema,
+  missing: z.array(PublishingQueueMissingReasonSchema),
 });
+export type PublishingQueueItem = z.infer<typeof PublishingQueueItemSchema>;
+
+export const PublishingQueueResponseSchema =
+  createPaginatedResponseSchema(PublishingQueueItemSchema);
+export type PublishingQueueResponse = z.infer<typeof PublishingQueueResponseSchema>;
 
 export const CreatePublishedPostRequestSchema = z.object({
   platform: PublishingMetaPlatformSchema,

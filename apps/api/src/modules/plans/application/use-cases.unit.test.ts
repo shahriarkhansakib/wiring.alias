@@ -129,6 +129,7 @@ function makeHarness(accessRole: 'platform_staff' | 'owner' = 'platform_staff') 
     ),
     listPlannerQueue: vi.fn(async () => ({ items: [], total: 0 })),
     hasApprovedForCampaign: vi.fn(async () => false),
+    findLatestApprovedByCampaign: vi.fn(async () => null),
   };
 
   const campaign: CampaignRecord = {

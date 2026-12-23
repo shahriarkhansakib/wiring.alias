@@ -27,6 +27,9 @@ export {
   type PublishedCampaignStatus,
   type PublishedPostRecord,
   type PublishedPostStatus,
+  type PublishingQueueItemRecord,
+  type PublishingQueueMissingReason,
+  type PublishingQueueStatus,
   type TimelinePoint,
 } from './domain/types.js';
 export { createPublishingRouter } from './http/routes.js';

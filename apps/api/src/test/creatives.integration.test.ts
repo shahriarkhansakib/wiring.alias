@@ -302,6 +302,17 @@ describe('creatives PostgreSQL HTTP integration', () => {
       );
       expect(finalApprove.status).toBe(200);
 
+      // Client approval advances campaign stage from creatives to publishing.
+      const campAfterApproveRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}`,
+        { headers: authHeaders(client.cookie, false) },
+      );
+      expect(campAfterApproveRes.status).toBe(200);
+      const { campaign: campAfterApprove } = (await campAfterApproveRes.json()) as {
+        campaign: { stage: string };
+      };
+      expect(campAfterApprove.stage).toBe('publishing');
+
       // Creative board: add assets, create folder & contents, create idea, select final.
       const prodRes = await api.app.request(
         `/api/v1/organisations/${orgId}/creative-board/assets`,

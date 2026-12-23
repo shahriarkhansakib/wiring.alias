@@ -28,7 +28,10 @@ import {
 import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
-import type { CampaignRepositoryPort } from '../../campaigns/index.js';
+import {
+  type CampaignRepositoryPort,
+  POST_APPROVAL_CAMPAIGN_STAGE,
+} from '../../campaigns/index.js';
 import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
 import {
   type BoardAssetRecord,
@@ -773,6 +776,18 @@ export function createCreativesUseCases(deps: {
         if (!updated) {
           throw new NotFoundError('Creative set not found');
         }
+        const advancedCampaign = await deps.campaignRepository.updateStage(
+          scope,
+          input.campaignId,
+          POST_APPROVAL_CAMPAIGN_STAGE.creatives,
+          tx,
+          ['creatives'],
+        );
+        if (!advancedCampaign) {
+          throw new ConflictError(
+            'Campaign stage must be "creatives" before advancing to "publishing".',
+          );
+        }
         await deps.auditLog.append(
           {
             actorUserId: input.actor.userId,
@@ -782,7 +797,11 @@ export function createCreativesUseCases(deps: {
             targetType: 'creative_set',
             targetId: set.id,
             requestId: input.requestId,
-            metadata: { organisationId: scope.organisationId },
+            metadata: {
+              organisationId: scope.organisationId,
+              campaignId: input.campaignId,
+              nextStage: advancedCampaign.stage,
+            },
           },
           tx,
         );

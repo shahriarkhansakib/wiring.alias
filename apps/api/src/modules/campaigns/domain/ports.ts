@@ -34,5 +34,6 @@ export interface CampaignRepositoryPort {
     campaignId: string,
     stage: RunStage,
     tx?: TransactionContext,
+    expectedStages?: readonly RunStage[],
   ): Promise<CampaignRecord | null>;
 }

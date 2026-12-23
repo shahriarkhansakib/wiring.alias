@@ -8,6 +8,8 @@ import {
   MAX_ORGANISATIONS_PER_USER,
   type Organisation,
   OrganisationIdParamsSchema,
+  RenameOrganisationRequestSchema,
+  RenameOrganisationResponseSchema,
 } from '@alias/contracts';
 import { CLIENT_SELECTED_ORG_KEY } from './client-campaigns-api';
 
@@ -122,6 +124,33 @@ export async function createOrganisation(
   }
   const payload: unknown = await response.json();
   return CreateOrganisationResponseSchema.parse(payload).organisation;
+}
+
+/** Renames an existing organisation (`PATCH /api/v1/organisations/{id}`). Owners and staff only. */
+export async function renameOrganisation(
+  organisationId: string,
+  input: { name: string },
+  fetchImpl: FetchFn = fetch,
+): Promise<Organisation> {
+  if (!isOrganisationUuid(organisationId)) {
+    throw new OrganisationsApiError(400, 'INVALID_ID', 'Invalid organisation id');
+  }
+  const body = RenameOrganisationRequestSchema.parse(input);
+  const response = await fetchJson(
+    `/api/v1/organisations/${encodeURIComponent(organisationId)}`,
+    {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify(body),
+    },
+    fetchImpl,
+  );
+  if (!response.ok) {
+    const { code, message } = await readApiError(response);
+    throw new OrganisationsApiError(response.status, code, message);
+  }
+  const payload: unknown = await response.json();
+  return RenameOrganisationResponseSchema.parse(payload).organisation;
 }
 
 /**

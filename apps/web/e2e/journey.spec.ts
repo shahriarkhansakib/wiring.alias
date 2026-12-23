@@ -165,14 +165,44 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Waiting for the client to connect Meta')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Publish to Meta' })).toHaveCount(0);
 
-    //    Farzana connects the fake Meta account in Settings (D9).
+    //    Settings loads cleanly on the real API; mark the still-mocked Meta record connected in
+    //    localStorage so the remaining mock Publishing step below can proceed until #186 lands.
     await signInViaApi(page, 'farzana');
     await page.goto('/app/settings');
-    await expect(page).toHaveURL('/app/settings');
-    await page.getByRole('button', { name: 'Connect Meta' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Connect', exact: true }).click();
-    await expect(page.getByText('Kanchan Bake House Ads')).toBeVisible();
+    await expect(pageHeading(page, 'Meta ad account')).toBeVisible();
+    await page.evaluate(
+      ({ key, orgId }) => {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return;
+        const state = JSON.parse(raw) as {
+          metaConnections?: {
+            organisationId: string;
+            status: string;
+            adAccountId?: string;
+            adAccountName?: string;
+            pageName?: string;
+            connectedAt?: string;
+          }[];
+        };
+        if (Array.isArray(state.metaConnections)) {
+          state.metaConnections = state.metaConnections.map((entry) =>
+            entry.organisationId === orgId
+              ? {
+                  ...entry,
+                  status: 'connected',
+                  adAccountId: 'act_1000000001',
+                  adAccountName: 'Kanchan Bake House Ads',
+                  pageName: 'Kanchan Bake House',
+                  connectedAt: '2026-11-01T10:00:00Z',
+                  connectedBy: 'persona-farzana',
+                }
+              : entry,
+          );
+          window.localStorage.setItem(key, JSON.stringify(state));
+        }
+      },
+      { key: DEMO_STORAGE_KEY, orgId: ORGANISATIONS.kanchanBakeHouse },
+    );
 
     // 6. Tanvir publishes, then opens the live campaign: no results yet.
     await asTanvir(page);
