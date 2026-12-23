@@ -4,14 +4,44 @@ import { createDrizzleRateLimiter } from '../db/rate-limit-repository.js';
 import { type AuthnInfrastructure, createAuthnInfrastructure } from '../modules/authn/index.js';
 import { type AuthzInfrastructure, createAuthzInfrastructure } from '../modules/authz/index.js';
 import {
+  type BriefsUseCases,
+  createBriefsInfrastructure,
+  createBriefsUseCases,
+} from '../modules/briefs/index.js';
+import {
   type CampaignsUseCases,
   createCampaignsInfrastructure,
   createCampaignsUseCases,
 } from '../modules/campaigns/index.js';
 import {
+  type ConversationsUseCases,
+  createConversationsInfrastructure,
+  createConversationsUseCases,
+} from '../modules/conversations/index.js';
+import {
+  type CreativesUseCases,
+  createCreativesInfrastructure,
+  createCreativesUseCases,
+} from '../modules/creatives/index.js';
+import {
+  createFactsInfrastructure,
+  createFactsUseCases,
+  type FactsUseCases,
+} from '../modules/facts/index.js';
+import {
+  createPlansInfrastructure,
+  createPlansUseCases,
+  type PlansUseCases,
+} from '../modules/plans/index.js';
+import {
   createPlatformAdminUseCases,
   type PlatformAdminUseCases,
 } from '../modules/platform-admin/index.js';
+import {
+  createDrizzlePublishingRepository,
+  createPublishingUseCases,
+  type PublishingUseCases,
+} from '../modules/publishing/index.js';
 import {
   createTenancyInfrastructure,
   createTenancyUseCases,
@@ -71,7 +101,13 @@ export interface AppContainer {
   authz: AuthzInfrastructure;
   tenancy: TenancyInfrastructure;
   tenancyUseCases: TenancyUseCases;
+  briefs: BriefsUseCases;
   campaigns: CampaignsUseCases;
+  conversations: ConversationsUseCases;
+  creatives: CreativesUseCases;
+  facts: FactsUseCases;
+  plans: PlansUseCases;
+  publishing: PublishingUseCases;
   platformAdmin: PlatformAdminUseCases;
   /** Ends the database pool. Safe to call more than once. */
   close(): Promise<void>;
@@ -167,6 +203,91 @@ export function createContainer(
     auditLog,
   });
 
+  const conversationsInfra = createConversationsInfrastructure(database.db);
+  const conversations = createConversationsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    conversationRepository: conversationsInfra.conversationRepository,
+    conversationReadRepository: conversationsInfra.conversationReadRepository,
+    messageRepository: conversationsInfra.messageRepository,
+    auditLog,
+    findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
+  });
+
+  const factsInfra = createFactsInfrastructure(database.db);
+  const facts = createFactsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    clientFactsRepository: factsInfra.clientFactsRepository,
+    knowledgeFactsRepository: factsInfra.knowledgeFactsRepository,
+    auditLog,
+    campaignExistsInOrg: async (scope, campaignId, tx) => {
+      const campaign = await campaignsInfra.campaignRepository.findById(scope, campaignId, tx);
+      return campaign !== null;
+    },
+  });
+
+  const briefsInfra = createBriefsInfrastructure(database.db);
+  const briefs = createBriefsUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    briefRepository: briefsInfra.briefRepository,
+    campaignRepository: campaignsInfra.campaignRepository,
+    clientFactsRepository: factsInfra.clientFactsRepository,
+    knowledgeFactsRepository: factsInfra.knowledgeFactsRepository,
+    auditLog,
+    findOrganisationByScope: (scope, tx) => tenancy.organisationRepository.findById(scope, tx),
+  });
+
+  const plansInfra = createPlansInfrastructure(database.db);
+  const plans = createPlansUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    planRepository: plansInfra.planRepository,
+    auditLog,
+    findCampaignInOrg: (scope, campaignId, tx) =>
+      campaignsInfra.campaignRepository.findById(scope, campaignId, tx),
+    findLatestBriefInOrg: (scope, campaignId, tx) =>
+      briefsInfra.briefRepository.findLatestByCampaign(
+        scope,
+        campaignId,
+        { visibility: 'all' },
+        tx,
+      ),
+    updateCampaignStage: (scope, campaignId, stage, tx) =>
+      campaignsInfra.campaignRepository.updateStage(scope, campaignId, stage, tx),
+  });
+
+  const creativesInfra = createCreativesInfrastructure(database.db);
+  const creatives = createCreativesUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    creativesRepository: creativesInfra.creativesRepository,
+    creativeBoardRepository: creativesInfra.creativeBoardRepository,
+    campaignRepository: campaignsInfra.campaignRepository,
+    hasApprovedBudgetPlan: (scope, campaignId, tx) =>
+      plans.hasApprovedBudgetPlan(scope, campaignId, tx),
+    auditLog,
+  });
+
+  const publishingRepository = createDrizzlePublishingRepository(database.db);
+  const publishing = createPublishingUseCases({
+    unitOfWork: database.unitOfWork,
+    authorizationEngine: authz.authorizationEngine,
+    publishingRepository,
+    findCampaignInOrganisation: (scope, campaignId, tx) =>
+      campaignsInfra.campaignRepository.findById(scope, campaignId, tx),
+    findCreativeSetStatus: async (scope, campaignId, creativeSetId, tx) => {
+      const set = await creativesInfra.creativesRepository.findSetById(
+        scope,
+        campaignId,
+        creativeSetId,
+        tx,
+      );
+      return set ? set.status : null;
+    },
+  });
+
   const platformAdmin = createPlatformAdminUseCases({
     unitOfWork: database.unitOfWork,
     authorizationRepository: authz.authorizationRepository,
@@ -188,7 +309,13 @@ export function createContainer(
     authz,
     tenancy,
     tenancyUseCases,
+    briefs,
     campaigns,
+    conversations,
+    creatives,
+    facts,
+    plans,
+    publishing,
     platformAdmin,
     close() {
       closing ??= database.close();

@@ -70,10 +70,8 @@ test.describe('happy paths', () => {
     // Tanvir approves Bake House v2 in a staff tab; the client's tab updates without a reload.
     const staff = await context.newPage();
     await prepareDemo(staff, 'tanvir');
-    await staff.goto('/admin/inbox');
-    await staff.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    await staff.getByRole('link', { name: 'Open brief v2' }).click();
-    await expect(staff.getByText('Version 2 of 2')).toBeVisible();
+    await staff.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
+    await expect(staff.getByRole('heading', { name: 'Brief v2' })).toBeVisible();
     await staff.getByRole('button', { name: 'Send to client' }).click();
     await staff.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
     await expect(staff.getByText('Brief sent to the client.')).toBeVisible();

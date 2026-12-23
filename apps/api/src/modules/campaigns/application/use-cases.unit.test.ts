@@ -67,6 +67,7 @@ function createHarness(options: { accessRole?: 'owner' | 'member' | 'platform_st
     list: vi.fn().mockResolvedValue({ items: [makeRecord()], total: 1 }),
     findById: vi.fn().mockResolvedValue(makeRecord()),
     updateName: vi.fn().mockResolvedValue(makeRecord({ name: 'Renamed Campaign' })),
+    updateStage: vi.fn().mockResolvedValue(makeRecord({ stage: 'plan' })),
   };
 
   const auditLog: AuditLogPort = {

@@ -20,6 +20,7 @@ import {
   resolveSelectedOrganisationId,
   writeStoredOrganisationId,
 } from '@/lib/organisations-api';
+import { hasPendingPublicIntake, persistPendingPublicIntake } from '@/lib/public-intake';
 
 export type WorkspaceStatus = 'loading' | 'ready' | 'error';
 
@@ -117,6 +118,13 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
     setSelectedId(created.id);
     writeStoredOrganisationId(created.id);
     setStatus('ready');
+    if (hasPendingPublicIntake()) {
+      try {
+        await persistPendingPublicIntake(created.id, created.name);
+      } catch {
+        // Keep pending intake in browser storage so `/app/chat` can retry on load.
+      }
+    }
     return created;
   }, []);
 
@@ -128,6 +136,15 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
     () => organisations.find((org) => org.id === selectedId) ?? organisations[0] ?? null,
     [organisations, selectedId],
   );
+
+  // If the signed-in client already has a workspace while a public `/chat` intake is pending,
+  // persist it automatically once and clear browser draft storage.
+  useEffect(() => {
+    if (status !== 'ready' || !selectedOrganisation || !hasPendingPublicIntake()) return;
+    void persistPendingPublicIntake(selectedOrganisation.id, selectedOrganisation.name).catch(
+      () => {},
+    );
+  }, [status, selectedOrganisation]);
 
   const value = useMemo<WorkspaceContextValue>(
     () => ({

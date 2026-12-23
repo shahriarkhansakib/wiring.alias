@@ -19,7 +19,7 @@ import {
   isClientFactProvided,
   type ListFactFieldKey,
   type TextFactFieldKey,
-} from '@/lib/data/client-facts';
+} from '@/lib/client-facts-helpers';
 
 type CampaignBriefPanelProps = {
   clientFacts: ClientFacts | null;

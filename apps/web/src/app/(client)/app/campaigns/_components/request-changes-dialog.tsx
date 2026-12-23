@@ -16,46 +16,73 @@ import {
 } from '@/components/ui/dialog';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { requestBriefChanges } from '@/lib/data/briefs';
 
 /**
  * Request changes on the brief (D6), the view's secondary action: a `Dialog` with a **required**
  * comment. An empty (or spaces-only) comment shows a message under the field and sends nothing.
- * Sending closes this version as `changes_requested`; the scripted AI writes the next version,
- * which goes to staff first (D8), so the screen then shows its waiting state.
+ * Submitting invokes `onSubmit` to close this version as `changes_requested` and create a new
+ * version for staff review.
  */
-export function RequestChangesDialog({ runId }: { runId: string }) {
-  const t = useTranslations('clientBrief.requestChanges');
+export function RequestChangesDialog({
+  namespace = 'clientBrief.requestChanges',
+  disableWhenBlank = false,
+  onErrorMessage,
+  onSubmit,
+}: {
+  namespace?:
+    | 'clientBrief.requestChanges'
+    | 'clientCreatives.requestChanges'
+    | 'clientPlan.requestChanges';
+  disableWhenBlank?: boolean;
+  onErrorMessage?: (error: unknown) => string | null;
+  onSubmit: (comment: string) => Promise<void>;
+}) {
+  const t = useTranslations(namespace);
   const fieldId = useId();
   const errorId = useId();
   const fieldRef = useRef<HTMLTextAreaElement>(null);
+  const sendingRef = useRef(false);
   const [open, setOpen] = useState(false);
   const [comment, setComment] = useState('');
   const [showRequired, setShowRequired] = useState(false);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [sending, setSending] = useState(false);
+
+  const submitDisabled = Boolean(disableWhenBlank && comment.trim() === '');
 
   function changeOpen(next: boolean) {
     setOpen(next);
-    if (!next) setShowRequired(false);
+    if (!next) {
+      setShowRequired(false);
+      setSubmitError(null);
+    }
   }
 
   async function send(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (sendingRef.current) return;
     const text = comment.trim();
     if (text === '') {
       setShowRequired(true);
       fieldRef.current?.focus();
       return;
     }
+    sendingRef.current = true;
     setSending(true);
+    setSubmitError(null);
     try {
-      await requestBriefChanges({ runId, comment: text });
+      await onSubmit(text);
       setOpen(false);
       setComment('');
       toast.success(t('sent'));
-    } catch {
-      toast.error(t('error'));
+    } catch (error) {
+      const msg = onErrorMessage?.(error) ?? null;
+      if (msg) {
+        setSubmitError(msg);
+      }
+      toast.error(msg ?? t('error'));
     } finally {
+      sendingRef.current = false;
       setSending(false);
     }
   }
@@ -84,12 +111,18 @@ export function RequestChangesDialog({ runId }: { runId: string }) {
               aria-describedby={showRequired ? errorId : undefined}
               onChange={(event) => {
                 setComment(event.target.value);
+                setSubmitError(null);
                 if (event.target.value.trim() !== '') setShowRequired(false);
               }}
             />
             {showRequired ? (
               <p id={errorId} className="text-sm text-destructive">
                 {t('required')}
+              </p>
+            ) : null}
+            {submitError ? (
+              <p role="alert" className="text-sm text-destructive">
+                {submitError}
               </p>
             ) : null}
           </div>
@@ -99,7 +132,7 @@ export function RequestChangesDialog({ runId }: { runId: string }) {
                 {t('cancel')}
               </Button>
             </DialogClose>
-            <Button type="submit" loading={sending}>
+            <Button type="submit" loading={sending} disabled={submitDisabled}>
               {t('send')}
             </Button>
           </DialogFooter>

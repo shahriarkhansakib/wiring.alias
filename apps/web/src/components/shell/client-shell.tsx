@@ -4,7 +4,6 @@ import { BookOpen, House, Megaphone, MessageCircle, Settings } from 'lucide-reac
 import { usePathname, useSearchParams } from 'next/navigation';
 import { useTranslations } from 'next-intl';
 import { type ReactNode, Suspense, useEffect } from 'react';
-import { WorkspaceProvider } from '@/components/workspace-provider';
 import { recordClientReturnPath } from '@/lib/client-inbox-return';
 import { type ClientShellStatus, getClientShellStatus } from '@/lib/data/progress';
 import { getSession } from '@/lib/data/session';
@@ -112,16 +111,14 @@ export function ClientShell({ children }: { children: ReactNode }) {
   // home" inside Inbox remain visible, using full-bleed viewport sizing like Admin Inbox.
   if (pathname === '/app/chat') {
     return (
-      <WorkspaceProvider>
-        <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
-          {children}
-        </main>
-      </WorkspaceProvider>
+      <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
+        {children}
+      </main>
     );
   }
 
   return (
-    <WorkspaceProvider>
+    <>
       <Suspense fallback={null}>
         <ClientInboxReturnTracker />
       </Suspense>
@@ -149,6 +146,6 @@ export function ClientShell({ children }: { children: ReactNode }) {
           children
         )}
       </AppShell>
-    </WorkspaceProvider>
+    </>
   );
 }

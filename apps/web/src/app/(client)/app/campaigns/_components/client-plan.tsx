@@ -114,7 +114,12 @@ export function ClientPlan() {
   );
 }
 
-function PlanDetails({ plan }: { plan: BudgetPlan }) {
+export type PlanDetailsViewModel = Pick<
+  BudgetPlan,
+  'total' | 'durationDays' | 'allocations' | 'expectedResults' | 'researchSummary'
+>;
+
+export function PlanDetails({ plan }: { plan: PlanDetailsViewModel }) {
   const t = useTranslations('clientPlan');
   const research = plan.researchSummary;
   const lists = [

@@ -20,6 +20,9 @@ import {
   parseCampaignStep,
   stepIndexFor,
 } from '@/lib/admin-campaigns-api';
+import { AdminCampaignBriefStep } from './admin-campaign-brief-step';
+import { AdminCampaignBudgetStep } from './admin-campaign-budget-step';
+import { AdminCampaignCreativesStep } from './admin-campaign-creatives-step';
 
 const STEP_ICON = {
   brief: FileText,
@@ -46,10 +49,12 @@ export function AdminCampaignWorkspace({
   campaignId,
   organisationId,
   initialStep,
+  selectedPlanId,
 }: {
   campaignId: string;
   organisationId?: string | null;
   initialStep?: string | null;
+  selectedPlanId?: string | null;
 }) {
   const t = useTranslations('adminCampaignWorkspace');
   const titleT = useTranslations('screens.titles');
@@ -185,13 +190,25 @@ export function AdminCampaignWorkspace({
         </CardContent>
       </Card>
 
-      {/* Active Step Content — clean empty states until B3 */}
+      {/* Active Step Content — Brief, Budget, and Creatives wired to real API */}
       <section aria-label={t(`steps.${activeStep}`)}>
-        <EmptyState
-          icon={StepIcon}
-          title={t(`workspace.emptySteps.${activeStep}.title`)}
-          description={t(`workspace.emptySteps.${activeStep}.description`)}
-        />
+        {activeStep === 'brief' ? (
+          <AdminCampaignBriefStep organisation={organisation} campaign={campaign} />
+        ) : activeStep === 'budget' ? (
+          <AdminCampaignBudgetStep
+            organisation={organisation}
+            campaign={campaign}
+            selectedPlanId={selectedPlanId}
+          />
+        ) : activeStep === 'creatives' ? (
+          <AdminCampaignCreativesStep organisation={organisation} campaign={campaign} />
+        ) : (
+          <EmptyState
+            icon={StepIcon}
+            title={t(`workspace.emptySteps.${activeStep}.title`)}
+            description={t(`workspace.emptySteps.${activeStep}.description`)}
+          />
+        )}
       </section>
     </div>
   );

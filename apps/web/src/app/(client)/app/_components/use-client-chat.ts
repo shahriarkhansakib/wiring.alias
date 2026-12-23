@@ -1,72 +1,312 @@
 'use client';
 
+import type { ConversationDto, Message, Organisation } from '@alias/contracts';
 import { useTranslations } from 'next-intl';
-import { useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useWorkspaces } from '@/components/workspace-provider';
 import {
-  getConversationStaff,
-  getMessages,
-  getOrganisationConversation,
-  sendMessage,
-  startClientConversation,
-} from '@/lib/data/conversations';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+  ClientChatApiError,
+  type ClientConversationDisplayState,
+  deriveClientConversationDisplayState,
+  fetchConversationDetail,
+  fetchOrganisationConversations,
+  mapMessageDtoToLogMessage,
+  notifyClientChatUpdated,
+  sendConversationMessage,
+  startOrganisationConversation,
+  subscribeClientChatUpdated,
+} from '@/lib/client-chat-api';
 
-/** The selected workspace's conversation, its messages and the staff in it. */
-export async function readClientChat() {
-  const { selectedOrganisationId } = await getSession();
-  if (!selectedOrganisationId) return null;
-  const conversation = await getOrganisationConversation(selectedOrganisationId);
-  if (!conversation) {
-    return { organisationId: selectedOrganisationId, conversation: null, messages: [], staff: [] };
+export type ClientChatWorkspaceEntry = {
+  organisation: Organisation;
+  conversation: ConversationDto | null;
+  messages: Message[];
+  lastMessage: Message | null;
+  displayState: ClientConversationDisplayState | 'not_started';
+};
+
+export type ClientChatQueryState =
+  | { status: 'loading' }
+  | { status: 'error' }
+  | { status: 'no_workspace' }
+  | {
+      status: 'ready';
+      selectedOrganisationId: string;
+      entries: ClientChatWorkspaceEntry[];
+      activeEntry: ClientChatWorkspaceEntry;
+    };
+
+function buildEntry(
+  organisation: Organisation,
+  conversation: ConversationDto | null,
+  messages: Message[],
+): ClientChatWorkspaceEntry {
+  const lastMessage =
+    messages.filter((message) => message.author !== 'system').at(-1) ?? messages.at(-1) ?? null;
+  const displayState = conversation
+    ? deriveClientConversationDisplayState(conversation)
+    : 'not_started';
+  return { organisation, conversation, messages, lastMessage, displayState };
+}
+
+async function loadOrganisationEntry(
+  organisation: Organisation,
+): Promise<ClientChatWorkspaceEntry> {
+  const conversations = await fetchOrganisationConversations(organisation.id);
+  const preferred =
+    conversations.find((item) => item.channel === 'website') ?? conversations[0] ?? null;
+  if (!preferred) {
+    return buildEntry(organisation, null, []);
   }
-  const [messages, staff] = await Promise.all([
-    getMessages(conversation.id),
-    getConversationStaff(conversation.id),
-  ]);
-  return { organisationId: selectedOrganisationId, conversation, messages, staff };
+  const detail = await fetchConversationDetail(organisation.id, preferred.id);
+  return buildEntry(
+    organisation,
+    detail.conversation,
+    detail.messages.map(mapMessageDtoToLogMessage),
+  );
 }
 
 /**
- * Shared client conversation query, send handler and typing state for `/app/chat` and the
- * floating mini chat.
+ * Shared real-API client chat state, send handler, and start handler for `/app/chat` and `FloatingChat`.
  */
-export function useClientChat() {
+export function useClientChat(options: { loadAllOrganisations?: boolean } = {}) {
+  const loadAllOrganisations = Boolean(options.loadAllOrganisations);
   const t = useTranslations('clientChat');
-  const chat = useDemoQuery(readClientChat, []);
-  // Sends waiting for the AI's answer: a count, so the typing indicator stays until the last.
+  const workspaces = useWorkspaces();
+
+  const [entriesState, setEntriesState] = useState<
+    | { status: 'idle' | 'loading' }
+    | { status: 'error' }
+    | { status: 'ready'; entries: ClientChatWorkspaceEntry[] }
+  >({ status: 'idle' });
+  const [attempt, setAttempt] = useState(0);
   const [pendingSends, setPendingSends] = useState(0);
   const [starting, setStarting] = useState(false);
 
-  const conversation = chat.status === 'success' ? (chat.data?.conversation ?? null) : null;
-  const organisationId = chat.status === 'success' ? (chat.data?.organisationId ?? null) : null;
-  const typing = pendingSends > 0 && conversation?.state === 'ai_handling';
+  const startingRef = useRef(false);
 
-  async function send(text: string) {
-    if (!conversation) return;
-    setPendingSends((count) => count + 1);
-    try {
-      await sendMessage({ conversationId: conversation.id, text });
-    } catch (error) {
-      toast.error(t('sendError'));
-      throw error;
-    } finally {
-      setPendingSends((count) => count - 1);
+  const targetOrganisations = useMemo(() => {
+    if (workspaces.status !== 'ready') return [];
+    if (loadAllOrganisations) return workspaces.organisations;
+    return workspaces.selectedOrganisation ? [workspaces.selectedOrganisation] : [];
+  }, [
+    loadAllOrganisations,
+    workspaces.status,
+    workspaces.organisations,
+    workspaces.selectedOrganisation,
+  ]);
+
+  const orgSignature = useMemo(
+    () => targetOrganisations.map((org) => org.id).join(','),
+    [targetOrganisations],
+  );
+
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` and `orgSignature` trigger controlled reloads.
+  useEffect(() => {
+    if (workspaces.status !== 'ready') {
+      setEntriesState({ status: 'idle' });
+      return;
     }
-  }
 
-  async function start() {
-    if (!organisationId || starting) return;
-    setStarting(true);
-    try {
-      await startClientConversation({ organisationId });
-    } catch {
-      toast.error(t('startError'));
-    } finally {
-      setStarting(false);
+    if (targetOrganisations.length === 0) {
+      setEntriesState({ status: 'ready', entries: [] });
+      return;
     }
-  }
 
-  return { chat, send, typing, start, starting };
+    let cancelled = false;
+    setEntriesState((prev) => (prev.status === 'ready' ? prev : { status: 'loading' }));
+
+    Promise.all(targetOrganisations.map(loadOrganisationEntry))
+      .then((entries) => {
+        if (cancelled) return;
+        setEntriesState({ status: 'ready', entries });
+      })
+      .catch(() => {
+        if (cancelled) return;
+        setEntriesState({ status: 'error' });
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [workspaces.status, orgSignature, attempt]);
+
+  const refreshOrganisation = useCallback(
+    async (organisationId: string) => {
+      const targetOrg = workspaces.organisations.find((org) => org.id === organisationId);
+      if (!targetOrg) return;
+      try {
+        const refreshed = await loadOrganisationEntry(targetOrg);
+        setEntriesState((prev) => {
+          if (prev.status !== 'ready') return prev;
+          const exists = prev.entries.some((entry) => entry.organisation.id === organisationId);
+          return {
+            status: 'ready',
+            entries: exists
+              ? prev.entries.map((entry) =>
+                  entry.organisation.id === organisationId ? refreshed : entry,
+                )
+              : [...prev.entries, refreshed],
+          };
+        });
+      } catch {
+        setAttempt((count) => count + 1);
+      }
+    },
+    [workspaces.organisations],
+  );
+
+  useEffect(() => {
+    return subscribeClientChatUpdated((organisationId) => {
+      if (targetOrganisations.some((org) => org.id === organisationId)) {
+        void refreshOrganisation(organisationId);
+      }
+    });
+  }, [targetOrganisations, refreshOrganisation]);
+
+  const chat = useMemo<ClientChatQueryState>(() => {
+    if (workspaces.status === 'loading') return { status: 'loading' };
+    if (workspaces.status === 'error') return { status: 'error' };
+    if (workspaces.organisations.length === 0 || !workspaces.selectedOrganisationId) {
+      return { status: 'no_workspace' };
+    }
+    if (entriesState.status === 'error') {
+      return { status: 'error' };
+    }
+    if (entriesState.status !== 'ready') {
+      return { status: 'loading' };
+    }
+
+    const activeEntry =
+      entriesState.entries.find(
+        (entry) => entry.organisation.id === workspaces.selectedOrganisationId,
+      ) ?? entriesState.entries[0];
+
+    if (!activeEntry) {
+      return { status: 'loading' };
+    }
+
+    return {
+      status: 'ready',
+      selectedOrganisationId: activeEntry.organisation.id,
+      entries: entriesState.entries,
+      activeEntry,
+    };
+  }, [workspaces, entriesState]);
+
+  const retry = useCallback(() => {
+    if (workspaces.status === 'error') {
+      workspaces.retry();
+      return;
+    }
+    setAttempt((count) => count + 1);
+  }, [workspaces]);
+
+  const start = useCallback(
+    async (organisationId?: string) => {
+      const targetOrgId =
+        organisationId ?? (chat.status === 'ready' ? chat.selectedOrganisationId : null);
+      if (!targetOrgId || startingRef.current) return;
+
+      const targetOrg = workspaces.organisations.find((org) => org.id === targetOrgId);
+      if (!targetOrg) return;
+
+      startingRef.current = true;
+      setStarting(true);
+      try {
+        try {
+          const started = await startOrganisationConversation(targetOrgId, 'website');
+          const nextEntry = buildEntry(
+            targetOrg,
+            started.conversation,
+            started.messages.map(mapMessageDtoToLogMessage),
+          );
+          setEntriesState((prev) =>
+            prev.status === 'ready'
+              ? {
+                  status: 'ready',
+                  entries: prev.entries.map((entry) =>
+                    entry.organisation.id === targetOrgId ? nextEntry : entry,
+                  ),
+                }
+              : { status: 'ready', entries: [nextEntry] },
+          );
+          notifyClientChatUpdated(targetOrgId);
+        } catch (error) {
+          // If a conversation already exists concurrently (409), load it cleanly instead of failing.
+          if (error instanceof ClientChatApiError && error.status === 409) {
+            await refreshOrganisation(targetOrgId);
+            notifyClientChatUpdated(targetOrgId);
+            return;
+          }
+          toast.error(t('startError'));
+        }
+      } finally {
+        startingRef.current = false;
+        setStarting(false);
+      }
+    },
+    [chat, workspaces.organisations, refreshOrganisation, t],
+  );
+
+  const send = useCallback(
+    async (rawText: string, organisationId?: string) => {
+      const trimmed = rawText.trim();
+      if (trimmed.length === 0 || chat.status !== 'ready') return;
+
+      const targetOrgId = organisationId ?? chat.selectedOrganisationId;
+      const targetEntry = chat.entries.find((entry) => entry.organisation.id === targetOrgId);
+      if (!targetEntry?.conversation) return;
+
+      const conversationId = targetEntry.conversation.id;
+      setPendingSends((count) => count + 1);
+      try {
+        const result = await sendConversationMessage(targetOrgId, conversationId, {
+          text: trimmed,
+        });
+        const appended = [result.message, ...(result.aiReply ? [result.aiReply] : [])].map(
+          mapMessageDtoToLogMessage,
+        );
+
+        setEntriesState((prev) => {
+          if (prev.status !== 'ready') return prev;
+          return {
+            status: 'ready',
+            entries: prev.entries.map((entry) => {
+              if (entry.organisation.id !== targetOrgId) return entry;
+              const existingIds = new Set(entry.messages.map((m) => m.id));
+              const mergedMessages = [
+                ...entry.messages,
+                ...appended.filter((msg) => !existingIds.has(msg.id)),
+              ];
+              return buildEntry(entry.organisation, result.conversation, mergedMessages);
+            }),
+          };
+        });
+        notifyClientChatUpdated(targetOrgId);
+      } catch (error) {
+        toast.error(t('sendError'));
+        throw error;
+      } finally {
+        setPendingSends((count) => count - 1);
+      }
+    },
+    [chat, t],
+  );
+
+  const activeConversation = chat.status === 'ready' ? chat.activeEntry.conversation : null;
+  const typing = pendingSends > 0 && activeConversation?.state === 'ai_handling';
+  const pending = pendingSends > 0;
+
+  return {
+    chat,
+    retry,
+    send,
+    start,
+    starting,
+    typing,
+    pending,
+    selectOrganisation: workspaces.selectOrganisation,
+  };
 }

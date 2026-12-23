@@ -1,0 +1,23 @@
+# AGENTS.md: apps/api/src/modules/creatives
+
+Backend module for **creative sets** (versioned creatives + staff-first, then client approval records) and the staff **creative board** (Product/Background assets, Ad ideas with one final selection, and folder-style Ad projects with assets and text files).
+
+## What it does
+
+- Exposes OpenAPI routes under `/api/v1/organisations/{id}/campaigns/{campaignId}/creative-sets*` and `/api/v1/organisations/{id}/creative-board*`, all behind `authorizeOrganisation`.
+- Stores 8 PostgreSQL tables in `infrastructure/schema.ts`:
+  - `creative_sets`, `creatives`, `creative_set_approvals` (FK `decided_by_id` -> `"user"(id)` on delete restrict)
+  - `creative_board_assets`, `creative_board_ideas` (partial unique index for at most one `is_selected_final = true` per organisation), `creative_board_folders`, `creative_board_folder_assets`, `creative_board_folder_text_files`
+- Generates deterministic scripted creatives (no external LLM calls) and cycles deterministic variants on regenerate.
+
+## How it works
+
+- Every table has `organisation_id uuid not null references organisations(id) on delete restrict` (indexed), `created_at`/`updated_at timestamptz`, and UUID PKs from `generateId`.
+- `image_src` is validated on write (`isSafeImageSrc` in `@alias/contracts`: app-served `/demo/...` paths or `https:` URLs only) and guarded by a DB `CHECK` constraint (`LIKE '/demo/%' OR LIKE 'https://%'`). Static images live in `apps/web/public/demo/` and `apps/web/public/demo/board/` until an upload/storage issue is added.
+- Clients only see sets in `client_review`, `changes_requested`, or `approved` (`staff_review` returns `404`). Only platform staff can generate, edit, regenerate, internally approve, send to client, or access the creative board (`403` for clients in the same org; `404` cross-tenant).
+- Deleting a board asset removes dependent ideas and clears any final selection in the same transaction. `select-final` locks the organisation row (`FOR UPDATE`) so concurrent calls serialize cleanly and leave exactly one selected idea.
+- Generating a v1 creative set enforces the approved-budget-plan gate inside the transaction via the injected `hasApprovedBudgetPlan(scope, campaignId, tx)` predicate (wired in `composition/container.ts` to `plans`), rejecting unapproved campaigns with `409 Conflict` (`ConflictError`).
+
+## Why
+
+Keeps tenant isolation, approval transitions, and `image_src` validation enforced on the server behind ports and Drizzle repositories, matching ADR 0002 and the sibling `briefs`/`campaigns` modules.

@@ -1,9 +1,9 @@
 'use client';
 
-import type { MetaPlatform } from '@alias/contracts';
+import type { ApiPublishedPostResponse, PublishingMetaPlatform } from '@alias/contracts';
 import { FileText } from 'lucide-react';
 import { useTranslations } from 'next-intl';
-import { type FormEvent, useState } from 'react';
+import { type FormEvent, useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
@@ -14,19 +14,34 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/com
 import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
-import { getPublishedPosts, publishPost } from '@/lib/data/publishing';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { createPublishedPostApi, listPublishedPostsApi } from '@/lib/publishing-api';
 
-/** Panel for viewing published/scheduled Meta posts and publishing new ones. */
-export function PublishedPostsPanel() {
+/** Panel for viewing published/scheduled Meta posts and publishing new ones via the API. */
+export function PublishedPostsPanel({ organisationId }: { organisationId: string }) {
   const t = useTranslations('adminPublishing.posts');
-  const posts = useDemoQuery(() => getPublishedPosts(), []);
+  const [posts, setPosts] = useState<ApiPublishedPostResponse[]>([]);
+  const [status, setStatus] = useState<'loading' | 'error' | 'success'>('loading');
 
-  const [campaignId, setCampaignId] = useState('camp-shapla');
-  const [platform, setPlatform] = useState<MetaPlatform>('facebook');
+  const [campaignId, setCampaignId] = useState('');
+  const [platform, setPlatform] = useState<PublishingMetaPlatform>('facebook');
   const [content, setContent] = useState('');
   const [scheduledAt, setScheduledAt] = useState('');
   const [submitting, setSubmitting] = useState(false);
+
+  const loadPosts = useCallback(async () => {
+    setStatus('loading');
+    try {
+      const items = await listPublishedPostsApi(organisationId);
+      setPosts(items);
+      setStatus('success');
+    } catch {
+      setStatus('error');
+    }
+  }, [organisationId]);
+
+  useEffect(() => {
+    void loadPosts();
+  }, [loadPosts]);
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -36,8 +51,7 @@ export function PublishedPostsPanel() {
     }
     setSubmitting(true);
     try {
-      await publishPost({
-        campaignId: campaignId.trim(),
+      await createPublishedPostApi(organisationId, campaignId.trim(), {
         platform,
         content: content.trim(),
         ...(scheduledAt.trim() ? { scheduledAt: new Date(scheduledAt).toISOString() } : {}),
@@ -45,7 +59,7 @@ export function PublishedPostsPanel() {
       setContent('');
       setScheduledAt('');
       toast.success(t('publishSuccess'));
-      posts.retry();
+      await loadPosts();
     } catch {
       toast.error(t('publishError'));
     } finally {
@@ -76,7 +90,7 @@ export function PublishedPostsPanel() {
                 <select
                   id="publish-platform"
                   value={platform}
-                  onChange={(e) => setPlatform(e.target.value as MetaPlatform)}
+                  onChange={(e) => setPlatform(e.target.value as PublishingMetaPlatform)}
                   className="border-input bg-background h-9 rounded-md border px-3 text-sm"
                 >
                   <option value="facebook">Facebook</option>
@@ -115,14 +129,14 @@ export function PublishedPostsPanel() {
         </CardContent>
       </Card>
 
-      {posts.status === 'loading' && <LoadingState />}
-      {posts.status === 'error' && <ErrorState message={t('publishError')} onRetry={posts.retry} />}
-      {posts.status === 'success' && posts.data.length === 0 && (
+      {status === 'loading' && <LoadingState />}
+      {status === 'error' && <ErrorState message={t('publishError')} onRetry={loadPosts} />}
+      {status === 'success' && posts.length === 0 && (
         <EmptyState icon={FileText} title={t('emptyTitle')} description={t('emptyDescription')} />
       )}
-      {posts.status === 'success' && posts.data.length > 0 && (
+      {status === 'success' && posts.length > 0 && (
         <div className="flex flex-col gap-3">
-          {posts.data.map((post) => (
+          {posts.map((post) => (
             <Card key={post.id}>
               <CardHeader className="pb-2">
                 <div className="flex items-center justify-between gap-2">

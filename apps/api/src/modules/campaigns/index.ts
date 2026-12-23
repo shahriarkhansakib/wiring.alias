@@ -5,6 +5,10 @@ import { createDrizzleCampaignRepository } from './infrastructure/campaign-repos
 export type { CampaignsUseCases } from './application/use-cases.js';
 export { createCampaignsUseCases } from './application/use-cases.js';
 export type { CampaignRepositoryPort } from './domain/ports.js';
+export {
+  type ApprovableCampaignStage,
+  POST_APPROVAL_CAMPAIGN_STAGE,
+} from './domain/stage-transitions.js';
 export type {
   CampaignRecord,
   CreateCampaignInput,

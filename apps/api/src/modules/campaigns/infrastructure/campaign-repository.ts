@@ -135,5 +135,23 @@ export function createDrizzleCampaignRepository(
       const row = rows[0];
       return row ? mapCampaignRow(row) : null;
     },
+
+    async updateStage(
+      scope: OrganisationScope,
+      campaignId: string,
+      stage: RunStage,
+      tx?: TransactionContext,
+    ): Promise<CampaignRecord | null> {
+      const executor = resolveExecutor(db, tx);
+      const rows = await executor
+        .update(campaigns)
+        .set({ stage, updatedAt: new Date() })
+        .where(
+          and(eq(campaigns.organisationId, scope.organisationId), eq(campaigns.id, campaignId)),
+        )
+        .returning();
+      const row = rows[0];
+      return row ? mapCampaignRow(row) : null;
+    },
   };
 }

@@ -485,6 +485,8 @@
     "workspace": {
       "loadError": "We couldn't load this campaign.",
       "started": "Started {date}",
+      "creativesAnswering": "Answering client feedback: {comment}",
+      "previousVersions": "Previous versions",
       "emptySteps": {
         "brief": {
           "title": "No brief yet",
@@ -502,6 +504,66 @@
           "title": "Campaign not live yet",
           "description": "Once creatives are approved and Meta is connected, publishing and results will appear here."
         }
+      },
+      "brief": {
+        "generate": "Generate brief",
+        "generating": "Generating brief…",
+        "generated": "Brief v{version} generated for staff review.",
+        "generateError": "We couldn't generate the brief. Please try again.",
+        "generateConflict": "A brief already exists for this campaign.",
+        "emptyReadyDescription": "Generate the first campaign brief from captured client and knowledge facts."
+      },
+      "budget": {
+        "loadError": "We couldn't load the budget plan.",
+        "emptyTitle": "No budget plan yet",
+        "emptyReadyDescription": "The brief is approved. Generate the deterministic budget plan for staff review.",
+        "emptyBlockedDescription": "Approve the campaign brief first before generating a budget plan.",
+        "generate": "Generate plan",
+        "generating": "Generating plan…",
+        "generated": "Budget plan v{version} generated for staff review.",
+        "generateError": "We couldn't generate the budget plan. Please try again.",
+        "generateConflict": "A budget plan already exists for this campaign.",
+        "planHeading": "Budget plan v{version}",
+        "openPlanner": "Open planner queue",
+        "totalLabel": "Total budget",
+        "durationLabel": "Duration",
+        "durationValue": "{days, plural, one {# day} other {# days}}",
+        "expectedLabel": "Expected messages",
+        "expectedValue": "{low} to {high} conversations",
+        "splitLabel": "Budget split by placement",
+        "placement": "Placement",
+        "share": "Share",
+        "amount": "Amount",
+        "researchTitle": "Research summary",
+        "findings": "Findings",
+        "competitors": "Competitors",
+        "assumptions": "Assumptions",
+        "answeringFeedbackTitle": "Client feedback on v{version}",
+        "clientCommentTitle": "Client requested changes on v{version}",
+        "openLatestVersion": "Open latest version (v{version})",
+        "olderVersionNotice": "Viewing an older version (v{version}). Only the latest version can be reviewed.",
+        "approveTitle": "Send this plan to the client?",
+        "approveDescription": "{client} will see plan v{version} and can approve or request changes.",
+        "approvedToast": "Plan sent to the client.",
+        "approveError": "The plan wasn't sent. Please try again.",
+        "waitingClient": "Waiting for the client to approve the plan.",
+        "approvedByClient": "Approved by the client. Ready to move to creatives.",
+        "closedByChangeRequest": "Closed after client change request.",
+        "staffApprovedAt": "Staff approved {date}",
+        "clientDecidedAt": "Client decided {date}",
+        "history": {
+          "title": "Plan version history",
+          "count": "{count, plural, one {# version} other {# versions}}",
+          "versionTitle": "Version {version}",
+          "latestBadge": "Latest",
+          "viewingBadge": "Viewing",
+          "inspectVersion": "Inspect version"
+        }
+      },
+      "creatives": {
+        "emptyBlockedDescription": "Approve the campaign budget plan first before generating creatives.",
+        "emptyReadyDescription": "The budget plan is approved. Generate the deterministic v1 creative set for staff review.",
+        "generateConflict": "Creatives can only be generated once after the budget plan is approved."
       }
     },
     "selectClient": "Select client",
@@ -613,6 +675,7 @@
       "emptyTextFiles": "No text files added yet.",
       "deleteTextFile": "Delete {name}",
       "saveProject": "Save project",
+      "saveError": "Could not save changes. Please try again.",
       "showMore": "Show more ({count})",
       "showLess": "Show less",
       "previewImage": "View {name} larger",
@@ -1114,13 +1177,17 @@
     "staffFallback": "Alias team",
     "composerLabel": "Message Alias",
     "composerPlaceholder": "Write a message…",
-    "emptyTitle": "Your conversation with Alias will appear here",
+    "emptyTitle": "No conversation yet",
     "emptyDescription": "Start a conversation to tell Alias what you want to promote.",
-    "startChat": "Start a chat",
+    "startChat": "Start a conversation",
     "startError": "We couldn't start the chat. Please try again.",
+    "noWorkspaceTitle": "No workspace yet",
+    "noWorkspaceDescription": "Create a workspace first to start chatting with Alias.",
+    "createWorkspace": "Create workspace",
     "handler": {
       "ai": "Alias AI is assisting this chat",
       "staff": "{name} from Alias is replying",
+      "staffUnnamed": "Staff answering",
       "waiting": "Waiting for the Alias team to reply"
     },
     "quickPromptsLabel": "Quick prompts",
@@ -1149,7 +1216,7 @@
     },
     "state": {
       "ai_handling": "AI answering",
-      "staff_handling": "Staff replying",
+      "staff_handling": "Staff answering",
       "waiting_for_staff": "Waiting for staff",
       "not_started": "Not started"
     }
@@ -1250,6 +1317,16 @@
     "approved": "Plan approved. Alias is making your creatives.",
     "approveError": "Your approval wasn't saved. Please try again.",
     "nextStep": "See your next step",
+    "updatedFromNote": "Updated based on your previous note",
+    "waitingUpdate": "Your feedback was sent. The Alias team is preparing your updated budget plan.",
+    "yourComment": "Your comment",
+    "approvedStatus": "Plan approved. Creative work is ready to begin.",
+    "earlierVersions": "Earlier versions",
+    "versionTitle": "Version {version}",
+    "olderVersionNotice": "Viewing an older version (v{version}). Only the latest version can be reviewed.",
+    "openLatestVersion": "Open latest version (v{version})",
+    "inspectVersion": "Inspect version",
+    "latestBadge": "Latest",
     "requestChanges": {
       "open": "Request changes",
       "title": "Request changes to your budget plan",
@@ -1260,7 +1337,9 @@
       "cancel": "Cancel",
       "send": "Send request",
       "sent": "Your request was sent. Alias is updating your budget plan.",
-      "error": "Your request wasn't sent. Please try again."
+      "error": "Your request wasn't sent. Please try again.",
+      "validationError": "Write what you'd like changed before sending.",
+      "conflictError": "This budget plan can no longer be changed."
     }
   },
   "clientCreatives": {
@@ -1837,6 +1916,7 @@
       "questionLoaded": "Question for {field} loaded into reply composer",
       "visitorEmptyTitle": "Client brief starts after intake",
       "visitorEmptyDescription": "Campaign brief fields become available once this visitor completes intake and joins as a client.",
+      "loadError": "We couldn't load the campaign brief facts.",
       "edit": {
         "editField": "Edit {field}",
         "inputLabel": "Value for {field}",
@@ -1880,10 +1960,12 @@
   },
   "adminBrief": {
     "title": "Brief review",
+    "backToCampaign": "Back to campaign",
     "versionLine": "Version {version} of {count}",
     "olderVersion": "This is an older version. The current one is version {version}.",
     "openCurrent": "Open the current version",
     "fields": {
+      "businessName": "Business",
       "offer": "Offer",
       "goal": "Goal",
       "areas": "Areas",
@@ -1909,7 +1991,23 @@
     "waitingClient": "Waiting for the client's decision.",
     "approvedByClient": "The client approved this brief.",
     "closed": "The client requested changes; a newer version answers them.",
-    "loadError": "We couldn't load this brief."
+    "loadError": "We couldn't load this brief.",
+    "metadata": {
+      "staffApproved": "Internal review signed off {date}",
+      "clientDecided": "Client decision recorded {date}"
+    },
+    "history": {
+      "title": "Brief version history",
+      "count": "{count, plural, one {# version} other {# versions}}",
+      "latestBadge": "Latest",
+      "viewingBadge": "Viewing",
+      "versionTitle": "Version {version}",
+      "createdAt": "Created {date}",
+      "clientCommentLabel": "Client change request:",
+      "inspectVersion": "Inspect version",
+      "emptyTitle": "No brief versions yet",
+      "emptyDescription": "Generate the first brief version from the campaign workspace to begin review."
+    }
   },
   "adminPlanner": {
     "title": "Budget planner",
@@ -1948,7 +2046,25 @@
     "loadError": "We couldn't load the planner.",
     "totalLine": "Total: {amount} · {days, plural, one {# day} other {# days}}",
     "expectedLine": "Expected results: {low} to {high} message conversations",
-    "itemLine": "Run {number} · {state}"
+    "itemLine": "Run {number} · {state}",
+    "realEmptyTitle": "No campaigns waiting",
+    "realEmptyDescription": "Campaigns appear here once a client approves their brief and stay until their budget plan is approved.",
+    "realIntro": "Campaigns waiting for budget planning or plan approval, oldest first.",
+    "realQueueLabel": "Campaigns in budget planning",
+    "realCount": "{count, plural, one {# campaign waiting} other {# campaigns waiting}}",
+    "realItemLine": "Campaign {number}: {name} · {state}",
+    "openBudgetStep": "Open budget step",
+    "realState": {
+      "needsPlan": "Needs a plan",
+      "staffReview": "Plan v{version} · Staff review",
+      "clientReview": "Plan v{version} · Client review",
+      "changesRequested": "Plan v{version} · Changes requested",
+      "approved": "Plan v{version} · Approved"
+    },
+    "paginationLabel": "Planner pagination",
+    "paginationStatus": "Page {page} of {totalPages}",
+    "previousPage": "Previous",
+    "nextPage": "Next"
   },
   "adminClients": {
     "title": "Clients",
@@ -2047,6 +2163,25 @@
     },
     "knowledgeEmptyTitle": "Nothing learned yet",
     "knowledgeEmptyDescription": "Facts Alias learns in chats, briefs and campaigns appear here.",
+    "knowledge": {
+      "title": "What Alias knows about this client",
+      "addLabel": "Add a business fact",
+      "addPlaceholder": "Add a fact for Alias (e.g. Open 10 am – 10 pm daily)",
+      "addButton": "Add fact",
+      "editButton": "Edit fact",
+      "editLabel": "Edit business fact",
+      "deleteButton": "Delete fact",
+      "save": "Save",
+      "cancel": "Cancel",
+      "learned": "Learned {date}",
+      "added": "Fact added.",
+      "updated": "Fact updated.",
+      "deleted": "Fact removed.",
+      "loadError": "We couldn't load the knowledge base.",
+      "saveError": "Could not update facts. Please try again.",
+      "blankError": "Enter a fact before saving.",
+      "tooLongError": "Keep each fact under 1,000 characters."
+    },
     "source": {
       "chat": "From the chat",
       "brief": "From the brief",
@@ -2061,6 +2196,7 @@
     "assignedLine": "Assigned staff: {names}",
     "adAccountValue": "{name} ({id})",
     "facts": {
+      "loadError": "We couldn't load the client facts.",
       "summaryCount": "{provided} of {total} provided",
       "missingCount": "{missing, plural, one {# fact missing} other {# facts missing}}",
       "allProvided": "All facts provided",
@@ -2282,6 +2418,9 @@
       "posts": "Published Posts",
       "analytics": "Analytics Overview"
     },
+    "orgLabel": "Organisation",
+    "noOrgTitle": "No organisations yet",
+    "noOrgDescription": "Create a client organisation to manage publishing and analytics.",
     "posts": {
       "title": "Published & scheduled Meta posts",
       "description": "Manage simulated Facebook and Instagram posts for active campaigns.",

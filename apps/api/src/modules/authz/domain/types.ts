@@ -79,7 +79,19 @@ export type OrganisationPermission =
   | 'organisation:brands:read'
   | 'organisation:brands:write'
   | 'organisation:campaigns:read'
-  | 'organisation:campaigns:write';
+  | 'organisation:campaigns:write'
+  | 'organisation:conversations:read'
+  | 'organisation:conversations:write'
+  | 'organisation:facts:read'
+  | 'organisation:facts:write'
+  | 'organisation:briefs:read'
+  | 'organisation:briefs:write'
+  | 'organisation:plans:read'
+  | 'organisation:plans:write'
+  | 'organisation:creatives:read'
+  | 'organisation:creatives:write'
+  | 'organisation:publishing:read'
+  | 'organisation:publishing:write';
 
 export type OrganisationAccessRole = 'platform_staff' | 'owner' | 'member';
 
