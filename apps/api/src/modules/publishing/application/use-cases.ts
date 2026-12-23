@@ -439,7 +439,10 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
       identity: AuthenticatedIdentity,
       query: PublishingQueueQuery = { page: 1, limit: 20 },
     ): Promise<PublishingQueueResponse> {
-      await authorizationEngine.requirePlatformAccess(identity, 'platform:status:read');
+      const access = await authorizationEngine.resolveAccessContext(identity);
+      if (access.principalType !== 'admin') {
+        throw new ForbiddenError('Only Alias staff may access the publishing queue.');
+      }
       const organisationIds = await authorizationEngine.findAccessibleOrganisationIds(identity);
       const result = await publishingRepository.listPublishingQueue(organisationIds, {
         page: query.page,

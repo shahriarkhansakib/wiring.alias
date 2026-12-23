@@ -95,6 +95,11 @@ function createHarness(options?: {
       }
       return {} as never;
     },
+    async resolveAccessContext(identity: AuthenticatedIdentity) {
+      return {
+        principalType: roleByUser.get(identity.userId) === 'platform_staff' ? 'admin' : 'customer',
+      } as never;
+    },
     async findAccessibleOrganisationIds(identity: AuthenticatedIdentity) {
       return roleByUser.get(identity.userId) === 'platform_staff' ? [ORG_ID] : [];
     },
