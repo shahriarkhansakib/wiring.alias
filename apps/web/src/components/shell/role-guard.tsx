@@ -37,7 +37,7 @@ type RoleGuardProps = {
  *
  * This is a UI convenience, not security. The server checks access on every API request. The few
  * screens still on the browser-only mock layer hold no real data, and rely on this guard until
- * #152 removes that layer.
+ * issue 152 removes that layer.
  */
 export function RoleGuard({ allow, whenDenied, standalone = false, children }: RoleGuardProps) {
   const t = useTranslations('access');
