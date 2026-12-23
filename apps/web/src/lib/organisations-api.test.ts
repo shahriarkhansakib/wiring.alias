@@ -10,6 +10,7 @@ import {
   isOrganisationUuid,
   OrganisationsApiError,
   readStoredOrganisationId,
+  renameOrganisation,
   resolveSelectedOrganisationId,
   writeStoredOrganisationId,
 } from './organisations-api';
@@ -106,6 +107,23 @@ describe('organisations-api', () => {
       expect(campaigns).toHaveLength(1);
       expect(campaigns[0]?.name).toBe('Eid Launch');
     });
+
+    it('renames an organisation via PATCH /api/v1/organisations/{id} including Unicode names', async () => {
+      const updated = makeOrg(ORG_A_ID, 'কাঞ্চন বেক হাউস');
+      const fetchMock = vi
+        .fn<typeof fetch>()
+        .mockResolvedValueOnce(jsonResponse({ organisation: updated }, 200));
+
+      const result = await renameOrganisation(ORG_A_ID, { name: '  কাঞ্চন বেক হাউস  ' }, fetchMock);
+      expect(result).toEqual(updated);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/v1/organisations/${ORG_A_ID}`,
+        expect.objectContaining({
+          method: 'PATCH',
+          body: JSON.stringify({ name: 'কাঞ্চন বেক হাউস' }),
+        }),
+      );
+    });
   });
 
   describe('edge cases', () => {
@@ -177,6 +195,29 @@ describe('organisations-api', () => {
         .mockResolvedValueOnce(jsonResponse({ error: { code: 'INTERNAL', message: 'Boom' } }, 500));
 
       await expect(fetchOrganisations(fetchMock)).rejects.toBeInstanceOf(OrganisationsApiError);
+    });
+
+    it('surfaces 403 when a plain member attempts to rename an organisation', async () => {
+      const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+        jsonResponse(
+          {
+            error: {
+              code: 'FORBIDDEN',
+              message:
+                'Only an organisation owner or platform administrator can rename an organisation',
+            },
+          },
+          403,
+        ),
+      );
+
+      await expect(
+        renameOrganisation(ORG_A_ID, { name: 'New Name' }, fetchMock),
+      ).rejects.toMatchObject({
+        name: 'OrganisationsApiError',
+        status: 403,
+        code: 'FORBIDDEN',
+      });
     });
   });
 });

@@ -111,9 +111,14 @@ function rejectPublishingAction(
   );
 }
 
+function canManageMetaForScope(scope: OrganisationScope): boolean {
+  return scope.accessRole === 'owner' || scope.accessRole === 'platform_staff';
+}
+
 function toMetaConnectionResponse(
   organisationId: string,
   row: MetaConnectionRecord | null,
+  canManage: boolean,
 ): ApiMetaConnectionResponse {
   if (!row || row.status === 'not_connected') {
     return {
@@ -124,6 +129,7 @@ function toMetaConnectionResponse(
       pageName: null,
       connectedByUserId: null,
       connectedAt: null,
+      canManage,
     };
   }
   return {
@@ -134,6 +140,7 @@ function toMetaConnectionResponse(
     pageName: row.pageName,
     connectedByUserId: row.connectedByUserId,
     connectedAt: row.connectedAt ? row.connectedAt.toISOString() : null,
+    canManage,
   };
 }
 
@@ -307,7 +314,7 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
         'organisation:publishing:read',
       );
       const row = await publishingRepository.findMetaConnectionByOrganisation(scope.organisationId);
-      return toMetaConnectionResponse(scope.organisationId, row);
+      return toMetaConnectionResponse(scope.organisationId, row, canManageMetaForScope(scope));
     },
 
     async connectMeta(
@@ -370,7 +377,11 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
             tx,
           );
 
-          return toMetaConnectionResponse(scope.organisationId, saved);
+          return toMetaConnectionResponse(
+            scope.organisationId,
+            saved,
+            canManageMetaForScope(scope),
+          );
         }),
       );
     },
@@ -430,7 +441,11 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
             tx,
           );
 
-          return toMetaConnectionResponse(scope.organisationId, saved);
+          return toMetaConnectionResponse(
+            scope.organisationId,
+            saved,
+            canManageMetaForScope(scope),
+          );
         }),
       );
     },
