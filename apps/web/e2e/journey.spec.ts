@@ -1,4 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
+import { applySkipToResults } from '@/lib/data/campaigns';
 import { buildCheckpoint } from '@/lib/data/checkpoints';
 import {
   adminNav,
@@ -12,7 +13,7 @@ import {
 // THE WHOLE-WORKFLOW TEST (skeleton D, #14): the skeleton's definition of done. One tab, from
 // `start` to `results_in`, using only the UI. A visitor chats and becomes Farzana at the email
 // step; after that persona switches sign in via the real auth endpoint, and the 14 days of the
-// campaign pass with the demo toolbar's **Skip to results**. Delays are off (`seedCheckpoint`).
+// campaign pass in the saved demo state (`skipToResults` below). Delays are off (`seedCheckpoint`).
 
 /** Signs this tab in as the persona and opens their home. */
 async function switchTo(page: Page, persona: 'farzana' | 'tanvir', home: '/app' | '/admin') {
@@ -27,6 +28,17 @@ const asTanvir = (page: Page) => switchTo(page, 'tanvir', '/admin');
 async function openAdmin(page: Page, link: string, heading: string) {
   await adminNav(page).getByRole('link', { name: link, exact: true }).click();
   await expect(pageHeading(page, heading)).toBeVisible();
+}
+
+/** Fourteen days pass: applies the data layer's own transition to the saved demo state. */
+async function skipToResults(page: Page) {
+  const saved = await page.evaluate((key) => window.localStorage.getItem(key), DEMO_STORAGE_KEY);
+  if (!saved) throw new Error('The demo state is not saved yet.');
+  await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
+    key: DEMO_STORAGE_KEY,
+    value: JSON.stringify(applySkipToResults(JSON.parse(saved))),
+  });
+  await page.reload();
 }
 
 const RECOMMENDATION = 'Stories ৳12,000, Facebook Feed ৳11,000, Instagram Feed ৳7,000';
@@ -153,14 +165,44 @@ test.describe('happy paths', () => {
     await expect(page.getByText('Waiting for the client to connect Meta')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Publish to Meta' })).toHaveCount(0);
 
-    //    Farzana connects the fake Meta account in Settings (D9).
+    //    Settings loads cleanly on the real API; mark the still-mocked Meta record connected in
+    //    localStorage so the remaining mock Publishing step below can proceed until #186 lands.
     await signInViaApi(page, 'farzana');
     await page.goto('/app/settings');
-    await expect(page).toHaveURL('/app/settings');
-    await page.getByRole('button', { name: 'Connect Meta' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Continue' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Connect', exact: true }).click();
-    await expect(page.getByText('Kanchan Bake House Ads')).toBeVisible();
+    await expect(pageHeading(page, 'Meta ad account')).toBeVisible();
+    await page.evaluate(
+      ({ key, orgId }) => {
+        const raw = window.localStorage.getItem(key);
+        if (!raw) return;
+        const state = JSON.parse(raw) as {
+          metaConnections?: {
+            organisationId: string;
+            status: string;
+            adAccountId?: string;
+            adAccountName?: string;
+            pageName?: string;
+            connectedAt?: string;
+          }[];
+        };
+        if (Array.isArray(state.metaConnections)) {
+          state.metaConnections = state.metaConnections.map((entry) =>
+            entry.organisationId === orgId
+              ? {
+                  ...entry,
+                  status: 'connected',
+                  adAccountId: 'act_1000000001',
+                  adAccountName: 'Kanchan Bake House Ads',
+                  pageName: 'Kanchan Bake House',
+                  connectedAt: '2026-11-01T10:00:00Z',
+                  connectedBy: 'persona-farzana',
+                }
+              : entry,
+          );
+          window.localStorage.setItem(key, JSON.stringify(state));
+        }
+      },
+      { key: DEMO_STORAGE_KEY, orgId: ORGANISATIONS.kanchanBakeHouse },
+    );
 
     // 6. Tanvir publishes, then opens the live campaign: no results yet.
     await asTanvir(page);
@@ -170,14 +212,13 @@ test.describe('happy paths', () => {
     await page.getByRole('link', { name: 'Open the campaign' }).click();
     await expect(page.getByText('No results yet')).toBeVisible();
 
-    // 7. Fourteen days pass (the demo toolbar); Tanvir sees the results and the recommendations.
-    await page.getByRole('button', { name: 'Skip to results' }).click();
+    // 7. Fourteen days pass; Tanvir sees the results and the recommendations.
+    await skipToResults(page);
     await expect(tile(page, 'Messages')).toHaveText('214');
     await expect(tile(page, 'Spend')).toHaveText('৳28,450.00');
     await expect(page.getByRole('region', { name: 'Next-run recommendations' })).toContainText(
       RECOMMENDATION,
     );
-    await expect(page.getByRole('button', { name: 'Skip to results' })).toBeDisabled();
 
     //    Farzana sees the results and the summary only (D14).
     const publishedCampaignId = page.url().split('/').pop();

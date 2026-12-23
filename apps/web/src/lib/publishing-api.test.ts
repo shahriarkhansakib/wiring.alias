@@ -1,10 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import {
   connectMetaApi,
+  endCampaign,
   getAnalyticsOverviewApi,
   getMetaConnectionApi,
+  getPublishingQueue,
   listPublishedPostsApi,
   type PublishingApiError,
+  pauseCampaign,
+  publishCampaignApi,
+  resumeCampaign,
 } from './publishing-api';
 
 const ORG_ID = '01900000-0000-7000-8000-000000000001';
@@ -79,6 +84,91 @@ describe('publishing API client', () => {
         expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
       );
     });
+
+    it('publishes a campaign without sending budgetPoisha in the request', async () => {
+      const campId = '01900000-0000-7000-8000-000000000002';
+      const setId = '01900000-0000-7000-8000-000000000003';
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: '01900000-0000-7000-8000-000000000004',
+            organisationId: ORG_ID,
+            campaignId: campId,
+            creativeSetId: setId,
+            name: 'Eid Launch',
+            status: 'live',
+            budgetPoisha: 3000000,
+            publishedByUserId: ORG_ID,
+            publishedAt: '2026-04-01T10:00:00.000Z',
+          }),
+          { status: 201 },
+        ),
+      );
+
+      const published = await publishCampaignApi(
+        ORG_ID,
+        campId,
+        { creativeSetId: setId, name: 'Eid Launch' },
+        fetchMock,
+      );
+      expect(published.budgetPoisha).toBe(3000000);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/v1/organisations/${ORG_ID}/campaigns/${campId}/publish`,
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ creativeSetId: setId, name: 'Eid Launch' }),
+        }),
+      );
+    });
+
+    it('pauses, resumes, ends a campaign and fetches paginated publishing queue', async () => {
+      const campId = '01900000-0000-7000-8000-000000000002';
+      const setId = '01900000-0000-7000-8000-000000000003';
+      const base = {
+        id: '01900000-0000-7000-8000-000000000004',
+        organisationId: ORG_ID,
+        campaignId: campId,
+        creativeSetId: setId,
+        name: 'Eid Launch',
+        budgetPoisha: 3000000,
+        publishedByUserId: ORG_ID,
+        publishedAt: '2026-04-01T10:00:00.000Z',
+      };
+      const fetchMock = vi
+        .fn()
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...base, status: 'paused' }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...base, status: 'live' }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(
+          new Response(JSON.stringify({ ...base, status: 'ended' }), { status: 200 }),
+        )
+        .mockResolvedValueOnce(
+          new Response(
+            JSON.stringify({
+              items: [],
+              pagination: { page: 2, limit: 10, total: 0, totalPages: 0 },
+            }),
+            { status: 200 },
+          ),
+        );
+
+      expect((await pauseCampaign(ORG_ID, campId, fetchMock)).status).toBe('paused');
+      expect((await resumeCampaign(ORG_ID, campId, fetchMock)).status).toBe('live');
+      expect((await endCampaign(ORG_ID, campId, fetchMock)).status).toBe('ended');
+      const queue = await getPublishingQueue({ page: 2, limit: 10 }, fetchMock);
+      expect(queue).toEqual({
+        items: [],
+        pagination: { page: 2, limit: 10, total: 0, totalPages: 0 },
+      });
+      expect(fetchMock).toHaveBeenNthCalledWith(
+        4,
+        '/api/v1/publishing-queue?page=2&limit=10',
+        expect.objectContaining({ credentials: 'same-origin' }),
+      );
+    });
   });
 
   describe('edge cases', () => {
@@ -106,6 +196,19 @@ describe('publishing API client', () => {
         status: 409,
         code: 'CONFLICT',
         message: 'Already published',
+      } satisfies Partial<PublishingApiError>);
+
+      const forbiddenMock = vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: 'FORBIDDEN', message: 'Staff only' } }), {
+          status: 403,
+        }),
+      );
+      await expect(
+        endCampaign(ORG_ID, '01900000-0000-7000-8000-000000000002', forbiddenMock),
+      ).rejects.toMatchObject({
+        name: 'PublishingApiError',
+        status: 403,
+        code: 'FORBIDDEN',
       } satisfies Partial<PublishingApiError>);
     });
   });

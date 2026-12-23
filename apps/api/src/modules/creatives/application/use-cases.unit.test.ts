@@ -1,3 +1,4 @@
+import type { RunStage } from '@alias/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuditLogPort } from '../../../shared/audit.js';
 import {
@@ -48,10 +49,11 @@ const clientActor: AuthenticatedIdentity = {
   mfaEnabled: false,
 };
 
-function makeHarness(options: { hasApprovedBudgetPlan?: boolean } = {}) {
+function makeHarness(options: { hasApprovedBudgetPlan?: boolean; initialStage?: RunStage } = {}) {
   let idSeq = 0;
   const nextId = (prefix: string) => `${prefix}-${++idSeq}`;
 
+  let campaignStage: RunStage = options.initialStage ?? 'creatives';
   const sets: CreativeSetRecord[] = [];
   const assets: BoardAssetRecord[] = [];
   const ideas: BoardIdeaRecord[] = [];
@@ -90,7 +92,23 @@ function makeHarness(options: { hasApprovedBudgetPlan?: boolean } = {}) {
         organisationId: ORG_ID,
         number: 1,
         name: 'Eid Campaign',
-        stage: 'creatives',
+        stage: campaignStage,
+        startedAt: new Date(),
+        createdByUserId: CLIENT_ID,
+        createdAt: new Date(),
+        updatedAt: new Date(),
+      };
+    },
+    async updateStage(_scope, campaignId, stage, _tx, expectedStages) {
+      if (campaignId !== CAMP_ID) return null;
+      if (expectedStages && !expectedStages.includes(campaignStage)) return null;
+      campaignStage = stage;
+      return {
+        id: CAMP_ID,
+        organisationId: ORG_ID,
+        number: 1,
+        name: 'Eid Campaign',
+        stage: campaignStage,
         startedAt: new Date(),
         createdByUserId: CLIENT_ID,
         createdAt: new Date(),
@@ -389,7 +407,7 @@ function makeHarness(options: { hasApprovedBudgetPlan?: boolean } = {}) {
     auditLog,
   });
 
-  return { useCases, auditLog };
+  return { useCases, auditLog, getStage: () => campaignStage };
 }
 
 describe('creatives use cases', () => {
@@ -666,6 +684,71 @@ describe('creatives use cases', () => {
         name: 'ConflictError',
         message: 'A creative set can only be generated after the budget plan is approved.',
       });
+    });
+
+    it('advances stage to publishing only on client approval and returns ConflictError if stage is not creatives', async () => {
+      const { useCases, getStage } = makeHarness({ initialStage: 'creatives' });
+      const generated = await useCases.generateCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        requestId: null,
+      });
+
+      // Staff internal approval and send-to-client keep stage at creatives.
+      await useCases.internalApproveCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        requestId: null,
+      });
+      expect(getStage()).toBe('creatives');
+
+      await useCases.approveCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        requestId: null,
+      });
+      expect(getStage()).toBe('creatives');
+
+      // Client approval advances stage to publishing.
+      await useCases.approveCreativeSet({
+        actor: clientActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        requestId: null,
+      });
+      expect(getStage()).toBe('publishing');
+
+      // Repeating or approving when campaign stage is not creatives is rejected with ConflictError.
+      const wrongStage = makeHarness({ initialStage: 'live' });
+      const gen2 = await wrongStage.useCases.generateCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        requestId: null,
+      });
+      await wrongStage.useCases.approveCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: gen2.creativeSet.id,
+        requestId: null,
+      });
+      await expect(
+        wrongStage.useCases.approveCreativeSet({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          campaignId: CAMP_ID,
+          setId: gen2.creativeSet.id,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+      expect(wrongStage.getStage()).toBe('live');
     });
   });
 });

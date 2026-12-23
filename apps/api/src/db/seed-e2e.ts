@@ -1,6 +1,6 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import { createApiApp } from '../app.js';
 import { createContainer } from '../composition/container.js';
 import { loadEnv } from '../shared/env.js';
@@ -8,7 +8,14 @@ import { generateId } from '../shared/id.js';
 import { createDatabase } from './client.js';
 import { assertSafeNonProductionDatabase } from './env-guard.js';
 import { seedMandatoryData } from './mandatory-seeds.js';
-import { platformRoleAssignments, platformSecuritySettings, roles, user } from './schema.js';
+import {
+  organisationMembers,
+  organisations,
+  platformRoleAssignments,
+  platformSecuritySettings,
+  roles,
+  user,
+} from './schema.js';
 
 export const E2E_PASSWORD = 'E2eTestPassword123!';
 
@@ -27,6 +34,16 @@ export const E2E_USERS = {
     name: 'Nusrat Jahan',
     email: 'nusrat@e2e.alias.local',
     platformRoleKey: 'super_admin',
+  },
+  memberOwner: {
+    name: 'Member Org Owner',
+    email: 'member-owner@e2e.alias.local',
+    platformRoleKey: null,
+  },
+  member: {
+    name: 'Arif Member',
+    email: 'member@e2e.alias.local',
+    platformRoleKey: null,
   },
 } as const;
 
@@ -147,6 +164,68 @@ export async function seedE2eUsers(): Promise<void> {
             grantedReason: 'E2E test seed',
           });
         }
+      }
+    }
+
+    // Ensure a dedicated organisation where `member@e2e.alias.local` is a plain `member`
+    // (used by E2E tests that verify owner-only restrictions on settings/Meta).
+    const [ownerRow] = await database.db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, E2E_USERS.memberOwner.email))
+      .limit(1);
+    const [memberRow] = await database.db
+      .select({ id: user.id })
+      .from(user)
+      .where(eq(user.email, E2E_USERS.member.email))
+      .limit(1);
+
+    if (ownerRow && memberRow) {
+      const existingOrg = await database.db
+        .select({ id: organisations.id })
+        .from(organisations)
+        .where(
+          and(
+            eq(organisations.createdByUserId, ownerRow.id),
+            eq(organisations.name, 'Member Test Studio'),
+          ),
+        )
+        .limit(1);
+
+      let memberOrgId = existingOrg[0]?.id;
+      if (!memberOrgId) {
+        memberOrgId = generateId();
+        await database.db.insert(organisations).values({
+          id: memberOrgId,
+          name: 'Member Test Studio',
+          createdByUserId: ownerRow.id,
+        });
+        await database.db.insert(organisationMembers).values({
+          id: generateId(),
+          organisationId: memberOrgId,
+          userId: ownerRow.id,
+          role: 'owner',
+        });
+      }
+
+      const existingMembership = await database.db
+        .select({ id: organisationMembers.id })
+        .from(organisationMembers)
+        .where(
+          and(
+            eq(organisationMembers.organisationId, memberOrgId),
+            eq(organisationMembers.userId, memberRow.id),
+          ),
+        )
+        .limit(1);
+
+      if (!existingMembership[0]) {
+        await database.db.insert(organisationMembers).values({
+          id: generateId(),
+          organisationId: memberOrgId,
+          userId: memberRow.id,
+          role: 'member',
+        });
       }
     }
   } finally {
