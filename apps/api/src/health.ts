@@ -5,10 +5,11 @@ import type { AppEnv } from './shared/http/types.js';
 import type { Logger } from './shared/logger.js';
 
 /**
- * How long `/health` waits for the database ping before answering 503. Shorter than the pool's
- * connection timeout (`DATABASE_CONNECTION_TIMEOUT_MS`), so the check answers first.
+ * How long `/health` waits for the database ping before answering 503. Longer than one connection
+ * attempt (`DATABASE_CONNECTION_TIMEOUT_MS`, 5 s) plus the start of its retry, so a Neon database
+ * waking from idle is not reported as down.
  */
-export const HEALTH_PING_TIMEOUT_MS = 2_000;
+export const HEALTH_PING_TIMEOUT_MS = 8_000;
 
 const HEALTH_PING_TIMEOUT_CODE = 'HEALTH_PING_TIMEOUT';
 
@@ -68,7 +69,7 @@ async function pingWithin(ping: () => Promise<void>, timeoutMs: number): Promise
  */
 export function registerHealthRoute(app: OpenAPIHono<AppEnv>, deps: HealthDependencies): void {
   // One ping at a time, shared by every request that arrives while it runs. A ping that outlives
-  // its 2 s answer holds a pool slot until the 5 s connect timeout; without sharing, a monitor
+  // its answer holds a pool slot until the connection retry gives up; without sharing, a monitor
   // polling every second on a black-holed host would tie up about half the pool with pings alone.
   let inFlight: Promise<void> | undefined;
   const sharedPing = (): Promise<void> => {

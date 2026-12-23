@@ -3,7 +3,7 @@ import { drizzle, type NodePgDatabase } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import type { Logger } from '../shared/logger.js';
 import type { TransactionContext, UnitOfWork } from '../shared/unit-of-work.js';
-import { DATABASE_UNAVAILABLE_MESSAGES } from './connection-error.js';
+import { DATABASE_UNAVAILABLE_MESSAGES, isDatabaseUnavailableError } from './connection-error.js';
 import * as schema from './schema.js';
 
 export type AppDatabase = NodePgDatabase<typeof schema>;
@@ -14,6 +14,9 @@ export type AppDatabase = NodePgDatabase<typeof schema>;
  * hang every request. See `apps/api/AGENTS.md`, "Database timeouts".
  */
 export const DATABASE_CONNECTION_TIMEOUT_MS = 5_000;
+
+/** The pause before the single retry of a failed connection (see `createRetryingPoolClass`). */
+export const DATABASE_CONNECT_RETRY_DELAY_MS = 250;
 
 /**
  * Server-side bound on one statement (`statement_timeout`, per connection). Postgres cancels the
@@ -133,10 +136,66 @@ function createBoundedClientClass(logger: DatabaseOptions['logger']) {
   };
 }
 
+type ConnectCallback = (
+  error: Error | undefined,
+  client: pg.PoolClient | undefined,
+  release: (error?: Error | boolean) => void,
+) => void;
+
+/**
+ * Is this a new connection that could not be opened, for a reason that may pass (Neon waking from
+ * idle, Postgres restarting)? A wrong password or database name is not: it fails the same way
+ * again. Neither is a full pool: it has already waited its whole bound for a free slot.
+ */
+function isRetryableConnectError(error: unknown): boolean {
+  if (error instanceof Error && error.message === DATABASE_UNAVAILABLE_MESSAGES.slotWaitTimeout) {
+    return false;
+  }
+  return isDatabaseUnavailableError(error);
+}
+
+/**
+ * A `pg.Pool` that tries once more when opening a connection fails. Every query and transaction
+ * gets its client from `connect()` (`pool.query` calls it too), and at that point no SQL has been
+ * sent, so the retry can never run a statement twice. A failing query is never retried.
+ */
+function createRetryingPoolClass(logger: DatabaseOptions['logger']) {
+  return class RetryingPool extends pg.Pool {
+    override connect(): Promise<pg.PoolClient>;
+    override connect(callback: ConnectCallback): void;
+    override connect(callback?: ConnectCallback): Promise<pg.PoolClient> | undefined {
+      const connected = this.connectWithRetry();
+      if (!callback) return connected;
+      // pg-pool's callback form, used by `pool.query`. `setImmediate` leaves the promise chain, so
+      // an error thrown by the callback is not turned into an unhandled rejection.
+      connected.then(
+        (client) => setImmediate(() => callback(undefined, client, client.release)),
+        (error: Error) => setImmediate(() => callback(error, undefined, () => {})),
+      );
+      return undefined;
+    }
+
+    private async connectWithRetry(): Promise<pg.PoolClient> {
+      try {
+        return await super.connect();
+      } catch (error) {
+        if (!isRetryableConnectError(error)) throw error;
+        logger?.warn(
+          { code: 'DATABASE_CONNECT_RETRY' },
+          'Could not open a database connection; trying once more',
+        );
+        await new Promise((resolve) => setTimeout(resolve, DATABASE_CONNECT_RETRY_DELAY_MS));
+        return super.connect();
+      }
+    }
+  };
+}
+
 export function createDatabase(databaseUrl: string, options: DatabaseOptions = {}) {
   const bounded = (options.queryTimeouts ?? 'request') === 'request';
 
-  const pool = new pg.Pool({
+  const RetryingPool = createRetryingPoolClass(options.logger);
+  const pool = new RetryingPool({
     connectionString: databaseUrl,
     connectionTimeoutMillis: options.connectionTimeoutMs ?? DATABASE_CONNECTION_TIMEOUT_MS,
     ...(options.max !== undefined ? { max: options.max } : {}),
