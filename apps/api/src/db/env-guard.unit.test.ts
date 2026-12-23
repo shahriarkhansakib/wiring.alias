@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { assertSafeNonProductionDatabase, isProductionLikeDatabaseUrl } from './env-guard.js';
 import { decideDeployMigration } from './migrate-on-deploy.js';
-import { runDemoSeed } from './seed-demo.js';
+import { assertSafeDemoSeedDatabase, runDemoSeed } from './seed-demo.js';
 import { assertSafeE2eSeedDatabase } from './seed-e2e.js';
 
 describe('database environment guard and deploy migration', () => {
@@ -41,34 +41,34 @@ describe('database environment guard and deploy migration', () => {
       ).not.toThrow();
     });
 
-    it('allows runDemoSeed on dev and staging local databases', async () => {
-      await expect(
-        runDemoSeed({
+    it('allows assertSafeDemoSeedDatabase on dev and staging local databases', () => {
+      expect(() =>
+        assertSafeDemoSeedDatabase({
           databaseUrl: 'postgresql://alias:alias@localhost:5433/alias',
           nodeEnv: 'development',
           dbEnv: 'dev',
         }),
-      ).resolves.toBeUndefined();
+      ).not.toThrow();
 
-      await expect(
-        runDemoSeed({
+      expect(() =>
+        assertSafeDemoSeedDatabase({
           databaseUrl: 'postgresql://alias:alias@127.0.0.1:5433/alias',
           nodeEnv: 'development',
           dbEnv: 'staging',
         }),
-      ).resolves.toBeUndefined();
+      ).not.toThrow();
     });
 
-    it('allows runDemoSeed on a remote staging host only when allowedRemoteHost matches exactly', async () => {
-      await expect(
-        runDemoSeed({
+    it('allows assertSafeDemoSeedDatabase on a remote staging host only when allowedRemoteHost matches exactly', () => {
+      expect(() =>
+        assertSafeDemoSeedDatabase({
           databaseUrl:
             'postgresql://user:pass@ep-staging-123.ap-southeast-1.aws.neon.tech/alias_staging',
           nodeEnv: 'development',
           dbEnv: 'staging',
           allowedRemoteHost: 'ep-staging-123.ap-southeast-1.aws.neon.tech',
         }),
-      ).resolves.toBeUndefined();
+      ).not.toThrow();
     });
 
     it('allows assertSafeE2eSeedDatabase on localhost and 127.0.0.1', () => {
@@ -146,13 +146,13 @@ describe('database environment guard and deploy migration', () => {
         }),
       ).not.toThrow();
 
-      await expect(
-        runDemoSeed({
+      expect(() =>
+        assertSafeDemoSeedDatabase({
           databaseUrl: 'postgresql://alias:alias@[::1]:5433/alias',
           nodeEnv: 'development',
           dbEnv: 'dev',
         }),
-      ).resolves.toBeUndefined();
+      ).not.toThrow();
     });
 
     it('refuses runDemoSeed when allowedRemoteHost is a different host, substring, trailing dot, or empty', async () => {

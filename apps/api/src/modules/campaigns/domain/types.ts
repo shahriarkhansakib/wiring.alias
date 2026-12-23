@@ -23,6 +23,7 @@ export interface CreateCampaignInput {
   actor: AuthenticatedIdentity;
   organisationId: string;
   name: string;
+  stage?: RunStage;
   requestId: string | null;
 }
 
