@@ -11,7 +11,7 @@ import { HEALTH_PING_TIMEOUT_MS } from './health.js';
 import { type AppEnvConfig, parseEnv } from './shared/env.js';
 import { isUuidV7 } from './shared/id.js';
 
-/** Nothing listens on port 1, so a real ping fails (refused, or the 2 s timer wins). */
+/** Nothing listens on port 1, so a real ping fails with a refused connection. */
 const SECRET_PASSWORD = 'health-test-secret-pw';
 const UNREACHABLE_DATABASE_URL = `postgresql://alias:${SECRET_PASSWORD}@127.0.0.1:1/alias`;
 
@@ -73,8 +73,8 @@ const never = () => new Promise<void>(() => {});
 
 /**
  * What `pg-pool` rejects with when every address refuses the connection. Built by hand rather than
- * from a real connect: on Windows a refused loopback connect can take about 1 s, close to the 2 s
- * budget, so the timer could win.
+ * from a real connect: on Windows a refused loopback connect can take about 1 s, and
+ * the pool tries twice.
  */
 function refusedConnection(): AggregateError {
   const inner = Object.assign(new Error('connect ECONNREFUSED 127.0.0.1:1'), {
@@ -143,10 +143,12 @@ describe('GET /api/health', () => {
 
     it('answers 200 for a ping that resolves just before the timeout, and clears the timer', async () => {
       vi.useFakeTimers();
-      const { app } = harness(() => new Promise<void>((resolve) => setTimeout(resolve, 1_900)));
+      const { app } = harness(
+        () => new Promise<void>((resolve) => setTimeout(resolve, HEALTH_PING_TIMEOUT_MS - 100)),
+      );
 
       const pending = app.request('/api/health');
-      await vi.advanceTimersByTimeAsync(1_900);
+      await vi.advanceTimersByTimeAsync(HEALTH_PING_TIMEOUT_MS - 100);
       const res = await pending;
 
       expect(res.status).toBe(200);
@@ -180,7 +182,7 @@ describe('GET /api/health', () => {
       const second = Promise.resolve(app.request('/api/health'));
       await vi.advanceTimersByTimeAsync(HEALTH_PING_TIMEOUT_MS);
 
-      // Each request still gets its own 2 s answer, but only one ping holds a pool slot.
+      // Each request still gets its own answer, but only one ping holds a pool slot.
       expect((await first).status).toBe(503);
       expect((await second).status).toBe(503);
       expect(ping).toHaveBeenCalledTimes(1);

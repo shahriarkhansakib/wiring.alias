@@ -172,6 +172,23 @@ describe('createDatabase', () => {
   });
 
   describe('error cases', () => {
+    it.each([
+      ['a query', (database: ReturnType<typeof createDatabase>) => database.ping()],
+      [
+        'a checked-out client',
+        (database: ReturnType<typeof createDatabase>) => database.pool.connect(),
+      ],
+    ])('gives up after one retry for %s, without the password in the log', async (_name, run) => {
+      const logger = { warn: vi.fn() };
+      const database = open({ logger }, 'postgresql://alias:secret-pw@127.0.0.1:1/alias');
+
+      await expect(run(database)).rejects.toMatchObject({ code: 'ECONNREFUSED' });
+
+      expect(logger.warn).toHaveBeenCalledOnce();
+      expect(JSON.stringify(logger.warn.mock.calls)).not.toContain('secret-pw');
+      expect(database.pool.totalCount).toBe(0);
+    });
+
     it('never throws when the holder had already released the client before the timer fired', async () => {
       const { client, destroy } = unconnectedClient(20);
       // pg-pool's release throws when called twice; this one models a client already returned.

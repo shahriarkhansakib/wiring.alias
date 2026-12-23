@@ -213,26 +213,27 @@ checks and uptime monitors read it. It pings PostgreSQL (`SELECT 1`) and answers
 
 | Status | Body (`packages/contracts/src/health.ts`) | When |
 | --- | --- | --- |
-| 200 | `{ status: 'ok', service: 'alias-api', database: 'connected', timestamp }` | The ping answered within `HEALTH_PING_TIMEOUT_MS` (2 s) |
+| 200 | `{ status: 'ok', service: 'alias-api', database: 'connected', timestamp }` | The ping answered within `HEALTH_PING_TIMEOUT_MS` (8 s) |
 | 503 | `{ status: 'unavailable', service: 'alias-api', database: 'disconnected', timestamp }` | The ping failed or did not answer in time |
 
 - **503, not 500.** 500 means "the server has a bug"; 503 means "temporarily unavailable, retry
   later". A database outage is the second, and alerting tells them apart. The handler catches the
   failure itself: it never reaches `onError`, so the body is never the error envelope. The
   `x-request-id` header is set as on every response.
-- **Bounded.** The ping races a 2 s timer (an internal constant, no env var), so `/health` answers
-  even when the host drops packets. A ping that fails later is still handled.
+- **Bounded.** The ping races an 8 s timer (an internal constant, no env var), so `/health` answers
+  even when the host drops packets. It covers one full connection attempt (5 s) and the start of
+  its retry, so a Neon database waking from idle is not reported as down. A ping that fails later is still handled.
 - **Logged at `warn`** with `requestId`, `code` and `reason` (`describeDatabaseError` with
   `{ hint: false }`): host, port and database name, or the driver's error message; never the
   connection string or password.
 - **One ping at a time.** Requests that arrive while a ping runs share it; each still gets its own
-  2 s answer. A ping that outlives its answer holds a pool slot until the 5 s connect timeout, so
+  8 s answer. A ping that outlives its answer holds a pool slot until the retry gives up, so
   without sharing, a monitor polling every second on a black-holed host would hold about half the
   pool with pings alone. A shared ping that lands on a warm socket to a host that stopped
   answering holds one slot until the 12 s query bound (see "Database timeouts"), not one per
   request.
 - **Bounded queries.** `/health` uses the same pool as every request, so it gets the bounds in
-  "Database timeouts" too; its own 2 s race answers first.
+  "Database timeouts" too; its own 8 s race answers first.
 - Out of scope for now: separate liveness and readiness endpoints, and the health of SMTP or other
   dependencies.
 
@@ -248,6 +249,12 @@ constants, no env vars:
 | `statement_timeout` (`DATABASE_STATEMENT_TIMEOUT_MS`) | 10 s | Server side, per statement. Postgres cancels with `57014`; the connection stays usable |
 | `query_timeout` (`DATABASE_QUERY_TIMEOUT_MS`) | 12 s | Client side, per query. Fires only when the server stopped answering (packets dropped on an open socket) |
 
+- **One retry to connect.** Opening a connection that fails for a passing reason (timeout, refused
+  or reset connection, Postgres starting up) is tried once more after 250 ms
+  (`DATABASE_CONNECT_RETRY_DELAY_MS`), so the first request after Neon has gone idle succeeds. An
+  unreachable host therefore takes up to about 10 s to fail. No SQL has been sent at that point; a
+  failing query, a wrong password and a full pool are never retried. The retry is logged at `warn`
+  (`DATABASE_CONNECT_RETRY`).
 - **Client bound above the server's.** On a reachable server the server's clean cancel always
   wins, so a healthy connection is never thrown away.
 - **A client-side timeout closes the socket.** `pg` rejects the query but keeps a sent query as

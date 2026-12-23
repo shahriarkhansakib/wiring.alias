@@ -145,6 +145,46 @@ describe('database timeouts', () => {
   });
 
   describe('edge cases', () => {
+    it('succeeds on the retry when the first connection attempt times out (a database waking up)', async () => {
+      const blackHole = await proxy();
+      blackHole.blackHole();
+      const logger = { warn: vi.fn() };
+      const database = open({ ...SHORT, logger });
+      const waking = open({ ...SHORT, logger }, blackHole.url);
+      // The first attempt is lost; the host answers again before the retry.
+      const wake = setTimeout(() => blackHole.restore(), CONNECT_MS + 50);
+
+      try {
+        await expect(waking.ping()).resolves.toBeUndefined();
+      } finally {
+        clearTimeout(wake);
+      }
+      expect(logger.warn).toHaveBeenCalledExactlyOnceWith(
+        { code: 'DATABASE_CONNECT_RETRY' },
+        expect.any(String),
+      );
+
+      // A connection that works the first time is neither retried nor delayed.
+      logger.warn.mockClear();
+      await database.ping();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('retries the connection of a transaction too, and runs its work once', async () => {
+      const blackHole = await proxy();
+      blackHole.blackHole();
+      const database = open(SHORT, blackHole.url);
+      const work = vi.fn((tx: unknown) => (tx as Database['db']).execute(sql`SELECT 1`));
+      const wake = setTimeout(() => blackHole.restore(), CONNECT_MS + 50);
+
+      try {
+        await expect(database.unitOfWork.runInTransaction(work)).resolves.toBeDefined();
+      } finally {
+        clearTimeout(wake);
+      }
+      expect(work).toHaveBeenCalledOnce();
+    });
+
     it('lets a query that runs just under the statement bound succeed', async () => {
       const database = open();
 
@@ -183,6 +223,27 @@ describe('database timeouts', () => {
   });
 
   describe('error cases', () => {
+    it('never retries a failing query: a transaction whose query fails runs its work once', async () => {
+      const logger = { warn: vi.fn() };
+      const database = open({ ...SHORT, logger });
+      const work = vi.fn((tx: unknown) => (tx as Database['db']).execute(sql`SELECT 1 / 0`));
+
+      await expect(database.unitOfWork.runInTransaction(work)).rejects.toThrow();
+
+      expect(work).toHaveBeenCalledOnce();
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
+    it('does not retry a wrong password', async () => {
+      const logger = { warn: vi.fn() };
+      const url = new URL(env.databaseUrl);
+      url.username = 'no_such_role';
+      const database = open({ ...SHORT, logger }, url.toString());
+
+      await expect(database.ping()).rejects.toMatchObject({ code: expect.stringMatching(/^28/) });
+      expect(logger.warn).not.toHaveBeenCalled();
+    });
+
     it('cancels a query past the statement bound on the server (57014) and keeps the connection', async () => {
       const database = open();
 
