@@ -180,6 +180,12 @@ export interface PlansUseCases {
     campaignId: string,
     tx?: TransactionContext,
   ): Promise<boolean>;
+
+  findApprovedBudgetPlan(
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ): Promise<{ id: string; totalPoisha: number } | null>;
 }
 
 export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
@@ -661,6 +667,11 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
 
     hasApprovedBudgetPlan(scope, campaignId, tx) {
       return deps.planRepository.hasApprovedForCampaign(scope, campaignId, tx);
+    },
+
+    async findApprovedBudgetPlan(scope, campaignId, tx) {
+      const plan = await deps.planRepository.findLatestApprovedByCampaign(scope, campaignId, tx);
+      return plan ? { id: plan.id, totalPoisha: plan.totalPoisha } : null;
     },
   };
 }

@@ -334,5 +334,21 @@ export function createDrizzlePlanRepository(
         .limit(1);
       return rows.length > 0;
     },
+
+    async findLatestApprovedByCampaign(scope, campaignId, tx?: TransactionContext) {
+      const [row] = await resolveExecutor(db, tx)
+        .select()
+        .from(budgetPlans)
+        .where(
+          and(
+            eq(budgetPlans.organisationId, scope.organisationId),
+            eq(budgetPlans.campaignId, campaignId),
+            eq(budgetPlans.status, 'approved'),
+          ),
+        )
+        .orderBy(desc(budgetPlans.version))
+        .limit(1);
+      return row ? mapPlanRow(row) : null;
+    },
   };
 }

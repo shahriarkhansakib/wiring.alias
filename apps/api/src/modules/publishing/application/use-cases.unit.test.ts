@@ -1,4 +1,6 @@
-import { describe, expect, it } from 'vitest';
+import type { RunStage } from '@alias/contracts';
+import { describe, expect, it, vi } from 'vitest';
+import type { AuditLogEntry, AuditLogPort } from '../../../shared/audit.js';
 import {
   ConflictError,
   ForbiddenError,
@@ -39,13 +41,24 @@ function makeIdentity(userId: string): AuthenticatedIdentity {
   };
 }
 
-function createHarness(options?: { creativeStatus?: string | null }) {
+function createHarness(options?: {
+  creativeStatus?: string | null;
+  initialStage?: RunStage;
+  approvedPlan?: { id: string; totalPoisha: number } | null;
+}) {
   let meta: MetaConnectionRecord | null = null;
+  let campaignStage: RunStage = options?.initialStage ?? 'publishing';
   const campaigns: PublishedCampaignRecord[] = [];
   const posts: PublishedPostRecord[] = [];
   const metrics: CampaignMetricsSnapshotRecord[] = [];
   const analytics: PostAnalyticsRecord[] = [];
   const insights: CampaignInsightRecord[] = [];
+  const auditEntries: AuditLogEntry[] = [];
+  const auditLog: AuditLogPort = {
+    append: vi.fn(async (entry: AuditLogEntry) => {
+      auditEntries.push(entry);
+    }),
+  };
 
   const unitOfWork: UnitOfWork = {
     async runInTransaction(fn) {
@@ -184,19 +197,36 @@ function createHarness(options?: { creativeStatus?: string | null }) {
     unitOfWork,
     authorizationEngine,
     publishingRepository: repo,
+    auditLog,
     findCampaignInOrganisation: async (_scope, campaignId) =>
-      campaignId === CAMPAIGN_ID ? { id: campaignId } : null,
+      campaignId === CAMPAIGN_ID
+        ? { id: campaignId, name: 'Eid Launch', stage: campaignStage }
+        : null,
+    updateCampaignStage: async (_scope, campaignId, stage, _tx, expectedStages) => {
+      if (campaignId !== CAMPAIGN_ID) return null;
+      if (expectedStages && !expectedStages.includes(campaignStage)) return null;
+      campaignStage = stage;
+      return { id: campaignId, stage: campaignStage };
+    },
     findCreativeSetStatus: async () =>
       options?.creativeStatus === undefined ? 'approved' : options.creativeStatus,
+    findApprovedBudgetPlan: async () =>
+      options?.approvedPlan === undefined
+        ? { id: '01900000-0000-7000-8000-000000000004', totalPoisha: 3000000 }
+        : options.approvedPlan,
   });
 
-  return { useCases, analytics };
+  return { useCases, analytics, auditEntries, getStage: () => campaignStage };
 }
 
 describe('publishing use cases', () => {
   describe('happy paths', () => {
-    it('allows owner to connect Meta, staff to publish, and redacts insights for clients (D14)', async () => {
-      const { useCases } = createHarness({ creativeStatus: 'approved' });
+    it('allows owner to connect Meta, staff to publish using approved plan budget, advance stages, audit, and redact insights for clients (D14)', async () => {
+      const { useCases, auditEntries, getStage } = createHarness({
+        creativeStatus: 'approved',
+        initialStage: 'publishing',
+        approvedPlan: { id: 'plan-1', totalPoisha: 4200000 },
+      });
       const owner = makeIdentity(OWNER_ID);
       const staff = makeIdentity(STAFF_ID);
 
@@ -210,9 +240,10 @@ describe('publishing use cases', () => {
       const published = await useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
         creativeSetId: CREATIVE_SET_ID,
         name: 'Eid Launch',
-        budgetPoisha: 500000,
       });
       expect(published.status).toBe('live');
+      expect(published.budgetPoisha).toBe(4200000);
+      expect(getStage()).toBe('live');
 
       await useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, {
         periodFrom: '2026-04-01T00:00:00.000Z',
@@ -222,6 +253,28 @@ describe('publishing use cases', () => {
         clicks: 50,
         messages: 10,
       });
+      expect(getStage()).toBe('results');
+
+      // Subsequent metrics period keeps stage at results.
+      await useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, {
+        periodFrom: '2026-04-15T00:00:00.000Z',
+        periodTo: '2026-04-28T00:00:00.000Z',
+        spendPoisha: 200000,
+        impressions: 500,
+        clicks: 25,
+        messages: 5,
+      });
+      expect(getStage()).toBe('results');
+
+      await useCases.disconnectMeta(owner, ORG_ID);
+
+      expect(auditEntries.map((entry) => entry.action)).toEqual([
+        'publishing.meta_connected',
+        'publishing.campaign_published',
+        'publishing.results_recorded',
+        'publishing.results_recorded',
+        'publishing.meta_disconnected',
+      ]);
 
       const staffInsights = await useCases.listCampaignInsights(staff, ORG_ID, CAMPAIGN_ID);
       expect(staffInsights[0]).toHaveProperty('findings');
@@ -275,8 +328,11 @@ describe('publishing use cases', () => {
       ).rejects.toBeInstanceOf(ForbiddenError);
     });
 
-    it('gates publishing on connected Meta and approved creative set (409)', async () => {
-      const { useCases } = createHarness({ creativeStatus: 'client_review' });
+    it('gates publishing on connected Meta, approved creative set, approved budget plan, and valid stage (409)', async () => {
+      const { useCases } = createHarness({
+        creativeStatus: 'client_review',
+        initialStage: 'publishing',
+      });
       const staff = makeIdentity(STAFF_ID);
       const owner = makeIdentity(OWNER_ID);
 
@@ -284,7 +340,6 @@ describe('publishing use cases', () => {
         useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
           creativeSetId: CREATIVE_SET_ID,
           name: 'Blocked',
-          budgetPoisha: 1000,
         }),
       ).rejects.toBeInstanceOf(ConflictError);
 
@@ -298,34 +353,66 @@ describe('publishing use cases', () => {
         useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
           creativeSetId: CREATIVE_SET_ID,
           name: 'Still blocked',
-          budgetPoisha: 1000,
         }),
       ).rejects.toBeInstanceOf(ConflictError);
-    });
 
-    it('refuses double publish and double results with 409', async () => {
-      const { useCases } = createHarness({ creativeStatus: 'approved' });
-      const staff = makeIdentity(STAFF_ID);
-      const owner = makeIdentity(OWNER_ID);
-
-      await useCases.connectMeta(owner, ORG_ID, {
+      const noPlan = createHarness({
+        creativeStatus: 'approved',
+        initialStage: 'publishing',
+        approvedPlan: null,
+      });
+      await noPlan.useCases.connectMeta(owner, ORG_ID, {
         adAccountName: 'Shapla',
         adAccountId: 'act_1',
         pageName: 'Shapla Page',
       });
-      await useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
-        creativeSetId: CREATIVE_SET_ID,
-        name: 'Launch',
-        budgetPoisha: 1000,
-      });
-
       await expect(
-        useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+        noPlan.useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
           creativeSetId: CREATIVE_SET_ID,
-          name: 'Launch again',
-          budgetPoisha: 1000,
+          name: 'No plan',
         }),
       ).rejects.toBeInstanceOf(ConflictError);
+
+      // Legacy recovery: stage 'creatives' with approved creatives & plan succeeds and moves directly to 'live'.
+      const legacy = createHarness({
+        creativeStatus: 'approved',
+        initialStage: 'creatives',
+        approvedPlan: { id: 'plan-legacy', totalPoisha: 1500000 },
+      });
+      await legacy.useCases.connectMeta(owner, ORG_ID, {
+        adAccountName: 'Shapla',
+        adAccountId: 'act_1',
+        pageName: 'Shapla Page',
+      });
+      const recovered = await legacy.useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+        creativeSetId: CREATIVE_SET_ID,
+        name: 'Legacy Recovery',
+      });
+      expect(recovered.budgetPoisha).toBe(1500000);
+      expect(legacy.getStage()).toBe('live');
+
+      // Stage before creatives (e.g. 'plan') is refused with 409.
+      const wrongStage = createHarness({
+        creativeStatus: 'approved',
+        initialStage: 'plan',
+      });
+      await wrongStage.useCases.connectMeta(owner, ORG_ID, {
+        adAccountName: 'Shapla',
+        adAccountId: 'act_1',
+        pageName: 'Shapla Page',
+      });
+      await expect(
+        wrongStage.useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+          creativeSetId: CREATIVE_SET_ID,
+          name: 'Wrong Stage',
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+    });
+
+    it('refuses double publish, results before publish, and double results with 409', async () => {
+      const { useCases } = createHarness({ creativeStatus: 'approved' });
+      const staff = makeIdentity(STAFF_ID);
+      const owner = makeIdentity(OWNER_ID);
 
       const resultsInput = {
         periodFrom: '2026-04-01T00:00:00.000Z',
@@ -335,6 +422,27 @@ describe('publishing use cases', () => {
         clicks: 5,
         messages: 1,
       };
+      await expect(
+        useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, resultsInput),
+      ).rejects.toBeInstanceOf(ConflictError);
+
+      await useCases.connectMeta(owner, ORG_ID, {
+        adAccountName: 'Shapla',
+        adAccountId: 'act_1',
+        pageName: 'Shapla Page',
+      });
+      await useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+        creativeSetId: CREATIVE_SET_ID,
+        name: 'Launch',
+      });
+
+      await expect(
+        useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+          creativeSetId: CREATIVE_SET_ID,
+          name: 'Launch again',
+        }),
+      ).rejects.toBeInstanceOf(ConflictError);
+
       await useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, resultsInput);
       await expect(
         useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, resultsInput),

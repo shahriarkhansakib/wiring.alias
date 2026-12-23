@@ -60,7 +60,6 @@ export type ConnectMetaRequest = z.infer<typeof ConnectMetaRequestSchema>;
 export const PublishCampaignRequestSchema = z.object({
   creativeSetId: UuidSchema,
   name: z.string().trim().min(1).max(160),
-  budgetPoisha: NonNegativeIntSchema,
 });
 export type PublishCampaignRequest = z.infer<typeof PublishCampaignRequestSchema>;
 

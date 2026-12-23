@@ -66,4 +66,10 @@ export interface PlanRepositoryPort {
     campaignId: string,
     tx?: TransactionContext,
   ): Promise<boolean>;
+
+  findLatestApprovedByCampaign(
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ): Promise<BudgetPlanRecord | null>;
 }

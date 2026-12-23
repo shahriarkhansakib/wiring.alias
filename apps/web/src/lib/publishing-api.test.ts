@@ -5,6 +5,7 @@ import {
   getMetaConnectionApi,
   listPublishedPostsApi,
   type PublishingApiError,
+  publishCampaignApi,
 } from './publishing-api';
 
 const ORG_ID = '01900000-0000-7000-8000-000000000001';
@@ -77,6 +78,42 @@ describe('publishing API client', () => {
       expect(fetchMock).toHaveBeenCalledWith(
         `/api/v1/organisations/${ORG_ID}/meta-connection/connect`,
         expect.objectContaining({ method: 'POST', credentials: 'same-origin' }),
+      );
+    });
+
+    it('publishes a campaign without sending budgetPoisha in the request', async () => {
+      const campId = '01900000-0000-7000-8000-000000000002';
+      const setId = '01900000-0000-7000-8000-000000000003';
+      const fetchMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: '01900000-0000-7000-8000-000000000004',
+            organisationId: ORG_ID,
+            campaignId: campId,
+            creativeSetId: setId,
+            name: 'Eid Launch',
+            status: 'live',
+            budgetPoisha: 3000000,
+            publishedByUserId: ORG_ID,
+            publishedAt: '2026-04-01T10:00:00.000Z',
+          }),
+          { status: 201 },
+        ),
+      );
+
+      const published = await publishCampaignApi(
+        ORG_ID,
+        campId,
+        { creativeSetId: setId, name: 'Eid Launch' },
+        fetchMock,
+      );
+      expect(published.budgetPoisha).toBe(3000000);
+      expect(fetchMock).toHaveBeenCalledWith(
+        `/api/v1/organisations/${ORG_ID}/campaigns/${campId}/publish`,
+        expect.objectContaining({
+          method: 'POST',
+          body: JSON.stringify({ creativeSetId: setId, name: 'Eid Launch' }),
+        }),
       );
     });
   });
