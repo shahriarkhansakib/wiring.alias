@@ -8,6 +8,11 @@ import type {
   ConnectMetaRequest,
   CreatePublishedPostRequest,
   PublishCampaignRequest,
+  PublishingQueueItem,
+  PublishingQueueMissingReason,
+  PublishingQueueQuery,
+  PublishingQueueResponse,
+  PublishingQueueStatus,
   RecordCampaignResultsRequest,
   RunStage,
 } from '@alias/contracts';
@@ -38,6 +43,7 @@ import {
   PUBLISHED_POST_CONTENT_MAX_LENGTH,
   type PublishedCampaignRecord,
   type PublishedPostRecord,
+  type PublishingQueueItemRecord,
 } from '../domain/types.js';
 
 export interface PublishingUseCasesDeps {
@@ -142,6 +148,49 @@ function toPublishedCampaignResponse(row: PublishedCampaignRecord): ApiPublished
     budgetPoisha: row.budgetPoisha,
     publishedByUserId: row.publishedByUserId,
     publishedAt: row.publishedAt.toISOString(),
+  };
+}
+
+function toPublishingQueueItem(row: PublishingQueueItemRecord): PublishingQueueItem {
+  const missing: PublishingQueueMissingReason[] = [];
+  if (row.meta.status !== 'connected') {
+    missing.push('meta_not_connected');
+  }
+  if (row.creativeSet?.status !== 'approved') {
+    missing.push('creative_set_not_approved');
+  }
+  if (!row.approvedPlan) {
+    missing.push('budget_plan_not_approved');
+  }
+
+  let queueStatus: PublishingQueueStatus;
+  if (row.publishedCampaign) {
+    queueStatus = row.publishedCampaign.status;
+  } else if (missing.length === 0) {
+    queueStatus = 'ready_to_publish';
+  } else if (missing.length === 1 && missing[0] === 'meta_not_connected') {
+    queueStatus = 'waiting_for_meta';
+  } else {
+    queueStatus = 'blocked';
+  }
+
+  return {
+    organisation: row.organisation,
+    campaign: {
+      id: row.campaign.id,
+      number: row.campaign.number,
+      name: row.campaign.name,
+      stage: row.campaign.stage as RunStage,
+      startedAt: row.campaign.startedAt.toISOString(),
+    },
+    meta: row.meta,
+    creativeSet: row.creativeSet,
+    approvedPlan: row.approvedPlan,
+    publishedCampaign: row.publishedCampaign
+      ? toPublishedCampaignResponse(row.publishedCampaign)
+      : null,
+    queueStatus,
+    missing,
   };
 }
 
@@ -388,10 +437,284 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
 
     async listPublishingQueue(
       identity: AuthenticatedIdentity,
-    ): Promise<ApiPublishedCampaignResponse[]> {
-      await authorizationEngine.requirePlatformAccess(identity, 'platform:status:read');
-      const rows = await publishingRepository.listPublishedCampaigns();
-      return rows.map(toPublishedCampaignResponse);
+      query: PublishingQueueQuery = { page: 1, limit: 20 },
+    ): Promise<PublishingQueueResponse> {
+      const access = await authorizationEngine.resolveAccessContext(identity);
+      if (access.principalType !== 'admin') {
+        throw new ForbiddenError('Only Alias staff may access the publishing queue.');
+      }
+      const organisationIds = await authorizationEngine.findAccessibleOrganisationIds(identity);
+      const result = await publishingRepository.listPublishingQueue(organisationIds, {
+        page: query.page,
+        limit: query.limit,
+      });
+      return {
+        items: result.items.map(toPublishingQueueItem),
+        pagination: {
+          page: query.page,
+          limit: query.limit,
+          total: result.total,
+          totalPages: result.total === 0 ? 0 : Math.ceil(result.total / query.limit),
+        },
+      };
+    },
+
+    async pauseCampaign(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      campaignId: string,
+      requestId: string | null = null,
+    ): Promise<ApiPublishedCampaignResponse> {
+      return runWithRejectionAudit(auditLog, () =>
+        unitOfWork.runInTransaction(async (tx) => {
+          const scope = await authorizationEngine.authorizeOrganisation(
+            identity,
+            organisationId,
+            'organisation:publishing:write',
+            tx,
+          );
+          if (scope.accessRole !== 'platform_staff' && scope.accessRole !== 'owner') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.pause.rejected',
+              'campaign',
+              campaignId,
+              requestId,
+              { reason: 'OWNER_OR_STAFF_ONLY' },
+              new ForbiddenError('Only organisation owners or Alias staff may pause campaigns.'),
+            );
+          }
+
+          const published = await publishingRepository.findPublishedCampaignByCampaignId(
+            scope.organisationId,
+            campaignId,
+            tx,
+          );
+          if (!published) {
+            throw new NotFoundError('Published campaign not found');
+          }
+
+          if (published.status !== 'live') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.pause.rejected',
+              'published_campaign',
+              published.id,
+              requestId,
+              {
+                campaignId,
+                status: published.status,
+                reason: 'INVALID_STATUS_FOR_PAUSE',
+              },
+              new ConflictError(`Campaign cannot be paused from status ${published.status}.`),
+            );
+          }
+
+          const updated = await publishingRepository.updatePublishedCampaignStatus(
+            scope.organisationId,
+            campaignId,
+            ['live'],
+            'paused',
+            tx,
+          );
+          if (!updated) {
+            throw new ConflictError('Published campaign status changed concurrently.');
+          }
+
+          await auditLog.append(
+            {
+              actorUserId: identity.userId,
+              actorType: actorTypeForScope(scope),
+              action: 'publishing.campaign_paused',
+              outcome: 'success',
+              targetType: 'published_campaign',
+              targetId: updated.id,
+              requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                campaignId,
+                previousStatus: published.status,
+                status: updated.status,
+              },
+            },
+            tx,
+          );
+
+          return toPublishedCampaignResponse(updated);
+        }),
+      );
+    },
+
+    async resumeCampaign(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      campaignId: string,
+      requestId: string | null = null,
+    ): Promise<ApiPublishedCampaignResponse> {
+      return runWithRejectionAudit(auditLog, () =>
+        unitOfWork.runInTransaction(async (tx) => {
+          const scope = await authorizationEngine.authorizeOrganisation(
+            identity,
+            organisationId,
+            'organisation:publishing:write',
+            tx,
+          );
+          if (scope.accessRole !== 'platform_staff' && scope.accessRole !== 'owner') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.resume.rejected',
+              'campaign',
+              campaignId,
+              requestId,
+              { reason: 'OWNER_OR_STAFF_ONLY' },
+              new ForbiddenError('Only organisation owners or Alias staff may resume campaigns.'),
+            );
+          }
+
+          const published = await publishingRepository.findPublishedCampaignByCampaignId(
+            scope.organisationId,
+            campaignId,
+            tx,
+          );
+          if (!published) {
+            throw new NotFoundError('Published campaign not found');
+          }
+
+          if (published.status !== 'paused') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.resume.rejected',
+              'published_campaign',
+              published.id,
+              requestId,
+              {
+                campaignId,
+                status: published.status,
+                reason: 'INVALID_STATUS_FOR_RESUME',
+              },
+              new ConflictError(`Campaign cannot be resumed from status ${published.status}.`),
+            );
+          }
+
+          const updated = await publishingRepository.updatePublishedCampaignStatus(
+            scope.organisationId,
+            campaignId,
+            ['paused'],
+            'live',
+            tx,
+          );
+          if (!updated) {
+            throw new ConflictError('Published campaign status changed concurrently.');
+          }
+
+          await auditLog.append(
+            {
+              actorUserId: identity.userId,
+              actorType: actorTypeForScope(scope),
+              action: 'publishing.campaign_resumed',
+              outcome: 'success',
+              targetType: 'published_campaign',
+              targetId: updated.id,
+              requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                campaignId,
+                previousStatus: published.status,
+                status: updated.status,
+              },
+            },
+            tx,
+          );
+
+          return toPublishedCampaignResponse(updated);
+        }),
+      );
+    },
+
+    async endCampaign(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      campaignId: string,
+      requestId: string | null = null,
+    ): Promise<ApiPublishedCampaignResponse> {
+      return runWithRejectionAudit(auditLog, () =>
+        unitOfWork.runInTransaction(async (tx) => {
+          const scope = await authorizationEngine.authorizeOrganisation(
+            identity,
+            organisationId,
+            'organisation:publishing:write',
+            tx,
+          );
+          if (scope.accessRole !== 'platform_staff') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.end.rejected',
+              'campaign',
+              campaignId,
+              requestId,
+              { reason: 'STAFF_ONLY' },
+              new ForbiddenError('Only Alias staff may end campaigns.'),
+            );
+          }
+
+          const published = await publishingRepository.findPublishedCampaignByCampaignId(
+            scope.organisationId,
+            campaignId,
+            tx,
+          );
+          if (!published) {
+            throw new NotFoundError('Published campaign not found');
+          }
+
+          if (published.status === 'ended') {
+            throw rejectPublishingAction(
+              scope,
+              'publishing.end.rejected',
+              'published_campaign',
+              published.id,
+              requestId,
+              {
+                campaignId,
+                status: published.status,
+                reason: 'ALREADY_ENDED',
+              },
+              new ConflictError('Campaign has already ended.'),
+            );
+          }
+
+          const updated = await publishingRepository.updatePublishedCampaignStatus(
+            scope.organisationId,
+            campaignId,
+            ['live', 'paused'],
+            'ended',
+            tx,
+          );
+          if (!updated) {
+            throw new ConflictError('Published campaign status changed concurrently.');
+          }
+
+          await auditLog.append(
+            {
+              actorUserId: identity.userId,
+              actorType: actorTypeForScope(scope),
+              action: 'publishing.campaign_ended',
+              outcome: 'success',
+              targetType: 'published_campaign',
+              targetId: updated.id,
+              requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                campaignId,
+                previousStatus: published.status,
+                status: updated.status,
+              },
+            },
+            tx,
+          );
+
+          return toPublishedCampaignResponse(updated);
+        }),
+      );
     },
 
     async publishCampaign(

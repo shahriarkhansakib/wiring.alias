@@ -18,6 +18,7 @@ import type {
   PostAnalyticsRecord,
   PublishedCampaignRecord,
   PublishedPostRecord,
+  PublishingQueueItemRecord,
 } from '../domain/types.js';
 import { calculateEngagementRate } from '../domain/types.js';
 import { createPublishingUseCases } from './use-cases.js';
@@ -45,6 +46,7 @@ function createHarness(options?: {
   creativeStatus?: string | null;
   initialStage?: RunStage;
   approvedPlan?: { id: string; totalPoisha: number } | null;
+  queueItems?: PublishingQueueItemRecord[];
 }) {
   let meta: MetaConnectionRecord | null = null;
   let campaignStage: RunStage = options?.initialStage ?? 'publishing';
@@ -93,6 +95,14 @@ function createHarness(options?: {
       }
       return {} as never;
     },
+    async resolveAccessContext(identity: AuthenticatedIdentity) {
+      return {
+        principalType: roleByUser.get(identity.userId) === 'platform_staff' ? 'admin' : 'customer',
+      } as never;
+    },
+    async findAccessibleOrganisationIds(identity: AuthenticatedIdentity) {
+      return roleByUser.get(identity.userId) === 'platform_staff' ? [ORG_ID] : [];
+    },
   } as unknown as AuthorizationEnginePort;
 
   const repo: PublishingRepositoryPort = {
@@ -111,6 +121,28 @@ function createHarness(options?: {
     },
     async listPublishedCampaigns() {
       return [...campaigns];
+    },
+    async listPublishingQueue(organisationIds, pagination) {
+      const items = (options?.queueItems ?? []).filter((item) =>
+        organisationIds.includes(item.organisation.id),
+      );
+      const start = (pagination.page - 1) * pagination.limit;
+      return {
+        items: items.slice(start, start + pagination.limit),
+        total: items.length,
+      };
+    },
+    async updatePublishedCampaignStatus(orgId, campaignId, expectedStatuses, nextStatus) {
+      const row = campaigns.find(
+        (c) =>
+          c.organisationId === orgId &&
+          c.campaignId === campaignId &&
+          expectedStatuses.includes(c.status),
+      );
+      if (!row) return null;
+      row.status = nextStatus;
+      row.updatedAt = new Date();
+      return row;
     },
     async createPublishedCampaign(input) {
       if (campaigns.some((c) => c.campaignId === input.campaignId)) {
@@ -464,6 +496,191 @@ describe('publishing use cases', () => {
       await expect(useCases.getMetaConnection(staff, OTHER_ORG_ID)).rejects.toBeInstanceOf(
         NotFoundError,
       );
+    });
+  });
+
+  describe('campaign lifecycle and publishing queue', () => {
+    it('allows owner and staff to pause/resume even at stage=results, and only staff to end, writing audit logs', async () => {
+      const { useCases, auditEntries, getStage } = createHarness({
+        creativeStatus: 'approved',
+        initialStage: 'publishing',
+      });
+      const owner = makeIdentity(OWNER_ID);
+      const staff = makeIdentity(STAFF_ID);
+      const member = makeIdentity(MEMBER_ID);
+
+      await useCases.connectMeta(owner, ORG_ID, {
+        adAccountName: 'Shapla Ads',
+        adAccountId: 'act_1',
+        pageName: 'Shapla Page',
+      });
+      await useCases.publishCampaign(staff, ORG_ID, CAMPAIGN_ID, {
+        creativeSetId: CREATIVE_SET_ID,
+        name: 'Eid Launch',
+      });
+      await useCases.recordCampaignResults(staff, ORG_ID, CAMPAIGN_ID, {
+        periodFrom: '2026-04-01T00:00:00.000Z',
+        periodTo: '2026-04-14T00:00:00.000Z',
+        spendPoisha: 1000,
+        impressions: 100,
+        clicks: 5,
+        messages: 1,
+      });
+      expect(getStage()).toBe('results');
+
+      // Member cannot pause, resume, or end
+      await expect(useCases.pauseCampaign(member, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+      await expect(useCases.endCampaign(owner, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ForbiddenError,
+      );
+
+      // Owner pauses and resumes while stage remains 'results'
+      const paused = await useCases.pauseCampaign(owner, ORG_ID, CAMPAIGN_ID);
+      expect(paused.status).toBe('paused');
+      expect(getStage()).toBe('results');
+
+      await expect(useCases.pauseCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+
+      const resumed = await useCases.resumeCampaign(owner, ORG_ID, CAMPAIGN_ID);
+      expect(resumed.status).toBe('live');
+      expect(getStage()).toBe('results');
+
+      await expect(useCases.resumeCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+
+      // Staff ends; further pause/resume/end fail with 409
+      const ended = await useCases.endCampaign(staff, ORG_ID, CAMPAIGN_ID);
+      expect(ended.status).toBe('ended');
+      await expect(useCases.pauseCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+      await expect(useCases.resumeCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+      await expect(useCases.endCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        ConflictError,
+      );
+
+      const actions = auditEntries.map((e) => e.action);
+      expect(actions).toContain('publishing.campaign_paused');
+      expect(actions).toContain('publishing.campaign_resumed');
+      expect(actions).toContain('publishing.campaign_ended');
+      expect(actions).toContain('publishing.pause.rejected');
+      expect(actions).toContain('publishing.end.rejected');
+    });
+
+    it('returns 404 when pausing/resuming/ending an unpublished campaign', async () => {
+      const { useCases } = createHarness();
+      const staff = makeIdentity(STAFF_ID);
+      await expect(useCases.pauseCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      await expect(useCases.resumeCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+      await expect(useCases.endCampaign(staff, ORG_ID, CAMPAIGN_ID)).rejects.toBeInstanceOf(
+        NotFoundError,
+      );
+    });
+
+    it('computes publishing queue status and missing reasons with pagination for staff only', async () => {
+      const startedAt = new Date('2026-04-01T10:00:00.000Z');
+      const { useCases } = createHarness({
+        queueItems: [
+          {
+            organisation: { id: ORG_ID, name: 'Shapla' },
+            campaign: {
+              id: CAMPAIGN_ID,
+              number: 1,
+              name: 'Ready',
+              stage: 'publishing',
+              startedAt,
+            },
+            meta: {
+              status: 'connected',
+              adAccountName: 'Shapla Ads',
+              adAccountId: 'act_1',
+              pageName: 'Shapla Page',
+            },
+            creativeSet: { id: CREATIVE_SET_ID, version: 1, status: 'approved' },
+            approvedPlan: {
+              id: '01900000-0000-7000-8000-000000000004',
+              version: 1,
+              totalPoisha: 3000000,
+            },
+            publishedCampaign: null,
+            queueStatus: 'ready_to_publish',
+            missing: [],
+          },
+          {
+            organisation: { id: ORG_ID, name: 'Shapla' },
+            campaign: {
+              id: '01900000-0000-7000-8000-000000000022',
+              number: 2,
+              name: 'Waiting Meta',
+              stage: 'publishing',
+              startedAt,
+            },
+            meta: {
+              status: 'not_connected',
+              adAccountName: null,
+              adAccountId: null,
+              pageName: null,
+            },
+            creativeSet: { id: CREATIVE_SET_ID, version: 1, status: 'approved' },
+            approvedPlan: {
+              id: '01900000-0000-7000-8000-000000000004',
+              version: 1,
+              totalPoisha: 3000000,
+            },
+            publishedCampaign: null,
+            queueStatus: 'waiting_for_meta',
+            missing: ['meta_not_connected'],
+          },
+          {
+            organisation: { id: ORG_ID, name: 'Shapla' },
+            campaign: {
+              id: '01900000-0000-7000-8000-000000000023',
+              number: 3,
+              name: 'Blocked',
+              stage: 'creatives',
+              startedAt,
+            },
+            meta: {
+              status: 'not_connected',
+              adAccountName: null,
+              adAccountId: null,
+              pageName: null,
+            },
+            creativeSet: { id: CREATIVE_SET_ID, version: 1, status: 'approved' },
+            approvedPlan: null,
+            publishedCampaign: null,
+            queueStatus: 'blocked',
+            missing: ['meta_not_connected', 'budget_plan_not_approved'],
+          },
+        ],
+      });
+
+      const staff = makeIdentity(STAFF_ID);
+      const owner = makeIdentity(OWNER_ID);
+      await expect(useCases.listPublishingQueue(owner)).rejects.toBeInstanceOf(ForbiddenError);
+
+      const page1 = await useCases.listPublishingQueue(staff, { page: 1, limit: 2 });
+      expect(page1.pagination.total).toBe(3);
+      expect(page1.items.map((i) => i.queueStatus)).toEqual([
+        'ready_to_publish',
+        'waiting_for_meta',
+      ]);
+      expect(page1.items[1]?.missing).toEqual(['meta_not_connected']);
+
+      const page2 = await useCases.listPublishingQueue(staff, { page: 2, limit: 2 });
+      expect(page2.items[0]?.queueStatus).toBe('blocked');
+      expect(page2.items[0]?.missing).toEqual(['meta_not_connected', 'budget_plan_not_approved']);
     });
   });
 });
