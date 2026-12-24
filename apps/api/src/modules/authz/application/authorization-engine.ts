@@ -4,6 +4,7 @@ import type { AuthenticatedIdentity } from '../../authn/index.js';
 import {
   assertCustomerAccess,
   assertPlatformAccess,
+  assertStaffRequirements,
   isValidUuid,
   mintOrganisationScope,
   resolveAccessContext,
@@ -93,6 +94,24 @@ export function createAuthorizationEngine(
     return state;
   }
 
+  /**
+   * Does this user act as staff on organisation routes? Returns `false` for clients and throws
+   * when a staff member does not meet the staff requirements. Clients cost no extra query.
+   */
+  async function isPermittedStaff(
+    identity: AuthenticatedIdentity,
+    tx?: TransactionContext,
+  ): Promise<boolean> {
+    const assignment = await repository.findActivePlatformAssignmentByUserId(identity.userId, tx);
+    if (assignment?.status !== 'active') return false;
+
+    const requirePlatformMfa = await isPlatformMfaRequired(tx);
+    assertStaffRequirements(resolveAccessContext(identity, assignment, requirePlatformMfa), {
+      requireEmailVerification: options.requireEmailVerification,
+    });
+    return true;
+  }
+
   return {
     isPlatformMfaRequired,
     resolveAccessState,
@@ -127,8 +146,7 @@ export function createAuthorizationEngine(
         throw new InternalError('Organisation access reader is not configured');
       }
 
-      const assignment = await repository.findActivePlatformAssignmentByUserId(identity.userId, tx);
-      if (assignment?.status === 'active') {
+      if (await isPermittedStaff(identity, tx)) {
         const exists = await reader.organisationExists(organisationId, tx);
         if (!exists) {
           throw new NotFoundError('Organisation not found');
@@ -164,8 +182,7 @@ export function createAuthorizationEngine(
         throw new InternalError('Organisation access reader is not configured');
       }
 
-      const assignment = await repository.findActivePlatformAssignmentByUserId(identity.userId, tx);
-      if (assignment?.status === 'active') {
+      if (await isPermittedStaff(identity, tx)) {
         return reader.listAllOrganisationIds(tx);
       }
 
