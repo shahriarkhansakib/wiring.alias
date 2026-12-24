@@ -476,6 +476,7 @@ function makeHarness(
     useCases,
     auditLog,
     objectStorage,
+    creativeMediaRepository,
     mediaRecords,
     storedObjects,
     getStage: () => campaignStage,
@@ -974,9 +975,10 @@ describe('creatives use cases', () => {
         }),
       ).rejects.toBeInstanceOf(ValidationError);
 
-      // Storage failure leaves no orphan DB row.
+      // Storage failure wraps error as 503 ServiceUnavailableError (preserving cause) and leaves no orphan DB row.
       const countBefore = mediaRecords.length;
-      vi.mocked(objectStorage.putObject).mockRejectedValueOnce(new Error('R2 down'));
+      const netErr = new Error('connect ECONNREFUSED');
+      vi.mocked(objectStorage.putObject).mockRejectedValueOnce(netErr);
       await expect(
         useCases.uploadMedia({
           actor: staffActor,
@@ -984,8 +986,28 @@ describe('creatives use cases', () => {
           bytes: pngBytes,
           requestId: null,
         }),
-      ).rejects.toThrow('R2 down');
+      ).rejects.toMatchObject({
+        name: 'ServiceUnavailableError',
+        statusCode: 503,
+        cause: netErr,
+      });
       expect(mediaRecords).toHaveLength(countBefore);
+
+      // DB insert failure deletes the uploaded object so no orphan file remains in storage.
+      const harness2 = makeHarness();
+      vi.spyOn(harness2.creativeMediaRepository, 'create').mockRejectedValueOnce(
+        new Error('db write failed'),
+      );
+      await expect(
+        harness2.useCases.uploadMedia({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          bytes: pngBytes,
+          requestId: null,
+        }),
+      ).rejects.toThrow('db write failed');
+      expect(harness2.objectStorage.deleteObject).toHaveBeenCalledTimes(1);
+      expect(harness2.storedObjects.size).toBe(0);
     });
   });
 });

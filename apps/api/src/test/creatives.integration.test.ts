@@ -878,7 +878,28 @@ describe('creatives PostgreSQL HTTP integration', () => {
       });
       expect(tooLargeHeader.status).toBe(413);
 
-      // Exact 4 MiB file rejected if over limit on FormData.
+      // Exact 4 MiB file succeeds (201).
+      const exactFile = new Uint8Array(CREATIVE_MEDIA_MAX_BYTES);
+      exactFile.set(pngBytes, 0);
+      const exactRes = await api.app.request(`/api/v1/organisations/${orgA.orgId}/media`, {
+        method: 'POST',
+        headers: authHeaders(staff.cookie, false),
+        body: makeUploadForm(exactFile, 'exact-4mb.png'),
+      });
+      expect(exactRes.status).toBe(201);
+
+      // Broken multipart body returns 400 (not 500).
+      const brokenMultipart = await api.app.request(`/api/v1/organisations/${orgA.orgId}/media`, {
+        method: 'POST',
+        headers: {
+          ...authHeaders(staff.cookie, false),
+          'content-type': 'multipart/form-data; boundary=broken',
+        },
+        body: 'not valid multipart',
+      });
+      expect(brokenMultipart.status).toBe(400);
+
+      // 4 MiB + 1 byte file rejected (413).
       const overFile = new Uint8Array(CREATIVE_MEDIA_MAX_BYTES + 1);
       overFile.set(pngBytes, 0);
       const tooLargeFile = await api.app.request(`/api/v1/organisations/${orgA.orgId}/media`, {
