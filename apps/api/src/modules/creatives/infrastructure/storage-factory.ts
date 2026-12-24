@@ -6,7 +6,7 @@ import { createR2ObjectStorage } from './storage-r2.js';
 
 export interface ObjectStorageEnvConfig {
   vercelEnv?: 'production' | 'preview' | 'development';
-  uploadStorageDriver?: 'local' | 'r2';
+  uploadStorageDriver?: string;
   uploadLocalDir?: string;
   r2AccountId?: string;
   r2AccessKeyId?: string;
@@ -55,10 +55,19 @@ export function createObjectStorageFromEnv(
   logger?: Pick<Logger, 'error'>,
 ): ObjectStoragePort {
   const isVercelProduction = env.vercelEnv === 'production';
-  const wantsR2 = isVercelProduction || env.uploadStorageDriver === 'r2';
+  const normalizedDriver = env.uploadStorageDriver?.trim().toLowerCase() || undefined;
+
+  if (normalizedDriver !== undefined && normalizedDriver !== 'local' && normalizedDriver !== 'r2') {
+    return createUnconfiguredStorage(
+      `Invalid UPLOAD_STORAGE_DRIVER="${env.uploadStorageDriver}"; expected "local" or "r2".`,
+      logger,
+    );
+  }
+
+  const wantsR2 = isVercelProduction || normalizedDriver === 'r2';
 
   if (wantsR2) {
-    if (isVercelProduction && env.uploadStorageDriver === 'local') {
+    if (isVercelProduction && normalizedDriver === 'local') {
       return createUnconfiguredStorage(
         'UPLOAD_STORAGE_DRIVER=local is not allowed when VERCEL_ENV=production; configure Cloudflare R2.',
         logger,

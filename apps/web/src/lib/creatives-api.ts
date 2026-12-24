@@ -35,6 +35,8 @@ import {
   UpdateBoardIdeaRequestSchema,
   type UpdateCreativeItemRequest,
   UpdateCreativeItemRequestSchema,
+  type UploadMediaResponse,
+  UploadMediaResponseSchema,
 } from '@alias/contracts';
 
 export class CreativesApiError extends Error {
@@ -533,4 +535,65 @@ export async function saveBoardFolderContents(
   );
   if (!response.ok) return throwApiError(response);
   return CreativeBoardResponseSchema.parse(await response.json());
+}
+
+/**
+ * Uploads a JPEG, PNG, or WebP creative image (`POST /api/v1/organisations/{id}/media`) using
+ * `XMLHttpRequest` so callers can display real byte-level upload progress.
+ */
+export function uploadCreativeMedia(
+  organisationId: string,
+  file: File,
+  onProgress?: (percent: number) => void,
+): Promise<UploadMediaResponse> {
+  const params = CreativeOrganisationParamsSchema.parse({ id: organisationId });
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('POST', `/api/v1/organisations/${params.id}/media`);
+    xhr.withCredentials = true;
+
+    xhr.upload.onprogress = (event) => {
+      if (event.lengthComputable && event.total > 0) {
+        onProgress?.(Math.min(100, Math.round((event.loaded / event.total) * 100)));
+      }
+    };
+
+    xhr.onerror = () => {
+      reject(new CreativesApiError(0, 'NETWORK_ERROR', 'Network error during upload'));
+    };
+
+    xhr.onload = () => {
+      let parsed: unknown = null;
+      try {
+        parsed = JSON.parse(xhr.responseText);
+      } catch {
+        parsed = null;
+      }
+
+      if (xhr.status >= 200 && xhr.status < 300) {
+        try {
+          resolve(UploadMediaResponseSchema.parse(parsed));
+        } catch {
+          reject(new CreativesApiError(xhr.status, null, 'Unexpected upload response'));
+        }
+        return;
+      }
+
+      const errBody =
+        parsed && typeof parsed === 'object' && 'error' in parsed
+          ? (parsed.error as { code?: unknown; message?: unknown } | null)
+          : null;
+      reject(
+        new CreativesApiError(
+          xhr.status,
+          typeof errBody?.code === 'string' ? errBody.code : null,
+          typeof errBody?.message === 'string' ? errBody.message : undefined,
+        ),
+      );
+    };
+
+    const formData = new FormData();
+    formData.append('file', file);
+    xhr.send(formData);
+  });
 }

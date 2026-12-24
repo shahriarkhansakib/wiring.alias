@@ -31,6 +31,7 @@ import {
   ForbiddenError,
   NotFoundError,
   PayloadTooLargeError,
+  ServiceUnavailableError,
   ValidationError,
 } from '../../../shared/errors.js';
 import { generateId } from '../../../shared/id.js';
@@ -1486,11 +1487,18 @@ export function createCreativesUseCases(deps: {
 
       // Write bytes to object storage BEFORE inserting the DB row so storage failures never leave
       // an orphan row pointing at a missing object.
-      await deps.objectStorage.putObject({
-        key: storageKey,
-        body: input.bytes,
-        contentType: detected.contentType,
-      });
+      try {
+        await deps.objectStorage.putObject({
+          key: storageKey,
+          body: input.bytes,
+          contentType: detected.contentType,
+        });
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          throw error;
+        }
+        throw new ServiceUnavailableError('Image storage is temporarily unavailable.', error);
+      }
 
       try {
         const record = await deps.unitOfWork.runInTransaction(async (tx) => {
@@ -1546,7 +1554,15 @@ export function createCreativesUseCases(deps: {
         throw new NotFoundError('Image not found');
       }
 
-      const body = await deps.objectStorage.getObject(record.storageKey);
+      let body: Uint8Array | null;
+      try {
+        body = await deps.objectStorage.getObject(record.storageKey);
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          throw error;
+        }
+        throw new ServiceUnavailableError('Image storage is temporarily unavailable.', error);
+      }
       if (!body) {
         throw new NotFoundError('Image not found');
       }
