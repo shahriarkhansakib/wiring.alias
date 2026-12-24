@@ -247,11 +247,10 @@ test.describe('edge cases', () => {
 
       await page.getByRole('button', { name: 'Connect Meta' }).click();
       await expect(dialog(page)).toBeVisible();
-      // Wait for Radix dialog/overlay opening animations so axe does not measure mid-fade contrast.
-      await dialog(page).evaluate(async (el) => {
-        const animations = el.ownerDocument.getAnimations();
-        await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
-      });
+      // Wait only for the dialog's own opening animations (document.getAnimations() includes endless chat-button animations).
+      await dialog(page).evaluate((el) =>
+        Promise.all(el.getAnimations().map((animation) => animation.finished)),
+      );
       await expect(dialog(page)).toHaveCSS('opacity', '1');
       await expectNoAxeViolations(page);
     });

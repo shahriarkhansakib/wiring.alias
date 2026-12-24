@@ -92,6 +92,18 @@ describe('creative generator', () => {
       expect(facebookAwareness[1]?.callToAction).toBe('learn_more');
       expect(facebookAwareness[1]?.primaryText).toContain('Get the details today.');
       expect(facebookAwareness[1]?.primaryText).not.toContain('Place your order today.');
+
+      const bookingsGoal = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more bookings',
+      });
+      expect(bookingsGoal[1]?.callToAction).toBe('order_now');
+
+      const visitorsGoal = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more website visitors',
+      });
+      expect(visitorsGoal[1]?.callToAction).toBe('learn_more');
     });
 
     it('replaces legacy /demo/kanchan-* images when regenerating', () => {
