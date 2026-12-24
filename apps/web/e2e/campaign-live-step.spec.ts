@@ -5,6 +5,7 @@ import { horizontalOverflow, prepareDemo } from './support';
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const MEMBER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
 const STAFF_ID = 'cccccccc-cccc-4ccc-8ccc-cccccccccccc';
+const SESSION_ID = 'dddddddd-dddd-4ddd-8ddd-dddddddddddd';
 const ORG_ID = '11111111-1111-4111-8111-111111111111';
 const CAMP_ID = '33333333-3333-4333-8333-333333333333';
 const SET_ID = '44444444-4444-4444-8444-444444444444';
@@ -53,7 +54,7 @@ async function mockBaseApis(
       contentType: 'application/json',
       body: JSON.stringify({
         session: {
-          id: 'sess-1',
+          id: SESSION_ID,
           userId:
             options.role === 'staff' ? STAFF_ID : options.role === 'owner' ? OWNER_ID : MEMBER_ID,
         },
@@ -79,7 +80,7 @@ async function mockBaseApis(
         user: {
           userId:
             options.role === 'staff' ? STAFF_ID : options.role === 'owner' ? OWNER_ID : MEMBER_ID,
-          sessionId: 'sess-1',
+          sessionId: SESSION_ID,
           email: `${options.role}@example.com`,
           name: options.role,
           emailVerified: true,
