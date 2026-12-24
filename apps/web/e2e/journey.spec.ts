@@ -1,135 +1,264 @@
+import type { CampaignDto, Organisation } from '@alias/contracts';
 import { expect, type Page, test } from '@playwright/test';
-import { buildCheckpoint } from '@/lib/data/checkpoints';
-import {
-  adminNav,
-  DEMO_STORAGE_KEY,
-  ORGANISATIONS,
-  pageHeading,
-  seedCheckpoint,
-  signInViaApi,
-} from './support';
+import { E2E_PASSWORD, pageHeading, signInViaApi } from './support';
 
-// THE WHOLE-WORKFLOW TEST (skeleton D, #14): the skeleton's definition of done. One tab, from
-// `start` to `results_in`, using only the UI. A visitor chats and becomes Farzana at the email
-// step; after that persona switches sign in via the real auth endpoint, and the 14 days of the
-// campaign pass in the saved demo state (`skipToResults` below). Delays are off (`seedCheckpoint`).
+// Full end-to-end campaign journey against the real API and PostgreSQL (Issue #187).
+// Uses independent browser contexts for client, staff, and a second isolated client, with zero
+// browser demo-store seeding and zero `page.route` mocks.
 
-/** Signs this tab in as the persona and opens their home. */
-async function switchTo(page: Page, persona: 'farzana' | 'tanvir', home: '/app' | '/admin') {
-  await signInViaApi(page, persona);
-  await page.goto(home);
-  await expect(page).toHaveURL(home);
+function uniqueSuffix(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 }
 
-const asTanvir = (page: Page) => switchTo(page, 'tanvir', '/admin');
+async function signUpClientViaUi(
+  page: Page,
+  input: { name: string; email: string; workspaceName: string },
+): Promise<Organisation> {
+  await page.goto('/sign-up');
+  await expect(pageHeading(page, 'Create an account')).toBeVisible();
+  await page.getByLabel('Full name').fill(input.name);
+  await page.getByLabel('Email').fill(input.email);
+  await page.getByLabel('Password').fill(E2E_PASSWORD);
+  await page.getByRole('button', { name: 'Create account' }).click();
 
-/** Opens an admin screen from the sidebar. */
-async function openAdmin(page: Page, link: string, heading: string) {
-  await adminNav(page).getByRole('link', { name: link, exact: true }).click();
-  await expect(pageHeading(page, heading)).toBeVisible();
-}
-
-/** The client approves the open brief, plan or creatives through its confirm dialog: then Home. */
-async function clientApprove(page: Page, button: string, confirm: string) {
-  await page.getByRole('button', { name: button, exact: true }).click();
-  await page.getByRole('dialog').getByRole('button', { name: confirm }).click();
   await expect(page).toHaveURL('/app');
+  await expect(page.getByRole('heading', { name: 'Create your first workspace' })).toBeVisible();
+  await page.getByLabel('Workspace name').fill(input.workspaceName);
+  await page.getByRole('button', { name: 'Create workspace' }).click();
+  await expect(page.getByText(`Active workspace: ${input.workspaceName}`)).toBeVisible();
+
+  const orgsRes = await page.request.get('/api/v1/organisations?page=1&limit=10');
+  expect(orgsRes.status()).toBe(200);
+  const { items } = (await orgsRes.json()) as { items: Organisation[] };
+  const created = items.find((org) => org.name === input.workspaceName);
+  if (!created) {
+    throw new Error(`Created organisation "${input.workspaceName}" was not returned by API`);
+  }
+  return created;
 }
 
-/** Staff approve the open brief, plan or creatives through the confirm dialog. */
-async function staffApprove(page: Page, done: string) {
+async function staffSendToClient(page: Page, toastText: string): Promise<void> {
   await page.getByRole('button', { name: 'Send to client' }).click();
   await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
-  // One tab for every persona: an earlier toast with the same text (brief v1) may still be up.
-  await expect(page.getByText(done).last()).toBeVisible();
+  await expect(page.getByText(toastText).last()).toBeVisible();
 }
 
-/** Picks a quick reply and waits for the AI's next message. */
-async function answer(page: Page, reply: string) {
-  const aiMessages = page.getByRole('log').locator('[data-author="ai"]');
-  const button = page
-    .getByRole('list', { name: 'Suggested answers' })
-    .getByRole('button', { name: reply });
-  // The button shows only once the question is on screen, so the count below is real.
-  await expect(button).toBeVisible();
-  const asked = await aiMessages.count();
-  await button.click();
-  await expect(aiMessages).toHaveCount(asked + 1);
-}
-
-test.describe('happy paths', () => {
-  test('the whole workflow: landing → intake → brief → plan → creatives → Meta → publish → results', async ({
-    page,
+test.describe('full journey on the real API', () => {
+  test('client and staff complete the full campaign lifecycle with approval gating, budget revision, reload persistence, and second-client isolation', async ({
+    browser,
   }) => {
-    await seedCheckpoint(page, 'start');
+    test.setTimeout(120_000);
 
-    // 1. A visitor: the landing page, Start a free chat, the intake with quick replies.
-    await page.goto('/');
-    await page.getByRole('main').getByRole('link', { name: 'Start a free chat' }).click();
-    await expect(pageHeading(page, 'Chat with Alias')).toBeVisible();
-    await answer(page, 'Custom cakes');
-    await answer(page, 'More orders through Facebook and Instagram messages');
-    await answer(page, 'Dhanmondi, Mohammadpur and Lalmatia');
-    await answer(page, '৳30,000 for 14 days');
+    const suffix = uniqueSuffix();
+    const orgName = `Journey Bakery ${suffix}`;
+    const campaignName = `Eid Cake Launch ${suffix}`;
+    const budgetChangeNote = 'Please shift more budget to Stories for Eid evening orders.';
 
-    //    The email step sends the visitor into sign-up; after intake, continue the still-mocked
-    //    admin/client brief → plan → creatives → publishing journey from `brief_in_staff_review`.
-    await page.getByRole('textbox', { name: 'Your email' }).fill('new.client@example.com');
-    await page.getByRole('button', { name: 'Continue' }).click();
-    await expect(page).toHaveURL(/\/sign-up\?/);
+    const clientContext = await browser.newContext();
+    const staffContext = await browser.newContext();
+    const secondClientContext = await browser.newContext();
 
-    await page.evaluate(({ key, value }) => window.localStorage.setItem(key, value), {
-      key: DEMO_STORAGE_KEY,
-      value: JSON.stringify(buildCheckpoint('brief_in_staff_review')),
-    });
+    try {
+      const clientPage = await clientContext.newPage();
+      const staffPage = await staffContext.newPage();
+      const secondClientPage = await secondClientContext.newPage();
 
-    // 2. Tanvir opens Kanchan Bake House brief v1 in the still-mocked campaign workspace and sends it to the client.
-    await asTanvir(page);
-    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
-    await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
-    await staffApprove(page, 'Brief sent to the client.');
+      // 1-2. Client signs up and creates a workspace through the real UI.
+      const org = await signUpClientViaUi(clientPage, {
+        name: `Journey Owner ${suffix}`,
+        email: `journey-owner-${suffix}@e2e.alias.local`,
+        workspaceName: orgName,
+      });
 
-    // 3. Farzana requests changes (D6); Tanvir approves v2, with her comment; she approves v2.
-    await signInViaApi(page, 'farzana');
-    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
-    await page.getByRole('button', { name: 'Request changes' }).click();
-    await page
-      .getByRole('dialog')
-      .getByRole('textbox', { name: 'What would you like changed?' })
-      .fill('Add cookie boxes for Eid gifts');
-    await page.getByRole('dialog').getByRole('button', { name: 'Send request' }).click();
-    await expect(page.getByText('The Alias team is preparing this')).toBeVisible();
+      // 3. Client creates a campaign on /app/campaigns.
+      await clientPage.goto(`/app/campaigns?org=${org.id}`);
+      await expect(pageHeading(clientPage, 'Campaigns')).toBeVisible();
+      await clientPage.getByRole('button', { name: 'New campaign' }).first().click();
+      const campDialog = clientPage.getByRole('dialog');
+      await campDialog.getByLabel('Campaign name').fill(campaignName);
+      await campDialog.getByRole('button', { name: 'Create campaign' }).click();
+      await expect(clientPage).toHaveURL(/\/app\/campaigns\/[0-9a-f-]{36}/);
+      await expect(pageHeading(clientPage, campaignName)).toBeVisible();
 
-    await asTanvir(page);
-    await page.goto(`/admin/campaign?client=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
-    await expect(page.getByRole('heading', { name: 'Brief v2' })).toBeVisible();
-    await staffApprove(page, 'Brief sent to the client.');
+      const campsRes = await clientPage.request.get(
+        `/api/v1/organisations/${org.id}/campaigns?page=1&limit=10`,
+      );
+      expect(campsRes.status()).toBe(200);
+      const campaign = ((await campsRes.json()) as { items: CampaignDto[] }).items.find(
+        (c) => c.name === campaignName,
+      );
+      if (!campaign) {
+        throw new Error(`Created campaign "${campaignName}" was not returned by API`);
+      }
 
-    await signInViaApi(page, 'farzana');
-    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=brief`);
-    await expect(page.getByText('Version 2 · Version 1: changes requested')).toBeVisible();
-    await clientApprove(page, 'Approve', 'Approve brief');
-    await expect(pageHeading(page, 'Home')).toBeVisible();
+      // 4. Client completes a real conversation turn on /app/chat.
+      await clientPage.goto(`/app/chat?org=${org.id}`);
+      await expect(pageHeading(clientPage, 'Inbox')).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Start a conversation' }).click();
+      const chatLog = clientPage.getByRole('log', { name: 'Conversation with Alias' });
+      await expect(chatLog.locator('[data-author="ai"]')).toHaveCount(1);
+      await clientPage
+        .getByRole('textbox', { name: 'Message Alias' })
+        .fill('We sell custom Eid cakes in Dhaka with a 30,000 BDT budget for 14 days.');
+      await clientPage.getByRole('button', { name: 'Send' }).click();
+      await expect(chatLog.locator('[data-author="ai"]')).toHaveCount(2);
 
-    // 4. Tanvir generates and approves the plan; Farzana approves it.
-    await asTanvir(page);
-    await openAdmin(page, 'Planner', 'Budget planner');
-    await page.getByRole('button', { name: 'Generate plan' }).click();
-    await expect(page.getByText('Budget plan v1')).toBeVisible();
-    await staffApprove(page, 'Plan sent to the client.');
+      // Sign staff into an isolated browser context.
+      await signInViaApi(staffPage, 'tanvir');
 
-    await signInViaApi(page, 'farzana');
-    await page.goto(`/app/campaigns?org=${ORGANISATIONS.kanchanBakeHouse}&step=plan`);
-    await clientApprove(page, 'Approve', 'Approve plan');
+      // 5-7. Brief: hidden from client until staff sends -> staff generates & sends -> client approves.
+      const clientCampaignUrl = `/app/campaigns/${campaign.id}?org=${org.id}`;
+      const staffCampaignUrl = `/admin/campaign?organisation=${org.id}&campaign=${campaign.id}`;
 
-    // 5. Studio and Publishing overviews load cleanly on the real API.
-    await asTanvir(page);
-    await openAdmin(page, 'Studio', 'Creative studio');
-    await openAdmin(page, 'Publishing', 'Publishing queue');
+      await clientPage.goto(`${clientCampaignUrl}&step=brief`);
+      await expect(clientPage.getByText('Waiting for Alias to prepare your brief')).toBeVisible();
 
-    //    Settings loads cleanly on the real API.
-    await signInViaApi(page, 'farzana');
-    await page.goto('/app/settings');
-    await expect(pageHeading(page, 'Meta ad account')).toBeVisible();
+      await staffPage.goto(`${staffCampaignUrl}&step=brief`);
+      await staffPage.getByRole('button', { name: 'Generate brief' }).click();
+      await expect(staffPage.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
+
+      // Before staff approval/send, client still cannot see Brief v1.
+      await clientPage.reload();
+      await expect(clientPage.getByText('Waiting for Alias to prepare your brief')).toBeVisible();
+      await expect(clientPage.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+
+      await staffSendToClient(staffPage, 'Brief sent to the client.');
+
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 1', { exact: true })).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Approve', exact: true }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve brief' }).click();
+      await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
+
+      // 8-11. Budget plan: staff generates v1 -> client requests changes -> staff sends v2 -> v2 replaces v1 -> client approves v2.
+      await staffPage.goto(`${staffCampaignUrl}&step=budget`);
+      await staffPage.getByRole('button', { name: 'Generate plan' }).click();
+      await expect(staffPage.getByRole('heading', { name: 'Budget plan v1' })).toBeVisible();
+
+      // Unapproved v1 is hidden from client.
+      await clientPage.goto(`${clientCampaignUrl}&step=budget`);
+      await expect(clientPage.getByText('No budget plan yet')).toBeVisible();
+
+      await staffSendToClient(staffPage, 'Plan sent to the client.');
+
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 1', { exact: true })).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Request changes' }).click();
+      const budgetChangeDialog = clientPage.getByRole('dialog');
+      await budgetChangeDialog
+        .getByRole('textbox', { name: 'What would you like changed?' })
+        .fill(budgetChangeNote);
+      await budgetChangeDialog.getByRole('button', { name: 'Send request' }).click();
+      await expect(clientPage.getByText('The Alias team is preparing this')).toBeVisible();
+
+      await staffPage.reload();
+      await expect(staffPage.getByRole('heading', { name: 'Budget plan v2' })).toBeVisible();
+      await expect(staffPage.getByText(budgetChangeNote).first()).toBeVisible();
+
+      // Before staff sends v2, client still cannot approve v2.
+      await clientPage.reload();
+      await expect(clientPage.getByText('The Alias team is preparing this')).toBeVisible();
+      await expect(clientPage.getByRole('button', { name: 'Approve', exact: true })).toHaveCount(0);
+
+      await staffSendToClient(staffPage, 'Plan sent to the client.');
+
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
+      await clientPage.getByRole('button', { name: 'Approve', exact: true }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve plan' }).click();
+      await expect(clientPage.getByText('Approved', { exact: true }).first()).toBeVisible();
+
+      // Reload persistence mid-journey.
+      await clientPage.reload();
+      await expect(clientPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
+      await expect(clientPage.getByText('Approved', { exact: true }).first()).toBeVisible();
+
+      // 12-14. Creatives: staff generates & sends -> hidden until sent -> client approves all.
+      await staffPage.goto(`${staffCampaignUrl}&step=creatives`);
+      await staffPage.getByRole('button', { name: 'Generate creatives' }).click();
+      await expect(staffPage.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
+      await expect(
+        staffPage.getByRole('list', { name: 'Creatives v1' }).getByRole('listitem'),
+      ).toHaveCount(4);
+
+      await clientPage.goto(`${clientCampaignUrl}&step=creatives`);
+      await expect(clientPage.getByText('No creatives yet')).toBeVisible();
+
+      await staffSendToClient(staffPage, 'Creatives sent to the client.');
+
+      await clientPage.reload();
+      await expect(
+        clientPage.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
+      ).toHaveCount(4);
+      await clientPage.getByRole('button', { name: 'Approve all' }).click();
+      await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve all' }).click();
+      await expect(clientPage.getByRole('button', { name: 'See your next step' })).toBeVisible();
+
+      // 15. Client connects simulated Meta in /app/settings.
+      await clientPage.goto(`/app/settings?org=${org.id}`);
+      await clientPage.getByRole('button', { name: 'Connect Meta', exact: true }).click();
+      const metaDialog = clientPage.getByRole('dialog');
+      await metaDialog.getByRole('button', { name: 'Continue' }).click();
+      await metaDialog.getByLabel('Ad account name').fill('Journey Ads Account');
+      await metaDialog.getByLabel('Ad account ID').fill(`act_${suffix}`);
+      await metaDialog.getByLabel('Facebook Page name').fill('Journey Bakery Page');
+      await metaDialog.getByRole('button', { name: 'Connect', exact: true }).click();
+      await expect(clientPage.getByText('Meta connected.')).toBeVisible();
+
+      // 16. Staff publishes campaign on /admin/campaign Live step.
+      await staffPage.goto(`${staffCampaignUrl}&step=live`);
+      await staffPage.getByRole('button', { name: 'Publish campaign' }).click();
+      await expect(staffPage.getByText('Campaign published.')).toBeVisible();
+      await expect(staffPage.getByText('Live', { exact: true }).first()).toBeVisible();
+
+      // Before results are entered, client sees Waiting/empty results state.
+      await clientPage.goto(`${clientCampaignUrl}&step=live`);
+      await expect(clientPage.getByText('Live', { exact: true }).first()).toBeVisible();
+      await expect(clientPage.getByText('No results recorded yet')).toBeVisible();
+
+      // 17-18. Staff manually enters campaign results -> client sees approved results.
+      await staffPage.getByLabel('Period start').fill('2026-12-01');
+      await staffPage.getByLabel('Period end').fill('2026-12-14');
+      await staffPage.getByLabel('Spend (BDT)').fill('15000');
+      await staffPage.getByLabel('Impressions').fill('25000');
+      await staffPage.getByLabel('Clicks').fill('1250');
+      await staffPage.getByLabel('Messages').fill('180');
+      await staffPage.getByRole('button', { name: 'Save results' }).click();
+      await expect(staffPage.getByText('Results saved.')).toBeVisible();
+
+      await clientPage.reload();
+      await expect(clientPage.getByText('25,000', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('1,250', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('180', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('5%', { exact: true })).toBeVisible();
+
+      // Second-client isolation: sign up a second client simultaneously and verify zero visibility.
+      await signUpClientViaUi(secondClientPage, {
+        name: `Isolated Owner ${suffix}`,
+        email: `isolated-owner-${suffix}@e2e.alias.local`,
+        workspaceName: `Isolated Studio ${suffix}`,
+      });
+
+      await secondClientPage.goto('/app/chat');
+      await expect(secondClientPage.getByText('No conversation yet')).toBeVisible();
+
+      await secondClientPage.goto(`/app/campaigns/${campaign.id}`);
+      await expect(pageHeading(secondClientPage, 'Page not found')).toBeVisible();
+
+      for (const path of [
+        `/api/v1/organisations/${org.id}`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}`,
+        `/api/v1/organisations/${org.id}/conversations`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/brief`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/plan`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/creative-sets`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/results`,
+      ]) {
+        const res = await secondClientPage.request.get(path);
+        expect(res.status(), `Expected 404 for ${path}`).toBe(404);
+      }
+    } finally {
+      await Promise.all([clientContext.close(), staffContext.close(), secondClientContext.close()]);
+    }
   });
 });
