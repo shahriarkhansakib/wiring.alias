@@ -923,6 +923,13 @@ describe('creatives PostgreSQL HTTP integration', () => {
         },
       );
       expect(crossOrgAsset.status).toBe(400);
+
+      // Both media routes are registered in the OpenAPI document.
+      const openApiRes = await api.app.request('/api/openapi.json');
+      expect(openApiRes.status).toBe(200);
+      const spec = (await openApiRes.json()) as { paths?: Record<string, Record<string, unknown>> };
+      expect(spec.paths?.['/api/v1/organisations/{id}/media']?.post).toBeDefined();
+      expect(spec.paths?.['/api/v1/organisations/{id}/media/{mediaId}']?.get).toBeDefined();
     });
   });
 });

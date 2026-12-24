@@ -96,6 +96,7 @@ function AddAssetDialog({
   const [tag, setTag] = useState<BoardAssetTag>('added_by_us');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  const [uploading, setUploading] = useState(false);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
@@ -104,11 +105,13 @@ function AddAssetDialog({
       setImageSrc('');
       setTag('added_by_us');
       setError(null);
+      setUploading(false);
     }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (uploading) return;
     if (!label.trim()) {
       setError(t('assetBlankError'));
       return;
@@ -164,6 +167,7 @@ function AddAssetDialog({
               setImageSrc(url);
               setError(null);
             }}
+            onUploadingChange={setUploading}
           />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-tag`}>{t('assetTagLabel')}</Label>
@@ -188,11 +192,11 @@ function AddAssetDialog({
         </form>
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="outline" disabled={saving}>
+            <Button type="button" variant="outline" disabled={saving || uploading}>
               {t('cancel')}
             </Button>
           </DialogClose>
-          <Button type="submit" form={formId} loading={saving}>
+          <Button type="submit" form={formId} loading={saving} disabled={uploading}>
             {t('save')}
           </Button>
         </DialogFooter>

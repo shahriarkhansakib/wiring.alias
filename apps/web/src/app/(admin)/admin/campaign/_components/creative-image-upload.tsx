@@ -12,9 +12,9 @@ import { CreativesApiError, uploadCreativeMedia } from '@/lib/creatives-api';
 
 const ALLOWED_MIME_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp']);
 
-function labelFromFilename(filename: string): string {
+function labelFromFilename(filename: string, fallback: string): string {
   const withoutExt = filename.replace(/\.[^.]+$/, '').trim();
-  return withoutExt.length > 0 ? withoutExt.slice(0, 120) : 'Uploaded image';
+  return withoutExt.length > 0 ? withoutExt.slice(0, 120) : fallback;
 }
 
 export interface UploadedCreativeAsset {
@@ -37,6 +37,7 @@ export function CreativeImageUpload({
   showAltInput = false,
   multiple = false,
   onUploadedMany,
+  onUploadingChange,
 }: {
   organisationId: string;
   value?: string;
@@ -46,6 +47,7 @@ export function CreativeImageUpload({
   showAltInput?: boolean;
   multiple?: boolean;
   onUploadedMany?: (assets: UploadedCreativeAsset[]) => void;
+  onUploadingChange?: (uploading: boolean) => void;
 }) {
   const t = useTranslations('creativeUpload');
   const inputId = useId();
@@ -85,33 +87,39 @@ export function CreativeImageUpload({
     }
 
     setUploading(true);
+    onUploadingChange?.(true);
     setProgress(0);
     setError(null);
     setFailedFiles(null);
 
+    let nextIndex = 0;
     try {
-      const uploaded: UploadedCreativeAsset[] = [];
       for (let i = 0; i < files.length; i += 1) {
+        nextIndex = i;
         const file = files[i];
         if (!file) continue;
         const res = await uploadCreativeMedia(organisationId, file, (filePercent) => {
           const overall = Math.round(((i + filePercent / 100) / files.length) * 100);
           setProgress(Math.min(100, Math.max(0, overall)));
         });
-        uploaded.push({ url: res.media.url, label: labelFromFilename(file.name) });
-      }
-
-      if (multiple) {
-        onUploadedMany?.(uploaded);
-      } else if (uploaded[0]) {
-        onChange?.(uploaded[0].url);
+        const asset: UploadedCreativeAsset = {
+          url: res.media.url,
+          label: labelFromFilename(file.name, t('defaultLabel')),
+        };
+        if (multiple) {
+          onUploadedMany?.([asset]);
+        } else {
+          onChange?.(asset.url);
+        }
       }
       setProgress(100);
     } catch (err) {
       setError(messageForError(err));
-      setFailedFiles(files);
+      // Keep only files that have not succeeded yet so Retry never duplicates finished uploads.
+      setFailedFiles(files.slice(nextIndex));
     } finally {
       setUploading(false);
+      onUploadingChange?.(false);
     }
   }
 

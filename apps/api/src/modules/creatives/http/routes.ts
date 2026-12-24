@@ -26,6 +26,7 @@ import {
   SaveBoardFolderContentsRequestSchema,
   UpdateBoardIdeaRequestSchema,
   UpdateCreativeItemRequestSchema,
+  UploadMediaResponseSchema,
 } from '@alias/contracts';
 import { createRoute } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
@@ -437,6 +438,49 @@ const saveBoardFolderContentsRoute = createRoute({
   },
 });
 
+const uploadMediaRoute = createRoute({
+  method: 'post',
+  path: '/api/v1/organisations/{id}/media',
+  tags: ['Creatives'],
+  summary: 'Upload a JPEG, PNG, or WebP creative image (staff only, max 4 MiB)',
+  description:
+    'Accepts multipart/form-data with field "file". Body size is bounded while streaming before parsing.',
+  request: { params: CreativeOrganisationParamsSchema },
+  responses: {
+    201: {
+      description: 'Image uploaded and stored privately',
+      content: { 'application/json': { schema: UploadMediaResponseSchema } },
+    },
+    ...errorResponses(true, false),
+    413: {
+      description: 'Uploaded file or request body exceeds size limit',
+      content: { 'application/json': { schema: ApiErrorEnvelopeSchema } },
+    },
+    503: {
+      description: 'Image storage is not configured or temporarily unavailable',
+      content: { 'application/json': { schema: ApiErrorEnvelopeSchema } },
+    },
+  },
+});
+
+const getMediaRoute = createRoute({
+  method: 'get',
+  path: '/api/v1/organisations/{id}/media/{mediaId}',
+  tags: ['Creatives'],
+  summary: 'Download an uploaded creative image (org-scoped private read)',
+  request: { params: CreativeMediaParamsSchema },
+  responses: {
+    200: {
+      description: 'Image bytes served with X-Content-Type-Options: nosniff',
+    },
+    ...errorResponses(false, false),
+    503: {
+      description: 'Image storage is not configured or temporarily unavailable',
+      content: { 'application/json': { schema: ApiErrorEnvelopeSchema } },
+    },
+  },
+});
+
 export function createCreativesRouter(deps: {
   requireAuth: MiddlewareHandler<AppEnv>;
   creatives: CreativesUseCases;
@@ -784,13 +828,10 @@ export function createCreativesRouter(deps: {
     );
   });
 
-  router.post('/api/v1/organisations/:id/media', async (c) => {
+  router.openapi(uploadMediaRoute, async (c) => {
     const auth = c.get('auth');
     if (!auth) throw new UnauthorizedError();
-    const params = CreativeOrganisationParamsSchema.safeParse({ id: c.req.param('id') });
-    if (!params.success) {
-      throw new ValidationError('Invalid organisation id');
-    }
+    const { id } = c.req.valid('param');
 
     const contentLengthHeader = c.req.header('content-length');
     if (contentLengthHeader !== undefined) {
@@ -825,28 +866,22 @@ export function createCreativesRouter(deps: {
     const bytes = new Uint8Array(await file.arrayBuffer());
     const result = await deps.creatives.uploadMedia({
       actor: auth,
-      organisationId: params.data.id,
+      organisationId: id,
       bytes,
       requestId: c.get('requestId') ?? null,
     });
     return c.json(result, 201);
   });
 
-  router.get('/api/v1/organisations/:id/media/:mediaId', async (c) => {
+  router.openapi(getMediaRoute, async (c) => {
     const auth = c.get('auth');
     if (!auth) throw new UnauthorizedError();
-    const params = CreativeMediaParamsSchema.safeParse({
-      id: c.req.param('id'),
-      mediaId: c.req.param('mediaId'),
-    });
-    if (!params.success) {
-      throw new ValidationError('Invalid media identifier');
-    }
+    const { id, mediaId } = c.req.valid('param');
 
     const media = await deps.creatives.getMedia({
       actor: auth,
-      organisationId: params.data.id,
-      mediaId: params.data.mediaId,
+      organisationId: id,
+      mediaId,
     });
     return new Response(media.body, {
       status: 200,

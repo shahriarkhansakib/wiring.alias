@@ -52,8 +52,41 @@ describe('creative generator', () => {
       }
 
       expect(first[0]?.headline).toContain('Shapla Bookshop');
-      expect(first[0]?.primaryText).toContain('20% off Bangla fiction bundles');
+      expect(first[0]?.primaryText).toContain('20% off Bangla fiction bundles.');
+      expect(first[0]?.primaryText).toContain('Curated local authors delivered in 48 hours.');
       expect(first[0]?.primaryText).toContain('Mirpur, Uttara, Banani');
+      for (const creative of first) {
+        expect(creative.primaryText).not.toContain('Drive more orders via Facebook Messenger');
+        expect(creative.primaryText).not.toContain('..');
+      }
+    });
+
+    it('punctuates sentences cleanly and uses goal only to choose CTA without quoting it', () => {
+      const generated = generateDeterministicCreatives({
+        ...briefAlpha,
+        offer: '20% off Bangla fiction bundles.',
+        goal: 'Drive more website traffic and awareness',
+        keyMessage: 'Curated books',
+        audienceAreas: ['Dhaka'],
+      });
+      expect(generated[0]?.primaryText).toContain('Curated books. Available in Dhaka.');
+      expect(generated[0]?.primaryText).not.toContain('..');
+      for (const creative of generated) {
+        expect(creative.primaryText).not.toContain('Drive more website traffic and awareness');
+      }
+      expect(generated[1]?.callToAction).toBe('learn_more');
+    });
+
+    it('replaces legacy /demo/kanchan-* images when regenerating', () => {
+      const result = regenerateDeterministicCreative({
+        brief: briefAlpha,
+        placement: 'feed',
+        currentVariantIndex: 0,
+        currentImageSrc: '/demo/kanchan-custom-cake-feed.svg',
+        currentImageAlt: 'Pink birthday cake',
+      });
+      expect(result.creative.imageSrc).toBe(CREATIVE_PLACEHOLDER_IMAGE_SRC);
+      expect(result.creative.imageAlt).toBe(CREATIVE_PLACEHOLDER_IMAGE_ALT);
     });
 
     it('produces distinct ad copy for different briefs', () => {

@@ -13,18 +13,21 @@ export interface R2StorageConfig {
   bucket: string;
 }
 
-function isNotFoundError(error: unknown): boolean {
+/**
+ * Returns true only for missing object keys (`NoSuchKey`). Does NOT match arbitrary HTTP 404s
+ * (such as `NoSuchBucket` from a misconfigured bucket name), so setup mistakes surface as 503.
+ */
+export function isR2NoSuchKeyError(error: unknown): boolean {
   if (!error || typeof error !== 'object') return false;
   const candidate = error as {
     name?: string;
     Code?: string;
-    $metadata?: { httpStatusCode?: number };
   };
-  return (
-    candidate.name === 'NoSuchKey' ||
-    candidate.Code === 'NoSuchKey' ||
-    candidate.$metadata?.httpStatusCode === 404
-  );
+  return candidate.name === 'NoSuchKey' || candidate.Code === 'NoSuchKey';
+}
+
+function isNotFoundError(error: unknown): boolean {
+  return isR2NoSuchKeyError(error);
 }
 
 /**

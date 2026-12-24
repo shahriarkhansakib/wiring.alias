@@ -233,6 +233,8 @@ test.describe('edge cases and accessibility', () => {
       await page.getByRole('button', { name: 'Add fact' }).click();
       await expect(page.getByText('Verified halal kitchen in Banani.')).toBeVisible();
       await expect(page.getByRole('link', { name: campaign.name })).toBeVisible();
+      // Wait for the Sonner toast to dismiss so axe never measures mid-fade contrast.
+      await expect(page.getByText('Fact added.')).toHaveCount(0, { timeout: 10_000 });
 
       expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
       await expectNoAxeViolations(page);
