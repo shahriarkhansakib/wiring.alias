@@ -199,17 +199,17 @@ export function ClientCampaignLiveStep({
                   <span className="text-muted-foreground block text-xs">
                     {t('results.impressions')}
                   </span>
-                  <span className="font-medium">{row.impressions.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.impressions)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">{t('results.clicks')}</span>
-                  <span className="font-medium">{row.clicks.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.clicks)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">
                     {t('results.messages')}
                   </span>
-                  <span className="font-medium">{row.messages.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.messages)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">{t('results.ctr')}</span>

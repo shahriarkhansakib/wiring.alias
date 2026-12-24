@@ -213,6 +213,7 @@ export function ClientCampaignWorkspace({
         <ClientCampaignCreativesStep
           organisation={organisation}
           campaign={campaign}
+          onApproved={loadCampaign}
           onSelectStep={handleSelectStep}
         />
       ) : (

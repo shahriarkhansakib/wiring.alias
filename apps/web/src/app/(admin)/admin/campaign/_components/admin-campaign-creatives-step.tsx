@@ -239,9 +239,11 @@ function EditApiCreativeDialog({
 export function AdminCampaignCreativesStep({
   organisation,
   campaign,
+  onApproved,
 }: {
   organisation: Organisation;
   campaign: CampaignDto;
+  onApproved?: () => Promise<void> | void;
 }) {
   const t = useTranslations('adminCampaignWorkspace');
   const studioT = useTranslations('adminStudio');
@@ -412,6 +414,7 @@ export function AdminCampaignCreativesStep({
                 onSendToClient={async () => {
                   const res = await approveCreativeSet(organisation.id, campaign.id, latest.id);
                   replaceSet(res.creativeSet);
+                  await onApproved?.();
                 }}
               />
             ) : (

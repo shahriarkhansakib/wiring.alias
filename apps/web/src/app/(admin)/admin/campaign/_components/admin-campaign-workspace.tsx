@@ -192,7 +192,11 @@ export function AdminCampaignWorkspace({
             selectedPlanId={selectedPlanId}
           />
         ) : activeStep === 'creatives' ? (
-          <AdminCampaignCreativesStep organisation={organisation} campaign={campaign} />
+          <AdminCampaignCreativesStep
+            organisation={organisation}
+            campaign={campaign}
+            onApproved={loadCampaign}
+          />
         ) : (
           <AdminCampaignLiveStep
             organisation={organisation}

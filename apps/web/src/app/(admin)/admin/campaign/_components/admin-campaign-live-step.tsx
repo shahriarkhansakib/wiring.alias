@@ -1,6 +1,7 @@
 'use client';
 
 import type {
+  ApiCampaignInsightResponse,
   ApiCampaignMetricsResponse,
   ApiPublishedCampaignResponse,
   CampaignDto,
@@ -42,14 +43,6 @@ import {
   resumeCampaign,
 } from '@/lib/publishing-api';
 
-type StaffInsight = {
-  id: string;
-  summary: string;
-  createdAt: string;
-  findings?: string[];
-  recommendations?: string[];
-};
-
 export function AdminCampaignLiveStep({
   organisation,
   campaign,
@@ -65,11 +58,11 @@ export function AdminCampaignLiveStep({
   const [status, setStatus] = useState<'loading' | 'error' | 'ready'>('loading');
   const [published, setPublished] = useState<ApiPublishedCampaignResponse | null>(null);
   const [metrics, setMetrics] = useState<ApiCampaignMetricsResponse[]>([]);
-  const [insights, setInsights] = useState<StaffInsight[]>([]);
+  const [insights, setInsights] = useState<ApiCampaignInsightResponse[]>([]);
 
   const [briefApproved, setBriefApproved] = useState(false);
   const [budgetApproved, setBudgetApproved] = useState(false);
-  const [approvedBudgetPoisha, setApprovedBudgetPoisha] = useState(0);
+  const [approvedBudgetPoisha, setApprovedBudgetPoisha] = useState<number | null>(null);
   const [creativesApproved, setCreativesApproved] = useState(false);
   const [creativeSetId, setCreativeSetId] = useState<string | null>(null);
   const [metaConnected, setMetaConnected] = useState(false);
@@ -97,8 +90,9 @@ export function AdminCampaignLiveStep({
       ]);
       const latestSet = latestCreativeSet(sets.items);
       setBriefApproved(brief?.status === 'approved');
-      setBudgetApproved(plan?.status === 'approved');
-      setApprovedBudgetPoisha(plan?.totalPoisha ?? 0);
+      const isBudgetApproved = plan?.status === 'approved';
+      setBudgetApproved(isBudgetApproved);
+      setApprovedBudgetPoisha(isBudgetApproved && plan ? plan.totalPoisha : null);
       setCreativesApproved(latestSet?.status === 'approved');
       setCreativeSetId(latestSet?.id ?? null);
       setMetaConnected(meta.status === 'connected');
@@ -112,7 +106,7 @@ export function AdminCampaignLiveStep({
         setMetrics(
           [...metricsRows].sort((a, b) => Date.parse(b.periodTo) - Date.parse(a.periodTo)),
         );
-        setInsights(insightRows as StaffInsight[]);
+        setInsights(insightRows);
       } else {
         setMetrics([]);
         setInsights([]);
@@ -183,16 +177,24 @@ export function AdminCampaignLiveStep({
 
     const fromMs = Date.parse(periodFrom);
     const toMs = Date.parse(periodTo);
-    const spendNum = Number(spendBdt);
-    const impNum = Number(impressions);
-    const clicksNum = Number(clicks);
-    const msgsNum = Number(messages);
+    const spendTrimmed = spendBdt.trim();
+    const impTrimmed = impressions.trim();
+    const clicksTrimmed = clicks.trim();
+    const msgsTrimmed = messages.trim();
+    const spendNum = Number(spendTrimmed);
+    const impNum = Number(impTrimmed);
+    const clicksNum = Number(clicksTrimmed);
+    const msgsNum = Number(msgsTrimmed);
 
     if (!periodFrom || !periodTo || Number.isNaN(fromMs) || Number.isNaN(toMs) || toMs < fromMs) {
       setFormError(t('results.invalidPeriod'));
       return;
     }
     if (
+      spendTrimmed === '' ||
+      impTrimmed === '' ||
+      clicksTrimmed === '' ||
+      msgsTrimmed === '' ||
       !Number.isFinite(spendNum) ||
       spendNum < 0 ||
       !Number.isInteger(impNum) ||
@@ -280,7 +282,9 @@ export function AdminCampaignLiveStep({
 
           <div className="flex items-center justify-between border-t pt-3 text-sm">
             <span className="text-muted-foreground">{t('checklist.approvedBudget')}</span>
-            <span className="font-medium">{formatBdt(approvedBudgetPoisha)}</span>
+            <span className="font-medium">
+              {approvedBudgetPoisha !== null ? formatBdt(approvedBudgetPoisha) : '—'}
+            </span>
           </div>
 
           {!canPublish && (
@@ -437,7 +441,11 @@ export function AdminCampaignLiveStep({
                 />
               </div>
             </div>
-            {formError && <p className="text-sm text-destructive">{formError}</p>}
+            {formError && (
+              <p role="alert" className="text-sm text-destructive">
+                {formError}
+              </p>
+            )}
             <div>
               <Button type="submit" disabled={busyAction !== null}>
                 {busyAction === 'results' ? t('results.submitting') : t('results.submit')}
@@ -475,17 +483,17 @@ export function AdminCampaignLiveStep({
                   <span className="text-muted-foreground block text-xs">
                     {t('results.impressions')}
                   </span>
-                  <span className="font-medium">{row.impressions.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.impressions)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">{t('results.clicks')}</span>
-                  <span className="font-medium">{row.clicks.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.clicks)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">
                     {t('results.messages')}
                   </span>
-                  <span className="font-medium">{row.messages.toLocaleString()}</span>
+                  <span className="font-medium">{format.number(row.messages)}</span>
                 </div>
                 <div>
                   <span className="text-muted-foreground block text-xs">{t('results.ctr')}</span>
@@ -514,13 +522,13 @@ export function AdminCampaignLiveStep({
             insights.map((item) => (
               <div key={item.id} className="flex flex-col gap-2 border-b pb-3 last:border-b-0">
                 <p className="text-sm">{item.summary}</p>
-                {item.findings && item.findings.length > 0 && (
+                {'findings' in item && item.findings.length > 0 && (
                   <div className="text-xs text-muted-foreground">
                     <span className="font-medium">{t('insights.findingsLabel')}: </span>
                     {item.findings.join(' · ')}
                   </div>
                 )}
-                {item.recommendations && item.recommendations.length > 0 && (
+                {'recommendations' in item && item.recommendations.length > 0 && (
                   <div className="text-xs text-muted-foreground">
                     <span className="font-medium">{t('insights.recommendationsLabel')}: </span>
                     {item.recommendations.join(' · ')}
