@@ -439,14 +439,34 @@ test.describe('happy paths', () => {
 
       await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
       const editDialog = page.getByRole('dialog', { name: 'Edit creative copy and style' });
+
+      let releaseUpload!: () => void;
+      const uploadStarted = new Promise<void>((resolve) => {
+        releaseUpload = resolve;
+      });
+      await page.route(`**/api/v1/organisations/${orgId}/media`, async (route) => {
+        if (route.request().method() === 'POST') {
+          await uploadStarted;
+        }
+        await route.continue();
+      });
+
       await editDialog.getByLabel('Upload image').setInputFiles({
         name: 'creative-upload.png',
         mimeType: 'image/png',
         buffer: tinyPng,
       });
+      await expect(editDialog.getByRole('button', { name: 'Save changes' })).toBeDisabled();
+      releaseUpload();
       await expect(editDialog.locator('img[src^="/api/v1/organisations/"]')).toBeVisible();
-      await editDialog.getByLabel('Image alt text').fill('Uploaded Eid cake ad photo');
+      await page.unroute(`**/api/v1/organisations/${orgId}/media`);
+      // Uploading a new image clears the previous alt text and requires entering new alt text.
+      await expect(editDialog.getByLabel('Image alt text')).toHaveValue('');
       await editDialog.getByLabel('Headline').fill('Fresh Eid Cakes');
+      await editDialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(editDialog.getByText('Enter alt text for the image.')).toBeVisible();
+
+      await editDialog.getByLabel('Image alt text').fill('Uploaded Eid cake ad photo');
       await editDialog.getByRole('button', { name: 'Save changes' }).click();
       await expect(
         page.getByRole('list', { name: 'Creatives v1' }).getByText('Fresh Eid Cakes'),

@@ -1,4 +1,5 @@
 import {
+  type CallToAction,
   CREATIVE_ALT_MAX_LENGTH,
   CREATIVE_HEADLINE_MAX_LENGTH,
   CREATIVE_TEXT_MAX_LENGTH,
@@ -78,16 +79,51 @@ function uniqueAreas(areas: readonly string[]): string[] {
   return result.slice(0, 3);
 }
 
+function ensureSentence(text: string): string {
+  const cleaned = text.trim();
+  if (cleaned.length === 0) return '';
+  if (/[!?…]$/.test(cleaned)) return cleaned;
+  const withoutDots = cleaned.replace(/\.+$/, '');
+  return withoutDots.length > 0 ? `${withoutDots}.` : '';
+}
+
+function ctaForGoal(goal: string | null, fallback: CallToAction): CallToAction {
+  if (!goal) return fallback;
+  const lower = goal.toLowerCase();
+  if (/\b(orders?|buy(ing)?|book(ings?|s)?|sales?|purchases?|shop(ping)?)\b/.test(lower)) {
+    return 'order_now';
+  }
+  if (/\b(messages?|dm(s)?|chat(s|ting)?|inbox|whatsapp|leads?|inquir(y|ies))\b/.test(lower)) {
+    return 'send_message';
+  }
+  if (
+    /\b(learn(ing)?|visit(s|ing|ors?)?|aware(ness)?|read(s|ing)?|traffic|explore)\b/.test(lower)
+  ) {
+    return 'learn_more';
+  }
+  return fallback;
+}
+
+function isPlaceholderOrLegacyDemoImage(imageSrc: string): boolean {
+  const trimmed = imageSrc.trim();
+  return (
+    trimmed.length === 0 ||
+    trimmed === CREATIVE_PLACEHOLDER_IMAGE_SRC ||
+    trimmed.startsWith('/demo/kanchan-')
+  );
+}
+
 function normalizeBriefFields(input: DeterministicCreativeBriefInput) {
   const business = nonBlank(input.businessName) ?? 'Your business';
   const offer = nonBlank(input.offer) ?? 'this campaign offer';
+  const offerPhrase = offer.replace(/\.+$/, '');
   const goal = nonBlank(input.goal);
   const keyMessage = nonBlank(stripRevisedFeedbackSuffix(input.keyMessage));
   const tone = nonBlank(input.tone);
   const areasList = uniqueAreas(input.audienceAreas);
   const areas = areasList.length > 0 ? areasList.join(', ') : null;
 
-  return { business, offer, goal, keyMessage, tone, areas };
+  return { business, offer: offerPhrase, goal, keyMessage, tone, areas };
 }
 
 function toneCallout(tone: string | null): string {
@@ -108,23 +144,32 @@ function buildFeedVariants(
   const { business, offer, goal, keyMessage, tone, areas } = normalizeBriefFields(input);
   const locationLine = areas ? `Available in ${areas}.` : null;
   const callout = toneCallout(tone);
+  const goalCta = ctaForGoal(goal, 'order_now');
 
-  const primary0 = [`${business}: ${offer}.`, keyMessage, locationLine, callout]
+  const primary0 = [
+    ensureSentence(`${business}: ${offer}`),
+    keyMessage ? ensureSentence(keyMessage) : null,
+    locationLine,
+    callout,
+  ]
     .filter((part): part is string => Boolean(part))
     .join(' ');
 
   const primary1 = [
-    `Discover ${offer} from ${business}.`,
-    goal ? `${goal}.` : null,
+    ensureSentence(`Discover ${offer} from ${business}`),
     locationLine,
-    'Message us to get started.',
+    goalCta === 'send_message'
+      ? 'Message us directly to get started.'
+      : goalCta === 'order_now'
+        ? 'Place your order today.'
+        : 'Get the details today.',
   ]
     .filter((part): part is string => Boolean(part))
     .join(' ');
 
   const primary2 = [
-    keyMessage ? `${keyMessage} — ${business}.` : `Explore ${business} today.`,
-    `Featured offer: ${offer}.`,
+    ensureSentence(keyMessage ? `${keyMessage} — ${business}` : `Explore ${business} today`),
+    ensureSentence(`Featured offer: ${offer}`),
     locationLine,
     callout,
   ]
@@ -138,7 +183,7 @@ function buildFeedVariants(
       imageAlt: truncateCreativeText(CREATIVE_PLACEHOLDER_IMAGE_ALT, CREATIVE_ALT_MAX_LENGTH),
       primaryText: truncateCreativeText(primary0, CREATIVE_TEXT_MAX_LENGTH),
       headline: truncateCreativeText(`${business} — ${offer}`, CREATIVE_HEADLINE_MAX_LENGTH),
-      callToAction: 'send_message',
+      callToAction: ctaForGoal(goal, 'send_message'),
       textAlign: 'left',
       scrim: false,
     },
@@ -151,7 +196,7 @@ function buildFeedVariants(
         areas ? `${offer} in ${areas}` : `${offer}`,
         CREATIVE_HEADLINE_MAX_LENGTH,
       ),
-      callToAction: 'order_now',
+      callToAction: goalCta,
       textAlign: 'left',
       scrim: false,
     },
@@ -174,18 +219,22 @@ function buildStoryVariants(
   const { business, offer, goal, keyMessage, tone, areas } = normalizeBriefFields(input);
   const locationLine = areas ? `Serving ${areas}.` : null;
   const callout = toneCallout(tone);
+  const goalCta = ctaForGoal(goal, 'learn_more');
 
-  const primary0 = [`${business}: ${offer}.`, locationLine, callout]
+  const primary0 = [ensureSentence(`${business}: ${offer}`), locationLine, callout]
     .filter((part): part is string => Boolean(part))
     .join(' ');
 
-  const primary1 = [keyMessage ?? offer, goal ? `${goal}.` : null, `Message ${business} directly.`]
+  const primary1 = [
+    ensureSentence(keyMessage ?? offer),
+    ensureSentence(`Message ${business} directly`),
+  ]
     .filter((part): part is string => Boolean(part))
     .join(' ');
 
   const primary2 = [
-    `Don't miss ${offer}.`,
-    `From ${business}${areas ? ` in ${areas}` : ''}.`,
+    ensureSentence(`Don't miss ${offer}`),
+    ensureSentence(`From ${business}${areas ? ` in ${areas}` : ''}`),
     callout,
   ]
     .filter((part): part is string => Boolean(part))
@@ -198,7 +247,7 @@ function buildStoryVariants(
       imageAlt: truncateCreativeText(CREATIVE_PLACEHOLDER_IMAGE_ALT, CREATIVE_ALT_MAX_LENGTH),
       primaryText: truncateCreativeText(primary0, CREATIVE_TEXT_MAX_LENGTH),
       headline: truncateCreativeText(`${business}: ${offer}`, CREATIVE_HEADLINE_MAX_LENGTH),
-      callToAction: 'send_message',
+      callToAction: ctaForGoal(goal, 'send_message'),
       textAlign: 'left',
       scrim: false,
     },
@@ -208,7 +257,7 @@ function buildStoryVariants(
       imageAlt: truncateCreativeText(CREATIVE_PLACEHOLDER_IMAGE_ALT, CREATIVE_ALT_MAX_LENGTH),
       primaryText: truncateCreativeText(primary1, CREATIVE_TEXT_MAX_LENGTH),
       headline: truncateCreativeText(`Message ${business}`, CREATIVE_HEADLINE_MAX_LENGTH),
-      callToAction: 'learn_more',
+      callToAction: goalCta,
       textAlign: 'left',
       scrim: false,
     },
@@ -283,9 +332,7 @@ export function regenerateDeterministicCreative(
     input.feedback,
   );
   const chosen = variants[nextIndex] ?? variants[0];
-  const keepExistingImage =
-    input.currentImageSrc.trim().length > 0 &&
-    input.currentImageSrc !== CREATIVE_PLACEHOLDER_IMAGE_SRC;
+  const keepExistingImage = !isPlaceholderOrLegacyDemoImage(input.currentImageSrc);
 
   return {
     variantIndex: nextIndex,

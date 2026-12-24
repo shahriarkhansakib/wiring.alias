@@ -82,10 +82,12 @@ function EditApiCreativeDialog({
   onUpdated: (updated: CreativeSetDto) => void;
 }) {
   const t = useTranslations('adminStudio');
+  const uploadT = useTranslations('creativeUpload');
   const tPreview = useTranslations('creativePreview');
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [uploadingImage, setUploadingImage] = useState(false);
   const [headline, setHeadline] = useState(creative.headline);
   const [primaryText, setPrimaryText] = useState(creative.primaryText);
   const [callToAction, setCallToAction] = useState<CallToAction>(creative.callToAction);
@@ -105,14 +107,20 @@ function EditApiCreativeDialog({
       setScrim(creative.scrim);
       setImageSrc(creative.imageSrc);
       setImageAlt(creative.imageAlt);
+      setUploadingImage(false);
       setValidationError(null);
     }
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (uploadingImage) return;
     if (!headline.trim() || !primaryText.trim()) {
       setValidationError(t('blankError'));
+      return;
+    }
+    if (!imageAlt.trim()) {
+      setValidationError(uploadT('altRequiredError'));
       return;
     }
     setSaving(true);
@@ -125,7 +133,7 @@ function EditApiCreativeDialog({
         textAlign,
         scrim,
         imageSrc,
-        imageAlt: imageAlt.trim() || creative.imageAlt,
+        imageAlt: imageAlt.trim(),
       });
       onUpdated(res.creativeSet);
       toast.success(t('saved'));
@@ -160,9 +168,20 @@ function EditApiCreativeDialog({
           <CreativeImageUpload
             organisationId={organisationId}
             value={imageSrc}
-            onChange={setImageSrc}
+            onChange={(nextUrl) => {
+              setImageSrc(nextUrl);
+              // Clear old alt text when a new image is uploaded so it must describe the new image.
+              if (nextUrl !== imageSrc) {
+                setImageAlt('');
+              }
+              setValidationError(null);
+            }}
+            onUploadingChange={setUploadingImage}
             altText={imageAlt}
-            onAltTextChange={setImageAlt}
+            onAltTextChange={(nextAlt) => {
+              setImageAlt(nextAlt);
+              if (nextAlt.trim()) setValidationError(null);
+            }}
             showAltInput
           />
           <div className="flex flex-col gap-1.5">
@@ -232,11 +251,11 @@ function EditApiCreativeDialog({
         </form>
         <DialogFooter>
           <DialogClose asChild>
-            <Button type="button" variant="outline" disabled={saving}>
+            <Button type="button" variant="outline" disabled={saving || uploadingImage}>
               {t('cancel')}
             </Button>
           </DialogClose>
-          <Button type="submit" form={formId} loading={saving}>
+          <Button type="submit" form={formId} loading={saving} disabled={uploadingImage}>
             {t('save')}
           </Button>
         </DialogFooter>

@@ -6,6 +6,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { ServiceUnavailableError } from '../../../shared/errors.js';
 import { createObjectStorageFromEnv } from './storage-factory.js';
 import { createLocalObjectStorage } from './storage-local.js';
+import { isR2NoSuchKeyError } from './storage-r2.js';
 
 const tempDirs: string[] = [];
 
@@ -144,6 +145,17 @@ describe('creative object storage', () => {
       );
       expect(logger.error).toHaveBeenCalledTimes(1);
       expect(logger.error.mock.calls[0]?.[0]?.reason).toContain('r3');
+    });
+
+    it('treats only NoSuchKey as missing in R2, not generic HTTP 404 such as NoSuchBucket', () => {
+      expect(isR2NoSuchKeyError({ name: 'NoSuchKey', $metadata: { httpStatusCode: 404 } })).toBe(
+        true,
+      );
+      expect(isR2NoSuchKeyError({ Code: 'NoSuchKey' })).toBe(true);
+      expect(isR2NoSuchKeyError({ name: 'NoSuchBucket', $metadata: { httpStatusCode: 404 } })).toBe(
+        false,
+      );
+      expect(isR2NoSuchKeyError({ $metadata: { httpStatusCode: 404 } })).toBe(false);
     });
   });
 });

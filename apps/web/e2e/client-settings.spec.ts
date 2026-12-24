@@ -247,6 +247,11 @@ test.describe('edge cases', () => {
 
       await page.getByRole('button', { name: 'Connect Meta' }).click();
       await expect(dialog(page)).toBeVisible();
+      // Wait only for the dialog's own opening animations (document.getAnimations() includes endless chat-button animations).
+      await dialog(page).evaluate((el) =>
+        Promise.all(el.getAnimations().map((animation) => animation.finished)),
+      );
+      await expect(dialog(page)).toHaveCSS('opacity', '1');
       await expectNoAxeViolations(page);
     });
   }
