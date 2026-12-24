@@ -1745,6 +1745,19 @@
       }
     },
     "count": "{count, plural, =0 {Nothing waiting} one {# waiting} other {# waiting}}",
+    "waitingCount": "{count, plural, one {# waiting} other {# waiting}}",
+    "nothingWaiting": "Nothing waiting",
+    "campaignRow": "Run {number} · {name}",
+    "needsPlan": "Needs plan",
+    "needsCreatives": "Needs creatives",
+    "sectionError": "We couldn't load this section.",
+    "sectionEmpty": {
+      "chats": "No chats are waiting for a staff reply.",
+      "briefs": "No briefs are waiting for staff review.",
+      "plans": "No budget plans are waiting in the planner.",
+      "creatives": "No campaigns are waiting in the creative studio.",
+      "publishing": "No campaigns are waiting to publish or live yet."
+    },
     "loadError": "We couldn't load your work."
   },
   "adminInbox": {
@@ -2276,9 +2289,22 @@
     "tableLabel": "Alias staff",
     "columns": {
       "name": "Name",
+      "email": "Email",
       "role": "Role",
+      "status": "Status",
+      "mfa": "MFA",
       "clients": "Assigned clients"
     },
+    "roles": {
+      "super_admin": "Super admin",
+      "platform_admin": "Platform admin"
+    },
+    "statuses": {
+      "active": "Active",
+      "revoked": "Revoked"
+    },
+    "mfaEnabled": "Enabled",
+    "mfaNotSet": "Not set",
     "noClients": "None",
     "emptyTitle": "No staff yet",
     "emptyDescription": "Alias staff appear here.",
@@ -2324,6 +2350,25 @@
   "adminStudio": {
     "title": "Creative studio",
     "intro": "Approved budget plans waiting for creatives.",
+    "realIntro": "Campaigns with approved budget plans waiting on creatives across all clients.",
+    "realCount": "{count, plural, one {# campaign} other {# campaigns}}",
+    "realQueueLabel": "Campaigns waiting for creatives",
+    "realEmptyTitle": "No campaigns waiting for creatives",
+    "realEmptyDescription": "A campaign appears here once its budget plan is approved.",
+    "realItemLine": "Run {number} · {name} · {state}",
+    "realState": {
+      "needsCreatives": "Needs creatives",
+      "staffReview": "Creatives v{version} in staff review",
+      "clientReview": "Creatives v{version} with client",
+      "changesRequested": "Creatives v{version}: changes requested",
+      "approved": "Creatives v{version} approved"
+    },
+    "creativesCountSummary": "{count, plural, one {# creative} other {# creatives}}",
+    "openCreativesStep": "Open Creatives",
+    "paginationLabel": "Creative studio pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "paginationStatus": "Page {page} of {totalPages}",
     "queueLabel": "Plans waiting for creatives",
     "emptyTitle": "No plans waiting for creatives",
     "emptyDescription": "A plan appears here once the client approves it.",
@@ -2463,6 +2508,29 @@
       "clicksLabel": "Clicks"
     },
     "intro": "Runs whose creatives the client approved, ready for Meta.",
+    "realIntro": "Campaigns ready to publish and campaigns already live across all clients.",
+    "realCount": "{count, plural, one {# campaign} other {# campaigns}}",
+    "realItemLine": "Run {number} · {name}",
+    "budgetSummary": "Budget {budget}",
+    "missingPrefix": "Missing: {reasons}",
+    "missing": {
+      "metaNotConnected": "Meta not connected",
+      "creativesNotApproved": "Creatives not approved",
+      "planNotApproved": "Budget plan not approved"
+    },
+    "queueStatuses": {
+      "waiting_for_meta": "Waiting for Meta",
+      "ready_to_publish": "Ready to publish",
+      "live": "Live",
+      "paused": "Paused",
+      "ended": "Ended",
+      "blocked": "Blocked"
+    },
+    "openLiveStep": "Open Live",
+    "paginationLabel": "Publishing queue pages",
+    "previousPage": "Previous",
+    "nextPage": "Next",
+    "paginationStatus": "Page {page} of {totalPages}",
     "queueLabel": "Runs to publish",
     "emptyTitle": "Nothing to publish",
     "emptyDescription": "A run appears here once the client approves its creatives.",

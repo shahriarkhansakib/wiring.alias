@@ -91,7 +91,7 @@ function AddAssetDialog({
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
   const [imageSrc, setImageSrc] = useState(
-    BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/board/cake-product.jpg',
+    BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/creative-placeholder.svg',
   );
   const [tag, setTag] = useState<BoardAssetTag>('added_by_us');
   const [error, setError] = useState<string | null>(null);
@@ -101,7 +101,7 @@ function AddAssetDialog({
     setOpen(next);
     if (next) {
       setLabel('');
-      setImageSrc(BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/board/cake-product.jpg');
+      setImageSrc(BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/creative-placeholder.svg');
       setTag('added_by_us');
       setError(null);
     }

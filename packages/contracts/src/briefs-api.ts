@@ -3,6 +3,8 @@ import { ApprovalStatusSchema } from './approval-status.js';
 import { AudienceSchema } from './brief.js';
 import { IsoDateTimeSchema } from './ids-and-times.js';
 import { BdtAmountSchema } from './money.js';
+import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { RunStageSchema } from './run.js';
 
 export const BRIEF_TEXT_MAX_LENGTH = 2000;
 export const BRIEF_COMMENT_MAX_LENGTH = 2000;
@@ -102,3 +104,41 @@ export const RequestBriefChangesResponseSchema = z.object({
   nextVersion: BriefDtoSchema,
 });
 export type RequestBriefChangesResponse = z.infer<typeof RequestBriefChangesResponseSchema>;
+
+export const BriefQueueOrganisationSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1),
+});
+export type BriefQueueOrganisation = z.infer<typeof BriefQueueOrganisationSchema>;
+
+export const BriefQueueCampaignSchema = z.object({
+  id: z.uuid(),
+  number: z.int().positive(),
+  name: z.string().trim().min(1),
+  stage: RunStageSchema,
+  startedAt: IsoDateTimeSchema,
+});
+export type BriefQueueCampaign = z.infer<typeof BriefQueueCampaignSchema>;
+
+export const BriefQueueBriefSummarySchema = z.object({
+  id: z.uuid(),
+  version: z.int().positive(),
+  status: ApprovalStatusSchema,
+  budget: BdtAmountSchema,
+  durationDays: z.int().positive(),
+  updatedAt: IsoDateTimeSchema,
+});
+export type BriefQueueBriefSummary = z.infer<typeof BriefQueueBriefSummarySchema>;
+
+export const BriefQueueItemSchema = z.object({
+  organisation: BriefQueueOrganisationSchema,
+  campaign: BriefQueueCampaignSchema,
+  brief: BriefQueueBriefSummarySchema,
+});
+export type BriefQueueItem = z.infer<typeof BriefQueueItemSchema>;
+
+export const BriefQueueQuerySchema = PaginationQuerySchema;
+export type BriefQueueQuery = z.infer<typeof BriefQueueQuerySchema>;
+
+export const BriefQueueResponseSchema = createPaginatedResponseSchema(BriefQueueItemSchema);
+export type BriefQueueResponse = z.infer<typeof BriefQueueResponseSchema>;

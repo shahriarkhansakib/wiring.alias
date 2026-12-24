@@ -4,6 +4,7 @@ import type {
   BoardAssetKind,
   BoardAssetTag,
   CallToAction,
+  CreativeMediaContentType,
   CreativeSetDecision,
   CreativeTextAlign,
   FolderAssetInput,
@@ -16,6 +17,8 @@ import type {
   BoardFolderRecord,
   BoardIdeaRecord,
   CreativeBoardRecord,
+  CreativeMediaRecord,
+  CreativeQueueItemRecord,
   CreativeRecord,
   CreativeSetRecord,
   CreativeTemplate,
@@ -83,6 +86,12 @@ export interface CreativesRepositoryPort {
     },
     tx: TransactionContext,
   ): Promise<CreativeSetRecord | null>;
+
+  listCreativeQueue?(
+    organisationIds: readonly string[],
+    pagination: { page: number; limit: number },
+    tx?: TransactionContext,
+  ): Promise<{ items: CreativeQueueItemRecord[]; total: number }>;
 }
 
 export interface CreativeBoardRepositoryPort {
@@ -193,4 +202,36 @@ export interface CreativeBoardRepositoryPort {
     },
     tx: TransactionContext,
   ): Promise<BoardFolderRecord | null>;
+}
+
+export interface ObjectStoragePort {
+  putObject(input: {
+    key: string;
+    body: Uint8Array;
+    contentType: CreativeMediaContentType;
+  }): Promise<void>;
+
+  getObject(key: string): Promise<Uint8Array | null>;
+
+  deleteObject(key: string): Promise<void>;
+}
+
+export interface CreativeMediaRepositoryPort {
+  create(
+    scope: OrganisationScope,
+    input: {
+      id: string;
+      uploadedByUserId: string;
+      storageKey: string;
+      contentType: CreativeMediaContentType;
+      sizeBytes: number;
+    },
+    tx?: TransactionContext,
+  ): Promise<CreativeMediaRecord>;
+
+  findById(
+    scope: OrganisationScope,
+    mediaId: string,
+    tx?: TransactionContext,
+  ): Promise<CreativeMediaRecord | null>;
 }

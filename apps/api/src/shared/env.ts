@@ -131,6 +131,12 @@ const EnvSchema = z
     GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
     AUTH_RATE_LIMIT_ENABLED: booleanFlagSchema,
     AUTH_REQUIRE_EMAIL_VERIFICATION: booleanFlagSchema,
+    UPLOAD_STORAGE_DRIVER: z.enum(['local', 'r2']).optional(),
+    UPLOAD_LOCAL_DIR: optionalNonEmptyString,
+    R2_ACCOUNT_ID: optionalNonEmptyString,
+    R2_ACCESS_KEY_ID: optionalNonEmptyString,
+    R2_SECRET_ACCESS_KEY: optionalNonEmptyString,
+    R2_BUCKET: optionalNonEmptyString,
     VERCEL_ENV: z.enum(['production', 'preview', 'development']).optional(),
     VERCEL_URL: optionalNonEmptyString,
     LOG_LEVEL: z
@@ -260,6 +266,13 @@ export interface AppEnvConfig {
   googleClientSecret?: string;
   authRateLimitEnabled: boolean;
   requireEmailVerification: boolean;
+  vercelEnv?: 'production' | 'preview' | 'development';
+  uploadStorageDriver?: 'local' | 'r2';
+  uploadLocalDir?: string;
+  r2AccountId?: string;
+  r2AccessKeyId?: string;
+  r2SecretAccessKey?: string;
+  r2Bucket?: string;
   logLevel: 'fatal' | 'error' | 'warn' | 'info' | 'debug' | 'trace' | 'silent';
 }
 
@@ -376,6 +389,13 @@ function toAppEnvConfig(parsed: z.output<typeof EnvSchema>): AppEnvConfig {
     googleClientSecret: parsed.GOOGLE_CLIENT_SECRET,
     authRateLimitEnabled: parsed.AUTH_RATE_LIMIT_ENABLED ?? parsed.NODE_ENV === 'production',
     requireEmailVerification: parsed.AUTH_REQUIRE_EMAIL_VERIFICATION ?? false,
+    vercelEnv: parsed.VERCEL_ENV,
+    uploadStorageDriver: parsed.UPLOAD_STORAGE_DRIVER,
+    uploadLocalDir: parsed.UPLOAD_LOCAL_DIR,
+    r2AccountId: parsed.R2_ACCOUNT_ID,
+    r2AccessKeyId: parsed.R2_ACCESS_KEY_ID,
+    r2SecretAccessKey: parsed.R2_SECRET_ACCESS_KEY,
+    r2Bucket: parsed.R2_BUCKET,
     logLevel: parsed.LOG_LEVEL,
   };
 }
