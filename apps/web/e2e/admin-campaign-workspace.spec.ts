@@ -270,7 +270,7 @@ test.describe('happy paths', () => {
     await expect(page.getByText('No creatives yet')).toBeVisible();
 
     await page.getByRole('button', { name: /Live/ }).click();
-    await expect(page.getByText('Campaign not live yet')).toBeVisible();
+    await expect(page.getByText('Publish checklist')).toBeVisible();
   });
 
   test('admin lists campaigns across multiple clients and opening a creatives campaign lands on Creatives', async ({

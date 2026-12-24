@@ -36,6 +36,7 @@ import { ClientBrief } from './client-brief';
 import { ClientCampaignBriefStep } from './client-campaign-brief-step';
 import { ClientCampaignBudgetStep } from './client-campaign-budget-step';
 import { ClientCampaignCreativesStep } from './client-campaign-creatives-step';
+import { ClientCampaignLiveStep } from './client-campaign-live-step';
 import { ClientCreatives } from './client-creatives';
 import { ClientPlan } from './client-plan';
 
@@ -148,8 +149,6 @@ export function ClientCampaignWorkspace({
     onClick: () => handleSelectStep(stepId),
   }));
 
-  const StepIcon = STEP_ICON[activeStep];
-
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
@@ -214,13 +213,14 @@ export function ClientCampaignWorkspace({
         <ClientCampaignCreativesStep
           organisation={organisation}
           campaign={campaign}
+          onApproved={loadCampaign}
           onSelectStep={handleSelectStep}
         />
       ) : (
-        <EmptyState
-          icon={StepIcon}
-          title={t(`emptySteps.${activeStep}.title`)}
-          description={t(`emptySteps.${activeStep}.description`)}
+        <ClientCampaignLiveStep
+          organisation={organisation}
+          campaign={campaign}
+          onChanged={loadCampaign}
         />
       )}
     </div>

@@ -35,10 +35,12 @@ type LoadState =
 export function ClientCampaignCreativesStep({
   organisation,
   campaign,
+  onApproved,
   onSelectStep,
 }: {
   organisation: Organisation;
   campaign: CampaignDto;
+  onApproved?: () => Promise<void> | void;
   onSelectStep: (step: CampaignStep) => void;
 }) {
   const t = useTranslations('clientCreatives');
@@ -132,6 +134,7 @@ export function ClientCampaignCreativesStep({
               onApprove={async () => {
                 await approveCreativeSet(organisation.id, campaign.id, latest.id);
                 await loadSets(true);
+                await onApproved?.();
               }}
             />
             <RequestChangesDialog

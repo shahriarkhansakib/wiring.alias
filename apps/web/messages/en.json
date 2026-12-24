@@ -2475,6 +2475,82 @@
       }
     }
   },
+  "campaignLive": {
+    "loadError": "Could not load live campaign data.",
+    "status": {
+      "live": "Live",
+      "paused": "Paused",
+      "ended": "Ended"
+    },
+    "checklist": {
+      "title": "Publish checklist",
+      "description": "Every output must be approved and Meta must be connected before publishing.",
+      "brief": "Brief approved",
+      "budget": "Budget plan approved",
+      "creatives": "Creatives approved",
+      "meta": "Meta ad account connected",
+      "done": "Ready",
+      "missing": "Missing",
+      "approvedBudget": "Approved budget",
+      "publishButton": "Publish campaign",
+      "publishing": "Publishing...",
+      "publishSuccess": "Campaign published.",
+      "publishError": "Could not publish campaign.",
+      "blockedPrefix": "Complete before publishing: {items}"
+    },
+    "controls": {
+      "pause": "Pause",
+      "resume": "Resume",
+      "end": "End campaign",
+      "confirmEndTitle": "End this campaign?",
+      "confirmEndDescription": "Once ended, this campaign cannot be resumed.",
+      "confirmEndAction": "Yes, end campaign",
+      "cancel": "Cancel",
+      "pauseSuccess": "Campaign paused.",
+      "resumeSuccess": "Campaign resumed.",
+      "endSuccess": "Campaign ended.",
+      "actionError": "Could not update campaign status."
+    },
+    "results": {
+      "formTitle": "Enter results",
+      "formDescription": "Record campaign performance manually for a reporting period.",
+      "periodFrom": "Period start",
+      "periodTo": "Period end",
+      "spendBdt": "Spend (BDT)",
+      "impressions": "Impressions",
+      "clicks": "Clicks",
+      "messages": "Messages",
+      "submit": "Save results",
+      "submitting": "Saving...",
+      "saveSuccess": "Results saved.",
+      "duplicateError": "Results for this exact period already exist.",
+      "saveError": "Could not save results.",
+      "clicksGtImpressions": "Clicks cannot be greater than impressions.",
+      "invalidPeriod": "Period end must not be before period start.",
+      "invalidNumbers": "Spend, impressions, clicks, and messages must be non-negative numbers.",
+      "historyTitle": "Recorded results",
+      "emptyTitle": "No results recorded yet",
+      "emptyDescription": "Results will appear here once staff record a reporting period.",
+      "ctr": "CTR",
+      "cpc": "CPC"
+    },
+    "insights": {
+      "title": "Insights",
+      "summaryLabel": "Summary",
+      "findingsLabel": "Staff findings",
+      "recommendationsLabel": "Staff recommendations",
+      "empty": "No insights recorded yet."
+    },
+    "postAnalytics": {
+      "title": "Post analytics",
+      "emptyTitle": "No post analytics available yet",
+      "emptyDescription": "Per-post analytics have no real data source yet."
+    },
+    "clientWaiting": {
+      "title": "Waiting to go live",
+      "description": "Alias staff will publish this campaign once the brief, budget, creatives, and Meta connection are ready."
+    }
+  },
   "adminPublishing": {
     "title": "Publishing queue",
     "nav": {
