@@ -90,9 +90,15 @@ function ensureSentence(text: string): string {
 function ctaForGoal(goal: string | null, fallback: CallToAction): CallToAction {
   if (!goal) return fallback;
   const lower = goal.toLowerCase();
-  if (/(order|buy|book|sale|purchase|shop)/.test(lower)) return 'order_now';
-  if (/(message|dm|chat|inbox|whatsapp|lead|inquir)/.test(lower)) return 'send_message';
-  if (/(learn|visit|aware|read|traffic|explore)/.test(lower)) return 'learn_more';
+  if (/\b(orders?|buy(ing)?|book(ing|s)?|sales?|purchases?|shop(ping)?)\b/.test(lower)) {
+    return 'order_now';
+  }
+  if (/\b(messages?|dm(s)?|chat(s|ting)?|inbox|whatsapp|leads?|inquir(y|ies))\b/.test(lower)) {
+    return 'send_message';
+  }
+  if (/\b(learn(ing)?|visit(s|ing)?|aware(ness)?|read(s|ing)?|traffic|explore)\b/.test(lower)) {
+    return 'learn_more';
+  }
   return fallback;
 }
 

@@ -75,6 +75,23 @@ describe('creative generator', () => {
         expect(creative.primaryText).not.toContain('Drive more website traffic and awareness');
       }
       expect(generated[1]?.callToAction).toBe('learn_more');
+
+      // Whole-word matching: "Facebook" must never match "book".
+      const facebookMessages = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more messages on Facebook',
+      });
+      expect(facebookMessages[1]?.callToAction).toBe('send_message');
+      expect(facebookMessages[1]?.primaryText).toContain('Message us directly to get started.');
+      expect(facebookMessages[1]?.primaryText).not.toContain('Place your order today.');
+
+      const facebookAwareness = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Facebook page awareness',
+      });
+      expect(facebookAwareness[1]?.callToAction).toBe('learn_more');
+      expect(facebookAwareness[1]?.primaryText).toContain('Get the details today.');
+      expect(facebookAwareness[1]?.primaryText).not.toContain('Place your order today.');
     });
 
     it('replaces legacy /demo/kanchan-* images when regenerating', () => {
