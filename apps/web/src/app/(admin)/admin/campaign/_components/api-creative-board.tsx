@@ -64,8 +64,8 @@ import {
   selectFinalIdea,
   updateBoardIdea,
 } from '@/lib/creatives-api';
-import { BOARD_ASSET_PRESETS } from '@/lib/data/creative-board';
 import { cn } from '@/lib/utils';
+import { CreativeImageUpload, type UploadedCreativeAsset } from './creative-image-upload';
 
 const VISIBLE_ROW_LIMIT = 3;
 
@@ -80,9 +80,11 @@ function reorderIds(ids: readonly string[], fromId: string, toId: string): strin
 }
 
 function AddAssetDialog({
+  organisationId,
   kind,
   onAdd,
 }: {
+  organisationId: string;
   kind: BoardAssetKind;
   onAdd: (input: { label: string; imageSrc: string; tag: BoardAssetTag }) => Promise<void>;
 }) {
@@ -90,9 +92,7 @@ function AddAssetDialog({
   const formId = useId();
   const [open, setOpen] = useState(false);
   const [label, setLabel] = useState('');
-  const [imageSrc, setImageSrc] = useState(
-    BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/creative-placeholder.svg',
-  );
+  const [imageSrc, setImageSrc] = useState('');
   const [tag, setTag] = useState<BoardAssetTag>('added_by_us');
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
@@ -101,7 +101,7 @@ function AddAssetDialog({
     setOpen(next);
     if (next) {
       setLabel('');
-      setImageSrc(BOARD_ASSET_PRESETS[0]?.imageSrc ?? '/demo/creative-placeholder.svg');
+      setImageSrc('');
       setTag('added_by_us');
       setError(null);
     }
@@ -111,6 +111,10 @@ function AddAssetDialog({
     event.preventDefault();
     if (!label.trim()) {
       setError(t('assetBlankError'));
+      return;
+    }
+    if (!imageSrc) {
+      setError(t('assetImageRequired'));
       return;
     }
     setSaving(true);
@@ -153,21 +157,14 @@ function AddAssetDialog({
               aria-invalid={error ? 'true' : undefined}
             />
           </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor={`${formId}-image`}>{t('assetImageLabel')}</Label>
-            <Select value={imageSrc} onValueChange={setImageSrc}>
-              <SelectTrigger id={`${formId}-image`}>
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {BOARD_ASSET_PRESETS.map((preset) => (
-                  <SelectItem key={preset.imageSrc} value={preset.imageSrc}>
-                    {preset.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-          </div>
+          <CreativeImageUpload
+            organisationId={organisationId}
+            value={imageSrc}
+            onChange={(url) => {
+              setImageSrc(url);
+              setError(null);
+            }}
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-tag`}>{t('assetTagLabel')}</Label>
             <Select value={tag} onValueChange={(v) => setTag(v as BoardAssetTag)}>
@@ -241,19 +238,25 @@ function ImagePreviewDialog({
 }
 
 function FolderAssetPickerDialog({
+  organisationId,
   kind,
   onAddMany,
 }: {
+  organisationId: string;
   kind: BoardAssetKind;
   onAddMany: (items: FolderAssetInput[]) => void;
 }) {
   const t = useTranslations('adminCampaignWorkspace.board');
   const [open, setOpen] = useState(false);
+  const [uploaded, setUploaded] = useState<UploadedCreativeAsset[]>([]);
   const [selectedSrcs, setSelectedSrcs] = useState<string[]>([]);
 
   function handleOpenChange(next: boolean) {
     setOpen(next);
-    if (next) setSelectedSrcs([]);
+    if (next) {
+      setUploaded([]);
+      setSelectedSrcs([]);
+    }
   }
 
   function toggleImage(imageSrc: string) {
@@ -262,14 +265,19 @@ function FolderAssetPickerDialog({
     );
   }
 
+  function handleUploadedMany(assets: UploadedCreativeAsset[]) {
+    setUploaded((prev) => [...prev, ...assets]);
+    setSelectedSrcs((prev) => [...prev, ...assets.map((item) => item.url)]);
+  }
+
   function handleAddSelected() {
-    const picked = BOARD_ASSET_PRESETS.filter((preset) =>
-      selectedSrcs.includes(preset.imageSrc),
-    ).map((preset) => ({
-      label: preset.label,
-      imageSrc: preset.imageSrc,
-      tag: 'added_by_us' as const,
-    }));
+    const picked = uploaded
+      .filter((asset) => selectedSrcs.includes(asset.url))
+      .map((asset) => ({
+        label: asset.label,
+        imageSrc: asset.url,
+        tag: 'added_by_us' as const,
+      }));
     if (picked.length === 0) return;
     onAddMany(picked);
     setOpen(false);
@@ -290,42 +298,49 @@ function FolderAssetPickerDialog({
           </DialogTitle>
           <DialogDescription>{t('pickImagesDescription')}</DialogDescription>
         </DialogHeader>
-        <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-          {BOARD_ASSET_PRESETS.map((preset) => {
-            const isSelected = selectedSrcs.includes(preset.imageSrc);
-            return (
-              <button
-                key={preset.imageSrc}
-                type="button"
-                aria-pressed={isSelected}
-                aria-label={t('selectImage', { name: preset.label })}
-                onClick={() => toggleImage(preset.imageSrc)}
-                className={cn(
-                  'group relative flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors',
-                  isSelected
-                    ? 'border-primary bg-muted/40'
-                    : 'border-border bg-muted/10 hover:bg-muted/30',
-                )}
-              >
-                <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
-                  <Image
-                    src={preset.imageSrc}
-                    alt={preset.label}
-                    fill
-                    unoptimized
-                    className="object-cover"
-                  />
-                  {isSelected ? (
-                    <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
-                      <Check aria-hidden="true" className="size-3" />
-                    </span>
-                  ) : null}
-                </div>
-                <span className="truncate text-xs font-medium">{preset.label}</span>
-              </button>
-            );
-          })}
-        </div>
+        <CreativeImageUpload
+          organisationId={organisationId}
+          multiple
+          onUploadedMany={handleUploadedMany}
+        />
+        {uploaded.length > 0 ? (
+          <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+            {uploaded.map((asset) => {
+              const isSelected = selectedSrcs.includes(asset.url);
+              return (
+                <button
+                  key={asset.url}
+                  type="button"
+                  aria-pressed={isSelected}
+                  aria-label={t('selectImage', { name: asset.label })}
+                  onClick={() => toggleImage(asset.url)}
+                  className={cn(
+                    'group relative flex flex-col gap-1.5 rounded-lg border p-2 text-left transition-colors',
+                    isSelected
+                      ? 'border-primary bg-muted/40'
+                      : 'border-border bg-muted/10 hover:bg-muted/30',
+                  )}
+                >
+                  <div className="relative aspect-square w-full overflow-hidden rounded-md bg-muted">
+                    <Image
+                      src={asset.url}
+                      alt={asset.label}
+                      fill
+                      unoptimized
+                      className="object-cover"
+                    />
+                    {isSelected ? (
+                      <span className="absolute top-1.5 right-1.5 flex size-5 items-center justify-center rounded-full bg-primary text-primary-foreground shadow-sm">
+                        <Check aria-hidden="true" className="size-3" />
+                      </span>
+                    ) : null}
+                  </div>
+                  <span className="truncate text-xs font-medium">{asset.label}</span>
+                </button>
+              );
+            })}
+          </div>
+        ) : null}
         <DialogFooter>
           <DialogClose asChild>
             <Button type="button" variant="outline">
@@ -589,12 +604,14 @@ function nextDraftKey(prefix: string): string {
 }
 
 function FolderWindowDialog({
+  organisationId,
   folder,
   open,
   onOpenChange,
   onPreview,
   onSave,
 }: {
+  organisationId: string;
   folder: BoardFolderDto | null;
   open: boolean;
   onOpenChange: (next: boolean) => void;
@@ -681,6 +698,7 @@ function FolderWindowDialog({
         <div className="flex items-center justify-between gap-2">
           <h4 className="text-sm font-semibold">{title}</h4>
           <FolderAssetPickerDialog
+            organisationId={organisationId}
             kind={kind}
             onAddMany={(picked) => {
               const stamped = picked.map((item) => ({ ...item, key: nextDraftKey(kind) }));
@@ -908,6 +926,7 @@ export function ApiCreativeBoard({
             <h3>{title}</h3>
           </CardTitle>
           <AddAssetDialog
+            organisationId={organisationId}
             kind={kind}
             onAdd={(input) =>
               runBoardAction(() => createBoardAsset(organisationId, { kind, ...input }))
@@ -1147,6 +1166,7 @@ export function ApiCreativeBoard({
       </section>
 
       <FolderWindowDialog
+        organisationId={organisationId}
         folder={openFolder}
         open={openFolder !== null}
         onOpenChange={(next) => {

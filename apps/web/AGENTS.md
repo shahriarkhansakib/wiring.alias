@@ -145,6 +145,12 @@ Authentication uses Better Auth (`/api/auth/*`, `src/lib/auth-client.ts`) and `S
   the server and in the browser; `src/global.d.ts` types the keys, so a mistyped key fails
   `pnpm typecheck`. Server components use `getTranslations`, client components `useTranslations`.
 
+**Response headers.** `next.config.ts` sends one set of standard headers (framing, content type,
+referrer, permissions, HTTPS) with every page and every `/api/*` response. There is no
+`script-src`: Next.js and next-themes use inline scripts, and nonces would make every page render
+on each request. A new feature that needs the camera, an embedded frame or a form that posts to
+another site has to change that list. `response-headers.spec.ts` covers it.
+
 ## Rules
 
 - **Real B1 API + no external calls.** Auth (`/api/auth/*`), access context
@@ -225,3 +231,9 @@ stays one worker. If CI starts to flake, go back to one worker and say why here.
 A production build in the smoke tests catches what `next dev` hides (static rendering, build-time
 type errors). Port 3100 and starting Next directly (not through `pnpm exec`) follow the main Alias
 repo, where `pnpm exec` left an orphaned server that hung CI.
+
+### Creative image uploads
+
+- `src/lib/creatives-api.ts` exports `uploadCreativeMedia(organisationId, file, onProgress?)` (`XMLHttpRequest` multipart upload to `POST /api/v1/organisations/{id}/media` with byte progress).
+- `src/app/(admin)/admin/campaign/_components/creative-image-upload.tsx` is the reusable upload control (client-side type & 4 MiB checks, progress bar, preview, optional alt text input, inline error + `Retry`). It is wired into `EditApiCreativeDialog` (`admin-campaign-creatives-step.tsx`) and `api-creative-board.tsx`.
+- `api-creative-board.tsx` no longer imports `BOARD_ASSET_PRESETS` from `@/lib/data/creative-board` (zero mock imports on the real creative board).

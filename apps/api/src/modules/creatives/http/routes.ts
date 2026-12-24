@@ -806,9 +806,14 @@ export function createCreativesRouter(deps: {
       throw new ValidationError('Upload must be sent as multipart/form-data.');
     }
 
-    const formData = await new Response(rawBody, {
-      headers: { 'content-type': contentType },
-    }).formData();
+    let formData: FormData;
+    try {
+      formData = await new Response(rawBody, {
+        headers: { 'content-type': contentType },
+      }).formData();
+    } catch {
+      throw new ValidationError('Invalid multipart/form-data upload payload.');
+    }
     const file = formData.get('file');
     if (!(file instanceof File)) {
       throw new ValidationError('Missing image file in field "file".');

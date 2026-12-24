@@ -131,7 +131,7 @@ const EnvSchema = z
     GOOGLE_CLIENT_SECRET: optionalNonEmptyString,
     AUTH_RATE_LIMIT_ENABLED: booleanFlagSchema,
     AUTH_REQUIRE_EMAIL_VERIFICATION: booleanFlagSchema,
-    UPLOAD_STORAGE_DRIVER: z.enum(['local', 'r2']).optional(),
+    UPLOAD_STORAGE_DRIVER: optionalNonEmptyString,
     UPLOAD_LOCAL_DIR: optionalNonEmptyString,
     R2_ACCOUNT_ID: optionalNonEmptyString,
     R2_ACCESS_KEY_ID: optionalNonEmptyString,
@@ -267,7 +267,7 @@ export interface AppEnvConfig {
   authRateLimitEnabled: boolean;
   requireEmailVerification: boolean;
   vercelEnv?: 'production' | 'preview' | 'development';
-  uploadStorageDriver?: 'local' | 'r2';
+  uploadStorageDriver?: string;
   uploadLocalDir?: string;
   r2AccountId?: string;
   r2AccessKeyId?: string;
