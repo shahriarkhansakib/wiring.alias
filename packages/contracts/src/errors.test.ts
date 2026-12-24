@@ -28,6 +28,7 @@ describe('error contracts', () => {
         'NOT_FOUND',
         'CONFLICT',
         'RATE_LIMITED',
+        'PAYLOAD_TOO_LARGE',
         'INTERNAL_ERROR',
         'SERVICE_UNAVAILABLE',
         'PLATFORM_MFA_REQUIRED',

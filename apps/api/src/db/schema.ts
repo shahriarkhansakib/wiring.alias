@@ -35,6 +35,7 @@ export {
   creativeBoardFolders,
   creativeBoardFolderTextFiles,
   creativeBoardIdeas,
+  creativeMedia,
   creativeSetApprovals,
   creativeSets,
   creatives,

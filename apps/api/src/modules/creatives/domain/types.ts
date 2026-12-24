@@ -4,6 +4,7 @@ import type {
   BoardAssetKind,
   BoardAssetTag,
   CallToAction,
+  CreativeMediaContentType,
   CreativePlacement,
   CreativeSetDecision,
   CreativeTextAlign,
@@ -149,6 +150,17 @@ export interface CreativeBoardRecord {
   ideas: BoardIdeaRecord[];
   folders: BoardFolderRecord[];
   selectedIdeaId: string | null;
+}
+
+export interface CreativeMediaRecord {
+  id: string;
+  organisationId: string;
+  uploadedByUserId: string;
+  storageKey: string;
+  contentType: CreativeMediaContentType;
+  sizeBytes: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export function isStaffInternallyApproved(
