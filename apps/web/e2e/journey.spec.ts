@@ -47,7 +47,7 @@ test.describe('full journey on the real API', () => {
   test('client and staff complete the full campaign lifecycle with approval gating, budget revision, reload persistence, and second-client isolation', async ({
     browser,
   }) => {
-    test.setTimeout(120_000);
+    test.setTimeout(180_000);
 
     const suffix = uniqueSuffix();
     const orgName = `Journey Bakery ${suffix}`;

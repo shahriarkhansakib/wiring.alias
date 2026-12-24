@@ -69,7 +69,7 @@ async function seedStaffGeneratedBrief(
         primaryOffer: 'Spice gift hampers',
         primaryObjective: 'Increase online orders',
         location: 'Dhanmondi, Uttara',
-        totalBudget: 2_500_000,
+        totalBudget: 3_000_000,
         targetDuration: '14 days',
       },
     });
