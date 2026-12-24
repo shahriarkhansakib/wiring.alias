@@ -96,8 +96,10 @@ test.describe('happy paths', () => {
     await expect(page.getByText('No brief yet')).toBeVisible();
     await page.getByRole('button', { name: 'Generate brief' }).click();
 
-    const missingAlert = page.getByRole('alert');
-    await expect(missingAlert.getByText('Missing required client facts')).toBeVisible();
+    const missingAlert = page
+      .getByRole('alert')
+      .filter({ hasText: 'Missing required client facts' });
+    await expect(missingAlert).toBeVisible();
     await expect(missingAlert).toContainText('Offer (product, service, or primary offer)');
     await expect(missingAlert).toContainText('Campaign goal (primary objective or desired result)');
     await expect(missingAlert).toContainText('Target audience areas (location)');
@@ -401,6 +403,16 @@ test.describe('edge and error cases', () => {
       });
 
       await signInViaApi(page, 'nusrat');
+      await page.request.patch(`/api/v1/organisations/${seeded.orgId}/client-facts`, {
+        headers: ORIGIN_HEADER,
+        data: {
+          primaryOffer: 'Seasonal bakery collection',
+          primaryObjective: 'Increase online orders',
+          location: 'Dhanmondi',
+          totalBudget: 2_000_000,
+          targetDuration: '14 days',
+        },
+      });
       const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
         headers: ORIGIN_HEADER,
         data: { campaignId: seeded.campaignId },

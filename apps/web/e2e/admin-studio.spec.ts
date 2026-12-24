@@ -43,6 +43,16 @@ async function createCampaignAtCreativesStaffReview(
 
   // Staff generates brief and sends to client; client approves brief -> stage=plan.
   await signInViaApi(page, 'tanvir');
+  await page.request.patch(`/api/v1/organisations/${organisation.id}/client-facts`, {
+    headers: ORIGIN,
+    data: {
+      primaryOffer: 'Eid cake collection',
+      primaryObjective: 'Drive Messenger orders',
+      location: 'Dhanmondi, Banani',
+      totalBudget: 3_000_000,
+      targetDuration: '14 days',
+    },
+  });
   const briefGen = await page.request.post(`/api/v1/organisations/${organisation.id}/briefs`, {
     headers: ORIGIN,
     data: { campaignId: campaign.id },

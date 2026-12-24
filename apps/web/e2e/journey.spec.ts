@@ -116,7 +116,7 @@ test.describe('full journey on the real API', () => {
       await staffPage.goto(`${staffCampaignUrl}&step=brief`);
       await staffPage.getByRole('button', { name: 'Generate brief' }).click();
       await expect(
-        staffPage.getByRole('alert').getByText('Missing required client facts'),
+        staffPage.getByRole('alert').filter({ hasText: 'Missing required client facts' }),
       ).toBeVisible();
 
       const initialFactPatch = await staffPage.request.patch(
@@ -136,7 +136,7 @@ test.describe('full journey on the real API', () => {
 
       await staffPage.getByRole('button', { name: 'Generate brief' }).click();
       await expect(
-        staffPage.getByRole('alert').getByText('Missing required client facts'),
+        staffPage.getByRole('alert').filter({ hasText: 'Missing required client facts' }),
       ).toBeVisible();
 
       const factPatch = await staffPage.request.patch(
