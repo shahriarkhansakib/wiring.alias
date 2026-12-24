@@ -151,6 +151,26 @@ export function listPublishingQueueApi(
   return getPublishingQueue(query, fetchImpl);
 }
 
+export async function getPublishedCampaignApi(
+  organisationId: string,
+  campaignId: string,
+  fetchImpl: FetchFn = fetch,
+): Promise<ApiPublishedCampaignResponse | null> {
+  try {
+    return await requestJson(
+      `/api/v1/organisations/${encodeURIComponent(organisationId)}/campaigns/${encodeURIComponent(campaignId)}/published`,
+      undefined,
+      (data) => ApiPublishedCampaignResponseSchema.parse(data),
+      fetchImpl,
+    );
+  } catch (error) {
+    if (error instanceof PublishingApiError && error.status === 404) {
+      return null;
+    }
+    throw error;
+  }
+}
+
 export function publishCampaignApi(
   organisationId: string,
   campaignId: string,

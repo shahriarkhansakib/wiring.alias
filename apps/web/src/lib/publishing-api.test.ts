@@ -4,6 +4,7 @@ import {
   endCampaign,
   getAnalyticsOverviewApi,
   getMetaConnectionApi,
+  getPublishedCampaignApi,
   getPublishingQueue,
   listPublishedPostsApi,
   type PublishingApiError,
@@ -209,6 +210,45 @@ describe('publishing API client', () => {
         name: 'PublishingApiError',
         status: 403,
         code: 'FORBIDDEN',
+      } satisfies Partial<PublishingApiError>);
+    });
+
+    it('returns null on 404 and throws on server error in getPublishedCampaignApi', async () => {
+      const campId = '01900000-0000-7000-8000-000000000002';
+      const notFoundMock = vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: 'NOT_FOUND', message: 'Missing' } }), {
+          status: 404,
+        }),
+      );
+      expect(await getPublishedCampaignApi(ORG_ID, campId, notFoundMock)).toBeNull();
+
+      const okMock = vi.fn().mockResolvedValueOnce(
+        new Response(
+          JSON.stringify({
+            id: '01900000-0000-7000-8000-000000000010',
+            organisationId: ORG_ID,
+            campaignId: campId,
+            creativeSetId: '01900000-0000-7000-8000-000000000011',
+            name: 'Launch',
+            status: 'live',
+            budgetPoisha: 50000,
+            publishedByUserId: '01900000-0000-7000-8000-000000000012',
+            publishedAt: '2026-04-01T10:00:00.000Z',
+          }),
+          { status: 200 },
+        ),
+      );
+      const published = await getPublishedCampaignApi(ORG_ID, campId, okMock);
+      expect(published?.status).toBe('live');
+
+      const errMock = vi.fn().mockResolvedValueOnce(
+        new Response(JSON.stringify({ error: { code: 'INTERNAL_ERROR', message: 'Boom' } }), {
+          status: 500,
+        }),
+      );
+      await expect(getPublishedCampaignApi(ORG_ID, campId, errMock)).rejects.toMatchObject({
+        name: 'PublishingApiError',
+        status: 500,
       } satisfies Partial<PublishingApiError>);
     });
   });
