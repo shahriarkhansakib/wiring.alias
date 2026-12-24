@@ -129,7 +129,7 @@ test.describe('happy paths', () => {
 
     // Step 4: Live
     await page.getByRole('button', { name: /Live/ }).click();
-    await expect(page.getByText('Campaign not live yet')).toBeVisible();
+    await expect(page.getByText('Waiting to go live')).toBeVisible();
 
     // Back to list shows the created campaign at step Brief
     await page.getByRole('link', { name: 'Back to campaigns' }).click();

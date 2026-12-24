@@ -1,12 +1,11 @@
 'use client';
 
 import { CAMPAIGN_STEPS, type CampaignStep } from '@alias/contracts';
-import { ArrowLeft, FileText, Images, Megaphone, PiggyBank } from 'lucide-react';
+import { ArrowLeft } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { PageNotFound } from '@/components/shell/page-not-found';
@@ -23,13 +22,7 @@ import {
 import { AdminCampaignBriefStep } from './admin-campaign-brief-step';
 import { AdminCampaignBudgetStep } from './admin-campaign-budget-step';
 import { AdminCampaignCreativesStep } from './admin-campaign-creatives-step';
-
-const STEP_ICON = {
-  brief: FileText,
-  budget: PiggyBank,
-  creatives: Images,
-  live: Megaphone,
-} as const;
+import { AdminCampaignLiveStep } from './admin-campaign-live-step';
 
 type WorkspaceState =
   | { status: 'loading' }
@@ -144,8 +137,6 @@ export function AdminCampaignWorkspace({
     onClick: () => handleSelectStep(stepId),
   }));
 
-  const StepIcon = STEP_ICON[activeStep];
-
   return (
     <div className="flex flex-col gap-6">
       {/* Header */}
@@ -201,12 +192,16 @@ export function AdminCampaignWorkspace({
             selectedPlanId={selectedPlanId}
           />
         ) : activeStep === 'creatives' ? (
-          <AdminCampaignCreativesStep organisation={organisation} campaign={campaign} />
+          <AdminCampaignCreativesStep
+            organisation={organisation}
+            campaign={campaign}
+            onApproved={loadCampaign}
+          />
         ) : (
-          <EmptyState
-            icon={StepIcon}
-            title={t(`workspace.emptySteps.${activeStep}.title`)}
-            description={t(`workspace.emptySteps.${activeStep}.description`)}
+          <AdminCampaignLiveStep
+            organisation={organisation}
+            campaign={campaign}
+            onChanged={loadCampaign}
           />
         )}
       </section>
