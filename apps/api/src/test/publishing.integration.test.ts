@@ -123,6 +123,18 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
     orgId: string,
     campaignId: string,
   ) {
+    await api.app.request(`/api/v1/organisations/${orgId}/client-facts`, {
+      method: 'PATCH',
+      headers: headers(staffCookie),
+      body: JSON.stringify({
+        primaryOffer: 'Artisan product set',
+        primaryObjective: 'Increase inbox orders',
+        location: 'Sylhet',
+        totalBudget: 3_000_000,
+        targetDuration: '14 days',
+      }),
+    });
+
     const gen = await api.app.request(`/api/v1/organisations/${orgId}/briefs`, {
       method: 'POST',
       headers: headers(staffCookie),

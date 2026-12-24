@@ -32,6 +32,7 @@ import {
 } from '../../campaigns/index.js';
 import type { ClientFactsRepositoryPort, KnowledgeFactsRepositoryPort } from '../../facts/index.js';
 import {
+  findMissingRequiredBriefFacts,
   generateDeterministicBriefV1,
   generateDeterministicBriefV2,
 } from '../domain/brief-generator.js';
@@ -320,6 +321,35 @@ export function createBriefsUseCases(deps: {
           }
 
           const context = await loadDeterministicFactContext(scope, tx);
+          const missingFacts = findMissingRequiredBriefFacts(context.clientFacts);
+          if (missingFacts.length > 0) {
+            throw new AuditRejectedError(
+              {
+                actorUserId: input.actor.userId,
+                actorType,
+                action: 'briefs.generate.rejected',
+                outcome: 'rejected',
+                targetType: 'campaign',
+                targetId: campaign.id,
+                requestId: input.requestId,
+                metadata: {
+                  organisationId: scope.organisationId,
+                  reason: 'MISSING_REQUIRED_FACTS',
+                  missingFacts: missingFacts.map((item) => item.key),
+                },
+              },
+              new ConflictError(
+                'Required client facts are missing before generating a brief.',
+                'CONFLICT',
+                missingFacts.map((item) => ({
+                  path: item.key,
+                  code: 'MISSING_REQUIRED_FACT',
+                  message: item.message,
+                })),
+              ),
+            );
+          }
+
           const content = generateDeterministicBriefV1(context);
 
           const created = await deps.briefRepository.createNextVersion(

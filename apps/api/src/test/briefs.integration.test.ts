@@ -172,6 +172,37 @@ describe('briefs PostgreSQL HTTP integration', () => {
       });
       expect(clientGen.status).toBe(403);
 
+      // Without client facts, generateBrief returns 409 listing all 5 missing facts
+      const missingRes = await api.app.request(`/api/v1/organisations/${org.id}/briefs`, {
+        method: 'POST',
+        headers: authHeaders(staff.cookie),
+        body: JSON.stringify({ campaignId: campaign.id }),
+      });
+      expect(missingRes.status).toBe(409);
+      const missingBody = (await missingRes.json()) as {
+        error: { code: string; details?: Array<{ path: string; code?: string }> };
+      };
+      expect(missingBody.error.code).toBe('CONFLICT');
+      expect(missingBody.error.details?.map((d) => d.path)).toEqual([
+        'offer',
+        'goal',
+        'areas',
+        'budget',
+        'duration',
+      ]);
+
+      await api.app.request(`/api/v1/organisations/${org.id}/client-facts`, {
+        method: 'PATCH',
+        headers: authHeaders(staff.cookie),
+        body: JSON.stringify({
+          primaryOffer: 'Handcrafted terracotta dinnerware',
+          primaryObjective: 'Drive wholesale and retail inbox orders',
+          location: 'Rajshahi, Bogura',
+          totalBudget: 3_000_000,
+          targetDuration: '2 weeks',
+        }),
+      });
+
       // Concurrent generateBrief requests serialize via advisory lock: one 201, one 409
       const [r1, r2] = await Promise.all([
         api.app.request(`/api/v1/organisations/${org.id}/briefs`, {
@@ -196,6 +227,7 @@ describe('briefs PostgreSQL HTTP integration', () => {
       expect(body.brief.businessName).toBe('Padma Pottery');
       expect(body.brief.budget).toBe(3_000_000);
       expect(body.brief.durationDays).toBe(14);
+      expect(JSON.stringify(body.brief)).not.toMatch(/Kanchan|Bake House|Dhanmondi/i);
     });
 
     it('uses ClientFacts and KnowledgeFacts when generating v1', async () => {
@@ -284,6 +316,18 @@ describe('briefs PostgreSQL HTTP integration', () => {
         body: JSON.stringify({ name: 'Winter Cakes' }),
       });
       const { campaign: campA } = (await campARes.json()) as { campaign: { id: string } };
+
+      await api.app.request(`/api/v1/organisations/${orgA.id}/client-facts`, {
+        method: 'PATCH',
+        headers: authHeaders(staff.cookie),
+        body: JSON.stringify({
+          primaryOffer: 'Custom celebration cakes',
+          primaryObjective: 'More orders via messages',
+          location: 'Dhanmondi, Lalmatia',
+          totalBudget: 3_000_000,
+          targetDuration: '14 days',
+        }),
+      });
 
       const genRes = await api.app.request(`/api/v1/organisations/${orgA.id}/briefs`, {
         method: 'POST',
@@ -428,7 +472,10 @@ describe('briefs PostgreSQL HTTP integration', () => {
       expect(changesBody.brief.clientComment).toBe('Please include Eid cookie gift boxes.');
       expect(changesBody.nextVersion.version).toBe(2);
       expect(changesBody.nextVersion.status).toBe('staff_review');
-      expect(changesBody.nextVersion.keyMessage).toContain('Please include Eid cookie gift boxes.');
+      expect(changesBody.nextVersion.keyMessage).not.toContain(
+        'Please include Eid cookie gift boxes.',
+      );
+      expect(changesBody.nextVersion.keyMessage).not.toContain('Revised per feedback');
 
       const v2 = changesBody.nextVersion;
 
@@ -537,6 +584,18 @@ describe('briefs PostgreSQL HTTP integration', () => {
         body: JSON.stringify({ name: 'Atomic Campaign' }),
       });
       const { campaign } = (await campRes.json()) as { campaign: { id: string } };
+
+      await api.app.request(`/api/v1/organisations/${org.id}/client-facts`, {
+        method: 'PATCH',
+        headers: authHeaders(staff.cookie),
+        body: JSON.stringify({
+          primaryOffer: 'Organic skincare bundle',
+          primaryObjective: 'Increase online orders',
+          location: 'Chattogram',
+          totalBudget: 2_000_000,
+          targetDuration: '14 days',
+        }),
+      });
 
       const genRes = await api.app.request(`/api/v1/organisations/${org.id}/briefs`, {
         method: 'POST',

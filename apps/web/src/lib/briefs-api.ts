@@ -1,4 +1,5 @@
 import {
+  type ApiErrorDetail,
   ApproveBriefRequestSchema,
   BriefCampaignParamsSchema,
   type BriefDto,
@@ -27,13 +28,26 @@ import { fetchOrganisations } from './organisations-api';
 export class BriefsApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  readonly details: ApiErrorDetail[];
 
-  constructor(status: number, code: string | null = null, message?: string) {
+  constructor(
+    status: number,
+    code: string | null = null,
+    message?: string,
+    details: ApiErrorDetail[] = [],
+  ) {
     super(message ?? `API request failed with status ${status}`);
     this.name = 'BriefsApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
   }
+}
+
+export function missingRequiredBriefFactsFromError(error: BriefsApiError): string[] {
+  return error.details
+    .filter((detail) => detail.code === 'MISSING_REQUIRED_FACT' && detail.path.length > 0)
+    .map((detail) => detail.path);
 }
 
 export type AdminBriefReviewContext = {
@@ -60,7 +74,7 @@ async function fetchJson(
 
 async function readApiError(
   response: Response,
-): Promise<{ code: string | null; message: string | undefined }> {
+): Promise<{ code: string | null; message: string | undefined; details: ApiErrorDetail[] }> {
   try {
     const payload: unknown = await response.json();
     if (
@@ -70,21 +84,31 @@ async function readApiError(
       payload.error &&
       typeof payload.error === 'object'
     ) {
-      const err = payload.error as { code?: unknown; message?: unknown };
+      const err = payload.error as { code?: unknown; message?: unknown; details?: unknown };
+      const details = Array.isArray(err.details)
+        ? err.details.filter(
+            (item): item is ApiErrorDetail =>
+              Boolean(item) &&
+              typeof item === 'object' &&
+              typeof (item as { path?: unknown }).path === 'string' &&
+              typeof (item as { message?: unknown }).message === 'string',
+          )
+        : [];
       return {
         code: typeof err.code === 'string' ? err.code : null,
         message: typeof err.message === 'string' ? err.message : undefined,
+        details,
       };
     }
   } catch {
     // Ignore non-JSON error responses.
   }
-  return { code: null, message: undefined };
+  return { code: null, message: undefined, details: [] };
 }
 
 async function throwApiError(response: Response): Promise<never> {
-  const { code, message } = await readApiError(response);
-  throw new BriefsApiError(response.status, code, message);
+  const { code, message, details } = await readApiError(response);
+  throw new BriefsApiError(response.status, code, message, details);
 }
 
 /** Whether staff has already recorded an internal sign-off on this brief version. */

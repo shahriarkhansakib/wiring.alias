@@ -68,6 +68,18 @@ async function approveBriefViaApi(
   page: Page,
   seeded: { orgId: string; campaignId: string; clientEmail: string },
 ): Promise<BriefDto> {
+  const factPatch = await page.request.patch(`/api/v1/organisations/${seeded.orgId}/client-facts`, {
+    headers: ORIGIN_HEADER,
+    data: {
+      primaryOffer: 'Seasonal apparel collection',
+      primaryObjective: 'Increase online inquiries',
+      location: 'Dhaka, Sylhet',
+      totalBudget: 3_000_000,
+      targetDuration: '14 days',
+    },
+  });
+  expect(factPatch.ok()).toBe(true);
+
   const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
     headers: ORIGIN_HEADER,
     data: { campaignId: seeded.campaignId },

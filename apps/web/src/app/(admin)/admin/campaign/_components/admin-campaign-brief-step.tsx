@@ -1,7 +1,7 @@
 'use client';
 
 import type { BriefDto, CampaignDto, Organisation } from '@alias/contracts';
-import { FileText } from 'lucide-react';
+import { AlertCircle, FileText } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useRef, useState } from 'react';
@@ -24,7 +24,9 @@ import {
   generateCampaignBrief,
   isBriefInternallyApproved,
   latestBriefVersion,
+  missingRequiredBriefFactsFromError,
 } from '@/lib/briefs-api';
+import { fetchOrganisationConversations } from '@/lib/client-chat-api';
 
 type BriefLoadState =
   | { status: 'loading' }
@@ -48,6 +50,8 @@ export function AdminCampaignBriefStep({
 
   const [state, setState] = useState<BriefLoadState>({ status: 'loading' });
   const [generating, setGenerating] = useState(false);
+  const [missingFacts, setMissingFacts] = useState<string[]>([]);
+  const [editFactsHref, setEditFactsHref] = useState('/admin/inbox');
   const generatingRef = useRef(false);
   const reqRef = useRef(0);
 
@@ -82,12 +86,30 @@ export function AdminCampaignBriefStep({
     setGenerating(true);
     try {
       const created = await generateCampaignBrief(organisation.id, campaign.id);
+      setMissingFacts([]);
       toast.success(t('workspace.brief.generated', { version: created.version }));
       await loadVersions(true);
     } catch (error) {
       if (error instanceof BriefsApiError && error.status === 409) {
-        toast.error(t('workspace.brief.generateConflict'));
-        await loadVersions(true);
+        const missing = missingRequiredBriefFactsFromError(error);
+        if (missing.length > 0) {
+          setMissingFacts(missing);
+          try {
+            const conversations = await fetchOrganisationConversations(organisation.id);
+            const firstConversation = conversations[0];
+            setEditFactsHref(
+              firstConversation
+                ? `/admin/inbox?conversation=${firstConversation.id}`
+                : '/admin/inbox',
+            );
+          } catch {
+            setEditFactsHref('/admin/inbox');
+          }
+          toast.error(t('workspace.brief.missingFactsToast'));
+        } else {
+          toast.error(t('workspace.brief.generateConflict'));
+          await loadVersions(true);
+        }
       } else {
         toast.error(t('workspace.brief.generateError'));
       }
@@ -108,24 +130,60 @@ export function AdminCampaignBriefStep({
   const { versions } = state;
   const latest = latestBriefVersion(versions);
 
+  const missingFactLabelMap: Record<string, string> = {
+    offer: t('workspace.brief.missingFactLabels.offer'),
+    goal: t('workspace.brief.missingFactLabels.goal'),
+    areas: t('workspace.brief.missingFactLabels.areas'),
+    budget: t('workspace.brief.missingFactLabels.budget'),
+    duration: t('workspace.brief.missingFactLabels.duration'),
+  };
+
   if (!latest) {
     return (
-      <EmptyState
-        icon={FileText}
-        title={t('noBriefTitle')}
-        description={
-          campaign.step === 'brief'
-            ? t('workspace.brief.emptyReadyDescription')
-            : t('workspace.emptySteps.brief.description')
-        }
-        action={
-          campaign.step === 'brief' ? (
-            <Button type="button" loading={generating} onClick={() => void handleGenerate()}>
-              {generating ? t('workspace.brief.generating') : t('workspace.brief.generate')}
-            </Button>
-          ) : undefined
-        }
-      />
+      <div className="flex flex-col gap-4">
+        <EmptyState
+          icon={FileText}
+          title={t('noBriefTitle')}
+          description={
+            campaign.step === 'brief'
+              ? t('workspace.brief.emptyReadyDescription')
+              : t('workspace.emptySteps.brief.description')
+          }
+          action={
+            campaign.step === 'brief' ? (
+              <Button type="button" loading={generating} onClick={() => void handleGenerate()}>
+                {generating ? t('workspace.brief.generating') : t('workspace.brief.generate')}
+              </Button>
+            ) : undefined
+          }
+        />
+        {missingFacts.length > 0 ? (
+          <Card className="border-destructive/40 bg-destructive/5" role="alert">
+            <CardHeader className="pb-2">
+              <CardTitle className="flex items-center gap-2 text-base">
+                <AlertCircle aria-hidden="true" className="size-4 text-destructive" />
+                <span>{t('workspace.brief.missingFactsTitle')}</span>
+              </CardTitle>
+              <CardDescription>{t('workspace.brief.missingFactsDescription')}</CardDescription>
+            </CardHeader>
+            <CardContent className="flex flex-col gap-3">
+              <ul className="list-disc pl-5 text-sm text-foreground">
+                {missingFacts.map((fact) => (
+                  <li key={fact}>{missingFactLabelMap[fact] ?? fact}</li>
+                ))}
+              </ul>
+              <div>
+                <Link
+                  href={editFactsHref}
+                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                >
+                  {t('workspace.brief.editFactsLink')}
+                </Link>
+              </div>
+            </CardContent>
+          </Card>
+        ) : null}
+      </div>
     );
   }
 

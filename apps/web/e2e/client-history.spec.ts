@@ -63,6 +63,16 @@ async function seedStaffGeneratedBrief(
   try {
     const staffPage = await staffContext.newPage();
     await signInViaApi(staffPage, 'nusrat');
+    await staffPage.request.patch(`/api/v1/organisations/${organisationId}/client-facts`, {
+      headers: ORIGIN_HEADER,
+      data: {
+        primaryOffer: 'Spice gift hampers',
+        primaryObjective: 'Increase online orders',
+        location: 'Dhanmondi, Uttara',
+        totalBudget: 3_000_000,
+        targetDuration: '14 days',
+      },
+    });
     const genRes = await staffPage.request.post(`/api/v1/organisations/${organisationId}/briefs`, {
       headers: ORIGIN_HEADER,
       data: { campaignId },

@@ -10,6 +10,7 @@ import {
   generateCampaignBrief,
   isBriefInternallyApproved,
   latestBriefVersion,
+  missingRequiredBriefFactsFromError,
   orderBriefVersionsNewestFirst,
   requestBriefChanges,
 } from './briefs-api';
@@ -260,5 +261,35 @@ describe('briefs-api', () => {
     await expect(fetchBriefById(ORG_ID, BRIEF_V1_ID, fetchMock)).rejects.toBeInstanceOf(
       BriefsApiError,
     );
+  });
+
+  it('extracts missing required facts from 409 BriefsApiError details', async () => {
+    const fetchMock = vi.fn<typeof fetch>().mockResolvedValueOnce(
+      jsonResponse(
+        {
+          error: {
+            code: 'CONFLICT',
+            message: 'Required client facts are missing before generating a brief.',
+            details: [
+              { path: 'offer', code: 'MISSING_REQUIRED_FACT', message: 'Offer is required.' },
+              { path: 'budget', code: 'MISSING_REQUIRED_FACT', message: 'Budget is required.' },
+            ],
+            requestId: 'req-1',
+          },
+        },
+        409,
+      ),
+    );
+
+    try {
+      await generateCampaignBrief(ORG_ID, CAMP_ID, fetchMock);
+      expect.unreachable('Expected BriefsApiError');
+    } catch (error) {
+      expect(error).toBeInstanceOf(BriefsApiError);
+      expect(missingRequiredBriefFactsFromError(error as BriefsApiError)).toEqual([
+        'offer',
+        'budget',
+      ]);
+    }
   });
 });

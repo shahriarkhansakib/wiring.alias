@@ -87,22 +87,8 @@ test.describe('happy paths', () => {
       campaignName: `Eid Box Launch ${tag}`,
     });
 
-    // 1. Seed a client fact so deterministic v1 reflects workspace facts.
+    // 1. Campaign without required client facts shows 409 missing-facts list + Inbox edit link.
     await signInViaApi(page, 'tanvir');
-    const factPatch = await page.request.patch(
-      `/api/v1/organisations/${seeded.orgId}/client-facts`,
-      {
-        headers: ORIGIN_HEADER,
-        data: {
-          productName: 'Artisan Eid Cake Box',
-          totalBudget: 3_000_000,
-          targetDuration: '14 days',
-        },
-      },
-    );
-    expect(factPatch.ok()).toBe(true);
-
-    // 2. Campaign without a brief shows empty state and "Generate brief" CTA in /admin/campaign.
     await page.goto(
       `/admin/campaign?organisation=${seeded.orgId}&campaign=${seeded.campaignId}&step=brief`,
     );
@@ -110,7 +96,39 @@ test.describe('happy paths', () => {
     await expect(page.getByText('No brief yet')).toBeVisible();
     await page.getByRole('button', { name: 'Generate brief' }).click();
 
+    const missingAlert = page
+      .getByRole('alert')
+      .filter({ hasText: 'Missing required client facts' });
+    await expect(missingAlert).toBeVisible();
+    await expect(missingAlert).toContainText('Offer (product, service, or primary offer)');
+    await expect(missingAlert).toContainText('Campaign goal (primary objective or desired result)');
+    await expect(missingAlert).toContainText('Target audience areas (location)');
+    await expect(missingAlert).toContainText('Total campaign budget');
+    await expect(missingAlert).toContainText('Target campaign duration');
+    await expect(
+      missingAlert.getByRole('link', { name: 'Edit client facts in Inbox' }),
+    ).toHaveAttribute('href', /\/admin\/inbox/);
+
+    // 2. Fill the five required client facts -> generating again clears the missing list and creates Brief v1.
+    const factPatch = await page.request.patch(
+      `/api/v1/organisations/${seeded.orgId}/client-facts`,
+      {
+        headers: ORIGIN_HEADER,
+        data: {
+          productName: 'Artisan Eid Cake Box',
+          primaryObjective: 'Drive Eid pre-order inbox inquiries',
+          location: 'Dhanmondi, Lalmatia',
+          totalBudget: 3_000_000,
+          targetDuration: '14 days',
+        },
+      },
+    );
+    expect(factPatch.ok()).toBe(true);
+
+    await page.getByRole('button', { name: 'Generate brief' }).click();
+
     await expect(page.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
+    await expect(page.getByText('Missing required client facts')).toHaveCount(0);
     await expect(page.getByText('Staff review').first()).toBeVisible();
     await expect(
       page.getByRole('definition').filter({ hasText: 'Artisan Eid Cake Box' }),
@@ -254,6 +272,16 @@ test.describe('edge and error cases', () => {
     });
 
     await signInViaApi(page, 'nusrat');
+    await page.request.patch(`/api/v1/organisations/${seeded.orgId}/client-facts`, {
+      headers: ORIGIN_HEADER,
+      data: {
+        primaryOffer: 'Artisan gift boxes',
+        primaryObjective: 'Increase online orders',
+        location: 'Chattogram',
+        totalBudget: 2_000_000,
+        targetDuration: '14 days',
+      },
+    });
     const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
       headers: ORIGIN_HEADER,
       data: { campaignId: seeded.campaignId },
@@ -309,6 +337,16 @@ test.describe('edge and error cases', () => {
 
     // Staff generates a brief on Tenant A (starts in staff_review).
     await signInViaApi(page, 'tanvir');
+    await page.request.patch(`/api/v1/organisations/${orgA.orgId}/client-facts`, {
+      headers: ORIGIN_HEADER,
+      data: {
+        primaryOffer: 'Leather satchels',
+        primaryObjective: 'Drive WhatsApp orders',
+        location: 'Chattogram',
+        totalBudget: 2_500_000,
+        targetDuration: '14 days',
+      },
+    });
     const genRes = await page.request.post(`/api/v1/organisations/${orgA.orgId}/briefs`, {
       headers: ORIGIN_HEADER,
       data: { campaignId: orgA.campaignId },
@@ -365,6 +403,16 @@ test.describe('edge and error cases', () => {
       });
 
       await signInViaApi(page, 'nusrat');
+      await page.request.patch(`/api/v1/organisations/${seeded.orgId}/client-facts`, {
+        headers: ORIGIN_HEADER,
+        data: {
+          primaryOffer: 'Seasonal bakery collection',
+          primaryObjective: 'Increase online orders',
+          location: 'Dhanmondi',
+          totalBudget: 2_000_000,
+          targetDuration: '14 days',
+        },
+      });
       const genRes = await page.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
         headers: ORIGIN_HEADER,
         data: { campaignId: seeded.campaignId },

@@ -123,6 +123,16 @@ test.describe('happy paths', () => {
     }
 
     await signInViaApi(page, 'nusrat');
+    await page.request.patch(`/api/v1/organisations/${orgId}/client-facts`, {
+      headers: origin,
+      data: {
+        primaryOffer: 'Craft studio workshop',
+        primaryObjective: 'Increase bookings',
+        location: 'Banani',
+        totalBudget: 1_500_000,
+        targetDuration: '14 days',
+      },
+    });
     const briefRes = await page.request.post(`/api/v1/organisations/${orgId}/briefs`, {
       headers: origin,
       data: { campaignId },

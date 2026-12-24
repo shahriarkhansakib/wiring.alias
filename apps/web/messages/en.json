@@ -511,7 +511,18 @@
         "generated": "Brief v{version} generated for staff review.",
         "generateError": "We couldn't generate the brief. Please try again.",
         "generateConflict": "A brief already exists for this campaign.",
-        "emptyReadyDescription": "Generate the first campaign brief from captured client and knowledge facts."
+        "emptyReadyDescription": "Generate the first campaign brief from captured client and knowledge facts.",
+        "missingFactsToast": "Fill in the missing required client facts before generating a brief.",
+        "missingFactsTitle": "Missing required client facts",
+        "missingFactsDescription": "Ask the client or enter these required facts before generating the brief:",
+        "editFactsLink": "Edit client facts in Inbox",
+        "missingFactLabels": {
+          "offer": "Offer (product, service, or primary offer)",
+          "goal": "Campaign goal (primary objective or desired result)",
+          "areas": "Target audience areas (location)",
+          "budget": "Total campaign budget",
+          "duration": "Target campaign duration"
+        }
       },
       "budget": {
         "loadError": "We couldn't load the budget plan.",

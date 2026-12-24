@@ -35,9 +35,12 @@ repository and use cases; `src/app.ts` mounts the router.
 campaign or `findByIdForUpdate` row locks) to keep per-campaign versions gap-free and prevent
 concurrent status transitions:
 
-- `generateBrief` (`platform_staff` only, campaign in `'brief'` stage, no existing brief) uses
-  `domain/brief-generator.ts` with the organisation's `ClientFacts` and `KnowledgeFacts` (falling
-  back to approved defaults when facts are missing) to create `v1` in `staff_review`.
+- `generateBrief` (`platform_staff` only, campaign in `'brief'` stage, no existing brief) validates
+  that all five required client facts (`offer`, `goal`, `areas`, `budget`, `duration`) are
+  present (throwing `409 Conflict` with machine-readable `details` when any are missing, never
+  inventing demo business defaults), uses `domain/brief-generator.ts` with `ClientFacts`,
+  `KnowledgeFacts`, `organisationName` fallback, and neutral optional defaults to create `v1` in
+  `staff_review`.
 - `approveBrief` checks caller role and brief status:
   - `platform_staff` on `staff_review` with `{ internalOnly: true }` records `staffApprovedByUserId`
     and `staffApprovedAt` while keeping `staff_review`; without `internalOnly`, moves status to
@@ -47,7 +50,8 @@ concurrent status transitions:
     (`campaigns/index.ts`), and appends a `'brief'` `KnowledgeFact`.
 - `requestBriefChanges` (client `owner`/`member` on `client_review`, non-blank comment required)
   marks the current version `changes_requested` with `clientComment`, generates a deterministic next
-  version (`version + 1`) incorporating the feedback, and saves it in `staff_review`.
+  version (`version + 1`) in `staff_review` without copying `clientComment` into `keyMessage` or
+  any public brief field (staff still see `clientComment` alongside the brief).
 
 **Audit.** `briefs.generated`, `briefs.staff_approved`, `briefs.client_approved`, and
 `briefs.changes_requested` (plus rejections via `runWithRejectionAudit`) are written to `audit_logs`

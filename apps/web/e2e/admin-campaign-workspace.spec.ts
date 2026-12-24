@@ -142,6 +142,18 @@ async function approveBriefAndPlanViaApi(
   orgId: string,
   campaignId: string,
 ) {
+  const factPatch = await staffPage.request.patch(`/api/v1/organisations/${orgId}/client-facts`, {
+    headers: ORIGIN_HEADER,
+    data: {
+      primaryOffer: 'Eid celebration cakes',
+      primaryObjective: 'Increase inbox orders',
+      location: 'Dhanmondi, Banani',
+      totalBudget: 3_000_000,
+      targetDuration: '14 days',
+    },
+  });
+  expect(factPatch.ok()).toBe(true);
+
   const genBrief = await staffPage.request.post(`/api/v1/organisations/${orgId}/briefs`, {
     headers: ORIGIN_HEADER,
     data: { campaignId },

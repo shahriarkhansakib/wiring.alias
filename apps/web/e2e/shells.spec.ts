@@ -292,6 +292,16 @@ test.describe('edge cases', () => {
     }
 
     await signInViaApi(page, 'nusrat');
+    await page.request.patch(`/api/v1/organisations/${orgId}/client-facts`, {
+      headers: origin,
+      data: {
+        primaryOffer: 'Artisan product bundle',
+        primaryObjective: 'Drive inbox inquiries',
+        location: 'Gulshan',
+        totalBudget: 2_000_000,
+        targetDuration: '14 days',
+      },
+    });
     const briefRes = await page.request.post(`/api/v1/organisations/${orgId}/briefs`, {
       headers: origin,
       data: { campaignId },

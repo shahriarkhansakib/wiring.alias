@@ -1,20 +1,25 @@
 import type { ClientFacts } from '@alias/contracts';
 
-const DEFAULT_BRIEF_VALUES = {
-  businessName: 'Kanchan Bake House',
-  offer: 'Custom cakes for birthdays and celebrations, from ৳1,500',
-  goal: 'More orders through Facebook and Instagram messages',
-  audienceAreas: ['Dhanmondi', 'Mohammadpur', 'Lalmatia'],
-  audienceAgeMin: 22,
-  audienceAgeMax: 45,
-  audienceInterests: ['Birthday parties', 'Desserts and baking', 'Food delivery'],
-  budget: 3_000_000,
-  durationDays: 14,
-  keyMessage: 'Custom cakes, baked at home and delivered to your door',
-  tone: 'Warm and friendly',
-} as const;
-
 export const BRIEF_TEXT_MAX_LENGTH = 2000;
+
+export const REQUIRED_BRIEF_FACT_KEYS = ['offer', 'goal', 'areas', 'budget', 'duration'] as const;
+
+export type RequiredBriefFactKey = (typeof REQUIRED_BRIEF_FACT_KEYS)[number];
+
+export interface MissingRequiredFact {
+  key: RequiredBriefFactKey;
+  message: string;
+}
+
+export class MissingRequiredBriefFactsError extends Error {
+  readonly missingFacts: MissingRequiredFact[];
+
+  constructor(missingFacts: MissingRequiredFact[]) {
+    super('Required client facts are missing before generating a brief.');
+    this.name = 'MissingRequiredBriefFactsError';
+    this.missingFacts = missingFacts;
+  }
+}
 
 export interface DeterministicBriefInput {
   organisationName: string | null;
@@ -158,50 +163,93 @@ function resolveInterests(facts: ClientFacts | null): string[] | null {
   return combined.length > 0 ? combined : null;
 }
 
+const NEUTRAL_AGE_RANGE = { min: 18, max: 45 } as const;
+const NEUTRAL_KEY_MESSAGE = 'Clear value proposition tailored to the client campaign.';
+const NEUTRAL_TONE = 'Clear and professional';
+
+export function findMissingRequiredBriefFacts(facts: ClientFacts | null): MissingRequiredFact[] {
+  const missing: MissingRequiredFact[] = [];
+
+  if (resolveOffer(facts) === null) {
+    missing.push({
+      key: 'offer',
+      message: 'Offer (product, service, or primary offer) is required.',
+    });
+  }
+  if ((nonBlank(facts?.primaryObjective) ?? nonBlank(facts?.desiredResult)) === null) {
+    missing.push({
+      key: 'goal',
+      message: 'Campaign goal (primary objective or desired result) is required.',
+    });
+  }
+  if (parseAudienceAreas(facts) === null) {
+    missing.push({
+      key: 'areas',
+      message: 'Target audience areas (location) are required.',
+    });
+  }
+  if (
+    !(
+      typeof facts?.totalBudget === 'number' &&
+      Number.isFinite(facts.totalBudget) &&
+      facts.totalBudget >= 0
+    )
+  ) {
+    missing.push({
+      key: 'budget',
+      message: 'Total campaign budget is required.',
+    });
+  }
+  if (parseDurationDays(facts?.targetDuration) === null) {
+    missing.push({
+      key: 'duration',
+      message: 'Target campaign duration (e.g. 14 days or 2 weeks) is required.',
+    });
+  }
+
+  return missing;
+}
+
 export function generateDeterministicBriefV1(
   input: DeterministicBriefInput,
 ): DeterministicBriefOutput {
   const facts = input.clientFacts;
+  const missing = findMissingRequiredBriefFacts(facts);
+  if (missing.length > 0) {
+    throw new MissingRequiredBriefFactsError(missing);
+  }
+
+  const offer = resolveOffer(facts);
+  const goal = nonBlank(facts?.primaryObjective) ?? nonBlank(facts?.desiredResult);
+  const audienceAreas = parseAudienceAreas(facts);
+  const durationDays = parseDurationDays(facts?.targetDuration);
+  if (!offer || !goal || !audienceAreas || durationDays === null || facts?.totalBudget == null) {
+    throw new MissingRequiredBriefFactsError(findMissingRequiredBriefFacts(facts));
+  }
+
   const businessName = truncateText(
-    nonBlank(facts?.companyName) ??
-      nonBlank(input.organisationName) ??
-      DEFAULT_BRIEF_VALUES.businessName,
+    nonBlank(facts.companyName) ?? nonBlank(input.organisationName) ?? 'Client',
   );
-  const offer = truncateText(resolveOffer(facts) ?? DEFAULT_BRIEF_VALUES.offer);
-  const goal = truncateText(
-    nonBlank(facts?.primaryObjective) ??
-      nonBlank(facts?.desiredResult) ??
-      DEFAULT_BRIEF_VALUES.goal,
-  );
-  const audienceAreas = parseAudienceAreas(facts) ?? [...DEFAULT_BRIEF_VALUES.audienceAreas];
-  const ageRange = parseAgeRange(facts?.ageRange) ?? {
-    min: DEFAULT_BRIEF_VALUES.audienceAgeMin,
-    max: DEFAULT_BRIEF_VALUES.audienceAgeMax,
-  };
-  const audienceInterests = resolveInterests(facts) ?? [...DEFAULT_BRIEF_VALUES.audienceInterests];
-  const budget =
-    facts?.totalBudget !== null && facts?.totalBudget !== undefined && facts.totalBudget >= 0
-      ? Math.trunc(facts.totalBudget)
-      : DEFAULT_BRIEF_VALUES.budget;
-  const durationDays =
-    parseDurationDays(facts?.targetDuration) ?? DEFAULT_BRIEF_VALUES.durationDays;
+  const ageRange = parseAgeRange(facts.ageRange) ?? { ...NEUTRAL_AGE_RANGE };
+  const audienceInterests = resolveInterests(facts) ?? [];
+  const budget = Math.trunc(facts.totalBudget);
 
   const knowledgeHint = nonBlank(input.knowledgeFacts[0]?.statement);
   const keyMessage = truncateText(
-    nonBlank(facts?.uniqueSellingProposition) ??
-      nonBlank(facts?.brandPositioning) ??
-      nonBlank(facts?.description) ??
+    nonBlank(facts.uniqueSellingProposition) ??
+      nonBlank(facts.brandPositioning) ??
+      nonBlank(facts.description) ??
       knowledgeHint ??
-      DEFAULT_BRIEF_VALUES.keyMessage,
+      NEUTRAL_KEY_MESSAGE,
   );
   const tone = truncateText(
-    nonBlank(facts?.brandVoice) ?? nonBlank(facts?.brandPersonality) ?? DEFAULT_BRIEF_VALUES.tone,
+    nonBlank(facts.brandVoice) ?? nonBlank(facts.brandPersonality) ?? NEUTRAL_TONE,
   );
 
   return {
     businessName,
-    offer,
-    goal,
+    offer: truncateText(offer),
+    goal: truncateText(goal),
     audienceAreas,
     audienceAgeMin: ageRange.min,
     audienceAgeMax: ageRange.max,
@@ -218,7 +266,6 @@ export function generateDeterministicBriefV2(
 ): DeterministicBriefOutput {
   const facts = input.clientFacts;
   const previous = input.previousBrief;
-  const trimmedComment = input.clientComment.trim();
 
   const businessName = truncateText(
     nonBlank(facts?.companyName) ?? nonBlank(input.organisationName) ?? previous.businessName,
@@ -239,14 +286,14 @@ export function generateDeterministicBriefV2(
       : previous.budget;
   const durationDays = parseDurationDays(facts?.targetDuration) ?? previous.durationDays;
 
-  const baseMessage =
+  const knowledgeHint = nonBlank(input.knowledgeFacts[0]?.statement);
+  const keyMessage = truncateText(
     nonBlank(facts?.uniqueSellingProposition) ??
-    nonBlank(facts?.brandPositioning) ??
-    previous.keyMessage;
-  const keyMessage =
-    trimmedComment.length > 0
-      ? truncateText(`${baseMessage} — Revised per feedback: ${trimmedComment}`)
-      : truncateText(baseMessage);
+      nonBlank(facts?.brandPositioning) ??
+      nonBlank(facts?.description) ??
+      knowledgeHint ??
+      previous.keyMessage,
+  );
 
   const tone = truncateText(
     nonBlank(facts?.brandVoice) ?? nonBlank(facts?.brandPersonality) ?? previous.tone,
