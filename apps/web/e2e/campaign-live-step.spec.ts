@@ -466,7 +466,7 @@ test.describe('campaign Live step', () => {
       await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'End campaign' })).toHaveCount(0);
-      expect(await horizontalOverflow(page)).toBe(false);
+      expect(await horizontalOverflow(page)).toBe(0);
     });
   });
 
@@ -503,18 +503,20 @@ test.describe('campaign Live step', () => {
       await page.getByLabel('Period start').fill('2026-12-01');
       await page.getByLabel('Period end').fill('2026-12-10');
       await page.getByRole('button', { name: 'Save results' }).click();
-      await expect(page.getByRole('alert')).toContainText('non-negative');
+      await expect(page.locator('form').getByRole('alert')).toContainText('non-negative');
 
       await page.getByLabel('Spend (BDT)').fill('100');
       await page.getByLabel('Impressions').fill('50');
       await page.getByLabel('Clicks').fill('60');
       await page.getByLabel('Messages').fill('5');
       await page.getByRole('button', { name: 'Save results' }).click();
-      await expect(page.getByRole('alert')).toContainText('Clicks cannot be greater');
+      await expect(page.locator('form').getByRole('alert')).toContainText(
+        'Clicks cannot be greater',
+      );
 
       await page.getByLabel('Clicks').fill('10');
       await page.getByRole('button', { name: 'Save results' }).click();
-      await expect(page.getByRole('alert')).toContainText('already exist');
+      await expect(page.locator('form').getByRole('alert')).toContainText('already exist');
     });
   });
 });
