@@ -1,5 +1,5 @@
 import type { ApprovalStatus } from '@alias/contracts';
-import { and, asc, desc, eq, inArray, max } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, max, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { resolveExecutor } from '../../../db/executor.js';
 import { NotFoundError } from '../../../shared/errors.js';
@@ -7,9 +7,11 @@ import { generateId } from '../../../shared/id.js';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { OrganisationScope } from '../../authz/index.js';
 import { campaigns } from '../../campaigns/infrastructure/schema.js';
+import { organisations } from '../../tenancy/infrastructure/schema.js';
 import type { BriefRepositoryPort } from '../domain/ports.js';
 import {
   type BriefClientDecision,
+  type BriefQueueItemRecord,
   type BriefReadOptions,
   type BriefRecord,
   type BriefVisibility,
@@ -270,6 +272,90 @@ export function createDrizzleBriefRepository(
         .returning();
       const row = rows[0];
       return row ? mapBriefRow(row) : null;
+    },
+
+    async listBriefQueue(organisationIds, pagination, tx) {
+      if (organisationIds.length === 0) return { items: [], total: 0 };
+      const executor = resolveExecutor(db, tx);
+      const orgIds = [...organisationIds];
+      const offset = (pagination.page - 1) * pagination.limit;
+
+      // Campaigns whose latest brief version is in staff_review.
+      const whereCondition = and(
+        inArray(campaigns.organisationId, orgIds),
+        sql`EXISTS (
+          SELECT 1 FROM ${briefs} b
+          WHERE b.campaign_id = ${campaigns.id}
+            AND b.status = 'staff_review'
+            AND b.version = (SELECT MAX(b2.version) FROM ${briefs} b2 WHERE b2.campaign_id = ${campaigns.id})
+        )`,
+      );
+
+      const [totalRows, campaignRows] = await Promise.all([
+        executor.select({ total: count() }).from(campaigns).where(whereCondition),
+        executor
+          .select({
+            campaignId: campaigns.id,
+            campaignNumber: campaigns.number,
+            campaignName: campaigns.name,
+            campaignStage: campaigns.stage,
+            campaignStartedAt: campaigns.startedAt,
+            organisationId: organisations.id,
+            organisationName: organisations.name,
+          })
+          .from(campaigns)
+          .innerJoin(organisations, eq(organisations.id, campaigns.organisationId))
+          .where(whereCondition)
+          .orderBy(asc(campaigns.startedAt), asc(campaigns.createdAt), asc(campaigns.id))
+          .limit(pagination.limit)
+          .offset(offset),
+      ]);
+
+      const total = Number(totalRows[0]?.total ?? 0);
+      if (campaignRows.length === 0) return { items: [], total };
+
+      const campaignIds = campaignRows.map((row) => row.campaignId);
+      const briefRows = await executor
+        .select()
+        .from(briefs)
+        .where(inArray(briefs.campaignId, campaignIds))
+        .orderBy(desc(briefs.version));
+
+      const latestBriefByCampaign = new Map<string, typeof briefs.$inferSelect>();
+      for (const row of briefRows) {
+        if (!latestBriefByCampaign.has(row.campaignId)) {
+          latestBriefByCampaign.set(row.campaignId, row);
+        }
+      }
+
+      const items: BriefQueueItemRecord[] = [];
+      for (const row of campaignRows) {
+        const latest = latestBriefByCampaign.get(row.campaignId);
+        if (!latest) continue;
+        items.push({
+          organisation: {
+            id: row.organisationId,
+            name: row.organisationName,
+          },
+          campaign: {
+            id: row.campaignId,
+            number: row.campaignNumber,
+            name: row.campaignName,
+            stage: row.campaignStage as BriefQueueItemRecord['campaign']['stage'],
+            startedAt: row.campaignStartedAt,
+          },
+          brief: {
+            id: latest.id,
+            version: latest.version,
+            status: latest.status as ApprovalStatus,
+            budget: latest.budget,
+            durationDays: latest.durationDays,
+            updatedAt: latest.updatedAt,
+          },
+        });
+      }
+
+      return { items, total };
     },
   };
 }

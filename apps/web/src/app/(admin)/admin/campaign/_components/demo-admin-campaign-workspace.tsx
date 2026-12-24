@@ -22,8 +22,6 @@ import { toast } from 'sonner';
 import { CampaignStatusBadge } from '@/app/_components/campaign-status-badge';
 import { DetailField } from '@/app/_components/detail-field';
 import { StaffReviewActions } from '@/app/(admin)/admin/_components/staff-review-actions';
-import { EditCreativeDialog } from '@/app/(admin)/admin/studio/_components/edit-creative-dialog';
-import { RegenerateCreativeDialog } from '@/app/(admin)/admin/studio/_components/regenerate-creative-dialog';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
 import { CreativePreview } from '@/components/creative-preview';
 import { EmptyState } from '@/components/empty-state';
@@ -547,12 +545,6 @@ export function DemoAdminCampaignWorkspace({
                     {creativeSet.creatives.map((creative) => (
                       <li key={creative.id} className="flex flex-col gap-2">
                         <CreativePreview creative={creative} />
-                        {creativeSet.status === 'staff_review' ? (
-                          <div className="flex flex-col gap-2">
-                            <EditCreativeDialog runId={run.id} creative={creative} />
-                            <RegenerateCreativeDialog runId={run.id} creative={creative} />
-                          </div>
-                        ) : null}
                       </li>
                     ))}
                   </ul>

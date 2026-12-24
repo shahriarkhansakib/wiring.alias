@@ -16,6 +16,7 @@ import type {
   BoardFolderRecord,
   BoardIdeaRecord,
   CreativeBoardRecord,
+  CreativeQueueItemRecord,
   CreativeRecord,
   CreativeSetRecord,
   CreativeTemplate,
@@ -83,6 +84,12 @@ export interface CreativesRepositoryPort {
     },
     tx: TransactionContext,
   ): Promise<CreativeSetRecord | null>;
+
+  listCreativeQueue?(
+    organisationIds: readonly string[],
+    pagination: { page: number; limit: number },
+    tx?: TransactionContext,
+  ): Promise<{ items: CreativeQueueItemRecord[]; total: number }>;
 }
 
 export interface CreativeBoardRepositoryPort {

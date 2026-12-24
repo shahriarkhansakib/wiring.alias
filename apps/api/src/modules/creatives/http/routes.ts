@@ -10,6 +10,8 @@ import {
   CreativeCampaignParamsSchema,
   CreativeItemParamsSchema,
   CreativeOrganisationParamsSchema,
+  CreativeQueueQuerySchema,
+  CreativeQueueResponseSchema,
   CreativeSetParamsSchema,
   CreativeSetResponseSchema,
   ListCreativeSetsResponseSchema,
@@ -434,10 +436,33 @@ export function createCreativesRouter(deps: {
 }) {
   const router = createOpenAPIApp();
 
+  const listCreativeQueueRoute = createRoute({
+    method: 'get',
+    path: '/api/v1/creative-queue',
+    tags: ['Creatives'],
+    summary: 'List campaigns waiting on creatives across all accessible organisations (staff only)',
+    request: { query: CreativeQueueQuerySchema },
+    responses: {
+      200: {
+        description: 'Paginated creative queue',
+        content: { 'application/json': { schema: CreativeQueueResponseSchema } },
+      },
+      ...errorResponses(true, false),
+    },
+  });
+
+  router.use('/api/v1/creative-queue', deps.requireAuth);
   router.use('/api/v1/organisations/:id/campaigns/:campaignId/creative-sets', deps.requireAuth);
   router.use('/api/v1/organisations/:id/campaigns/:campaignId/creative-sets/*', deps.requireAuth);
   router.use('/api/v1/organisations/:id/creative-board', deps.requireAuth);
   router.use('/api/v1/organisations/:id/creative-board/*', deps.requireAuth);
+
+  router.openapi(listCreativeQueueRoute, async (c) => {
+    const auth = c.get('auth');
+    if (!auth) throw new UnauthorizedError();
+    const { page, limit } = c.req.valid('query');
+    return c.json(await deps.creatives.listCreativeQueue({ actor: auth, page, limit }), 200);
+  });
 
   router.openapi(listCreativeSetsRoute, async (c) => {
     const auth = c.get('auth');

@@ -8,6 +8,8 @@ import {
 } from './creative.js';
 import { BoardAssetKindSchema, BoardAssetTagSchema } from './creative-board.js';
 import { IsoDateTimeSchema } from './ids-and-times.js';
+import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { RunStageSchema } from './run.js';
 
 export const CREATIVE_TEXT_MAX_LENGTH = 2000;
 export const CREATIVE_HEADLINE_MAX_LENGTH = 200;
@@ -313,3 +315,40 @@ export const SaveBoardFolderContentsRequestSchema = z
   })
   .strict();
 export type SaveBoardFolderContentsRequest = z.infer<typeof SaveBoardFolderContentsRequestSchema>;
+
+export const CreativeQueueOrganisationSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1),
+});
+export type CreativeQueueOrganisation = z.infer<typeof CreativeQueueOrganisationSchema>;
+
+export const CreativeQueueCampaignSchema = z.object({
+  id: z.uuid(),
+  number: z.int().positive(),
+  name: z.string().trim().min(1),
+  stage: RunStageSchema,
+  startedAt: IsoDateTimeSchema,
+});
+export type CreativeQueueCampaign = z.infer<typeof CreativeQueueCampaignSchema>;
+
+export const CreativeQueueSetSummarySchema = z.object({
+  id: z.uuid(),
+  version: z.int().positive(),
+  status: ApprovalStatusSchema,
+  creativeCount: z.int().nonnegative(),
+  updatedAt: IsoDateTimeSchema,
+});
+export type CreativeQueueSetSummary = z.infer<typeof CreativeQueueSetSummarySchema>;
+
+export const CreativeQueueItemSchema = z.object({
+  organisation: CreativeQueueOrganisationSchema,
+  campaign: CreativeQueueCampaignSchema,
+  creativeSet: CreativeQueueSetSummarySchema.nullable(),
+});
+export type CreativeQueueItem = z.infer<typeof CreativeQueueItemSchema>;
+
+export const CreativeQueueQuerySchema = PaginationQuerySchema;
+export type CreativeQueueQuery = z.infer<typeof CreativeQueueQuerySchema>;
+
+export const CreativeQueueResponseSchema = createPaginatedResponseSchema(CreativeQueueItemSchema);
+export type CreativeQueueResponse = z.infer<typeof CreativeQueueResponseSchema>;
