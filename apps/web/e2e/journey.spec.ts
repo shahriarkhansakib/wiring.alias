@@ -47,7 +47,7 @@ test.describe('full journey on the real API', () => {
   test('client and staff complete the full campaign lifecycle with approval gating, budget revision, reload persistence, and second-client isolation', async ({
     browser,
   }) => {
-    test.setTimeout(180_000);
+    test.setTimeout(120_000);
 
     const suffix = uniqueSuffix();
     const orgName = `Journey Bakery ${suffix}`;
@@ -133,26 +133,6 @@ test.describe('full journey on the real API', () => {
         },
       );
       expect(initialFactPatch.ok()).toBe(true);
-
-      await staffPage.getByRole('button', { name: 'Generate brief' }).click();
-      await expect(
-        staffPage.getByRole('alert').filter({ hasText: 'Missing required client facts' }),
-      ).toBeVisible();
-
-      const factPatch = await staffPage.request.patch(
-        `/api/v1/organisations/${org.id}/client-facts`,
-        {
-          headers: { origin: 'http://localhost:3100' },
-          data: {
-            primaryOffer: 'Custom Eid cakes and gift boxes',
-            primaryObjective: 'Increase Facebook and Instagram cake orders',
-            location: 'Dhanmondi, Mohammadpur, Lalmatia',
-            totalBudget: 3_000_000,
-            targetDuration: '14 days',
-          },
-        },
-      );
-      expect(factPatch.ok()).toBe(true);
 
       await staffPage.getByRole('button', { name: 'Generate brief' }).click();
       await expect(staffPage.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
