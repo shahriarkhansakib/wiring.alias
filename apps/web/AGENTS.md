@@ -153,6 +153,12 @@ Authentication uses Better Auth (`/api/auth/*`, `src/lib/auth-client.ts`) and `S
   the server and in the browser; `src/global.d.ts` types the keys, so a mistyped key fails
   `pnpm typecheck`. Server components use `getTranslations`, client components `useTranslations`.
 
+**Response headers.** `next.config.ts` sends one set of standard headers (framing, content type,
+referrer, permissions, HTTPS) with every page and every `/api/*` response. There is no
+`script-src`: Next.js and next-themes use inline scripts, and nonces would make every page render
+on each request. A new feature that needs the camera, an embedded frame or a form that posts to
+another site has to change that list. `response-headers.spec.ts` covers it.
+
 ## Rules
 
 - **Real B1 API + no external calls.** Auth (`/api/auth/*`), access context
