@@ -78,7 +78,7 @@ export const creatives = pgTable(
     check('chk_creatives_text_align', sql`${table.textAlign} IN ('left', 'center', 'right')`),
     check(
       'chk_creatives_image_src',
-      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%'`,
+      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%' OR ${table.imageSrc} LIKE '/api/v1/organisations/%/media/%'`,
     ),
   ],
 );
@@ -147,7 +147,7 @@ export const creativeBoardAssets = pgTable(
     check('chk_creative_board_assets_pos_non_negative', sql`${table.position} >= 0`),
     check(
       'chk_creative_board_assets_image_src',
-      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%'`,
+      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%' OR ${table.imageSrc} LIKE '/api/v1/organisations/%/media/%'`,
     ),
   ],
 );
@@ -232,7 +232,7 @@ export const creativeBoardFolderAssets = pgTable(
     check('chk_creative_board_folder_assets_pos_non_negative', sql`${table.position} >= 0`),
     check(
       'chk_creative_board_folder_assets_image_src',
-      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%'`,
+      sql`${table.imageSrc} LIKE '/demo/%' OR ${table.imageSrc} LIKE 'https://%' OR ${table.imageSrc} LIKE '/api/v1/organisations/%/media/%'`,
     ),
   ],
 );
@@ -263,6 +263,36 @@ export const creativeBoardFolderTextFiles = pgTable(
   ],
 );
 
+export const creativeMedia = pgTable(
+  'creative_media',
+  {
+    id: uuid('id').primaryKey(),
+    organisationId: uuid('organisation_id')
+      .notNull()
+      .references(() => organisations.id, { onDelete: 'restrict' }),
+    uploadedByUserId: uuid('uploaded_by_user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'restrict' }),
+    storageKey: text('storage_key').notNull().unique(),
+    contentType: text('content_type').notNull(),
+    sizeBytes: integer('size_bytes').notNull(),
+    createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index('idx_creative_media_org_created').on(table.organisationId, table.createdAt),
+    index('idx_creative_media_uploaded_by').on(table.uploadedByUserId),
+    check(
+      'chk_creative_media_content_type',
+      sql`${table.contentType} IN ('image/jpeg', 'image/png', 'image/webp')`,
+    ),
+    check(
+      'chk_creative_media_size_bytes',
+      sql`${table.sizeBytes} > 0 AND ${table.sizeBytes} <= 4194304`,
+    ),
+  ],
+);
+
 export const creativesSchema = {
   creativeSets,
   creatives,
@@ -272,4 +302,5 @@ export const creativesSchema = {
   creativeBoardFolders,
   creativeBoardFolderAssets,
   creativeBoardFolderTextFiles,
+  creativeMedia,
 };

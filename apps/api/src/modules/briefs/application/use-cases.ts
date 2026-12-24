@@ -1,5 +1,6 @@
 import {
   type BriefDto,
+  type BriefQueueResponse,
   type BriefResponse,
   KNOWLEDGE_FACT_STATEMENT_MAX_LENGTH,
   type LatestBriefResponse,
@@ -43,6 +44,7 @@ import {
   type GetBriefInput,
   type GetLatestBriefInput,
   isClientVisibleBriefStatus,
+  type ListBriefQueueInput,
   type ListBriefsInput,
   type RequestBriefChangesInput,
 } from '../domain/types.js';
@@ -103,6 +105,7 @@ function toBriefDto(record: BriefRecord): BriefDto {
 }
 
 export interface BriefsUseCases {
+  listBriefQueue(input: ListBriefQueueInput): Promise<BriefQueueResponse>;
   getBrief(input: GetBriefInput): Promise<BriefResponse>;
   getLatestBrief(input: GetLatestBriefInput): Promise<LatestBriefResponse>;
   listBriefs(input: ListBriefsInput): Promise<ListBriefsResponse>;
@@ -146,6 +149,42 @@ export function createBriefsUseCases(deps: {
   }
 
   return {
+    async listBriefQueue(input: ListBriefQueueInput): Promise<BriefQueueResponse> {
+      await deps.authorizationEngine.requirePlatformAccess(input.actor, 'platform:status:read');
+      const accessibleIds = await deps.authorizationEngine.findAccessibleOrganisationIds(
+        input.actor,
+      );
+      if (!deps.briefRepository.listBriefQueue) {
+        return {
+          items: [],
+          pagination: { page: input.page, limit: input.limit, total: 0, totalPages: 0 },
+        };
+      }
+      const { items, total } = await deps.briefRepository.listBriefQueue(accessibleIds, {
+        page: input.page,
+        limit: input.limit,
+      });
+      return {
+        items: items.map((item) => ({
+          organisation: item.organisation,
+          campaign: {
+            ...item.campaign,
+            startedAt: item.campaign.startedAt.toISOString(),
+          },
+          brief: {
+            ...item.brief,
+            updatedAt: item.brief.updatedAt.toISOString(),
+          },
+        })),
+        pagination: {
+          page: input.page,
+          limit: input.limit,
+          total,
+          totalPages: total === 0 ? 0 : Math.ceil(total / input.limit),
+        },
+      };
+    },
+
     async getBrief(input: GetBriefInput): Promise<BriefResponse> {
       const scope = await deps.authorizationEngine.authorizeOrganisation(
         input.actor,

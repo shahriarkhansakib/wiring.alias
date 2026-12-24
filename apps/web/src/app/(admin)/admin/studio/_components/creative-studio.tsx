@@ -1,293 +1,176 @@
 'use client';
 
-import { type CreativeSet, formatBdt } from '@alias/contracts';
+import type { CreativeQueueResponse } from '@alias/contracts';
 import { Images } from 'lucide-react';
 import Link from 'next/link';
 import { useTranslations } from 'next-intl';
-import { type ReactNode, useState } from 'react';
-import { toast } from 'sonner';
-import { StaffReviewActions } from '@/app/(admin)/admin/_components/staff-review-actions';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
-import { CreativePreview } from '@/components/creative-preview';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
+import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { isStaffInternallyApproved } from '@/lib/data/approval';
-import {
-  approveCreatives,
-  generateCreatives,
-  internalApproveCreatives,
-  listStudioQueue,
-  type StudioItem,
-} from '@/lib/data/creatives';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { buttonVariants } from '@/components/ui/button-variants';
+import { adminCampaignHref } from '@/lib/admin-campaigns-api';
+import { fetchCreativeQueue } from '@/lib/creatives-api';
 import { cn } from '@/lib/utils';
-import { EditCreativeDialog } from './edit-creative-dialog';
-import { RegenerateCreativeDialog } from './regenerate-creative-dialog';
-import {
-  STUDIO_STAGE_ORDER,
-  type StudioStageId,
-  StudioStagePanel,
-  StudioStages,
-} from './studio-stages';
 
-/**
- * Where a queue item is: no creatives yet, a set for staff to review, or with the client. A queue
- * item's set is only ever `staff_review` or `client_review` (generated sets start in staff review,
- * and the run leaves the queue once the client approves).
- */
-function itemStateKey(creativeSet: CreativeSet | null) {
-  if (!creativeSet) return 'needsCreatives' as const;
-  return creativeSet.status === 'staff_review' ? ('toReview' as const) : ('withClient' as const);
-}
+const STUDIO_PAGE_SIZE = 20;
 
-/** The set's version, status and its creatives as they will appear on Meta (Feed and Story). */
-function CreativeGrid({ runId, creativeSet }: { runId: string; creativeSet: CreativeSet }) {
-  const t = useTranslations('adminStudio');
-  const canEdit = creativeSet.status === 'staff_review';
-  return (
-    <div className="flex flex-col gap-4">
-      <div className="flex flex-wrap items-center gap-3">
-        <h3 className="font-medium">{t('setTitle', { version: creativeSet.version })}</h3>
-        <ApprovalStatusBadge status={creativeSet.status} />
-      </div>
-      <ul
-        aria-label={t('creativesLabel', { version: creativeSet.version })}
-        className="grid items-start gap-4 sm:grid-cols-2 xl:grid-cols-4"
-      >
-        {creativeSet.creatives.map((creative) => (
-          <li key={creative.id} className="flex flex-col gap-2">
-            <CreativePreview creative={creative} />
-            {canEdit ? (
-              <div className="flex flex-col gap-2">
-                <EditCreativeDialog runId={runId} creative={creative} />
-                <RegenerateCreativeDialog runId={runId} creative={creative} />
-              </div>
-            ) : null}
-          </li>
-        ))}
-      </ul>
-    </div>
-  );
+function creativeStateLabel(
+  t: ReturnType<typeof useTranslations<'adminStudio'>>,
+  creativeSet: CreativeQueueResponse['items'][number]['creativeSet'],
+): string {
+  if (!creativeSet) return t('realState.needsCreatives');
+  if (creativeSet.status === 'staff_review') {
+    return t('realState.staffReview', { version: creativeSet.version });
+  }
+  if (creativeSet.status === 'client_review') {
+    return t('realState.clientReview', { version: creativeSet.version });
+  }
+  if (creativeSet.status === 'changes_requested') {
+    return t('realState.changesRequested', { version: creativeSet.version });
+  }
+  return t('realState.approved', { version: creativeSet.version });
 }
 
 /**
- * The creative studio: the approved plans waiting for creatives, and for the selected one **one**
- * primary action per state: **Generate creatives** (the shared delay, "Generating…"), then
- * **Approve → send to client**, then nothing while the client decides.
+ * Creative Studio (`/admin/studio`): read-only cross-client overview backed by
+ * `GET /api/v1/creative-queue`. Each row identifies both client organisation and campaign name
+ * and opens the campaign's Creatives step (`/admin/campaign?client=...&campaign=...&step=creatives`).
  */
 export function CreativeStudio({ selectedRunId }: { selectedRunId: string | null }) {
   const t = useTranslations('adminStudio');
-  const queue = useDemoQuery(listStudioQueue, []);
-  const [generatingRunId, setGeneratingRunId] = useState<string | null>(null);
-  const [stageByRun, setStageByRun] = useState<
-    Record<
-      string,
-      {
-        active: StudioStageId;
-        completed: StudioStageId[];
-        skipped: StudioStageId[];
-      }
-    >
-  >({});
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState<
+    { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: CreativeQueueResponse }
+  >({ status: 'loading' });
+  const reqRef = useRef(0);
 
-  if (queue.status === 'loading') return <LoadingState />;
-  if (queue.status === 'error')
-    return <ErrorState message={t('loadError')} onRetry={queue.retry} />;
-  if (queue.data.length === 0) {
-    return (
-      <div className="flex flex-col gap-6">
-        <p className="text-muted-foreground">{t('intro')}</p>
-        <StudioStages
-          activeStage="brief"
-          completedStages={new Set()}
-          skippedStages={new Set()}
-          hasCreativeSet={false}
-          disabled
-          onSelectStage={() => {}}
-        />
-        <EmptyState icon={Images} title={t('emptyTitle')} description={t('emptyDescription')} />
-      </div>
-    );
-  }
-
-  const items = queue.data;
-  const selected: StudioItem | undefined =
-    items.find((item) => item.run.id === selectedRunId) ?? items[0];
-  if (!selected) return null;
-  const isGenerating = generatingRunId === selected.run.id;
-  const hasCreativeSet = Boolean(selected.creativeSet);
-  const runStageState = stageByRun[selected.run.id] ?? {
-    active: hasCreativeSet ? 'final_ad' : 'background',
-    completed: hasCreativeSet
-      ? ['brief', 'strategy', 'background', 'product', 'composite']
-      : ['brief', 'strategy'],
-    skipped: [],
-  };
-  const activeStage: StudioStageId = runStageState.active;
-  const completedStages = new Set<StudioStageId>(runStageState.completed);
-  const skippedStages = new Set<StudioStageId>(runStageState.skipped);
-
-  function selectStage(stage: StudioStageId) {
-    if (!selected) return;
-    setStageByRun((prev) => ({
-      ...prev,
-      [selected.run.id]: { ...runStageState, active: stage },
-    }));
-  }
-
-  function advanceFromStage(from: StudioStageId, nextStage: StudioStageId) {
-    if (!selected) return;
-    const completed = new Set<StudioStageId>(runStageState.completed);
-    completed.add(from);
-    setStageByRun((prev) => ({
-      ...prev,
-      [selected.run.id]: {
-        active: nextStage,
-        completed: [...completed],
-        skipped: runStageState.skipped.filter((stage) => stage !== from),
-      },
-    }));
-  }
-
-  function skipToFinalAd() {
-    if (!selected) return;
-    const completed = new Set<StudioStageId>(runStageState.completed);
-    const skipped = new Set<StudioStageId>(runStageState.skipped);
-    for (const stage of STUDIO_STAGE_ORDER) {
-      if (stage !== 'final_ad' && !completed.has(stage)) {
-        skipped.add(stage);
-      }
-    }
-    setStageByRun((prev) => ({
-      ...prev,
-      [selected.run.id]: {
-        active: 'final_ad',
-        completed: [...completed],
-        skipped: [...skipped],
-      },
-    }));
-  }
-
-  async function generate(runId: string) {
-    setGeneratingRunId(runId);
+  const loadQueue = useCallback(async (targetPage: number) => {
+    const reqId = ++reqRef.current;
+    setState({ status: 'loading' });
     try {
-      await generateCreatives({ runId });
-      // Always v1: a run is generated once (regenerating is Later in the map).
-      toast.success(t('generated', { version: 1 }));
+      const data = await fetchCreativeQueue({ page: targetPage, limit: STUDIO_PAGE_SIZE });
+      if (reqId !== reqRef.current) return;
+      setState({ status: 'ready', data });
     } catch {
-      toast.error(t('generateError'));
-    } finally {
-      setGeneratingRunId(null);
+      if (reqId !== reqRef.current) return;
+      setState({ status: 'error' });
     }
+  }, []);
+
+  useEffect(() => {
+    void loadQueue(page);
+    return () => {
+      reqRef.current += 1;
+    };
+  }, [loadQueue, page]);
+
+  if (state.status === 'loading') return <LoadingState />;
+  if (state.status === 'error') {
+    return <ErrorState message={t('loadError')} onRetry={() => void loadQueue(page)} />;
   }
 
-  let body: ReactNode;
-  if (activeStage !== 'final_ad') {
-    body = (
-      <StudioStagePanel
-        stage={activeStage}
-        planVersion={selected.plan.version}
-        planDays={selected.plan.durationDays}
-        planTotal={selected.plan.total}
-        hasCreativeSet={hasCreativeSet}
-        onContinue={(nextStage) => advanceFromStage(activeStage, nextStage)}
-        onSkipToFinalAd={skipToFinalAd}
+  const { items, pagination } = state.data;
+  if (items.length === 0) {
+    return (
+      <EmptyState
+        icon={Images}
+        title={t('realEmptyTitle')}
+        description={t('realEmptyDescription')}
       />
-    );
-  } else if (!selected.creativeSet) {
-    body = (
-      <div className="flex flex-col items-start gap-4">
-        <p className="text-sm text-muted-foreground">{t('generateDescription')}</p>
-        <Button loading={isGenerating} onClick={() => generate(selected.run.id)}>
-          {isGenerating ? t('generating') : t('generate')}
-        </Button>
-        {isGenerating ? <LoadingState label={t('generating')} /> : null}
-      </div>
-    );
-  } else {
-    body = (
-      <div className="flex flex-col gap-6">
-        <CreativeGrid runId={selected.run.id} creativeSet={selected.creativeSet} />
-        {selected.creativeSet.status === 'staff_review' ? (
-          <StaffReviewActions
-            internallyApproved={isStaffInternallyApproved(selected.creativeSet)}
-            sendTitle={t('approveTitle')}
-            sendDescription={t('approveDescription', {
-              client: selected.organisation.name,
-              version: selected.creativeSet.version,
-            })}
-            sentMessage={t('approved')}
-            sendErrorMessage={t('approveError')}
-            onInternalApprove={() => internalApproveCreatives({ runId: selected.run.id })}
-            onSendToClient={() => approveCreatives({ runId: selected.run.id, side: 'staff' })}
-          />
-        ) : (
-          <p className="text-sm text-muted-foreground">{t('waitingClient')}</p>
-        )}
-      </div>
     );
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-muted-foreground">{t('intro')}</p>
-      <div className="grid gap-6 lg:grid-cols-4">
-        <nav aria-label={t('queueLabel')} className="lg:col-span-1">
-          <ul className="flex flex-col gap-2">
-            {items.map((item) => {
-              const isSelected = item.run.id === selected.run.id;
-              return (
-                <li key={item.run.id}>
-                  <Link
-                    href={`/admin/studio?run=${item.run.id}`}
-                    scroll={false}
-                    aria-current={isSelected ? 'true' : undefined}
-                    className={cn(
-                      'flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-muted',
-                      isSelected && 'border-primary bg-muted font-medium',
-                    )}
-                  >
-                    <span>{item.organisation.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {t('itemLine', {
-                        number: item.run.number,
-                        state: t(`item.${itemStateKey(item.creativeSet)}`),
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground">{t('realIntro')}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {t('realCount', { count: pagination.total })}
+        </p>
+      </div>
+
+      <nav aria-label={t('realQueueLabel')}>
+        <ul className="flex flex-col gap-3">
+          {items.map((item) => {
+            const href = adminCampaignHref({
+              organisationId: item.organisation.id,
+              campaignId: item.campaign.id,
+              step: 'creatives',
+            });
+            const isHighlighted = selectedRunId === item.campaign.id;
+            return (
+              <li key={item.campaign.id}>
+                <Link
+                  href={href}
+                  aria-current={isHighlighted ? 'true' : undefined}
+                  className={cn(
+                    'flex flex-col gap-2 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between',
+                    isHighlighted && 'border-primary',
+                  )}
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate font-semibold text-foreground">
+                      {item.organisation.name}
+                    </span>
+                    <span className="text-sm text-muted-foreground break-words">
+                      {t('realItemLine', {
+                        number: item.campaign.number,
+                        name: item.campaign.name,
+                        state: creativeStateLabel(t, item.creativeSet),
                       })}
                     </span>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                    {item.creativeSet ? (
+                      <span className="text-xs text-muted-foreground tabular-nums">
+                        {t('creativesCountSummary', { count: item.creativeSet.creativeCount })}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    {item.creativeSet ? (
+                      <ApprovalStatusBadge status={item.creativeSet.status} />
+                    ) : (
+                      <Badge variant="neutral">{t('realState.needsCreatives')}</Badge>
+                    )}
+                    <span className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                      {t('openCreativesStep')}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {pagination.totalPages > 1 ? (
+        <nav aria-label={t('paginationLabel')} className="flex items-center justify-between gap-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            {t('previousPage')}
+          </Button>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {t('paginationStatus', { page: pagination.page, totalPages: pagination.totalPages })}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
+          >
+            {t('nextPage')}
+          </Button>
         </nav>
-        <Card className="lg:col-span-3">
-          <CardHeader>
-            <CardTitle>
-              <h2>{selected.organisation.name}</h2>
-            </CardTitle>
-            <CardDescription>
-              {t('planSummary', {
-                version: selected.plan.version,
-                days: selected.plan.durationDays,
-                budget: formatBdt(selected.plan.total),
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-6">
-            <StudioStages
-              activeStage={activeStage}
-              completedStages={completedStages}
-              skippedStages={skippedStages}
-              hasCreativeSet={hasCreativeSet}
-              onSelectStage={selectStage}
-            />
-            {body}
-          </CardContent>
-        </Card>
-      </div>
+      ) : null}
     </div>
   );
 }

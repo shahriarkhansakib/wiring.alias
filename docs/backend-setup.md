@@ -189,3 +189,44 @@ campaigns).
   refuses to run without it. The seed never creates `super_admin`, `platform_admin`, or any other
   staff account, and refuses production-looking URLs or non-local hosts without an exact
   `ALIAS_SEED_ALLOWED_HOST` match.
+
+## 10. Cloudflare R2 setup for uploaded creative images
+
+Uploaded ad images (`POST /api/v1/organisations/{id}/media`) are served through the API
+(`GET /api/v1/organisations/{id}/media/{mediaId}`) from a **private** Cloudflare R2 bucket. Local
+development, CI, and local `next start` (`VERCEL_ENV` unset) use a gitignored folder on disk
+(`.local-uploads/`) and need no Cloudflare account.
+
+When `VERCEL_ENV=production`, the app **never** falls back to disk. If any `R2_*` variable is
+missing (or `UPLOAD_STORAGE_DRIVER=local`), only the media upload/read routes return `503` (logging
+one clear error line naming the missing variables); sign-in and all other routes keep working.
+
+### Click-by-click setup for Production
+
+1. Open the [Cloudflare Dashboard](https://dash.cloudflare.com/) and select your account.
+2. In the left sidebar, click **R2 Object Storage**.
+3. Copy your **Account ID** from the right sidebar → save for `R2_ACCOUNT_ID`.
+4. Click **Create bucket**:
+   - Name: e.g. `alias-creative-media-prod`
+   - Location: **Automatic** (or Asia-Pacific nearest to Bangladesh)
+   - Keep **Public access** **disabled** (images are served privately through the API).
+   - Save the bucket name for `R2_BUCKET`.
+5. Go back to **R2 Object Storage → Manage R2 API Tokens → Create API token**:
+   - Permissions: **Object Read & Write**
+   - Specify bucket(s): select **only** `alias-creative-media-prod`
+   - Create the token and copy:
+     - **Access Key ID** → `R2_ACCESS_KEY_ID`
+     - **Secret Access Key** → `R2_SECRET_ACCESS_KEY`
+6. In **Vercel → Project → Settings → Environment Variables** (**Production**), add:
+   - `R2_ACCOUNT_ID`
+   - `R2_ACCESS_KEY_ID`
+   - `R2_SECRET_ACCESS_KEY`
+   - `R2_BUCKET`
+   - `UPLOAD_STORAGE_DRIVER=r2` _(optional on Vercel Production, explicit is clearer)_
+7. **Redeploy** Production.
+8. Verify once against the real bucket: sign in as staff, upload a small PNG via
+   `POST /api/v1/organisations/{id}/media`, and confirm `GET` on the returned `media.url` serves
+   the exact PNG bytes with `X-Content-Type-Options: nosniff`.
+
+> **Preview & local development:** Leave `R2_*` unset (or use a separate non-production bucket) so
+> preview and local tests never write into the production bucket.

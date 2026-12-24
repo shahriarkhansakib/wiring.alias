@@ -33,6 +33,9 @@ playwright/.cache/
 npm-debug.log*
 pnpm-debug.log*
 
+# Local creative media uploads (dev/CI storage adapter)
+.local-uploads/
+
 # Operating system files
 .DS_Store
 Thumbs.db

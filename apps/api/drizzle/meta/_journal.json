@@ -64,6 +64,13 @@
       "when": 1797866925592,
       "tag": "0008_crazy_sabra",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1798095130167,
+      "tag": "0009_rich_vertigo",
+      "breakpoints": true
     }
   ]
 }

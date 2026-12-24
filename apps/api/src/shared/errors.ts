@@ -60,6 +60,18 @@ export class RateLimitError extends AppError {
   }
 }
 
+export class PayloadTooLargeError extends AppError {
+  constructor(message = 'Uploaded file is too large') {
+    super({ code: 'PAYLOAD_TOO_LARGE', message, statusCode: 413 });
+  }
+}
+
+export class ServiceUnavailableError extends AppError {
+  constructor(message = 'Service temporarily unavailable', cause?: unknown) {
+    super({ code: 'SERVICE_UNAVAILABLE', message, statusCode: 503, cause });
+  }
+}
+
 export class InternalError extends AppError {
   constructor(message = 'Internal server error', cause?: unknown) {
     super({ code: 'INTERNAL_ERROR', message, statusCode: 500, cause });

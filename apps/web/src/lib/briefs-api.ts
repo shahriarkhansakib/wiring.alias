@@ -4,6 +4,10 @@ import {
   type BriefDto,
   BriefIdParamsSchema,
   BriefOrganisationParamsSchema,
+  type BriefQueueQuery,
+  BriefQueueQuerySchema,
+  type BriefQueueResponse,
+  BriefQueueResponseSchema,
   BriefResponseSchema,
   type CampaignDto,
   GenerateBriefRequestSchema,
@@ -97,6 +101,25 @@ export function orderBriefVersionsNewestFirst(versions: readonly BriefDto[]): Br
 export function latestBriefVersion(versions: readonly BriefDto[]): BriefDto | null {
   if (versions.length === 0) return null;
   return orderBriefVersionsNewestFirst(versions)[0] ?? null;
+}
+
+/** Fetches the staff-only paginated brief review queue (`GET /api/v1/brief-queue`). */
+export async function fetchBriefQueue(
+  query: Partial<BriefQueueQuery> = {},
+  fetchImpl: FetchFn = fetch,
+): Promise<BriefQueueResponse> {
+  const parsed = BriefQueueQuerySchema.parse(query);
+  const params = new URLSearchParams({
+    page: String(parsed.page),
+    limit: String(parsed.limit),
+  });
+  const response = await fetchJson(
+    `/api/v1/brief-queue?${params.toString()}`,
+    undefined,
+    fetchImpl,
+  );
+  if (!response.ok) return throwApiError(response);
+  return BriefQueueResponseSchema.parse(await response.json());
 }
 
 /** Finds the client's change-request comment that triggered `currentVersion` (`version > 1`). */

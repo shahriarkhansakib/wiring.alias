@@ -8,6 +8,8 @@ import {
 } from './creative.js';
 import { BoardAssetKindSchema, BoardAssetTagSchema } from './creative-board.js';
 import { IsoDateTimeSchema } from './ids-and-times.js';
+import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { RunStageSchema } from './run.js';
 
 export const CREATIVE_TEXT_MAX_LENGTH = 2000;
 export const CREATIVE_HEADLINE_MAX_LENGTH = 200;
@@ -17,13 +19,38 @@ export const BOARD_LABEL_MAX_LENGTH = 200;
 export const BOARD_DESCRIPTION_MAX_LENGTH = 2000;
 export const BOARD_TEXT_FILE_CONTENT_MAX_LENGTH = 20_000;
 export const IMAGE_SRC_MAX_LENGTH = 2048;
+/** 4 MiB max file size — leaves headroom below Vercel Functions' 4.5 MB request body limit. */
+export const CREATIVE_MEDIA_MAX_BYTES = 4 * 1024 * 1024;
+/** Hard ceiling on raw multipart upload request body before buffering in memory. */
+export const CREATIVE_MEDIA_MAX_REQUEST_BYTES = CREATIVE_MEDIA_MAX_BYTES + 64 * 1024;
+
+export const CreativeMediaContentTypeSchema = z.enum(['image/jpeg', 'image/png', 'image/webp']);
+export type CreativeMediaContentType = z.infer<typeof CreativeMediaContentTypeSchema>;
 
 const APP_SERVED_DEMO_IMAGE_REGEX = /^\/demo\/(?:board\/)?[a-z0-9-]+\.(?:svg|png|jpg)$/;
+const APP_SERVED_MEDIA_IMAGE_REGEX =
+  /^\/api\/v1\/organisations\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/media\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})$/i;
 const HttpsUrlSchema = z.url({ protocol: /^https$/ });
+
+export function buildCreativeMediaUrl(organisationId: string, mediaId: string): string {
+  return `/api/v1/organisations/${organisationId}/media/${mediaId}`;
+}
+
+export function parseCreativeMediaPath(
+  value: string,
+): { organisationId: string; mediaId: string } | null {
+  const match = APP_SERVED_MEDIA_IMAGE_REGEX.exec(value);
+  if (!match) return null;
+  const organisationId = match[1];
+  const mediaId = match[2];
+  if (!organisationId || !mediaId) return null;
+  return { organisationId: organisationId.toLowerCase(), mediaId: mediaId.toLowerCase() };
+}
 
 /**
  * Validates that an image source is safe to render in `<img src>`:
  * - Either an app-served static asset under `/demo/` (or `/demo/board/`), with no traversal;
+ * - Or an API-served uploaded creative media path `/api/v1/organisations/<uuid>/media/<uuid>`;
  * - Or a valid `https:` URL.
  * Rejects `javascript:`, `data:`, `blob:`, `http:`, protocol-relative `//`, and anything else.
  */
@@ -31,7 +58,7 @@ export function isSafeImageSrc(value: string): boolean {
   if (value.length === 0 || value.length > IMAGE_SRC_MAX_LENGTH) return false;
   if (/\s/.test(value)) return false;
   if (value.startsWith('/')) {
-    return APP_SERVED_DEMO_IMAGE_REGEX.test(value);
+    return APP_SERVED_DEMO_IMAGE_REGEX.test(value) || APP_SERVED_MEDIA_IMAGE_REGEX.test(value);
   }
   return HttpsUrlSchema.safeParse(value).success;
 }
@@ -42,7 +69,8 @@ export const SafeImageSrcSchema = z
   .min(1)
   .max(IMAGE_SRC_MAX_LENGTH)
   .refine(isSafeImageSrc, {
-    message: 'Image URL must be an https:// URL or an app-served /demo/ path',
+    message:
+      'Image URL must be an https:// URL, an app-served /demo/ path, or an uploaded media path',
   });
 
 export const CreativeSetDecisionSchema = z.enum([
@@ -93,6 +121,23 @@ export type CreativeSetDto = z.infer<typeof CreativeSetDtoSchema>;
 export const CreativeOrganisationParamsSchema = z.object({
   id: z.uuid(),
 });
+export const CreativeMediaParamsSchema = z.object({
+  id: z.uuid(),
+  mediaId: z.uuid(),
+});
+export const UploadedMediaDtoSchema = z.object({
+  id: z.uuid(),
+  organisationId: z.uuid(),
+  url: SafeImageSrcSchema,
+  contentType: CreativeMediaContentTypeSchema,
+  sizeBytes: z.int().positive().max(CREATIVE_MEDIA_MAX_BYTES),
+  createdAt: IsoDateTimeSchema,
+});
+export type UploadedMediaDto = z.infer<typeof UploadedMediaDtoSchema>;
+export const UploadMediaResponseSchema = z.object({
+  media: UploadedMediaDtoSchema,
+});
+export type UploadMediaResponse = z.infer<typeof UploadMediaResponseSchema>;
 export const CreativeCampaignParamsSchema = z.object({
   id: z.uuid(),
   campaignId: z.uuid(),
@@ -117,6 +162,7 @@ export const UpdateCreativeItemRequestSchema = z
     textAlign: CreativeTextAlignSchema.optional(),
     scrim: z.boolean().optional(),
     imageSrc: SafeImageSrcSchema.optional(),
+    imageAlt: z.string().trim().min(1).max(CREATIVE_ALT_MAX_LENGTH).optional(),
   })
   .strict();
 export type UpdateCreativeItemRequest = z.infer<typeof UpdateCreativeItemRequestSchema>;
@@ -313,3 +359,40 @@ export const SaveBoardFolderContentsRequestSchema = z
   })
   .strict();
 export type SaveBoardFolderContentsRequest = z.infer<typeof SaveBoardFolderContentsRequestSchema>;
+
+export const CreativeQueueOrganisationSchema = z.object({
+  id: z.uuid(),
+  name: z.string().trim().min(1),
+});
+export type CreativeQueueOrganisation = z.infer<typeof CreativeQueueOrganisationSchema>;
+
+export const CreativeQueueCampaignSchema = z.object({
+  id: z.uuid(),
+  number: z.int().positive(),
+  name: z.string().trim().min(1),
+  stage: RunStageSchema,
+  startedAt: IsoDateTimeSchema,
+});
+export type CreativeQueueCampaign = z.infer<typeof CreativeQueueCampaignSchema>;
+
+export const CreativeQueueSetSummarySchema = z.object({
+  id: z.uuid(),
+  version: z.int().positive(),
+  status: ApprovalStatusSchema,
+  creativeCount: z.int().nonnegative(),
+  updatedAt: IsoDateTimeSchema,
+});
+export type CreativeQueueSetSummary = z.infer<typeof CreativeQueueSetSummarySchema>;
+
+export const CreativeQueueItemSchema = z.object({
+  organisation: CreativeQueueOrganisationSchema,
+  campaign: CreativeQueueCampaignSchema,
+  creativeSet: CreativeQueueSetSummarySchema.nullable(),
+});
+export type CreativeQueueItem = z.infer<typeof CreativeQueueItemSchema>;
+
+export const CreativeQueueQuerySchema = PaginationQuerySchema;
+export type CreativeQueueQuery = z.infer<typeof CreativeQueueQuerySchema>;
+
+export const CreativeQueueResponseSchema = createPaginatedResponseSchema(CreativeQueueItemSchema);
+export type CreativeQueueResponse = z.infer<typeof CreativeQueueResponseSchema>;

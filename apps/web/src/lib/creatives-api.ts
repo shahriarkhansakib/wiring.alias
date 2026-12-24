@@ -12,6 +12,10 @@ import {
   CreativeCampaignParamsSchema,
   CreativeItemParamsSchema,
   CreativeOrganisationParamsSchema,
+  type CreativeQueueQuery,
+  CreativeQueueQuerySchema,
+  type CreativeQueueResponse,
+  CreativeQueueResponseSchema,
   type CreativeSetDto,
   CreativeSetParamsSchema,
   type CreativeSetResponse,
@@ -98,6 +102,25 @@ export function isCreativeSetInternallyApproved(set: Pick<CreativeSetDto, 'appro
 /** Orders creative set versions newest first by version number. */
 export function orderCreativeSetsNewestFirst(sets: readonly CreativeSetDto[]): CreativeSetDto[] {
   return [...sets].sort((a, b) => b.version - a.version);
+}
+
+/** Fetches the staff-only paginated creative queue (`GET /api/v1/creative-queue`). */
+export async function fetchCreativeQueue(
+  query: Partial<CreativeQueueQuery> = {},
+  fetchImpl: FetchFn = fetch,
+): Promise<CreativeQueueResponse> {
+  const parsed = CreativeQueueQuerySchema.parse(query);
+  const params = new URLSearchParams({
+    page: String(parsed.page),
+    limit: String(parsed.limit),
+  });
+  const response = await fetchJson(
+    `/api/v1/creative-queue?${params.toString()}`,
+    undefined,
+    fetchImpl,
+  );
+  if (!response.ok) return throwApiError(response);
+  return CreativeQueueResponseSchema.parse(await response.json());
 }
 
 /** Returns the highest-numbered creative set version, or `null` when empty. */

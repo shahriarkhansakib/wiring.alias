@@ -4,20 +4,27 @@ import type {
   BoardAssetKind,
   BoardAssetTag,
   CallToAction,
+  CreativeMediaContentType,
   CreativePlacement,
   CreativeSetDecision,
   CreativeTextAlign,
   FolderAssetInput,
   FolderTextFileInput,
 } from '@alias/contracts';
-import { and, asc, eq, inArray, or, sql } from 'drizzle-orm';
+import { and, asc, count, desc, eq, inArray, or, sql } from 'drizzle-orm';
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres';
 import { resolveExecutor } from '../../../db/executor.js';
 import { generateId } from '../../../shared/id.js';
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { OrganisationScope } from '../../authz/index.js';
+import { campaigns } from '../../campaigns/infrastructure/schema.js';
+import { budgetPlans } from '../../plans/infrastructure/schema.js';
 import { organisations } from '../../tenancy/infrastructure/schema.js';
-import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
+import type {
+  CreativeBoardRepositoryPort,
+  CreativeMediaRepositoryPort,
+  CreativesRepositoryPort,
+} from '../domain/ports.js';
 import {
   type BoardAssetRecord,
   type BoardFolderRecord,
@@ -25,6 +32,8 @@ import {
   type BoardIdeaRecord,
   CLIENT_VISIBLE_CREATIVE_STATUSES,
   type CreativeBoardRecord,
+  type CreativeMediaRecord,
+  type CreativeQueueItemRecord,
   type CreativeRecord,
   type CreativeSetApprovalRecord,
   type CreativeSetRecord,
@@ -36,6 +45,7 @@ import {
   creativeBoardFolders,
   creativeBoardFolderTextFiles,
   creativeBoardIdeas,
+  creativeMedia,
   creativeSetApprovals,
   creativeSets,
   creatives,
@@ -373,6 +383,100 @@ export function createDrizzleCreativesRepository(
 
       const hydrated = await hydrateSets(scope, [updatedSet], tx);
       return hydrated[0] ?? null;
+    },
+
+    async listCreativeQueue(organisationIds, pagination, tx) {
+      if (organisationIds.length === 0) return { items: [], total: 0 };
+      const executor = resolveExecutor(db, tx);
+      const orgIds = [...organisationIds];
+      const offset = (pagination.page - 1) * pagination.limit;
+
+      const whereCondition = and(
+        inArray(campaigns.organisationId, orgIds),
+        eq(campaigns.stage, 'creatives'),
+        sql`EXISTS (SELECT 1 FROM ${budgetPlans} WHERE ${budgetPlans.campaignId} = ${campaigns.id} AND ${budgetPlans.status} = 'approved')`,
+      );
+
+      const [totalRows, campaignRows] = await Promise.all([
+        executor.select({ total: count() }).from(campaigns).where(whereCondition),
+        executor
+          .select({
+            campaignId: campaigns.id,
+            campaignNumber: campaigns.number,
+            campaignName: campaigns.name,
+            campaignStage: campaigns.stage,
+            campaignStartedAt: campaigns.startedAt,
+            organisationId: organisations.id,
+            organisationName: organisations.name,
+          })
+          .from(campaigns)
+          .innerJoin(organisations, eq(organisations.id, campaigns.organisationId))
+          .where(whereCondition)
+          .orderBy(asc(campaigns.startedAt), asc(campaigns.createdAt), asc(campaigns.id))
+          .limit(pagination.limit)
+          .offset(offset),
+      ]);
+
+      const total = Number(totalRows[0]?.total ?? 0);
+      if (campaignRows.length === 0) return { items: [], total };
+
+      const campaignIds = campaignRows.map((row) => row.campaignId);
+      const setRows = await executor
+        .select()
+        .from(creativeSets)
+        .where(inArray(creativeSets.campaignId, campaignIds))
+        .orderBy(desc(creativeSets.version));
+
+      const latestSetByCampaign = new Map<string, typeof creativeSets.$inferSelect>();
+      for (const row of setRows) {
+        if (!latestSetByCampaign.has(row.campaignId)) {
+          latestSetByCampaign.set(row.campaignId, row);
+        }
+      }
+
+      const latestSetIds = [...latestSetByCampaign.values()].map((s) => s.id);
+      const creativeCountsBySet = new Map<string, number>();
+      if (latestSetIds.length > 0) {
+        const countRows = await executor
+          .select({
+            creativeSetId: creatives.creativeSetId,
+            creativeCount: count(),
+          })
+          .from(creatives)
+          .where(inArray(creatives.creativeSetId, latestSetIds))
+          .groupBy(creatives.creativeSetId);
+        for (const row of countRows) {
+          creativeCountsBySet.set(row.creativeSetId, Number(row.creativeCount));
+        }
+      }
+
+      const items: CreativeQueueItemRecord[] = campaignRows.map((row) => {
+        const latestSet = latestSetByCampaign.get(row.campaignId) ?? null;
+        return {
+          organisation: {
+            id: row.organisationId,
+            name: row.organisationName,
+          },
+          campaign: {
+            id: row.campaignId,
+            number: row.campaignNumber,
+            name: row.campaignName,
+            stage: row.campaignStage as CreativeQueueItemRecord['campaign']['stage'],
+            startedAt: row.campaignStartedAt,
+          },
+          creativeSet: latestSet
+            ? {
+                id: latestSet.id,
+                version: latestSet.version,
+                status: latestSet.status as ApprovalStatus,
+                creativeCount: creativeCountsBySet.get(latestSet.id) ?? 0,
+                updatedAt: latestSet.updatedAt,
+              }
+            : null,
+        };
+      });
+
+      return { items, total };
     },
   };
 }
@@ -918,6 +1022,62 @@ export function createDrizzleCreativeBoardRepository(
 
       const hydrated = await hydrateFolders(scope, [updated], tx);
       return hydrated[0] ?? null;
+    },
+  };
+}
+
+function mapCreativeMediaRow(row: typeof creativeMedia.$inferSelect): CreativeMediaRecord {
+  return {
+    id: row.id,
+    organisationId: row.organisationId,
+    uploadedByUserId: row.uploadedByUserId,
+    storageKey: row.storageKey,
+    contentType: row.contentType as CreativeMediaContentType,
+    sizeBytes: row.sizeBytes,
+    createdAt: row.createdAt,
+    updatedAt: row.updatedAt,
+  };
+}
+
+export function createDrizzleCreativeMediaRepository(
+  db: NodePgDatabase<Record<string, unknown>>,
+): CreativeMediaRepositoryPort {
+  return {
+    async create(scope, input, tx) {
+      const executor = resolveExecutor(db, tx);
+      const now = new Date();
+      const [row] = await executor
+        .insert(creativeMedia)
+        .values({
+          id: input.id,
+          organisationId: scope.organisationId,
+          uploadedByUserId: input.uploadedByUserId,
+          storageKey: input.storageKey,
+          contentType: input.contentType,
+          sizeBytes: input.sizeBytes,
+          createdAt: now,
+          updatedAt: now,
+        })
+        .returning();
+      if (!row) {
+        throw new Error('Failed to insert creative media row');
+      }
+      return mapCreativeMediaRow(row);
+    },
+
+    async findById(scope, mediaId, tx) {
+      const executor = resolveExecutor(db, tx);
+      const [row] = await executor
+        .select()
+        .from(creativeMedia)
+        .where(
+          and(
+            eq(creativeMedia.organisationId, scope.organisationId),
+            eq(creativeMedia.id, mediaId),
+          ),
+        )
+        .limit(1);
+      return row ? mapCreativeMediaRow(row) : null;
     },
   };
 }

@@ -22,6 +22,7 @@ import {
   type CreativesUseCases,
   createCreativesInfrastructure,
   createCreativesUseCases,
+  createObjectStorageFromEnv,
 } from '../modules/creatives/index.js';
 import {
   createFactsInfrastructure,
@@ -259,14 +260,39 @@ export function createContainer(
   });
 
   const creativesInfra = createCreativesInfrastructure(database.db);
+  const objectStorage = createObjectStorageFromEnv(env, logger);
   const creatives = createCreativesUseCases({
     unitOfWork: database.unitOfWork,
     authorizationEngine: authz.authorizationEngine,
     creativesRepository: creativesInfra.creativesRepository,
     creativeBoardRepository: creativesInfra.creativeBoardRepository,
+    creativeMediaRepository: creativesInfra.creativeMediaRepository,
+    objectStorage,
     campaignRepository: campaignsInfra.campaignRepository,
     hasApprovedBudgetPlan: (scope, campaignId, tx) =>
       plans.hasApprovedBudgetPlan(scope, campaignId, tx),
+    findApprovedBrief: async (scope, campaignId, tx) => {
+      const campaignBriefs = await briefsInfra.briefRepository.listByCampaign(
+        scope,
+        campaignId,
+        { visibility: 'all' },
+        tx,
+      );
+      const approved = campaignBriefs
+        .filter((brief) => brief.status === 'approved')
+        .sort((a, b) => b.version - a.version)[0];
+      if (!approved) {
+        return null;
+      }
+      return {
+        businessName: approved.businessName,
+        offer: approved.offer,
+        goal: approved.goal,
+        keyMessage: approved.keyMessage,
+        tone: approved.tone,
+        audienceAreas: approved.audienceAreas,
+      };
+    },
     auditLog,
   });
 
