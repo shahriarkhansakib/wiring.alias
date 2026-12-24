@@ -19,7 +19,7 @@ import { CANNED_AI_REPLY_TEXT } from '../modules/conversations/index.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
-import { openTestDatabase, type TestDatabase } from './database.js';
+import { enrolInTwoFactor, openTestDatabase, type TestDatabase } from './database.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:3000';
 
@@ -78,6 +78,7 @@ describe('conversations API and cross-tenant PostgreSQL integration', () => {
         grantedByUserId: null,
         grantedReason: 'conversations integration test',
       });
+      await enrolInTwoFactor(database, userId);
     }
 
     return { id: userId, email, name, cookie };

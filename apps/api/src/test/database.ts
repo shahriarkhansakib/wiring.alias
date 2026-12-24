@@ -1,4 +1,6 @@
+import { eq } from 'drizzle-orm';
 import { createDatabase } from '../db/client.js';
+import { user } from '../db/schema.js';
 import type { AppEnvConfig } from '../shared/env.js';
 
 /**
@@ -11,3 +13,11 @@ export function openTestDatabase(env: Pick<AppEnvConfig, 'databaseUrl'>) {
 }
 
 export type TestDatabase = ReturnType<typeof openTestDatabase>;
+
+/**
+ * Marks a user as enrolled in 2FA. The platform policy is on by default in tests, so a staff user
+ * without it is refused on every staff route.
+ */
+export async function enrolInTwoFactor(database: TestDatabase, userId: string): Promise<void> {
+  await database.db.update(user).set({ twoFactorEnabled: true }).where(eq(user.id, userId));
+}

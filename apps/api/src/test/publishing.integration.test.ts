@@ -27,7 +27,7 @@ import type { PlatformRoleKey } from '../modules/authz/index.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
-import { openTestDatabase, type TestDatabase } from './database.js';
+import { enrolInTwoFactor, openTestDatabase, type TestDatabase } from './database.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:3000';
 
@@ -83,6 +83,7 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
         grantedByUserId: null,
         grantedReason: 'publishing integration test',
       });
+      await enrolInTwoFactor(database, signedUp.id);
     }
     return { id: signedUp.id, cookie };
   }
@@ -408,6 +409,34 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
   });
 
   describe('error cases', () => {
+    it('answers staff the same way on platform and organisation routes when a platform setting is not met', async () => {
+      const staff = await signUpUser('Staff Settings', 'platform_admin');
+      const owner = await signUpUser('Owner Settings');
+      const { orgId } = await createOrgAndCampaign(owner.cookie, 'Settings Org');
+      const paths = [
+        '/api/v1/platform/status',
+        '/api/v1/organisations',
+        `/api/v1/organisations/${orgId}`,
+        `/api/v1/organisations/${orgId}/campaigns`,
+        '/api/v1/conversations',
+        '/api/v1/planner-queue',
+        '/api/v1/publishing-queue',
+      ];
+      const get = (path: string, cookie: string) =>
+        api.app.request(path, { headers: headers(cookie, false) });
+
+      for (const path of paths) expect((await get(path, staff.cookie)).status, path).toBe(200);
+
+      await database.db.update(user).set({ twoFactorEnabled: false }).where(eq(user.id, staff.id));
+      for (const path of paths) {
+        const res = await get(path, staff.cookie);
+        expect(res.status, path).toBe(403);
+        expect(await res.json(), path).toMatchObject({ error: { code: 'PLATFORM_MFA_REQUIRED' } });
+      }
+      // The setting is about staff: the client, who has no 2FA either, is not affected.
+      expect((await get(`/api/v1/organisations/${orgId}`, owner.cookie)).status).toBe(200);
+    });
+
     it('enforces 409 gates for missing Meta, unapproved creatives, unapproved plan, results before publish, and duplicate period', async () => {
       const staff = await signUpUser('Staff Errors', 'platform_admin');
       const owner = await signUpUser('Owner Errors');

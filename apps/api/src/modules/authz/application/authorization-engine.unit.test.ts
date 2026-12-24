@@ -1,4 +1,4 @@
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 import { ForbiddenError, NotFoundError, ValidationError } from '../../../shared/errors.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type { AuthorizationRepositoryPort, OrganisationAccessReaderPort } from '../domain/ports.js';
@@ -332,9 +332,55 @@ describe('AuthorizationEngine organisation access', () => {
         ORG_B_ID,
       ]);
     });
+
+    it('never reads the platform settings for a client', async () => {
+      const repository = createStubRepository({ assignment: null });
+      const findSettings = vi.spyOn(repository, 'findPlatformSecuritySettings');
+      const engine = createAuthorizationEngine(repository, {
+        defaultRequirePlatformMfa: true,
+        organisationAccessReader: createStubOrganisationReader({
+          existingOrgIds: [ORG_A_ID],
+          memberships: { [ORG_A_ID]: 'owner' },
+        }),
+      });
+
+      await engine.authorizeOrganisation(clientIdentity, ORG_A_ID, 'organisation:read');
+      await engine.findAccessibleOrganisationIds(clientIdentity);
+
+      expect(findSettings).not.toHaveBeenCalled();
+    });
   });
 
   describe('error cases', () => {
+    it.each([
+      ['PLATFORM_MFA_REQUIRED', { mfaEnabled: false, emailVerified: true }],
+      ['USER_NOT_VERIFIED', { mfaEnabled: true, emailVerified: false }],
+    ])('answers %s on platform and organisation routes alike', async (code, state) => {
+      const engine = createAuthorizationEngine(
+        createStubRepository({ assignment: adminAssignment }),
+        {
+          defaultRequirePlatformMfa: true,
+          requireEmailVerification: true,
+          // Being a member as well does not lift the staff requirements.
+          organisationAccessReader: createStubOrganisationReader({
+            existingOrgIds: [ORG_A_ID],
+            memberships: { [ORG_A_ID]: 'owner' },
+          }),
+        },
+      );
+      const staff = { ...adminIdentityNoMfa, ...state };
+
+      await expect(
+        engine.requirePlatformAccess(staff, 'platform:status:read'),
+      ).rejects.toMatchObject({ code });
+      for (const organisationId of [ORG_A_ID, MISSING_ORG_ID]) {
+        await expect(
+          engine.authorizeOrganisation(staff, organisationId, 'organisation:read'),
+        ).rejects.toMatchObject({ code });
+      }
+      await expect(engine.findAccessibleOrganisationIds(staff)).rejects.toMatchObject({ code });
+    });
+
     it('throws NotFoundError (404) when a client accesses an unowned organisation or staff accesses a missing one', async () => {
       const clientEngine = createAuthorizationEngine(createStubRepository({ assignment: null }), {
         defaultRequirePlatformMfa: true,

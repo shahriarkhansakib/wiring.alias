@@ -68,13 +68,15 @@ export function assertCustomerAccess(context: AccessContext): void {
   }
 }
 
-export function assertPlatformAccess(
-  state: ResolvedAccessState,
-  requiredPermission: PlatformPermission,
+/**
+ * The rules every staff member must meet before acting as staff: an active role, a verified email
+ * and 2FA when the platform policy asks for it. Platform and organisation routes both use it, so
+ * they always give the same answer.
+ */
+export function assertStaffRequirements(
+  accessContext: AccessContext,
   options?: { requireEmailVerification?: boolean },
 ): void {
-  const { accessContext, permissions } = state;
-
   if (accessContext.principalType !== 'admin' || !accessContext.platformRoleKey) {
     throw new ForbiddenError('Platform administrator access required');
   }
@@ -93,8 +95,16 @@ export function assertPlatformAccess(
       'PLATFORM_MFA_REQUIRED',
     );
   }
+}
 
-  if (!permissions.includes(requiredPermission)) {
+export function assertPlatformAccess(
+  state: ResolvedAccessState,
+  requiredPermission: PlatformPermission,
+  options?: { requireEmailVerification?: boolean },
+): void {
+  assertStaffRequirements(state.accessContext, options);
+
+  if (!state.permissions.includes(requiredPermission)) {
     throw new ForbiddenError(`Missing required platform permission: ${requiredPermission}`);
   }
 }

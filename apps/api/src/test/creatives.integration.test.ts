@@ -33,7 +33,7 @@ import type { PlatformRoleKey } from '../modules/authz/index.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
-import { openTestDatabase, type TestDatabase } from './database.js';
+import { enrolInTwoFactor, openTestDatabase, type TestDatabase } from './database.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:3000';
 
@@ -86,6 +86,7 @@ describe('creatives PostgreSQL HTTP integration', () => {
         grantedByUserId: null,
         grantedReason: 'creatives integration test',
       });
+      await enrolInTwoFactor(database, userId);
     }
 
     return { id: userId, email, name, cookie };

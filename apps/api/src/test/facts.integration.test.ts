@@ -19,7 +19,7 @@ import type { AuditLogPort } from '../shared/audit.js';
 import { loadEnv } from '../shared/env.js';
 import { generateId } from '../shared/id.js';
 import type { MailerPort } from '../shared/ports.js';
-import { openTestDatabase, type TestDatabase } from './database.js';
+import { enrolInTwoFactor, openTestDatabase, type TestDatabase } from './database.js';
 
 const TRUSTED_ORIGIN = 'http://localhost:3000';
 
@@ -78,6 +78,7 @@ describe('client facts and knowledge facts PostgreSQL HTTP integration', () => {
         grantedByUserId: null,
         grantedReason: 'facts integration test',
       });
+      await enrolInTwoFactor(database, userId);
     }
 
     return { id: userId, email, name, cookie };
