@@ -4,6 +4,7 @@ import type {
   BoardAssetKind,
   BoardAssetTag,
   CallToAction,
+  CreativeMediaContentType,
   CreativePlacement,
   CreativeSetDecision,
   CreativeTextAlign,
@@ -31,88 +32,6 @@ export interface CreativeTemplate {
   textAlign: CreativeTextAlign;
   scrim: boolean;
 }
-
-/** Deterministic scripted creatives generated for v1 (no external LLM calls). */
-export const SCRIPTED_CREATIVE_TEMPLATES: readonly CreativeTemplate[] = [
-  {
-    placement: 'feed',
-    imageSrc: '/demo/kanchan-custom-cake-feed.svg',
-    imageAlt: 'Illustration of a two-tier pink birthday cake with the words "Custom cakes".',
-    primaryText:
-      'Birthdays deserve a cake made just for them. Tell us the theme and we bake it at home, fresh, from ৳1,500.',
-    headline: 'Custom cakes, delivered in Dhanmondi',
-    callToAction: 'send_message',
-    textAlign: 'left',
-    scrim: false,
-  },
-  {
-    placement: 'feed',
-    imageSrc: '/demo/kanchan-cookie-box-feed.svg',
-    imageAlt: 'Illustration of an open gift box of round cookies with the words "Eid cookie box".',
-    primaryText:
-      'Send something sweet this Eid. Our cookie boxes are baked fresh and delivered gift-wrapped.',
-    headline: 'Eid cookie boxes for family and friends',
-    callToAction: 'order_now',
-    textAlign: 'left',
-    scrim: false,
-  },
-  {
-    placement: 'story',
-    imageSrc: '/demo/kanchan-custom-cake-story.svg',
-    imageAlt: 'Tall illustration of a birthday cake with candles and the words "Custom cakes".',
-    primaryText: 'Your theme, our oven. Message us to order your custom cake.',
-    headline: 'Order your custom cake',
-    callToAction: 'send_message',
-    textAlign: 'left',
-    scrim: false,
-  },
-  {
-    placement: 'story',
-    imageSrc: '/demo/kanchan-cookie-box-story.svg',
-    imageAlt: 'Tall illustration of a stack of cookie gift boxes with the words "Eid cookie box".',
-    primaryText:
-      'Eid gifts, sorted. Fresh cookie boxes delivered in Dhanmondi, Mohammadpur and Lalmatia.',
-    headline: 'Eid cookie boxes',
-    callToAction: 'send_message',
-    textAlign: 'left',
-    scrim: false,
-  },
-];
-
-/** Deterministic alternate variants cycled when staff regenerate one creative. */
-export const SCRIPTED_CREATIVE_VARIANTS: Record<CreativePlacement, readonly CreativeTemplate[]> = {
-  feed: [
-    SCRIPTED_CREATIVE_TEMPLATES[0] as CreativeTemplate,
-    SCRIPTED_CREATIVE_TEMPLATES[1] as CreativeTemplate,
-    {
-      placement: 'feed',
-      imageSrc: '/demo/kanchan-custom-cake-feed.svg',
-      imageAlt: 'Illustration of a two-tier pink birthday cake with the words "Custom cakes".',
-      primaryText:
-        'Same-week custom birthday cakes from our home kitchen. Pick your flavours and message us to book.',
-      headline: 'Book your custom cake today',
-      callToAction: 'order_now',
-      textAlign: 'left',
-      scrim: false,
-    },
-  ],
-  story: [
-    SCRIPTED_CREATIVE_TEMPLATES[2] as CreativeTemplate,
-    SCRIPTED_CREATIVE_TEMPLATES[3] as CreativeTemplate,
-    {
-      placement: 'story',
-      imageSrc: '/demo/kanchan-cookie-box-story.svg',
-      imageAlt:
-        'Tall illustration of a stack of cookie gift boxes with the words "Eid cookie box".',
-      primaryText:
-        'Freshly baked Eid cookie gift boxes, ready for evening delivery across Dhanmondi.',
-      headline: 'Order Eid gift boxes',
-      callToAction: 'order_now',
-      textAlign: 'left',
-      scrim: false,
-    },
-  ],
-};
 
 export interface CreativeQueueItemRecord {
   organisation: {
@@ -231,6 +150,17 @@ export interface CreativeBoardRecord {
   ideas: BoardIdeaRecord[];
   folders: BoardFolderRecord[];
   selectedIdeaId: string | null;
+}
+
+export interface CreativeMediaRecord {
+  id: string;
+  organisationId: string;
+  uploadedByUserId: string;
+  storageKey: string;
+  contentType: CreativeMediaContentType;
+  sizeBytes: number;
+  createdAt: Date;
+  updatedAt: Date;
 }
 
 export function isStaffInternallyApproved(

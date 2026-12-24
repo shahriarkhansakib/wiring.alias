@@ -59,6 +59,7 @@ import {
   updateCreativeItem,
 } from '@/lib/creatives-api';
 import { ApiCreativeBoard } from './api-creative-board';
+import { CreativeImageUpload } from './creative-image-upload';
 
 const APPROVED_PLAN_STAGES = new Set(['creatives', 'publishing', 'live', 'results']);
 
@@ -90,6 +91,8 @@ function EditApiCreativeDialog({
   const [callToAction, setCallToAction] = useState<CallToAction>(creative.callToAction);
   const [textAlign, setTextAlign] = useState<CreativeTextAlign>(creative.textAlign);
   const [scrim, setScrim] = useState(creative.scrim);
+  const [imageSrc, setImageSrc] = useState(creative.imageSrc);
+  const [imageAlt, setImageAlt] = useState(creative.imageAlt);
   const [validationError, setValidationError] = useState<string | null>(null);
 
   function handleOpenChange(next: boolean) {
@@ -100,6 +103,8 @@ function EditApiCreativeDialog({
       setCallToAction(creative.callToAction);
       setTextAlign(creative.textAlign);
       setScrim(creative.scrim);
+      setImageSrc(creative.imageSrc);
+      setImageAlt(creative.imageAlt);
       setValidationError(null);
     }
   }
@@ -119,6 +124,8 @@ function EditApiCreativeDialog({
         callToAction,
         textAlign,
         scrim,
+        imageSrc,
+        imageAlt: imageAlt.trim() || creative.imageAlt,
       });
       onUpdated(res.creativeSet);
       toast.success(t('saved'));
@@ -150,6 +157,14 @@ function EditApiCreativeDialog({
           onSubmit={(e) => void handleSubmit(e)}
           className="flex flex-col gap-4"
         >
+          <CreativeImageUpload
+            organisationId={organisationId}
+            value={imageSrc}
+            onChange={setImageSrc}
+            altText={imageAlt}
+            onAltTextChange={setImageAlt}
+            showAltInput
+          />
           <div className="flex flex-col gap-1.5">
             <Label htmlFor={`${formId}-headline`}>{t('headlineLabel')}</Label>
             <Input

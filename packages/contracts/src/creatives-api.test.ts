@@ -1,11 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
+  buildCreativeMediaUrl,
   CreateBoardAssetRequestSchema,
   isSafeImageSrc,
+  parseCreativeMediaPath,
   RequestCreativeSetChangesRequestSchema,
   SafeImageSrcSchema,
   SaveBoardFolderContentsRequestSchema,
   UpdateCreativeItemRequestSchema,
+  UploadMediaResponseSchema,
 } from './creatives-api.js';
 
 describe('creatives-api contracts', () => {
@@ -35,8 +38,31 @@ describe('creatives-api contracts', () => {
           callToAction: 'send_message',
           textAlign: 'center',
           scrim: true,
+          imageAlt: 'Uploaded photo of a custom birthday cake',
         }),
-      ).toMatchObject({ textAlign: 'center', scrim: true });
+      ).toMatchObject({
+        textAlign: 'center',
+        scrim: true,
+        imageAlt: 'Uploaded photo of a custom birthday cake',
+      });
+
+      const orgId = '11111111-1111-4111-8111-111111111111';
+      const mediaId = '22222222-2222-4222-8222-222222222222';
+      const mediaPath = buildCreativeMediaUrl(orgId, mediaId);
+      expect(isSafeImageSrc(mediaPath)).toBe(true);
+      expect(parseCreativeMediaPath(mediaPath)).toEqual({ organisationId: orgId, mediaId });
+      expect(
+        UploadMediaResponseSchema.parse({
+          media: {
+            id: mediaId,
+            organisationId: orgId,
+            url: mediaPath,
+            contentType: 'image/png',
+            sizeBytes: 1234,
+            createdAt: '2026-12-24T00:00:00.000Z',
+          },
+        }).media.url,
+      ).toBe(mediaPath);
 
       expect(
         RequestCreativeSetChangesRequestSchema.parse({ comment: 'Make the headline shorter' }),
@@ -79,6 +105,8 @@ describe('creatives-api contracts', () => {
         '/demo/../secret.svg',
         '/demo/board/script.js',
         '/other/image.png',
+        '/api/v1/organisations/not-a-uuid/media/22222222-2222-4222-8222-222222222222',
+        '/api/v1/organisations/11111111-1111-4111-8111-111111111111/media/../../secret',
         'https://cdn.example.com/has space.jpg',
       ];
       for (const value of bad) {

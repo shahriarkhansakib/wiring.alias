@@ -3,9 +3,12 @@ import {
   type BoardFolderDto,
   type BoardFolderTextFileDto,
   type BoardIdeaDto,
+  buildCreativeMediaUrl,
   type CallToAction,
+  CREATIVE_MEDIA_MAX_BYTES,
   type CreativeBoardResponse,
   type CreativeItemDto,
+  type CreativeMediaContentType,
   type CreativeQueueResponse,
   type CreativeSetApprovalDto,
   type CreativeSetDto,
@@ -15,17 +18,23 @@ import {
   type FolderTextFileInput,
   isSafeImageSrc,
   type ListCreativeSetsResponse,
+  parseCreativeMediaPath,
   RequestCreativeSetChangesRequestSchema,
   type RequestCreativeSetChangesResponse,
   SafeImageSrcSchema,
+  type UploadedMediaDto,
+  type UploadMediaResponse,
 } from '@alias/contracts';
 import type { AuditLogPort } from '../../../shared/audit.js';
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  PayloadTooLargeError,
+  ServiceUnavailableError,
   ValidationError,
 } from '../../../shared/errors.js';
+import { generateId } from '../../../shared/id.js';
 import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
 import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
@@ -33,19 +42,29 @@ import {
   type CampaignRepositoryPort,
   POST_APPROVAL_CAMPAIGN_STAGE,
 } from '../../campaigns/index.js';
-import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
+import {
+  type DeterministicCreativeBriefInput,
+  generateDeterministicCreatives,
+  regenerateDeterministicCreative,
+} from '../domain/creative-generator.js';
+import { buildCreativeMediaStorageKey, detectImageFormat } from '../domain/media.js';
+import type {
+  CreativeBoardRepositoryPort,
+  CreativeMediaRepositoryPort,
+  CreativesRepositoryPort,
+  ObjectStoragePort,
+} from '../domain/ports.js';
 import {
   type BoardAssetRecord,
   type BoardFolderRecord,
   type BoardFolderTextFileRecord,
   type BoardIdeaRecord,
   type CreativeBoardRecord,
+  type CreativeMediaRecord,
   type CreativeRecord,
   type CreativeSetApprovalRecord,
   type CreativeSetRecord,
   isStaffInternallyApproved,
-  SCRIPTED_CREATIVE_TEMPLATES,
-  SCRIPTED_CREATIVE_VARIANTS,
 } from '../domain/types.js';
 
 function assertStaff(scope: OrganisationScope): void {
@@ -56,8 +75,21 @@ function assertStaff(scope: OrganisationScope): void {
 
 function assertValidImageSrc(value: string): void {
   if (!isSafeImageSrc(value) || !SafeImageSrcSchema.safeParse(value).success) {
-    throw new ValidationError('Image URL must be an https:// URL or an app-served /demo/ path');
+    throw new ValidationError(
+      'Image URL must be an https:// URL, an app-served /demo/ path, or an uploaded media path',
+    );
   }
+}
+
+function toUploadedMediaDto(record: CreativeMediaRecord): UploadedMediaDto {
+  return {
+    id: record.id,
+    organisationId: record.organisationId,
+    url: buildCreativeMediaUrl(record.organisationId, record.id),
+    contentType: record.contentType,
+    sizeBytes: record.sizeBytes,
+    createdAt: record.createdAt.toISOString(),
+  };
 }
 
 function assertExactPermutation(
@@ -216,6 +248,7 @@ export interface CreativesUseCases {
     textAlign?: CreativeTextAlign;
     scrim?: boolean;
     imageSrc?: string;
+    imageAlt?: string;
     requestId: string | null;
   }): Promise<CreativeSetResponse>;
 
@@ -357,6 +390,19 @@ export interface CreativesUseCases {
     textFiles: readonly FolderTextFileInput[];
     requestId: string | null;
   }): Promise<CreativeBoardResponse>;
+
+  uploadMedia(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    bytes: Uint8Array;
+    requestId: string | null;
+  }): Promise<UploadMediaResponse>;
+
+  getMedia(input: {
+    actor: AuthenticatedIdentity;
+    organisationId: string;
+    mediaId: string;
+  }): Promise<{ contentType: CreativeMediaContentType; body: Uint8Array }>;
 }
 
 export function createCreativesUseCases(deps: {
@@ -364,12 +410,19 @@ export function createCreativesUseCases(deps: {
   authorizationEngine: AuthorizationEnginePort;
   creativesRepository: CreativesRepositoryPort;
   creativeBoardRepository: CreativeBoardRepositoryPort;
+  creativeMediaRepository: CreativeMediaRepositoryPort;
+  objectStorage: ObjectStoragePort;
   campaignRepository: CampaignRepositoryPort;
   hasApprovedBudgetPlan: (
     scope: OrganisationScope,
     campaignId: string,
     tx?: TransactionContext,
   ) => Promise<boolean>;
+  findApprovedBrief: (
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ) => Promise<DeterministicCreativeBriefInput | null>;
   auditLog: AuditLogPort;
 }): CreativesUseCases {
   async function requireCampaignInOrg(
@@ -399,6 +452,23 @@ export function createCreativesUseCases(deps: {
     }
     if (background?.kind !== 'background') {
       throw new NotFoundError('Background asset not found');
+    }
+  }
+
+  async function assertValidOwnedImageSrc(
+    scope: OrganisationScope,
+    value: string,
+    tx: TransactionContext,
+  ): Promise<void> {
+    assertValidImageSrc(value);
+    const mediaPath = parseCreativeMediaPath(value);
+    if (!mediaPath) return;
+    if (mediaPath.organisationId !== scope.organisationId.toLowerCase()) {
+      throw new ValidationError('Uploaded image must belong to this organisation');
+    }
+    const media = await deps.creativeMediaRepository.findById(scope, mediaPath.mediaId, tx);
+    if (!media) {
+      throw new ValidationError('Referenced uploaded image was not found');
     }
   }
 
@@ -492,13 +562,22 @@ export function createCreativesUseCases(deps: {
           );
         }
 
+        const approvedBrief = await deps.findApprovedBrief(scope, input.campaignId, tx);
+        if (!approvedBrief) {
+          throw new ConflictError(
+            'A creative set can only be generated after the brief is approved.',
+          );
+        }
+
+        const items = generateDeterministicCreatives(approvedBrief);
+
         const created = await deps.creativesRepository.createSetWithItems(
           scope,
           {
             campaignId: input.campaignId,
             version: 1,
             status: 'staff_review',
-            items: SCRIPTED_CREATIVE_TEMPLATES,
+            items,
           },
           tx,
         );
@@ -522,10 +601,6 @@ export function createCreativesUseCases(deps: {
     },
 
     async updateCreativeItem(input) {
-      if (input.imageSrc !== undefined) {
-        assertValidImageSrc(input.imageSrc);
-      }
-
       return deps.unitOfWork.runInTransaction(async (tx) => {
         const scope = await deps.authorizationEngine.authorizeOrganisation(
           input.actor,
@@ -534,6 +609,9 @@ export function createCreativesUseCases(deps: {
           tx,
         );
         assertStaff(scope);
+        if (input.imageSrc !== undefined) {
+          await assertValidOwnedImageSrc(scope, input.imageSrc, tx);
+        }
         await requireCampaignInOrg(scope, input.campaignId, tx);
 
         const set = await deps.creativesRepository.findSetByIdForUpdate(
@@ -565,7 +643,7 @@ export function createCreativesUseCases(deps: {
             textAlign: input.textAlign ?? item.textAlign,
             scrim: input.scrim ?? item.scrim,
             imageSrc: input.imageSrc ?? item.imageSrc,
-            imageAlt: item.imageAlt,
+            imageAlt: input.imageAlt !== undefined ? input.imageAlt.trim() : item.imageAlt,
             variantIndex: item.variantIndex,
           },
           tx,
@@ -628,26 +706,35 @@ export function createCreativesUseCases(deps: {
           throw new NotFoundError('Creative not found');
         }
 
-        const variants = SCRIPTED_CREATIVE_VARIANTS[item.placement];
-        const nextIndex = (item.variantIndex + 1) % variants.length;
-        const variant = variants[nextIndex] ?? variants[0];
-        if (!variant) {
-          throw new ConflictError('No scripted creative variant available');
+        const approvedBrief = await deps.findApprovedBrief(scope, input.campaignId, tx);
+        if (!approvedBrief) {
+          throw new ConflictError(
+            'A creative can only be regenerated after the brief is approved.',
+          );
         }
+
+        const regenerated = regenerateDeterministicCreative({
+          brief: approvedBrief,
+          placement: item.placement,
+          currentVariantIndex: item.variantIndex,
+          currentImageSrc: item.imageSrc,
+          currentImageAlt: item.imageAlt,
+          feedback: input.feedback,
+        });
 
         await deps.creativesRepository.updateCreativeItem(
           scope,
           {
             creativeSetId: set.id,
             creativeId: item.id,
-            primaryText: variant.primaryText,
-            headline: variant.headline,
-            callToAction: variant.callToAction,
+            primaryText: regenerated.creative.primaryText,
+            headline: regenerated.creative.headline,
+            callToAction: regenerated.creative.callToAction,
             textAlign: item.textAlign,
             scrim: item.scrim,
-            imageSrc: variant.imageSrc,
-            imageAlt: variant.imageAlt,
-            variantIndex: nextIndex,
+            imageSrc: regenerated.creative.imageSrc,
+            imageAlt: regenerated.creative.imageAlt,
+            variantIndex: regenerated.variantIndex,
           },
           tx,
         );
@@ -671,7 +758,11 @@ export function createCreativesUseCases(deps: {
             targetType: 'creative',
             targetId: item.id,
             requestId: input.requestId,
-            metadata: { organisationId: scope.organisationId, creativeSetId: set.id, nextIndex },
+            metadata: {
+              organisationId: scope.organisationId,
+              creativeSetId: set.id,
+              nextIndex: regenerated.variantIndex,
+            },
           },
           tx,
         );
@@ -959,7 +1050,6 @@ export function createCreativesUseCases(deps: {
     },
 
     async createBoardAsset(input) {
-      assertValidImageSrc(input.imageSrc);
       return deps.unitOfWork.runInTransaction(async (tx) => {
         const scope = await deps.authorizationEngine.authorizeOrganisation(
           input.actor,
@@ -968,6 +1058,7 @@ export function createCreativesUseCases(deps: {
           tx,
         );
         assertStaff(scope);
+        await assertValidOwnedImageSrc(scope, input.imageSrc, tx);
         await deps.creativeBoardRepository.lockOrganisation(scope, tx);
         const asset = await deps.creativeBoardRepository.createAsset(
           scope,
@@ -1317,13 +1408,6 @@ export function createCreativesUseCases(deps: {
     },
 
     async saveBoardFolderContents(input) {
-      for (const item of input.products) {
-        assertValidImageSrc(item.imageSrc);
-      }
-      for (const item of input.backgrounds) {
-        assertValidImageSrc(item.imageSrc);
-      }
-
       return deps.unitOfWork.runInTransaction(async (tx) => {
         const scope = await deps.authorizationEngine.authorizeOrganisation(
           input.actor,
@@ -1332,6 +1416,12 @@ export function createCreativesUseCases(deps: {
           tx,
         );
         assertStaff(scope);
+        for (const item of input.products) {
+          await assertValidOwnedImageSrc(scope, item.imageSrc, tx);
+        }
+        for (const item of input.backgrounds) {
+          await assertValidOwnedImageSrc(scope, item.imageSrc, tx);
+        }
         await deps.creativeBoardRepository.lockOrganisation(scope, tx);
         const updated = await deps.creativeBoardRepository.replaceFolderContents(
           scope,
@@ -1362,6 +1452,121 @@ export function createCreativesUseCases(deps: {
         );
         return toBoardResponse(await deps.creativeBoardRepository.getBoard(scope, tx));
       });
+    },
+
+    async uploadMedia(input) {
+      const scope = await deps.unitOfWork.runInTransaction(async (tx) => {
+        const authorized = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:write',
+          tx,
+        );
+        assertStaff(authorized);
+        return authorized;
+      });
+
+      if (input.bytes.byteLength === 0) {
+        throw new ValidationError('Uploaded image file is empty.');
+      }
+      if (input.bytes.byteLength > CREATIVE_MEDIA_MAX_BYTES) {
+        throw new PayloadTooLargeError('Image must be 4 MB or smaller.');
+      }
+
+      const detected = detectImageFormat(input.bytes);
+      if (!detected) {
+        throw new ValidationError('Only valid JPEG, PNG, and WebP images are allowed.');
+      }
+
+      const mediaId = generateId();
+      const storageKey = buildCreativeMediaStorageKey(
+        scope.organisationId,
+        mediaId,
+        detected.extension,
+      );
+
+      // Write bytes to object storage BEFORE inserting the DB row so storage failures never leave
+      // an orphan row pointing at a missing object.
+      try {
+        await deps.objectStorage.putObject({
+          key: storageKey,
+          body: input.bytes,
+          contentType: detected.contentType,
+        });
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          throw error;
+        }
+        throw new ServiceUnavailableError('Image storage is temporarily unavailable.', error);
+      }
+
+      try {
+        const record = await deps.unitOfWork.runInTransaction(async (tx) => {
+          const created = await deps.creativeMediaRepository.create(
+            scope,
+            {
+              id: mediaId,
+              uploadedByUserId: input.actor.userId,
+              storageKey,
+              contentType: detected.contentType,
+              sizeBytes: input.bytes.byteLength,
+            },
+            tx,
+          );
+          await deps.auditLog.append(
+            {
+              actorUserId: input.actor.userId,
+              actorType: 'admin',
+              action: 'creative_media.upload',
+              outcome: 'success',
+              targetType: 'creative_media',
+              targetId: created.id,
+              requestId: input.requestId,
+              metadata: {
+                organisationId: scope.organisationId,
+                contentType: detected.contentType,
+                sizeBytes: input.bytes.byteLength,
+              },
+            },
+            tx,
+          );
+          return created;
+        });
+
+        return { media: toUploadedMediaDto(record) };
+      } catch (error) {
+        await deps.objectStorage.deleteObject(storageKey).catch(() => undefined);
+        throw error;
+      }
+    },
+
+    async getMedia(input) {
+      const record = await deps.unitOfWork.runInTransaction(async (tx) => {
+        const scope = await deps.authorizationEngine.authorizeOrganisation(
+          input.actor,
+          input.organisationId,
+          'organisation:creatives:read',
+          tx,
+        );
+        return deps.creativeMediaRepository.findById(scope, input.mediaId, tx);
+      });
+      if (!record) {
+        throw new NotFoundError('Image not found');
+      }
+
+      let body: Uint8Array | null;
+      try {
+        body = await deps.objectStorage.getObject(record.storageKey);
+      } catch (error) {
+        if (error instanceof ServiceUnavailableError) {
+          throw error;
+        }
+        throw new ServiceUnavailableError('Image storage is temporarily unavailable.', error);
+      }
+      if (!body) {
+        throw new NotFoundError('Image not found');
+      }
+      return { contentType: record.contentType, body };
     },
   };
 }
