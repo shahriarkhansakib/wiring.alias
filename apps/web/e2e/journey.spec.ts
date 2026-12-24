@@ -227,10 +227,10 @@ test.describe('full journey on the real API', () => {
       await expect(staffPage.getByText('Results saved.')).toBeVisible();
 
       await clientPage.reload();
-      await expect(clientPage.getByText('25,000')).toBeVisible();
-      await expect(clientPage.getByText('1,250')).toBeVisible();
-      await expect(clientPage.getByText('180')).toBeVisible();
-      await expect(clientPage.getByText('5%')).toBeVisible();
+      await expect(clientPage.getByText('25,000', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('1,250', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('180', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('5%', { exact: true })).toBeVisible();
 
       // Second-client isolation: sign up a second client simultaneously and verify zero visibility.
       await signUpClientViaUi(secondClientPage, {
