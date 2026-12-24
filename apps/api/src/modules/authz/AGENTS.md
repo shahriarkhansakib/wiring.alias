@@ -24,8 +24,10 @@ middleware factories, `createAccessContextRouter`, `canManagePlatformRole` and t
   when the policy is on and the admin has no 2FA.
 - `assertCustomerAccess`: platform admins may not use customer resources
   (403 `PLATFORM_ADMIN_CUSTOMER_ACCESS_DENIED`).
-- `assertPlatformAccess`: requires an active admin, a verified email (`USER_NOT_VERIFIED`), 2FA
-  when the policy is on (`PLATFORM_MFA_REQUIRED`), and the required permission.
+- `assertStaffRequirements`: an active admin, a verified email when verification is on
+  (`USER_NOT_VERIFIED`), and 2FA when the policy is on (`PLATFORM_MFA_REQUIRED`). The one place
+  that says who may act as staff.
+- `assertPlatformAccess`: `assertStaffRequirements` plus the required permission.
 - `canManagePlatformRole`: an actor may manage only roles ranked below their own
   (`super_admin` 100 > `platform_admin` 50).
 
@@ -40,7 +42,9 @@ middleware factories, `createAccessContextRouter`, `canManagePlatformRole` and t
   UUID (`400 VALIDATION_ERROR` if malformed), then mints a branded `OrganisationScope` capability
   token (`mintOrganisationScope` is internal and never exported from `index.ts`).
 - Active platform staff (`super_admin` and `platform_admin`) receive `accessRole: 'platform_staff'`
-  for any existing organisation (`404 NOT_FOUND` if missing).
+  for any existing organisation (`404 NOT_FOUND` if missing), once they meet
+  `assertStaffRequirements`; otherwise the same 403 as on platform routes. The same goes for
+  `findAccessibleOrganisationIds`.
 - Any other signed-in user receives `accessRole: 'owner' | 'member'` only if they are a member of
   that organisation; otherwise `404 NOT_FOUND` (never 403) so organisation existence does not leak.
 - `findAccessibleOrganisationIds(identity, tx?)` returns all organisation ids for active platform
