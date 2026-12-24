@@ -185,9 +185,12 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
 transitions (for example a live campaign without its results). Start new specs this way, the
 specs run on a production build, which has no demo controls. **`journey.spec.ts` is the
-whole-workflow test**, the skeleton's definition of done: one tab from `start` to `results_in`
-using only the UI. A visitor's intake becomes Farzana at the email step; every later change of
-persona changes in tests, and the campaign's 14 days pass in the saved demo state. Keep it passing and under about a minute. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
+whole-workflow test** against the real API and local PostgreSQL: three isolated browser contexts
+(client, staff, and a second isolated client), from `/sign-up`, workspace creation, campaign
+creation, `/app/chat`, Brief, Budget (with a change request and v2 replacement), Creatives,
+simulated Meta connection in `/app/settings`, publishing, and manual results entry through to
+client results visibility, reload persistence, and cross-tenant isolation. Keep it passing without
+`page.route` mocks or demo-store seeding and under about two minutes. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
 rule), `admin-inbox.spec.ts` (real Conversations, Organisations, and Client Facts APIs: channel tabs, search, per-staff read tracking, takeover/reply/hand-back, Campaign brief inline edits + sync to `/admin/clients/[id]`, Suggestions state machine, channel colours, 375px + axe), `admin-clients-facts.spec.ts` (real Client Facts 45-field sync and Knowledge Facts create/edit/delete, org isolation, validation, error/retry, and 375px + axe), `admin-brief.spec.ts` (real Briefs API & PostgreSQL: deterministic v1 generation, `internalOnly` sign-off + `Send to client`, Q1 draft hiding, client required-comment change request creating immutable v2, version history ordering, historical read-only enforcement, cross-tenant & role checks, error/retry, and 375px + axe), `admin-planner.spec.ts` cover the C screens, with axe in both themes; `admin-studio.spec.ts`, `admin-publishing.spec.ts` (the blocked state, D9) and
 `admin-campaign.spec.ts` (the story's numbers, the recommendations for staff only, D14) cover D's
 the same way.
