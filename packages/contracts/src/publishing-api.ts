@@ -266,6 +266,7 @@ export const ApiCampaignInsightResponseSchema = z.union([
   ApiCampaignInsightStaffSchema,
   ApiCampaignInsightClientSchema,
 ]);
+export type ApiCampaignInsightResponse = z.infer<typeof ApiCampaignInsightResponseSchema>;
 
 export const ListCampaignInsightsResponseSchema = z.object({
   items: z.array(ApiCampaignInsightResponseSchema),
