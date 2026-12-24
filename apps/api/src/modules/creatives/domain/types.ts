@@ -114,6 +114,27 @@ export const SCRIPTED_CREATIVE_VARIANTS: Record<CreativePlacement, readonly Crea
   ],
 };
 
+export interface CreativeQueueItemRecord {
+  organisation: {
+    id: string;
+    name: string;
+  };
+  campaign: {
+    id: string;
+    number: number;
+    name: string;
+    stage: 'intake' | 'brief' | 'plan' | 'creatives' | 'publishing' | 'live' | 'results';
+    startedAt: Date;
+  };
+  creativeSet: {
+    id: string;
+    version: number;
+    status: ApprovalStatus;
+    creativeCount: number;
+    updatedAt: Date;
+  } | null;
+}
+
 export interface CreativeRecord {
   id: string;
   organisationId: string;
