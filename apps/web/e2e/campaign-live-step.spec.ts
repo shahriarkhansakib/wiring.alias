@@ -94,7 +94,20 @@ async function mockBaseApis(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [org], page: 1, limit: 100, total: 1 }),
+      body: JSON.stringify({
+        items: [org],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      }),
+    }),
+  );
+  await page.route(`**/api/v1/organisations/${ORG_ID}/campaigns?page=1&limit=100`, (route) =>
+    route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        items: [campaign],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      }),
     }),
   );
   await page.route(`**/api/v1/organisations/${ORG_ID}`, (route) =>
@@ -120,17 +133,22 @@ async function mockBaseApis(
     businessName: 'Dhaka Loom',
     offer: '20% off',
     goal: 'Messages',
-    audienceAreas: ['Dhaka'],
-    audienceAgeMin: 22,
-    audienceAgeMax: 45,
-    audienceInterests: ['Fashion'],
+    audience: {
+      areas: ['Dhaka'],
+      ageRange: { min: 22, max: 45 },
+      interests: ['Fashion'],
+    },
     budget: 500000,
     durationDays: 14,
     keyMessage: 'Handcrafted jamdani',
     tone: 'Warm',
+    createdByUserId: STAFF_ID,
+    staffApprovedByUserId: STAFF_ID,
     staffApprovedAt: '2026-12-01T10:00:00.000Z',
     clientDecision: 'approved',
+    clientDecidedByUserId: OWNER_ID,
     clientDecidedAt: '2026-12-01T10:00:00.000Z',
+    clientComment: null,
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-01T10:00:00.000Z',
   };
@@ -145,30 +163,36 @@ async function mockBaseApis(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [briefPayload], page: 1, limit: 100, total: 1 }),
+      body: JSON.stringify({
+        items: [briefPayload],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      }),
     }),
   );
   const planPayload = {
     id: PLAN_ID,
     organisationId: ORG_ID,
     campaignId: CAMP_ID,
-    briefId: BRIEF_ID,
     version: 1,
     status: options.planStatus ?? 'approved',
     totalPoisha: 500000,
-    dailyPoisha: 35714,
     durationDays: 14,
-    placements: ['facebook_feed'],
-    rationale: 'Balanced reach',
-    estimatedReachMin: 1000,
-    estimatedReachMax: 3000,
-    estimatedClicksMin: 50,
-    estimatedClicksMax: 150,
-    estimatedMessagesMin: 10,
-    estimatedMessagesMax: 25,
+    allocations: [{ placement: 'facebook_feed', amount: 500000 }],
+    expectedResults: {
+      messages: { low: 10, high: 25 },
+    },
+    researchSummary: {
+      points: ['Balanced reach'],
+      competitorNotes: [],
+      assumptions: [],
+    },
+    createdByUserId: STAFF_ID,
+    staffApprovedByUserId: STAFF_ID,
     staffApprovedAt: '2026-12-01T10:00:00.000Z',
     clientDecision: options.planStatus === 'client_review' ? null : 'approved',
+    clientDecidedByUserId: options.planStatus === 'client_review' ? null : OWNER_ID,
     clientDecidedAt: options.planStatus === 'client_review' ? null : '2026-12-01T10:00:00.000Z',
+    clientComment: null,
     createdAt: '2026-12-01T10:00:00.000Z',
     updatedAt: '2026-12-01T10:00:00.000Z',
   };
@@ -183,7 +207,10 @@ async function mockBaseApis(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: [planPayload], page: 1, limit: 100, total: 1 }),
+      body: JSON.stringify({
+        items: [planPayload],
+        pagination: { page: 1, limit: 100, total: 1, totalPages: 1 },
+      }),
     }),
   );
   await page.route(`**/api/v1/organisations/${ORG_ID}/campaigns/${CAMP_ID}/creative-sets`, (r) =>
