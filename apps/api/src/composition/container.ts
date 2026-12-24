@@ -22,6 +22,7 @@ import {
   type CreativesUseCases,
   createCreativesInfrastructure,
   createCreativesUseCases,
+  createObjectStorageFromEnv,
 } from '../modules/creatives/index.js';
 import {
   createFactsInfrastructure,
@@ -259,11 +260,14 @@ export function createContainer(
   });
 
   const creativesInfra = createCreativesInfrastructure(database.db);
+  const objectStorage = createObjectStorageFromEnv(env, logger);
   const creatives = createCreativesUseCases({
     unitOfWork: database.unitOfWork,
     authorizationEngine: authz.authorizationEngine,
     creativesRepository: creativesInfra.creativesRepository,
     creativeBoardRepository: creativesInfra.creativeBoardRepository,
+    creativeMediaRepository: creativesInfra.creativeMediaRepository,
+    objectStorage,
     campaignRepository: campaignsInfra.campaignRepository,
     hasApprovedBudgetPlan: (scope, campaignId, tx) =>
       plans.hasApprovedBudgetPlan(scope, campaignId, tx),

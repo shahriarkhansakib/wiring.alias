@@ -1,10 +1,11 @@
-import type { RunStage } from '@alias/contracts';
+import { CREATIVE_MEDIA_MAX_BYTES, type RunStage } from '@alias/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import type { AuditLogPort } from '../../../shared/audit.js';
 import {
   ConflictError,
   ForbiddenError,
   NotFoundError,
+  PayloadTooLargeError,
   ValidationError,
 } from '../../../shared/errors.js';
 import type { TransactionContext, UnitOfWork } from '../../../shared/unit-of-work.js';
@@ -19,11 +20,17 @@ import {
   CREATIVE_PLACEHOLDER_IMAGE_SRC,
   type DeterministicCreativeBriefInput,
 } from '../domain/creative-generator.js';
-import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
+import type {
+  CreativeBoardRepositoryPort,
+  CreativeMediaRepositoryPort,
+  CreativesRepositoryPort,
+  ObjectStoragePort,
+} from '../domain/ports.js';
 import type {
   BoardAssetRecord,
   BoardFolderRecord,
   BoardIdeaRecord,
+  CreativeMediaRecord,
   CreativeRecord,
   CreativeSetRecord,
 } from '../domain/types.js';
@@ -77,6 +84,8 @@ function makeHarness(
   const assets: BoardAssetRecord[] = [];
   const ideas: BoardIdeaRecord[] = [];
   const folders: BoardFolderRecord[] = [];
+  const mediaRecords: CreativeMediaRecord[] = [];
+  const storedObjects = new Map<string, Uint8Array>();
 
   const unitOfWork: UnitOfWork = {
     async runInTransaction(fn) {
@@ -415,12 +424,47 @@ function makeHarness(
   };
 
   const auditLog: AuditLogPort = { append: vi.fn(async () => {}) };
+  const creativeMediaRepository: CreativeMediaRepositoryPort = {
+    async create(scope, input) {
+      const now = new Date();
+      const record: CreativeMediaRecord = {
+        id: input.id,
+        organisationId: scope.organisationId,
+        uploadedByUserId: input.uploadedByUserId,
+        storageKey: input.storageKey,
+        contentType: input.contentType,
+        sizeBytes: input.sizeBytes,
+        createdAt: now,
+        updatedAt: now,
+      };
+      mediaRecords.push(record);
+      return record;
+    },
+    async findById(scope, mediaId) {
+      return (
+        mediaRecords.find(
+          (item) => item.organisationId === scope.organisationId && item.id === mediaId,
+        ) ?? null
+      );
+    },
+  };
+  const objectStorage: ObjectStoragePort = {
+    putObject: vi.fn(async ({ key, body }) => {
+      storedObjects.set(key, body);
+    }),
+    getObject: vi.fn(async (key) => storedObjects.get(key) ?? null),
+    deleteObject: vi.fn(async (key) => {
+      storedObjects.delete(key);
+    }),
+  };
 
   const useCases = createCreativesUseCases({
     unitOfWork,
     authorizationEngine,
     creativesRepository,
     creativeBoardRepository,
+    creativeMediaRepository,
+    objectStorage,
     campaignRepository,
     hasApprovedBudgetPlan: async () => options.hasApprovedBudgetPlan ?? true,
     findApprovedBrief: async () =>
@@ -428,7 +472,14 @@ function makeHarness(
     auditLog,
   });
 
-  return { useCases, auditLog, getStage: () => campaignStage };
+  return {
+    useCases,
+    auditLog,
+    objectStorage,
+    mediaRecords,
+    storedObjects,
+    getStage: () => campaignStage,
+  };
 }
 
 describe('creatives use cases', () => {
@@ -566,6 +617,52 @@ describe('creatives use cases', () => {
       expect(updated?.imageSrc).toBe('https://cdn.example.com/custom-book.png');
       expect(updated?.primaryText).not.toContain('DO_NOT_LEAK_REGEN_NOTE');
       expect(updated?.headline).not.toContain('DO_NOT_LEAK_REGEN_NOTE');
+    });
+
+    it('uploads a PNG, saves it on a creative with alt text, and lets clients read it', async () => {
+      const { useCases } = makeHarness();
+      const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1, 2, 3]);
+      const uploaded = await useCases.uploadMedia({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        bytes: pngBytes,
+        requestId: 'upload-1',
+      });
+      expect(uploaded.media.contentType).toBe('image/png');
+      expect(uploaded.media.url).toBe(`/api/v1/organisations/${ORG_ID}/media/${uploaded.media.id}`);
+
+      const generated = await useCases.generateCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        requestId: null,
+      });
+      const firstId = generated.creativeSet.creatives[0]?.id ?? '';
+      const edited = await useCases.updateCreativeItem({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        creativeId: firstId,
+        primaryText: 'Updated copy',
+        headline: 'Updated headline',
+        callToAction: 'order_now',
+        imageSrc: uploaded.media.url,
+        imageAlt: 'Fresh product photo',
+        requestId: null,
+      });
+      expect(edited.creativeSet.creatives[0]).toMatchObject({
+        imageSrc: uploaded.media.url,
+        imageAlt: 'Fresh product photo',
+      });
+
+      const fetched = await useCases.getMedia({
+        actor: clientActor,
+        organisationId: ORG_ID,
+        mediaId: uploaded.media.id,
+      });
+      expect(fetched.contentType).toBe('image/png');
+      expect(fetched.body).toEqual(pngBytes);
     });
 
     it('manages creative board assets, ideas, final selection, reorder, and folders', async () => {
@@ -825,6 +922,70 @@ describe('creatives use cases', () => {
         }),
       ).rejects.toBeInstanceOf(ConflictError);
       expect(wrongStage.getStage()).toBe('live');
+    });
+
+    it('rejects oversized, spoofed, client, cross-org media refs, and cleans up without orphan DB rows', async () => {
+      const { useCases, objectStorage, mediaRecords } = makeHarness();
+      const pngBytes = new Uint8Array([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 1]);
+
+      await expect(
+        useCases.uploadMedia({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          bytes: new Uint8Array(CREATIVE_MEDIA_MAX_BYTES + 1),
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(PayloadTooLargeError);
+
+      await expect(
+        useCases.uploadMedia({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          bytes: new TextEncoder().encode('<svg></svg>'),
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ValidationError);
+
+      await expect(
+        useCases.uploadMedia({
+          actor: clientActor,
+          organisationId: ORG_ID,
+          bytes: pngBytes,
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ForbiddenError);
+
+      // Cross-org media reference refused on board asset save.
+      const otherMedia = await useCases.uploadMedia({
+        actor: staffActor,
+        organisationId: OTHER_ORG_ID,
+        bytes: pngBytes,
+        requestId: null,
+      });
+      await expect(
+        useCases.createBoardAsset({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          kind: 'product',
+          label: 'Stolen',
+          imageSrc: otherMedia.media.url,
+          tag: 'added_by_us',
+          requestId: null,
+        }),
+      ).rejects.toBeInstanceOf(ValidationError);
+
+      // Storage failure leaves no orphan DB row.
+      const countBefore = mediaRecords.length;
+      vi.mocked(objectStorage.putObject).mockRejectedValueOnce(new Error('R2 down'));
+      await expect(
+        useCases.uploadMedia({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          bytes: pngBytes,
+          requestId: null,
+        }),
+      ).rejects.toThrow('R2 down');
+      expect(mediaRecords).toHaveLength(countBefore);
     });
   });
 });
