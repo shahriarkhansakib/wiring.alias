@@ -122,5 +122,28 @@ describe('creative object storage', () => {
       expect(logger.error).toHaveBeenCalledTimes(1);
       expect(logger.error.mock.calls[0]?.[0]?.reason).toContain('UPLOAD_STORAGE_DRIVER=local');
     });
+
+    it('treats empty UPLOAD_STORAGE_DRIVER as unset and returns 503 for unknown driver values', async () => {
+      const rootDir = await makeTempDir();
+      const emptyDriver = createObjectStorageFromEnv({
+        uploadStorageDriver: '',
+        uploadLocalDir: rootDir,
+      });
+      await expect(
+        emptyDriver.putObject({
+          key: 'orgs/org-a/media/empty-driver.png',
+          body: new Uint8Array([1, 2]),
+          contentType: 'image/png',
+        }),
+      ).resolves.toBeUndefined();
+
+      const logger = { error: vi.fn() };
+      const typoDriver = createObjectStorageFromEnv({ uploadStorageDriver: 'r3' }, logger);
+      await expect(typoDriver.getObject('orgs/org-a/media/x.png')).rejects.toBeInstanceOf(
+        ServiceUnavailableError,
+      );
+      expect(logger.error).toHaveBeenCalledTimes(1);
+      expect(logger.error.mock.calls[0]?.[0]?.reason).toContain('r3');
+    });
   });
 });

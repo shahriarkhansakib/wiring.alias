@@ -225,3 +225,9 @@ stays one worker. If CI starts to flake, go back to one worker and say why here.
 A production build in the smoke tests catches what `next dev` hides (static rendering, build-time
 type errors). Port 3100 and starting Next directly (not through `pnpm exec`) follow the main Alias
 repo, where `pnpm exec` left an orphaned server that hung CI.
+
+### Creative image uploads
+
+- `src/lib/creatives-api.ts` exports `uploadCreativeMedia(organisationId, file, onProgress?)` (`XMLHttpRequest` multipart upload to `POST /api/v1/organisations/{id}/media` with byte progress).
+- `src/app/(admin)/admin/campaign/_components/creative-image-upload.tsx` is the reusable upload control (client-side type & 4 MiB checks, progress bar, preview, optional alt text input, inline error + `Retry`). It is wired into `EditApiCreativeDialog` (`admin-campaign-creatives-step.tsx`) and `api-creative-board.tsx`.
+- `api-creative-board.tsx` no longer imports `BOARD_ASSET_PRESETS` from `@/lib/data/creative-board` (zero mock imports on the real creative board).
