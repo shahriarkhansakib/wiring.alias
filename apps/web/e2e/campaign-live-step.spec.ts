@@ -226,7 +226,21 @@ async function mockBaseApis(
             version: 1,
             status: 'approved',
             approvals: [],
-            creatives: [],
+            creatives: [
+              {
+                id: 'aaaaaaaa-1111-4111-8111-111111111111',
+                placement: 'feed',
+                imageSrc: '/demo/creative-1.png',
+                imageAlt: 'Winter Jamdani creative',
+                primaryText: 'Handcrafted jamdani sarees.',
+                headline: 'Winter Collection',
+                callToAction: 'send_message',
+                textAlign: 'left',
+                scrim: true,
+                position: 0,
+                variantIndex: 0,
+              },
+            ],
             createdAt: '2026-12-01T10:00:00.000Z',
             updatedAt: '2026-12-01T10:00:00.000Z',
           },
@@ -445,7 +459,9 @@ test.describe('campaign Live step', () => {
       });
       await page.goto(`/app/campaigns/${CAMP_ID}?org=${ORG_ID}&step=live`);
 
-      await expect(page.getByText('Winter Jamdani Launch')).toBeVisible();
+      await expect(
+        page.getByRole('heading', { name: 'Winter Jamdani Launch' }).first(),
+      ).toBeVisible();
       await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'End campaign' })).toHaveCount(0);
