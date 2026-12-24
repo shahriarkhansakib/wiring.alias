@@ -64,6 +64,10 @@ function buildTestRouter(authenticated = true) {
   };
 
   const briefs: BriefsUseCases = {
+    listBriefQueue: vi.fn().mockResolvedValue({
+      items: [],
+      pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+    }),
     getBrief: vi.fn().mockResolvedValue({ brief: makeBriefDto() }),
     getLatestBrief: vi.fn().mockResolvedValue({ brief: makeBriefDto() }),
     listBriefs: vi.fn().mockResolvedValue({ items: [makeBriefDto()], total: 1 }),

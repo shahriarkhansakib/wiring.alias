@@ -21,10 +21,14 @@ describe('creative images', () => {
   });
 
   describe('edge cases', () => {
-    it('there are ten: four for Kanchan Bake House, two for Shapla Weaves, four for Gazipur Green Nursery', () => {
+    it('there are ten demo illustrations plus the neutral creative placeholder', () => {
       expect(imageSources).toHaveLength(10);
       expect(new Set(imageSources).size).toBe(10);
-      expect(svgFiles.sort()).toEqual(imageSources.map((src) => src.replace('/demo/', '')).sort());
+      const expected = [
+        ...imageSources.map((src) => src.replace('/demo/', '')),
+        'creative-placeholder.svg',
+      ].sort();
+      expect(svgFiles.sort()).toEqual(expected);
     });
 
     it.each(svgFiles)('%s has a title for screen readers', (name) => {

@@ -87,6 +87,34 @@ export interface RecordClientDecisionInput {
   expectedCurrentStatus?: ApprovalStatus;
 }
 
+export interface BriefQueueItemRecord {
+  organisation: {
+    id: string;
+    name: string;
+  };
+  campaign: {
+    id: string;
+    number: number;
+    name: string;
+    stage: 'intake' | 'brief' | 'plan' | 'creatives' | 'publishing' | 'live' | 'results';
+    startedAt: Date;
+  };
+  brief: {
+    id: string;
+    version: number;
+    status: ApprovalStatus;
+    budget: number;
+    durationDays: number;
+    updatedAt: Date;
+  };
+}
+
+export interface ListBriefQueueInput {
+  actor: AuthenticatedIdentity;
+  page: number;
+  limit: number;
+}
+
 export interface GetBriefInput {
   actor: AuthenticatedIdentity;
   organisationId: string;

@@ -357,25 +357,105 @@ test.describe('happy paths', () => {
       );
       await expect(page.getByText('No creatives yet')).toBeVisible();
 
+      const tinyPng = Buffer.from([
+        0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00, 0x00, 0x00, 0x0d, 0x49, 0x48, 0x44,
+        0x52, 0x00, 0x00, 0x00, 0x01, 0x00, 0x00, 0x00, 0x01, 0x08, 0x06, 0x00, 0x00, 0x00, 0x1f,
+        0x15, 0xc4, 0x89, 0x00, 0x00, 0x00, 0x0a, 0x49, 0x44, 0x41, 0x54, 0x78, 0x9c, 0x63, 0x00,
+        0x01, 0x00, 0x00, 0x05, 0x00, 0x01, 0x0d, 0x0a, 0x2d, 0xb4, 0x00, 0x00, 0x00, 0x00, 0x49,
+        0x45, 0x4e, 0x44, 0xae, 0x42, 0x60, 0x82,
+      ]);
+
       const boxes = page.getByRole('region', { name: 'Creative assets and final ad' });
       await boxes.getByRole('button', { name: 'Add' }).first().click();
       const assetDialog = page.getByRole('dialog', { name: 'Add product image' });
       await assetDialog.getByLabel('Image name').fill('Eid Cake');
+
+      // Edge/error upload checks: too large, spoofed wrong type, and storage down with Retry.
+      const tooLarge = Buffer.alloc(4 * 1024 * 1024 + 1, 0);
+      tinyPng.copy(tooLarge);
+      await assetDialog.getByLabel('Upload image').setInputFiles({
+        name: 'huge.png',
+        mimeType: 'image/png',
+        buffer: tooLarge,
+      });
+      await expect(assetDialog.getByText('Image must be 4 MB or smaller.')).toBeVisible();
+
+      await assetDialog.getByLabel('Upload image').setInputFiles({
+        name: 'fake.png',
+        mimeType: 'image/png',
+        buffer: Buffer.from('<html>not an image</html>'),
+      });
+      await expect(
+        assetDialog.getByText('Only valid JPEG, PNG, and WebP images are allowed.'),
+      ).toBeVisible();
+
+      let failOnce = true;
+      await page.route(`**/api/v1/organisations/${orgId}/media`, async (route) => {
+        if (failOnce && route.request().method() === 'POST') {
+          failOnce = false;
+          await route.fulfill({
+            status: 503,
+            contentType: 'application/json',
+            body: JSON.stringify({
+              error: {
+                code: 'SERVICE_UNAVAILABLE',
+                message: 'Image storage is temporarily unavailable.',
+                requestId: 'e2e-retry',
+              },
+            }),
+          });
+          return;
+        }
+        await route.continue();
+      });
+
+      await assetDialog.getByLabel('Upload image').setInputFiles({
+        name: 'eid-cake.png',
+        mimeType: 'image/png',
+        buffer: tinyPng,
+      });
+      await expect(
+        assetDialog.getByText('Image storage is unavailable right now. Please try again.'),
+      ).toBeVisible();
+      await assetDialog.getByRole('button', { name: 'Retry' }).click();
+      await expect(assetDialog.locator('img[src^="/api/v1/organisations/"]')).toBeVisible();
       await assetDialog.getByRole('button', { name: 'Save' }).click();
       await expect(boxes.getByText('Eid Cake')).toBeVisible();
 
       await page.getByRole('button', { name: 'Generate creatives' }).click();
       await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: 'Creatives v1' }).getByText(orgName).first(),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole('list', { name: 'Creatives v1' })
+          .locator('img[src="/demo/creative-placeholder.svg"]')
+          .first(),
+      ).toBeVisible();
       await page.reload();
       await expect(boxes.getByText('Eid Cake')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
 
       await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
       const editDialog = page.getByRole('dialog', { name: 'Edit creative copy and style' });
+      await editDialog.getByLabel('Upload image').setInputFiles({
+        name: 'creative-upload.png',
+        mimeType: 'image/png',
+        buffer: tinyPng,
+      });
+      await expect(editDialog.locator('img[src^="/api/v1/organisations/"]')).toBeVisible();
+      await editDialog.getByLabel('Image alt text').fill('Uploaded Eid cake ad photo');
       await editDialog.getByLabel('Headline').fill('Fresh Eid Cakes');
       await editDialog.getByRole('button', { name: 'Save changes' }).click();
       await expect(
         page.getByRole('list', { name: 'Creatives v1' }).getByText('Fresh Eid Cakes'),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole('list', { name: 'Creatives v1' })
+          .locator('img[src^="/api/v1/organisations/"]')
+          .first(),
       ).toBeVisible();
 
       await page.getByRole('button', { name: 'Send to client' }).click();
@@ -388,6 +468,12 @@ test.describe('happy paths', () => {
       await clientPage.goto(`/app/campaigns/${campaignId}?org=${orgId}&step=creatives`);
       await expect(
         clientPage.getByRole('list', { name: 'Your creatives' }).getByText('Fresh Eid Cakes'),
+      ).toBeVisible();
+      await expect(
+        clientPage
+          .getByRole('list', { name: 'Your creatives' })
+          .locator('img[src^="/api/v1/organisations/"]')
+          .first(),
       ).toBeVisible();
       await clientPage.getByRole('button', { name: 'Request changes' }).click();
       const changeDialog = clientPage.getByRole('dialog', {

@@ -123,6 +123,15 @@ test.describe('happy paths', () => {
     }) => {
       await page.emulateMedia({ colorScheme: theme });
       const invitePath = await createInviteAsNusrat(page);
+      // Wait for the Sonner "Invite link created." toast entrance transition to reach full opacity
+      // so axe does not measure mid-fade blended foreground contrast.
+      await expect
+        .poll(() =>
+          page
+            .locator('[data-sonner-toast]')
+            .evaluateAll((els) => els.every((el) => getComputedStyle(el).opacity === '1')),
+        )
+        .toBe(true);
       const staffResults = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(staffResults.violations).toEqual([]);
 

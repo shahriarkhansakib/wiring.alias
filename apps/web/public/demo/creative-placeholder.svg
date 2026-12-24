@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 800 800" role="img" aria-labelledby="placeholder-title">
+  <title id="placeholder-title">Neutral placeholder image for an ad creative</title>
+  <rect width="800" height="800" fill="#f3f3f1" />
+  <rect x="64" y="64" width="672" height="672" rx="32" fill="#e9e9e5" stroke="#cfcfc9" stroke-width="4" stroke-dasharray="16 14" />
+  <g fill="none" stroke="#8f8f88" stroke-width="14" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="290" y="250" width="220" height="170" rx="20" />
+    <circle cx="355" cy="312" r="18" fill="#8f8f88" stroke="none" />
+    <path d="M302 396l68-66 44 44 38-34 46 56" />
+  </g>
+  <text x="400" y="492" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="30" font-weight="600" fill="#54544e">Image placeholder</text>
+  <text x="400" y="534" text-anchor="middle" font-family="system-ui, -apple-system, sans-serif" font-size="21" fill="#77776f">Upload or choose an ad image</text>
+</svg>
