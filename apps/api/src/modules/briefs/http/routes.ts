@@ -4,6 +4,8 @@ import {
   BriefCampaignParamsSchema,
   BriefIdParamsSchema,
   BriefOrganisationParamsSchema,
+  BriefQueueQuerySchema,
+  BriefQueueResponseSchema,
   BriefResponseSchema,
   GenerateBriefRequestSchema,
   LatestBriefResponseSchema,
@@ -176,9 +178,39 @@ export function createBriefsRouter(deps: {
 }) {
   const router = createOpenAPIApp();
 
+  const listBriefQueueRoute = createRoute({
+    method: 'get',
+    path: '/api/v1/brief-queue',
+    tags: ['Briefs'],
+    summary: 'List campaigns whose latest brief is waiting for staff review (staff only)',
+    request: { query: BriefQueueQuerySchema },
+    responses: {
+      200: {
+        description: 'Paginated brief review queue',
+        content: { 'application/json': { schema: BriefQueueResponseSchema } },
+      },
+      ...commonErrorResponses(true, false),
+    },
+  });
+
+  router.use('/api/v1/brief-queue', deps.requireAuth);
   router.use('/api/v1/organisations/:id/briefs', deps.requireAuth);
   router.use('/api/v1/organisations/:id/briefs/*', deps.requireAuth);
   router.use('/api/v1/organisations/:id/campaigns/:campaignId/brief', deps.requireAuth);
+
+  router.openapi(listBriefQueueRoute, async (c) => {
+    const auth = c.get('auth');
+    if (!auth) {
+      throw new UnauthorizedError();
+    }
+    const { page, limit } = c.req.valid('query');
+    const result = await deps.briefs.listBriefQueue({
+      actor: auth,
+      page,
+      limit,
+    });
+    return c.json(result, 200);
+  });
 
   router.openapi(listBriefsRoute, async (c) => {
     const auth = c.get('auth');

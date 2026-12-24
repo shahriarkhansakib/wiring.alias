@@ -1,6 +1,7 @@
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type { OrganisationScope } from '../../authz/index.js';
 import type {
+  BriefQueueItemRecord,
   BriefReadOptions,
   BriefRecord,
   CreateBriefVersionInput,
@@ -53,4 +54,10 @@ export interface BriefRepositoryPort {
     input: RecordClientDecisionInput,
     tx?: TransactionContext,
   ): Promise<BriefRecord | null>;
+
+  listBriefQueue?(
+    organisationIds: readonly string[],
+    pagination: { page: number; limit: number },
+    tx?: TransactionContext,
+  ): Promise<{ items: BriefQueueItemRecord[]; total: number }>;
 }
