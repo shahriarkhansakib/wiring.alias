@@ -267,6 +267,28 @@ export function createContainer(
     campaignRepository: campaignsInfra.campaignRepository,
     hasApprovedBudgetPlan: (scope, campaignId, tx) =>
       plans.hasApprovedBudgetPlan(scope, campaignId, tx),
+    findApprovedBrief: async (scope, campaignId, tx) => {
+      const campaignBriefs = await briefsInfra.briefRepository.listByCampaign(
+        scope,
+        campaignId,
+        { visibility: 'all' },
+        tx,
+      );
+      const approved = campaignBriefs
+        .filter((brief) => brief.status === 'approved')
+        .sort((a, b) => b.version - a.version)[0];
+      if (!approved) {
+        return null;
+      }
+      return {
+        businessName: approved.businessName,
+        offer: approved.offer,
+        goal: approved.goal,
+        keyMessage: approved.keyMessage,
+        tone: approved.tone,
+        audienceAreas: approved.audienceAreas,
+      };
+    },
     auditLog,
   });
 

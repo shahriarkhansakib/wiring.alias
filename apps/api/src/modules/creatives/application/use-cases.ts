@@ -33,6 +33,11 @@ import {
   type CampaignRepositoryPort,
   POST_APPROVAL_CAMPAIGN_STAGE,
 } from '../../campaigns/index.js';
+import {
+  type DeterministicCreativeBriefInput,
+  generateDeterministicCreatives,
+  regenerateDeterministicCreative,
+} from '../domain/creative-generator.js';
 import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
 import {
   type BoardAssetRecord,
@@ -44,8 +49,6 @@ import {
   type CreativeSetApprovalRecord,
   type CreativeSetRecord,
   isStaffInternallyApproved,
-  SCRIPTED_CREATIVE_TEMPLATES,
-  SCRIPTED_CREATIVE_VARIANTS,
 } from '../domain/types.js';
 
 function assertStaff(scope: OrganisationScope): void {
@@ -370,6 +373,11 @@ export function createCreativesUseCases(deps: {
     campaignId: string,
     tx?: TransactionContext,
   ) => Promise<boolean>;
+  findApprovedBrief: (
+    scope: OrganisationScope,
+    campaignId: string,
+    tx?: TransactionContext,
+  ) => Promise<DeterministicCreativeBriefInput | null>;
   auditLog: AuditLogPort;
 }): CreativesUseCases {
   async function requireCampaignInOrg(
@@ -492,13 +500,22 @@ export function createCreativesUseCases(deps: {
           );
         }
 
+        const approvedBrief = await deps.findApprovedBrief(scope, input.campaignId, tx);
+        if (!approvedBrief) {
+          throw new ConflictError(
+            'A creative set can only be generated after the brief is approved.',
+          );
+        }
+
+        const items = generateDeterministicCreatives(approvedBrief);
+
         const created = await deps.creativesRepository.createSetWithItems(
           scope,
           {
             campaignId: input.campaignId,
             version: 1,
             status: 'staff_review',
-            items: SCRIPTED_CREATIVE_TEMPLATES,
+            items,
           },
           tx,
         );
@@ -628,26 +645,35 @@ export function createCreativesUseCases(deps: {
           throw new NotFoundError('Creative not found');
         }
 
-        const variants = SCRIPTED_CREATIVE_VARIANTS[item.placement];
-        const nextIndex = (item.variantIndex + 1) % variants.length;
-        const variant = variants[nextIndex] ?? variants[0];
-        if (!variant) {
-          throw new ConflictError('No scripted creative variant available');
+        const approvedBrief = await deps.findApprovedBrief(scope, input.campaignId, tx);
+        if (!approvedBrief) {
+          throw new ConflictError(
+            'A creative can only be regenerated after the brief is approved.',
+          );
         }
+
+        const regenerated = regenerateDeterministicCreative({
+          brief: approvedBrief,
+          placement: item.placement,
+          currentVariantIndex: item.variantIndex,
+          currentImageSrc: item.imageSrc,
+          currentImageAlt: item.imageAlt,
+          feedback: input.feedback,
+        });
 
         await deps.creativesRepository.updateCreativeItem(
           scope,
           {
             creativeSetId: set.id,
             creativeId: item.id,
-            primaryText: variant.primaryText,
-            headline: variant.headline,
-            callToAction: variant.callToAction,
+            primaryText: regenerated.creative.primaryText,
+            headline: regenerated.creative.headline,
+            callToAction: regenerated.creative.callToAction,
             textAlign: item.textAlign,
             scrim: item.scrim,
-            imageSrc: variant.imageSrc,
-            imageAlt: variant.imageAlt,
-            variantIndex: nextIndex,
+            imageSrc: regenerated.creative.imageSrc,
+            imageAlt: regenerated.creative.imageAlt,
+            variantIndex: regenerated.variantIndex,
           },
           tx,
         );
@@ -671,7 +697,11 @@ export function createCreativesUseCases(deps: {
             targetType: 'creative',
             targetId: item.id,
             requestId: input.requestId,
-            metadata: { organisationId: scope.organisationId, creativeSetId: set.id, nextIndex },
+            metadata: {
+              organisationId: scope.organisationId,
+              creativeSetId: set.id,
+              nextIndex: regenerated.variantIndex,
+            },
           },
           tx,
         );

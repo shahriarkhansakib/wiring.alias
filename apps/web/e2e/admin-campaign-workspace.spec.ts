@@ -366,6 +366,15 @@ test.describe('happy paths', () => {
 
       await page.getByRole('button', { name: 'Generate creatives' }).click();
       await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
+      await expect(
+        page.getByRole('list', { name: 'Creatives v1' }).getByText(orgName).first(),
+      ).toBeVisible();
+      await expect(
+        page
+          .getByRole('list', { name: 'Creatives v1' })
+          .locator('img[src="/demo/creative-placeholder.svg"]')
+          .first(),
+      ).toBeVisible();
       await page.reload();
       await expect(boxes.getByText('Eid Cake')).toBeVisible();
       await expect(page.getByRole('heading', { name: 'Creatives v1' })).toBeVisible();
