@@ -17,6 +17,7 @@ import {
   createOrganisation,
   fetchOrganisations,
   readStoredOrganisationId,
+  renameOrganisation,
   resolveSelectedOrganisationId,
   writeStoredOrganisationId,
 } from '@/lib/organisations-api';
@@ -35,6 +36,7 @@ export type WorkspaceContextValue = {
   maxOrganisations: number;
   selectOrganisation: (organisationId: string) => void;
   createWorkspace: (name: string) => Promise<Organisation>;
+  renameWorkspace: (organisationId: string, name: string) => Promise<Organisation>;
   retry: () => void;
 };
 
@@ -128,6 +130,19 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
     return created;
   }, []);
 
+  const renameWorkspace = useCallback(
+    async (organisationId: string, name: string): Promise<Organisation> => {
+      const updated = await renameOrganisation(organisationId, { name });
+      setOrganisations((prev) =>
+        prev
+          .map((org) => (org.id === updated.id ? updated : org))
+          .sort((a, b) => a.name.localeCompare(b.name, undefined, { sensitivity: 'base' })),
+      );
+      return updated;
+    },
+    [],
+  );
+
   const retry = useCallback(() => {
     setAttempt((count) => count + 1);
   }, []);
@@ -157,6 +172,7 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
       maxOrganisations: MAX_ORGANISATIONS_PER_USER,
       selectOrganisation,
       createWorkspace,
+      renameWorkspace,
       retry,
     }),
     [
@@ -166,6 +182,7 @@ function WorkspaceProviderInner({ children }: { children: ReactNode }) {
       invalidRequestedOrganisation,
       selectOrganisation,
       createWorkspace,
+      renameWorkspace,
       retry,
     ],
   );

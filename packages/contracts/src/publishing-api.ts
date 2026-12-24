@@ -49,6 +49,7 @@ export const ApiMetaConnectionResponseSchema = z.object({
   pageName: z.string().nullable(),
   connectedByUserId: UuidSchema.nullable(),
   connectedAt: IsoDateTimeSchema.nullable(),
+  canManage: z.boolean().optional(),
 });
 export type ApiMetaConnectionResponse = z.infer<typeof ApiMetaConnectionResponseSchema>;
 

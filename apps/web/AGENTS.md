@@ -21,8 +21,8 @@ skeleton. The route groups in `src/app`:
 
 Outside the groups: `/design` (the internal style guide, `noindex`, with the slim header),
 `not-found.tsx` ("Page not found", **Go home** by persona) and `error.tsx` (`ErrorState`, retry).
-The **demo toolbar** is rendered by the root layout above every page (see
-`src/components/AGENTS.md`). The design system
+The **demo toolbar** is rendered by the root layout above every page, with its demo controls only
+under `pnpm dev`; other builds show just the theme toggle (see `src/components/AGENTS.md`). The design system
 foundation and the component set are in place: tokens, light and dark themes, self-hosted fonts,
 next-intl, the shadcn primitives and the Alias components (see the catalogue in
 `docs/design-system.md`).
@@ -65,9 +65,7 @@ this") and `NoRunState` (no run yet: Go to chat). The parts both areas use are i
   Earlier versions are listed below, newest first, each with the client's comment.
 - **`/app/plan`** and **`/app/creatives`**: the same states; the plan's split is a `Table`, the
   creatives a list of `CreativePreview`s; **Approve** / **Approve all** go back to `/app`.
-- **`/app/settings`** (`client-settings.tsx`, `connect-meta-dialog.tsx`): the Meta card and the
-  profile. **Connect Meta** opens a two-step `Dialog` (consent, then the ad account `Select` from
-  `listMetaAdAccounts`, preselected); connected shows the account, its id, the Page and the date.
+- **`/app/settings`** (`client-settings.tsx`, `connect-meta-dialog.tsx`) and **`ClientShell`** (`src/components/shell/client-shell.tsx`): wired completely to the real REST APIs and Better Auth with zero `@/lib/data` imports. Meta reads/writes via `getMetaConnectionApi`, `connectMetaApi`, and `disconnectMetaApi` (`src/lib/publishing-api.ts`) using a simulated two-step consent dialog where the user types ad account name, ad account ID, and Facebook Page name; plain members see the status with connect/disconnect disabled and a short reason (`canManage` on `ApiMetaConnectionResponse`). Business renames the workspace via `PATCH /api/v1/organisations/{id}` (`renameWorkspace` on `WorkspaceProvider`) and updates `WorkspaceSwitcher` immediately. Profile displays real name and email from `useSession()` and updates the display name via `authClient.updateUser({ name })` + `session.refresh()`. `ClientShell` derives the Settings attention indicator from real campaigns and Meta connection status.
 - **`/app/campaigns`** (`client-campaigns.tsx`) and **`/app/campaigns/[id]`** (`client-campaign-workspace.tsx`, `client-campaign-brief-step.tsx`, `client-campaign-budget-step.tsx`): wired to the real REST API via `src/lib/client-campaigns-api.ts`, `src/lib/briefs-api.ts`, and `src/lib/plans-api.ts` (`GET/POST /api/v1/organisations`, `GET/POST /api/v1/organisations/{id}/campaigns`, `GET /api/v1/organisations/{id}/campaigns/{campaignId}`, `GET /api/v1/organisations/{id}/briefs`, `POST /api/v1/organisations/{id}/briefs/{briefId}/approve`, `POST .../request-changes`, `GET /api/v1/organisations/{id}/plans`, `POST /api/v1/organisations/{id}/plans/{planId}/approve`, `POST .../request-changes`). `/app/campaigns` supports workspace switching, search + 4-step filter, empty state, and creating a campaign (plus workspace creation fallback when a new client has none yet). `/app/campaigns/[id]` renders the four steps (**Brief**, **Budget**, **Creatives**, **Live**, D18): the **Brief** and **Budget** steps enforce Q1 client visibility (hiding `staff_review` drafts until staff send to client), connect the two-sided D6 approval / required-comment change-request workflow, unlock **Creatives** on plan approval, and show immutable earlier versions newest first; remaining steps keep clean empty states until B3. Non-UUID legacy demo slugs (`campaign-1`, `?org=org-...`) keep falling back to `DemoClientCampaignWorkspace` until B3 migrates creatives/results.
 - **`/app/history`**: `RealClientHistory` reads knowledge facts (`knowledge-facts-api.ts`), briefs (`briefs-api.ts`), and latest budget plan totals (`plans-api.ts`) for UUID campaigns, with **Start a new chat**.
 
@@ -107,7 +105,7 @@ The same pattern, with the namespaces `adminStudio`, `adminPublishing` and `admi
   (staff only, D14), a disabled "Use for next run" labelled "Coming later", and **Open client**
   (D5). A live campaign without results shows "No results yet".
 
-The campaign's 14 days pass with the demo toolbar's **Skip to results** (see
+Under `pnpm dev`, the campaign's 14 days pass with the demo toolbar's **Skip to results** (see
 `src/components/AGENTS.md`); no product screen moves time.
 
 ### Access in the browser
@@ -193,12 +191,11 @@ by writing its session to `sessionStorage` before the page loads. `seedCheckpoin
 { persona })` builds a checkpoint in Node with the data layer's own replay and writes it to
 `localStorage` before the page loads (once per tab, so a reload keeps the test's changes);
 `seedDemo(page, state)` does the same for a state a test builds with the pure `apply…`
-transitions (for example a live campaign without its results). Start new specs this way, not through
-the toolbar's Reset demo, which only `demo-toolbar.spec.ts` exercises. **`journey.spec.ts` is the
+transitions (for example a live campaign without its results). Start new specs this way, the
+specs run on a production build, which has no demo controls. **`journey.spec.ts` is the
 whole-workflow test**, the skeleton's definition of done: one tab from `start` to `results_in`
 using only the UI. A visitor's intake becomes Farzana at the email step; every later change of
-persona changes in tests, and the campaign's 14 days through **Skip to
-results**. Keep it passing and under about a minute. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
+persona changes in tests, and the campaign's 14 days pass in the saved demo state. Keep it passing and under about a minute. `admin-screens.spec.ts` (dashboard, clients, staff and the D2 access
 rule), `admin-inbox.spec.ts` (real Conversations, Organisations, and Client Facts APIs: channel tabs, search, per-staff read tracking, takeover/reply/hand-back, Campaign brief inline edits + sync to `/admin/clients/[id]`, Suggestions state machine, channel colours, 375px + axe), `admin-clients-facts.spec.ts` (real Client Facts 45-field sync and Knowledge Facts create/edit/delete, org isolation, validation, error/retry, and 375px + axe), `admin-brief.spec.ts` (real Briefs API & PostgreSQL: deterministic v1 generation, `internalOnly` sign-off + `Send to client`, Q1 draft hiding, client required-comment change request creating immutable v2, version history ordering, historical read-only enforcement, cross-tenant & role checks, error/retry, and 375px + axe), `admin-planner.spec.ts` cover the C screens, with axe in both themes; `admin-studio.spec.ts`, `admin-publishing.spec.ts` (the blocked state, D9) and
 `admin-campaign.spec.ts` (the story's numbers, the recommendations for staff only, D14) cover D's
 the same way.
@@ -210,8 +207,9 @@ history, Kanchan Catering's empty states) cover B2's, the same way. `routes.spec
 persona who should see it, then the guards (signed out on every route, the wrong role once per
 shell, "no access", unknown ids and routes). `shells.spec.ts` covers the navigation and the
 current page, the workspace switcher, sign-out, 375px and the Sheets, hydration warnings and axe on
-both shells. `demo-toolbar.spec.ts` covers Reset demo, Skip to results, collapsing, pushing the
-page down at 375px and Tab order. `sign-in.spec.ts` covers real Better Auth sign-in, inline
+both shells. `demo-toolbar.spec.ts` checks that a production build shows the theme toggle and no demo
+control, and pushes the page down at 375px; `test/demo-toolbar.test.tsx` covers the development
+toolbar. `sign-in.spec.ts` covers real Better Auth sign-in, inline
 errors, and axe on `/sign-in` and the 404 page. `smoke.spec.ts` (the landing page
 and 404), `header.spec.ts` (the slim header's wordmark and Sign in links, working without
 JavaScript), `theme.spec.ts` (the toggle, system default,
