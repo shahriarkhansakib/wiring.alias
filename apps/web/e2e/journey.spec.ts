@@ -115,7 +115,48 @@ test.describe('full journey on the real API', () => {
 
       await staffPage.goto(`${staffCampaignUrl}&step=brief`);
       await staffPage.getByRole('button', { name: 'Generate brief' }).click();
+      await expect(
+        staffPage.getByRole('alert').getByText('Missing required client facts'),
+      ).toBeVisible();
+
+      const initialFactPatch = await staffPage.request.patch(
+        `/api/v1/organisations/${org.id}/client-facts`,
+        {
+          headers: { origin: 'http://localhost:3100' },
+          data: {
+            primaryOffer: 'Custom Eid cakes and gift boxes',
+            primaryObjective: 'Increase Facebook and Instagram cake orders',
+            location: 'Dhanmondi, Mohammadpur, Lalmatia',
+            totalBudget: 3_000_000,
+            targetDuration: '14 days',
+          },
+        },
+      );
+      expect(initialFactPatch.ok()).toBe(true);
+
+      await staffPage.getByRole('button', { name: 'Generate brief' }).click();
+      await expect(
+        staffPage.getByRole('alert').getByText('Missing required client facts'),
+      ).toBeVisible();
+
+      const factPatch = await staffPage.request.patch(
+        `/api/v1/organisations/${org.id}/client-facts`,
+        {
+          headers: { origin: 'http://localhost:3100' },
+          data: {
+            primaryOffer: 'Custom Eid cakes and gift boxes',
+            primaryObjective: 'Increase Facebook and Instagram cake orders',
+            location: 'Dhanmondi, Mohammadpur, Lalmatia',
+            totalBudget: 3_000_000,
+            targetDuration: '14 days',
+          },
+        },
+      );
+      expect(factPatch.ok()).toBe(true);
+
+      await staffPage.getByRole('button', { name: 'Generate brief' }).click();
       await expect(staffPage.getByRole('heading', { name: 'Brief v1' })).toBeVisible();
+      await expect(staffPage.getByText('Missing required client facts')).toHaveCount(0);
 
       // Before staff approval/send, client still cannot see Brief v1.
       await clientPage.reload();

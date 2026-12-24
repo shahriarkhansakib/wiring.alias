@@ -125,6 +125,18 @@ describe('creatives PostgreSQL HTTP integration', () => {
     orgId: string,
     campaignId: string,
   ) {
+    await api.app.request(`/api/v1/organisations/${orgId}/client-facts`, {
+      method: 'PATCH',
+      headers: authHeaders(staffCookie),
+      body: JSON.stringify({
+        primaryOffer: 'Seasonal collection',
+        primaryObjective: 'Drive message orders',
+        location: 'Chattogram',
+        totalBudget: 3_000_000,
+        targetDuration: '14 days',
+      }),
+    });
+
     const genBrief = await api.app.request(`/api/v1/organisations/${orgId}/briefs`, {
       method: 'POST',
       headers: authHeaders(staffCookie),

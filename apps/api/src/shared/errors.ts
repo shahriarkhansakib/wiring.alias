@@ -49,8 +49,12 @@ export class NotFoundError extends AppError {
 }
 
 export class ConflictError extends AppError {
-  constructor(message = 'Resource conflict', code: ErrorCode = 'CONFLICT') {
-    super({ code, message, statusCode: 409 });
+  constructor(
+    message = 'Resource conflict',
+    code: ErrorCode = 'CONFLICT',
+    details?: ApiErrorDetail[],
+  ) {
+    super({ code, message, statusCode: 409, details });
   }
 }
 

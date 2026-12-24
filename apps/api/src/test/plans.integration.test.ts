@@ -117,13 +117,17 @@ describe('plans PostgreSQL HTTP integration', () => {
         .set({ startedAt: opts.startedAt })
         .where(eq(campaigns.id, campaign.id));
     }
-    if (opts.budget !== undefined) {
-      await api.app.request(`/api/v1/organisations/${organisation.id}/client-facts`, {
-        method: 'PATCH',
-        headers: headers(staffCookie),
-        body: JSON.stringify({ totalBudget: opts.budget }),
-      });
-    }
+    await api.app.request(`/api/v1/organisations/${organisation.id}/client-facts`, {
+      method: 'PATCH',
+      headers: headers(staffCookie),
+      body: JSON.stringify({
+        primaryOffer: 'Artisan product bundle',
+        primaryObjective: 'Drive WhatsApp and Messenger inquiries',
+        location: 'Chattogram, Sylhet',
+        totalBudget: opts.budget ?? 3_000_000,
+        targetDuration: '14 days',
+      }),
+    });
 
     const genBrief = await api.app.request(`/api/v1/organisations/${organisation.id}/briefs`, {
       method: 'POST',

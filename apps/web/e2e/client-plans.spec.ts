@@ -83,6 +83,21 @@ async function seedApprovedBriefAndPlan(
     const staffPage = await staffContext.newPage();
     await signInViaApi(staffPage, 'tanvir');
 
+    const factPatch = await staffPage.request.patch(
+      `/api/v1/organisations/${seeded.orgId}/client-facts`,
+      {
+        headers: ORIGIN_HEADER,
+        data: {
+          primaryOffer: 'Eid special bakery boxes',
+          primaryObjective: 'Drive Messenger inquiries',
+          location: 'Uttara, Banani',
+          totalBudget: 3_000_000,
+          targetDuration: '14 days',
+        },
+      },
+    );
+    expect(factPatch.ok()).toBe(true);
+
     const genBrief = await staffPage.request.post(`/api/v1/organisations/${seeded.orgId}/briefs`, {
       headers: ORIGIN_HEADER,
       data: { campaignId: seeded.campaignId },

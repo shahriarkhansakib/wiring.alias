@@ -71,9 +71,19 @@ export function generateDeterministicPlan(input: DeterministicPlanInput): Determ
   const expectedMessagesHigh = Math.max(expectedMessagesLow, Math.round(totalPoisha / 12_000));
 
   const business = input.businessName.trim() || 'Client';
-  const areaList = input.audienceAreas.length > 0 ? input.audienceAreas.join(', ') : 'Dhaka';
-  const goalText = input.goal.trim() || 'More orders through Facebook and Instagram messages';
-  const offerText = input.offer.trim() || 'Featured campaign offer';
+  const areas = input.audienceAreas.map((area) => area.trim()).filter((area) => area.length > 0);
+  if (areas.length === 0) {
+    throw new ValidationError('Approved brief must include at least one audience area');
+  }
+  const areaList = areas.join(', ');
+  const goalText = input.goal.trim();
+  if (!goalText) {
+    throw new ValidationError('Approved brief must include a campaign goal');
+  }
+  const offerText = input.offer.trim();
+  if (!offerText) {
+    throw new ValidationError('Approved brief must include an offer');
+  }
 
   return {
     totalPoisha,
