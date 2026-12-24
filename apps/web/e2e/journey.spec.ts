@@ -163,15 +163,15 @@ test.describe('full journey on the real API', () => {
       await staffSendToClient(staffPage, 'Plan sent to the client.');
 
       await clientPage.reload();
-      await expect(clientPage.getByText('Version 2', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
       await clientPage.getByRole('button', { name: 'Approve', exact: true }).click();
       await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve plan' }).click();
-      await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('Approved', { exact: true }).first()).toBeVisible();
 
       // Reload persistence mid-journey.
       await clientPage.reload();
-      await expect(clientPage.getByText('Version 2', { exact: true })).toBeVisible();
-      await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
+      await expect(clientPage.getByText('Version 2', { exact: true }).first()).toBeVisible();
+      await expect(clientPage.getByText('Approved', { exact: true }).first()).toBeVisible();
 
       // 12-14. Creatives: staff generates & sends -> hidden until sent -> client approves all.
       await staffPage.goto(`${staffCampaignUrl}&step=creatives`);
