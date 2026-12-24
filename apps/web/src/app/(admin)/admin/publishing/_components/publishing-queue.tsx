@@ -1,166 +1,186 @@
 'use client';
 
-import { PlugZap, Send } from 'lucide-react';
+import {
+  formatBdt,
+  type PublishingQueueMissingReason,
+  type PublishingQueueResponse,
+  type PublishingQueueStatus,
+} from '@alias/contracts';
+import { Send } from 'lucide-react';
 import Link from 'next/link';
-import { useFormatter, useTranslations } from 'next-intl';
-import { type ReactNode, useState } from 'react';
-import { toast } from 'sonner';
-import { CampaignStatusBadge } from '@/app/_components/campaign-status-badge';
-import { DetailField } from '@/app/_components/detail-field';
+import { useTranslations } from 'next-intl';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { Badge } from '@/components/ui/badge';
 import { Button } from '@/components/ui/button';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/components/ui/card';
-import { listPublishingQueue, type PublishingItem, publishCampaign } from '@/lib/data/campaigns';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { adminCampaignHref } from '@/lib/admin-campaigns-api';
+import { listPublishingQueueApi } from '@/lib/publishing-api';
 import { cn } from '@/lib/utils';
 
-/** Where a queue item is: published, ready, or blocked until the client connects Meta (D9). */
-function itemStateKey(item: PublishingItem) {
-  if (item.campaign) return 'published' as const;
-  return item.metaConnection.status === 'connected' ? ('ready' as const) : ('blocked' as const);
+const PUBLISHING_PAGE_SIZE = 20;
+
+function statusBadgeVariant(
+  status: PublishingQueueStatus,
+): 'success' | 'info' | 'warning' | 'neutral' {
+  if (status === 'live' || status === 'ready_to_publish') return 'success';
+  if (status === 'waiting_for_meta' || status === 'blocked') return 'warning';
+  if (status === 'paused') return 'info';
+  return 'neutral';
+}
+
+function missingReasonLabel(
+  t: ReturnType<typeof useTranslations<'adminPublishing'>>,
+  reason: PublishingQueueMissingReason,
+): string {
+  if (reason === 'meta_not_connected') return t('missing.metaNotConnected');
+  if (reason === 'creative_set_not_approved') return t('missing.creativesNotApproved');
+  return t('missing.planNotApproved');
 }
 
 /**
- * The publishing queue: runs whose creatives the client approved, each with the client's Meta
- * connection (rows carry no buttons). For the selected run, **one** primary action: **Publish to
- * Meta** (the shared delay, "Publishing…"), then a link to the live campaign. Not connected: a
- * blocked state and no publish button (D9).
+ * Publishing queue (`/admin/publishing`): read-only cross-client overview backed by
+ * `GET /api/v1/publishing-queue`, showing both campaigns ready to publish (with any missing
+ * prerequisites) and campaigns already live/paused/ended. Every row opens the campaign's Live step.
  */
 export function PublishingQueue({ selectedRunId }: { selectedRunId: string | null }) {
   const t = useTranslations('adminPublishing');
-  const labels = useTranslations('adminLabels');
-  const format = useFormatter();
-  const queue = useDemoQuery(listPublishingQueue, []);
-  const [publishingRunId, setPublishingRunId] = useState<string | null>(null);
+  const [page, setPage] = useState(1);
+  const [state, setState] = useState<
+    { status: 'loading' } | { status: 'error' } | { status: 'ready'; data: PublishingQueueResponse }
+  >({ status: 'loading' });
+  const reqRef = useRef(0);
 
-  if (queue.status === 'loading') return <LoadingState />;
-  if (queue.status === 'error')
-    return <ErrorState message={t('loadError')} onRetry={queue.retry} />;
-  if (queue.data.length === 0) {
-    return <EmptyState icon={Send} title={t('emptyTitle')} description={t('emptyDescription')} />;
-  }
-
-  const items = queue.data;
-  const selected: PublishingItem | undefined =
-    items.find((item) => item.run.id === selectedRunId) ?? items[0];
-  if (!selected) return null;
-  const isPublishing = publishingRunId === selected.run.id;
-  const connection = selected.metaConnection;
-
-  async function publish(runId: string) {
-    setPublishingRunId(runId);
+  const loadQueue = useCallback(async (targetPage: number) => {
+    const reqId = ++reqRef.current;
+    setState({ status: 'loading' });
     try {
-      await publishCampaign({ runId });
-      toast.success(t('published'));
+      const data = await listPublishingQueueApi({ page: targetPage, limit: PUBLISHING_PAGE_SIZE });
+      if (reqId !== reqRef.current) return;
+      setState({ status: 'ready', data });
     } catch {
-      toast.error(t('publishError'));
-    } finally {
-      setPublishingRunId(null);
+      if (reqId !== reqRef.current) return;
+      setState({ status: 'error' });
     }
+  }, []);
+
+  useEffect(() => {
+    void loadQueue(page);
+    return () => {
+      reqRef.current += 1;
+    };
+  }, [loadQueue, page]);
+
+  if (state.status === 'loading') return <LoadingState />;
+  if (state.status === 'error') {
+    return <ErrorState message={t('loadError')} onRetry={() => void loadQueue(page)} />;
   }
 
-  let body: ReactNode;
-  if (selected.campaign) {
-    body = (
-      <div className="flex flex-col items-start gap-4">
-        <div className="flex flex-wrap items-center gap-3">
-          <CampaignStatusBadge status={selected.campaign.status} />
-          <p className="text-sm text-muted-foreground">
-            {t('liveSince', {
-              date: format.dateTime(new Date(selected.campaign.publishedAt), {
-                dateStyle: 'medium',
-              }),
-            })}
-          </p>
-        </div>
-        <Link href={`/admin/campaigns/${selected.campaign.id}`} className={buttonVariants()}>
-          {t('openCampaign')}
-        </Link>
-      </div>
-    );
-  } else if (connection.status !== 'connected') {
-    body = (
-      <EmptyState icon={PlugZap} title={t('blockedTitle')} description={t('blockedDescription')} />
-    );
-  } else {
-    body = (
-      <div className="flex flex-col items-start gap-4">
-        <p className="text-sm text-muted-foreground">{t('publishDescription')}</p>
-        <Button loading={isPublishing} onClick={() => publish(selected.run.id)}>
-          {isPublishing ? t('publishing') : t('publish')}
-        </Button>
-        {isPublishing ? <LoadingState label={t('publishing')} /> : null}
-      </div>
-    );
+  const { items, pagination } = state.data;
+  if (items.length === 0) {
+    return <EmptyState icon={Send} title={t('emptyTitle')} description={t('emptyDescription')} />;
   }
 
   return (
     <div className="flex flex-col gap-6">
-      <p className="text-muted-foreground">{t('intro')}</p>
-      <div className="grid gap-6 lg:grid-cols-3">
-        <nav aria-label={t('queueLabel')} className="lg:col-span-1">
-          <ul className="flex flex-col gap-2">
-            {items.map((item) => {
-              const isSelected = item.run.id === selected.run.id;
-              return (
-                <li key={item.run.id}>
-                  <Link
-                    href={`/admin/publishing?run=${item.run.id}`}
-                    scroll={false}
-                    aria-current={isSelected ? 'true' : undefined}
-                    className={cn(
-                      'flex flex-col gap-1 rounded-lg border px-3 py-2 text-sm hover:bg-muted',
-                      isSelected && 'border-primary bg-muted font-medium',
-                    )}
-                  >
-                    <span>{item.organisation.name}</span>
-                    <span className="text-xs text-muted-foreground">
-                      {t('itemLine', {
-                        number: item.run.number,
-                        state: t(`item.${itemStateKey(item)}`),
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className="text-muted-foreground">{t('realIntro')}</p>
+        <p className="text-sm text-muted-foreground tabular-nums">
+          {t('realCount', { count: pagination.total })}
+        </p>
+      </div>
+
+      <nav aria-label={t('queueLabel')}>
+        <ul className="flex flex-col gap-3">
+          {items.map((item) => {
+            const href = adminCampaignHref({
+              organisationId: item.organisation.id,
+              campaignId: item.campaign.id,
+              step: 'live',
+            });
+            const isHighlighted = selectedRunId === item.campaign.id;
+            const budgetPoisha =
+              item.publishedCampaign?.budgetPoisha ?? item.approvedPlan?.totalPoisha ?? null;
+
+            return (
+              <li key={item.campaign.id}>
+                <Link
+                  href={href}
+                  aria-current={isHighlighted ? 'true' : undefined}
+                  className={cn(
+                    'flex flex-col gap-2 rounded-lg border bg-card p-4 transition-colors hover:bg-muted/50 sm:flex-row sm:items-center sm:justify-between',
+                    isHighlighted && 'border-primary',
+                  )}
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="truncate font-semibold text-foreground">
+                      {item.organisation.name}
+                    </span>
+                    <span className="text-sm text-muted-foreground break-words">
+                      {t('realItemLine', {
+                        number: item.campaign.number,
+                        name: item.campaign.name,
                       })}
                     </span>
-                    <Badge
-                      variant={item.metaConnection.status === 'connected' ? 'success' : 'warning'}
-                      className="self-start"
-                    >
-                      {labels(`metaStatus.${item.metaConnection.status}`)}
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
+                      {budgetPoisha !== null ? (
+                        <span className="tabular-nums">
+                          {t('budgetSummary', { budget: formatBdt(budgetPoisha) })}
+                        </span>
+                      ) : null}
+                      {item.missing.length > 0 ? (
+                        <span>
+                          {t('missingPrefix', {
+                            reasons: item.missing
+                              .map((reason) => missingReasonLabel(t, reason))
+                              .join(', '),
+                          })}
+                        </span>
+                      ) : null}
+                    </div>
+                  </div>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <Badge variant={statusBadgeVariant(item.queueStatus)}>
+                      {t(`queueStatuses.${item.queueStatus}`)}
                     </Badge>
-                  </Link>
-                </li>
-              );
-            })}
-          </ul>
+                    <span className={buttonVariants({ variant: 'outline', size: 'sm' })}>
+                      {t('openLiveStep')}
+                    </span>
+                  </div>
+                </Link>
+              </li>
+            );
+          })}
+        </ul>
+      </nav>
+
+      {pagination.totalPages > 1 ? (
+        <nav aria-label={t('paginationLabel')} className="flex items-center justify-between gap-4">
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page <= 1}
+            onClick={() => setPage((current) => Math.max(1, current - 1))}
+          >
+            {t('previousPage')}
+          </Button>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {t('paginationStatus', { page: pagination.page, totalPages: pagination.totalPages })}
+          </span>
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            disabled={page >= pagination.totalPages}
+            onClick={() => setPage((current) => Math.min(pagination.totalPages, current + 1))}
+          >
+            {t('nextPage')}
+          </Button>
         </nav>
-        <Card className="lg:col-span-2">
-          <CardHeader>
-            <CardTitle>
-              <h2>{selected.organisation.name}</h2>
-            </CardTitle>
-            <CardDescription>
-              {t('creativesLine', {
-                version: selected.creativeSet.version,
-                count: selected.creativeSet.creatives.length,
-              })}
-            </CardDescription>
-          </CardHeader>
-          <CardContent className="flex flex-col gap-6">
-            {connection.status === 'connected' ? (
-              <dl className="grid gap-4 sm:grid-cols-2">
-                <DetailField label={t('adAccount')}>
-                  {connection.adAccountName} ({connection.adAccountId})
-                </DetailField>
-                <DetailField label={t('page')}>{connection.pageName}</DetailField>
-              </dl>
-            ) : null}
-            {body}
-          </CardContent>
-        </Card>
-      </div>
+      ) : null}
     </div>
   );
 }

@@ -1,143 +1,145 @@
 import { expect, type Page, test } from '@playwright/test';
-import {
-  adminNav,
-  expectNoAxeViolations,
-  pageHeading,
-  prepareDemo,
-  seedCheckpoint,
-} from './support';
+import { adminNav, expectNoAxeViolations, pageHeading, prepareDemo, signInViaApi } from './support';
 
-// The admin dashboard, clients and staff screens (skeleton C), and the access rule across them
-// (D2): Tanvir never sees Shapla Weaves, Nusrat does.
+// Admin Dashboard (`/admin`), Clients (`/admin/clients`), and Staff (`/admin/staff`) on the real
+// backend APIs (Issue #186).
 
-const card = (page: Page, title: string) =>
-  page.getByRole('listitem').filter({ has: page.getByRole('heading', { name: title }) });
-const statsSection = (page: Page) => page.getByRole('region', { name: 'Agency overview' });
-const statTile = (page: Page, label: string) =>
-  statsSection(page).getByRole('listitem').filter({ hasText: label });
-const statValue = (page: Page, label: string) => statTile(page, label).getByRole('definition');
+const emptyPaginated = JSON.stringify({
+  items: [],
+  pagination: { page: 1, limit: 5, total: 0, totalPages: 0 },
+});
+
+async function mockAllDashboardQueuesEmpty(page: Page) {
+  for (const pattern of [
+    '**/api/v1/conversations?*',
+    '**/api/v1/brief-queue?*',
+    '**/api/v1/planner-queue?*',
+    '**/api/v1/creative-queue?*',
+    '**/api/v1/publishing-queue?*',
+  ]) {
+    await page.route(pattern, async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: emptyPaginated,
+      });
+    });
+  }
+}
 
 test.describe('happy paths', () => {
-  test('dashboard: the five counts for Tanvir at brief_in_staff_review, and Open inbox', async ({
+  test('dashboard on an empty database shows zero counts, empty states, and Open inbox', async ({
     page,
   }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'tanvir' });
-    await page.goto('/admin');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('2 waiting');
-    await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
-    await expect(card(page, 'Creatives to generate or review')).toContainText('1 waiting');
-    await expect(card(page, 'Campaigns ready to publish')).toContainText('Nothing waiting');
-    await card(page, 'Plans to generate or review').getByRole('link').click();
-    await expect(pageHeading(page, 'Budget planner')).toBeVisible();
+    await signInViaApi(page, 'tanvir');
+    await mockAllDashboardQueuesEmpty(page);
 
     await page.goto('/admin');
+    await expect(pageHeading(page, 'Dashboard')).toBeVisible();
+    for (const sectionTitle of [
+      'Chats waiting for staff',
+      'Briefs to review',
+      'Plans to generate or review',
+      'Creatives to generate or review',
+      'Campaigns ready to publish',
+    ]) {
+      const section = page.getByRole('region', { name: sectionTitle });
+      await expect(section).toBeVisible();
+      await expect(section).toContainText('Nothing waiting');
+    }
+
     await page.getByRole('main').getByRole('link', { name: 'Open inbox' }).click();
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 
-  test('dashboard: admin can toggle All clients and My clients', async ({ page }) => {
-    await seedCheckpoint(page, 'brief_in_staff_review', { persona: 'nusrat' });
-    await page.goto('/admin');
-    const filter = page.getByRole('group', { name: 'Filter dashboard clients' });
-    await expect(filter).toBeVisible();
-    await expect(filter.getByRole('button', { name: 'All clients' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(card(page, 'Chats waiting for staff')).toContainText('3 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('3 waiting');
-    await expect(statValue(page, 'Total Clients')).toHaveText('9');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('9');
-
-    await filter.getByRole('button', { name: 'My clients' }).click();
-    await expect(filter.getByRole('button', { name: 'My clients' })).toHaveAttribute(
-      'aria-pressed',
-      'true',
-    );
-    await expect(statValue(page, 'Total Clients')).toHaveText('2');
-    await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('2');
-    await expect(statValue(page, 'Completed Research')).toHaveText('0');
-    await expect(statValue(page, 'Completed Briefs')).toHaveText('0');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('Nothing waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
-    await expect(card(page, 'Briefs to review').getByRole('link')).toHaveText(
-      'Review the next brief',
-    );
-
-    await filter.getByRole('button', { name: 'All clients' }).click();
-    await expect(statValue(page, 'Total Clients')).toHaveText('9');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('3 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('3 waiting');
-  });
-
-  test('dashboard at start: operator Tanvir sees no filter and only his assigned clients counts', async ({
+  test('staff (admins only): lists real platform admins from GET /api/v1/platform/admins and Open inbox', async ({
     page,
   }) => {
-    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
-    await page.goto('/admin');
-    await expect(statValue(page, 'Total Clients')).toHaveText('4');
-    await expect(page.getByRole('group', { name: 'Filter dashboard clients' })).toHaveCount(0);
-    await expect(statValue(page, 'Total Campaigns')).toHaveText('0');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('3');
-    await expect(statValue(page, 'Completed Research')).toHaveText('1');
-    await expect(statValue(page, 'Completed Briefs')).toHaveText('1');
-  });
-
-  test('dashboard at start: stat cards show 9, 1, 8, 3, 3 for Nusrat above work cards', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
-    await page.goto('/admin');
-    await expect(statValue(page, 'Total Clients')).toHaveText('9');
-    await expect(statValue(page, 'Total Campaigns')).toHaveText('1');
-    await expect(statValue(page, 'Active Conversations')).toHaveText('8');
-    await expect(statValue(page, 'Completed Research')).toHaveText('3');
-    await expect(statValue(page, 'Completed Briefs')).toHaveText('3');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('3 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('2 waiting');
-    await expect(card(page, 'Plans to generate or review')).toContainText('1 waiting');
-    await expect(card(page, 'Creatives to generate or review')).toContainText('1 waiting');
-  });
-
-  test('staff (admins only): roles and assigned clients, and Open inbox', async ({ page }) => {
-    await prepareDemo(page, 'nusrat');
+    await signInViaApi(page, 'nusrat');
     await page.goto('/admin/staff');
     const table = page.getByRole('region', { name: 'Alias staff' });
-    await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
-      'Kanchan Bake House, Kanchan Catering, Sreemangal Leaf Co., Gazipur Green Nursery',
-    );
-    await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
-      'Operator',
-    );
+    await expect(table).toBeVisible();
     await expect(table.getByRole('row').filter({ hasText: 'Nusrat Jahan' })).toContainText(
-      'All clients',
+      'Super admin',
     );
+    await expect(table.getByRole('row').filter({ hasText: 'Tanvir Hasan' })).toContainText(
+      'Platform admin',
+    );
+
     await page.getByRole('main').getByRole('link', { name: 'Open inbox' }).click();
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
   });
 });
 
 test.describe('edge cases', () => {
-  test('dashboard at start: two waiting chats, Sreemangal brief waits, empty planner links to clients/planner', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
+  test('dashboard distinguishes two clients with the same campaign name', async ({ page }) => {
+    await signInViaApi(page, 'tanvir');
+    await mockAllDashboardQueuesEmpty(page);
+    const now = new Date().toISOString();
+
+    await page.route('**/api/v1/brief-queue?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              organisation: { id: '11111111-1111-4111-8111-111111111111', name: 'Alpha Bakery' },
+              campaign: {
+                id: '21111111-1111-4111-8111-111111111111',
+                number: 1,
+                name: 'Eid Launch',
+                stage: 'brief',
+                startedAt: now,
+              },
+              brief: {
+                id: '31111111-1111-4111-8111-111111111111',
+                version: 1,
+                status: 'staff_review',
+                budget: 3000000,
+                durationDays: 14,
+                updatedAt: now,
+              },
+            },
+            {
+              organisation: { id: '12222222-2222-4222-8222-222222222222', name: 'Beta Crafts' },
+              campaign: {
+                id: '22222222-2222-4222-8222-222222222222',
+                number: 1,
+                name: 'Eid Launch',
+                stage: 'brief',
+                startedAt: now,
+              },
+              brief: {
+                id: '32222222-2222-4222-8222-222222222222',
+                version: 1,
+                status: 'staff_review',
+                budget: 2500000,
+                durationDays: 14,
+                updatedAt: now,
+              },
+            },
+          ],
+          pagination: { page: 1, limit: 5, total: 2, totalPages: 1 },
+        }),
+      });
+    });
+
     await page.goto('/admin');
-    await expect(card(page, 'Chats waiting for staff')).toContainText('2 waiting');
-    await expect(card(page, 'Briefs to review')).toContainText('1 waiting');
-    await expect(card(page, 'Plans to generate or review')).toContainText('Nothing waiting');
+    const briefsSection = page.getByRole('region', { name: 'Briefs to review' });
     await expect(
-      card(page, 'Briefs to review').getByRole('link', { name: 'Review the next brief' }),
-    ).toHaveAttribute('href', '/admin/briefs/brief-sreemangal-1-v1');
+      briefsSection.getByRole('link', { name: /Alpha Bakery.*Eid Launch/ }),
+    ).toBeVisible();
+    await expect(
+      briefsSection.getByRole('link', { name: /Beta Crafts.*Eid Launch/ }),
+    ).toBeVisible();
   });
 
   test('dashboard has no horizontal scroll at 375px', async ({ page }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await seedCheckpoint(page, 'start', { persona: 'nusrat' });
+    await signInViaApi(page, 'nusrat');
     await page.goto('/admin');
-    await expect(statTile(page, 'Total Clients')).toBeVisible();
+    await expect(pageHeading(page, 'Dashboard')).toBeVisible();
     const overflows = await page.evaluate(
       () => document.documentElement.scrollWidth > window.innerWidth,
     );
@@ -154,11 +156,10 @@ test.describe('edge cases', () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme: theme });
-      await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+      await signInViaApi(page, 'nusrat');
       for (const route of AXE_ROUTES) {
         await page.goto(route.path);
         await expect(pageHeading(page, route.title)).toBeVisible();
-        await expect(page.getByRole('status')).toHaveCount(0);
         await expectNoAxeViolations(page);
       }
     });
@@ -166,6 +167,62 @@ test.describe('edge cases', () => {
 });
 
 test.describe('error cases', () => {
+  test('one failing dashboard section shows an error with retry and does not blank the whole dashboard', async ({
+    page,
+  }) => {
+    await signInViaApi(page, 'tanvir');
+    await mockAllDashboardQueuesEmpty(page);
+
+    let failCreatives = true;
+    await page.route('**/api/v1/creative-queue?*', async (route) => {
+      if (failCreatives) {
+        failCreatives = false;
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'INTERNAL', message: 'Boom' } }),
+        });
+        return;
+      }
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: emptyPaginated,
+      });
+    });
+
+    await page.goto('/admin');
+    const creativesSection = page.getByRole('region', { name: 'Creatives to generate or review' });
+    await expect(creativesSection.getByRole('alert')).toBeVisible();
+
+    // Other sections still render normally.
+    await expect(page.getByRole('region', { name: 'Briefs to review' })).toContainText(
+      'Nothing waiting',
+    );
+    await expect(page.getByRole('region', { name: 'Plans to generate or review' })).toContainText(
+      'Nothing waiting',
+    );
+
+    // Retrying the failed section recovers it cleanly.
+    await creativesSection.getByRole('button', { name: 'Try again' }).click();
+    await expect(creativesSection).toContainText('Nothing waiting');
+  });
+
+  test('clients get 403 from every staff queue endpoint', async ({ page }) => {
+    await signInViaApi(page, 'farzana');
+    for (const endpoint of [
+      '/api/v1/brief-queue?page=1&limit=20',
+      '/api/v1/planner-queue?page=1&limit=20',
+      '/api/v1/creative-queue?page=1&limit=20',
+      '/api/v1/publishing-queue?page=1&limit=20',
+      '/api/v1/conversations?page=1&limit=20',
+      '/api/v1/platform/admins',
+    ]) {
+      const res = await page.request.get(endpoint);
+      expect(res.status(), `${endpoint} should return 403 for clients`).toBe(403);
+    }
+  });
+
   test('unknown client id shows Page not found', async ({ page }) => {
     await prepareDemo(page, 'nusrat');
     await page.goto('/admin/clients/org-unknown');

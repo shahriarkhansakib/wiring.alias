@@ -6,6 +6,7 @@ import {
   type CallToAction,
   type CreativeBoardResponse,
   type CreativeItemDto,
+  type CreativeQueueResponse,
   type CreativeSetApprovalDto,
   type CreativeSetDto,
   type CreativeSetResponse,
@@ -187,6 +188,12 @@ function toBoardResponse(board: CreativeBoardRecord): CreativeBoardResponse {
 }
 
 export interface CreativesUseCases {
+  listCreativeQueue(input: {
+    actor: AuthenticatedIdentity;
+    page: number;
+    limit: number;
+  }): Promise<CreativeQueueResponse>;
+
   listCreativeSets(input: {
     actor: AuthenticatedIdentity;
     organisationId: string;
@@ -404,6 +411,44 @@ export function createCreativesUseCases(deps: {
   }
 
   return {
+    async listCreativeQueue(input) {
+      await deps.authorizationEngine.requirePlatformAccess(input.actor, 'platform:status:read');
+      const accessibleIds = await deps.authorizationEngine.findAccessibleOrganisationIds(
+        input.actor,
+      );
+      if (!deps.creativesRepository.listCreativeQueue) {
+        return {
+          items: [],
+          pagination: { page: input.page, limit: input.limit, total: 0, totalPages: 0 },
+        };
+      }
+      const { items, total } = await deps.creativesRepository.listCreativeQueue(accessibleIds, {
+        page: input.page,
+        limit: input.limit,
+      });
+      return {
+        items: items.map((item) => ({
+          organisation: item.organisation,
+          campaign: {
+            ...item.campaign,
+            startedAt: item.campaign.startedAt.toISOString(),
+          },
+          creativeSet: item.creativeSet
+            ? {
+                ...item.creativeSet,
+                updatedAt: item.creativeSet.updatedAt.toISOString(),
+              }
+            : null,
+        })),
+        pagination: {
+          page: input.page,
+          limit: input.limit,
+          total,
+          totalPages: total === 0 ? 0 : Math.ceil(total / input.limit),
+        },
+      };
+    },
+
     async listCreativeSets(input) {
       return deps.unitOfWork.runInTransaction(async (tx) => {
         const scope = await deps.authorizationEngine.authorizeOrganisation(

@@ -1,253 +1,302 @@
 import { expect, type Page, test } from '@playwright/test';
-import { buildCheckpoint } from '@/lib/data/checkpoints';
-import {
-  expectNoAxeViolations,
-  horizontalOverflow,
-  ORGANISATIONS,
-  pageHeading,
-  prepareDemo,
-  seedCheckpoint,
-  seedDemo,
-} from './support';
+import { E2E_PASSWORD, expectNoAxeViolations, pageHeading, signInViaApi } from './support';
 
-// The creative studio (`/admin/studio`, skeleton D): Generate creatives ("generating…", the
-// shared delay) → set v1 in staff review → Approve → send to client.
+// Creative studio (`/admin/studio`, Issue #186): read-only paginated cross-client overview backed
+// by `GET /api/v1/creative-queue`.
 
-const queue = (page: Page) => page.getByRole('navigation', { name: 'Plans waiting for creatives' });
-const creatives = (page: Page) => page.getByRole('list', { name: 'Creatives v1' });
+const ORIGIN = { origin: 'http://localhost:3100' };
+
+function uniqueSuffix(): string {
+  return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+}
+
+async function createCampaignAtCreativesStaffReview(
+  page: Page,
+  orgName: string,
+  campaignName: string,
+): Promise<{ orgId: string; campaignId: string }> {
+  const suffix = uniqueSuffix();
+  await page.context().clearCookies();
+  const signUp = await page.request.post('/api/auth/sign-up/email', {
+    headers: ORIGIN,
+    data: {
+      name: `Owner ${suffix}`,
+      email: `studio-${suffix}@e2e.alias.local`,
+      password: E2E_PASSWORD,
+    },
+  });
+  expect(signUp.ok()).toBe(true);
+
+  const orgRes = await page.request.post('/api/v1/organisations', {
+    headers: ORIGIN,
+    data: { name: orgName },
+  });
+  expect(orgRes.status()).toBe(201);
+  const { organisation } = (await orgRes.json()) as { organisation: { id: string } };
+
+  const campRes = await page.request.post(`/api/v1/organisations/${organisation.id}/campaigns`, {
+    headers: ORIGIN,
+    data: { name: campaignName },
+  });
+  expect(campRes.status()).toBe(201);
+  const { campaign } = (await campRes.json()) as { campaign: { id: string } };
+
+  // Staff generates brief and sends to client; client approves brief -> stage=plan.
+  await signInViaApi(page, 'tanvir');
+  const briefGen = await page.request.post(`/api/v1/organisations/${organisation.id}/briefs`, {
+    headers: ORIGIN,
+    data: { campaignId: campaign.id },
+  });
+  expect(briefGen.status()).toBe(201);
+  const { brief } = (await briefGen.json()) as { brief: { id: string } };
+
+  expect(
+    (
+      await page.request.post(
+        `/api/v1/organisations/${organisation.id}/briefs/${brief.id}/approve`,
+        {
+          headers: ORIGIN,
+          data: {},
+        },
+      )
+    ).status(),
+  ).toBe(200);
+
+  await page.context().clearCookies();
+  await page.request.post('/api/auth/sign-in/email', {
+    headers: ORIGIN,
+    data: { email: `studio-${suffix}@e2e.alias.local`, password: E2E_PASSWORD },
+  });
+  expect(
+    (
+      await page.request.post(
+        `/api/v1/organisations/${organisation.id}/briefs/${brief.id}/approve`,
+        {
+          headers: ORIGIN,
+          data: {},
+        },
+      )
+    ).status(),
+  ).toBe(200);
+
+  // Staff generates plan and sends to client; client approves plan -> stage=creatives.
+  await signInViaApi(page, 'tanvir');
+  const planGen = await page.request.post(`/api/v1/organisations/${organisation.id}/plans`, {
+    headers: ORIGIN,
+    data: { campaignId: campaign.id },
+  });
+  expect(planGen.status()).toBe(201);
+  const { plan } = (await planGen.json()) as { plan: { id: string } };
+
+  expect(
+    (
+      await page.request.post(`/api/v1/organisations/${organisation.id}/plans/${plan.id}/approve`, {
+        headers: ORIGIN,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+
+  await page.context().clearCookies();
+  await page.request.post('/api/auth/sign-in/email', {
+    headers: ORIGIN,
+    data: { email: `studio-${suffix}@e2e.alias.local`, password: E2E_PASSWORD },
+  });
+  expect(
+    (
+      await page.request.post(`/api/v1/organisations/${organisation.id}/plans/${plan.id}/approve`, {
+        headers: ORIGIN,
+        data: {},
+      })
+    ).status(),
+  ).toBe(200);
+
+  // Staff generates creative set v1 -> status=staff_review.
+  await signInViaApi(page, 'tanvir');
+  const setGen = await page.request.post(
+    `/api/v1/organisations/${organisation.id}/campaigns/${campaign.id}/creative-sets/generate`,
+    { headers: ORIGIN, data: {} },
+  );
+  expect(setGen.status()).toBe(201);
+
+  return { orgId: organisation.id, campaignId: campaign.id };
+}
 
 test.describe('happy paths', () => {
-  test('from plan_approved: generate the creatives, review them, send them to the client', async ({
+  test('a creative set in staff review appears in Studio and on the dashboard, and its link opens the Creatives step', async ({
     page,
-    context,
   }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
-    await page.goto('/admin/studio');
-    await expect(queue(page).getByRole('link')).toContainText([
-      'Gazipur Green Nursery',
-      'Kanchan Bake House',
-    ]);
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await expect(queue(page).getByRole('link', { name: /Kanchan Bake House/ })).toContainText(
-      'Needs creatives',
+    const suffix = uniqueSuffix();
+    const orgName = `Studio Bakery ${suffix}`;
+    const campaignName = `Eid Creatives ${suffix}`;
+    const { orgId, campaignId } = await createCampaignAtCreativesStaffReview(
+      page,
+      orgName,
+      campaignName,
     );
 
-    // 6-stage pipeline cards are shown; Skip to Final Ad jumps straight to Generate creatives.
-    await expect(
-      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
-    ).toHaveCount(6);
-    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
+    await page.goto('/admin/studio');
+    await expect(pageHeading(page, 'Creative studio')).toBeVisible();
+    const studioLink = page.getByRole('link', { name: new RegExp(orgName) });
+    await expect(studioLink).toBeVisible();
+    await expect(studioLink).toContainText(campaignName);
+    await expect(studioLink).toContainText('Staff review');
 
-    await page.getByRole('button', { name: 'Generate creatives' }).click();
-    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
-    await expect(creatives(page).locator('[data-placement="feed"]')).toHaveCount(2);
-    await expect(creatives(page).locator('[data-placement="story"]')).toHaveCount(2);
-    await expect(page.getByText('Staff review')).toBeVisible();
-    // One primary action per state: Generate is gone, Approve is here.
-    await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
+    await studioLink.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/campaign\\?organisation=${orgId}&campaign=${campaignId}&step=creatives`),
+    );
 
-    // Edit the first creative's copy & style before approving.
-    await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
-    const editDialog = page.getByRole('dialog');
-    await editDialog.getByLabel('Headline').fill('Fresh cakes daily');
-    await editDialog.getByLabel('Primary text').fill('Delivered across Dhanmondi.');
-    await editDialog.getByLabel('Readability scrim').click();
-    await editDialog.getByRole('button', { name: 'Save changes' }).click();
-    await expect(page.getByText('Creative updated.')).toBeVisible();
-    await expect(creatives(page).getByText('Fresh cakes daily')).toBeVisible();
-
-    // Regenerate the second creative with optional feedback.
-    await page.getByRole('button', { name: 'Regenerate' }).nth(1).click();
-    const regenDialog = page.getByRole('dialog');
-    await regenDialog.getByLabel('Feedback (optional)').fill('Show custom cake instead');
-    await regenDialog.getByRole('button', { name: 'Regenerate creative' }).click();
-    await expect(page.getByText('Creative regenerated.')).toBeVisible();
-    await expect(creatives(page).getByText('Book your custom cake today')).toBeVisible();
-
-    await page.getByRole('button', { name: 'Send to client' }).click();
-    await page.getByRole('dialog').getByRole('button', { name: 'Send to client' }).click();
-    await expect(page.getByText('Creatives sent to the client.')).toBeVisible();
-    await expect(page.getByText('Client review')).toBeVisible();
-    await expect(page.getByText('Waiting for the client to approve the creatives.')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Send to client' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
-
-    // The client sees them in client_review, including the edited copy.
-    const farzana = await context.newPage();
-    await prepareDemo(farzana, 'farzana');
-    await farzana.goto('/app/campaigns?org=org-kanchan-bake-house&step=creatives');
-    await expect(
-      farzana.getByRole('list', { name: 'Your creatives' }).getByRole('listitem'),
-    ).toHaveCount(4);
-    await expect(farzana.getByText('Fresh cakes daily')).toBeVisible();
-    await expect(farzana.getByRole('button', { name: 'Approve all' })).toBeVisible();
+    // Also appears on Dashboard under Creatives and links straight to the Creatives step.
+    await page.goto('/admin');
+    const creativesSection = page.getByRole('region', { name: 'Creatives to generate or review' });
+    const dashLink = creativesSection.getByRole('link', { name: new RegExp(orgName) });
+    await expect(dashLink).toBeVisible();
+    await expect(dashLink).toContainText(campaignName);
+    await dashLink.click();
+    await expect(page).toHaveURL(
+      new RegExp(`/admin/campaign\\?organisation=${orgId}&campaign=${campaignId}&step=creatives`),
+    );
   });
 });
 
 test.describe('edge cases', () => {
-  test('with the simulated delay on, the button says "Generating the creatives…" first', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
-    // Runs after `prepareDemo`'s script, so the delay is back on for this test only.
-    await page.addInitScript(() => {
-      (globalThis as { __ALIAS_DEMO_NO_DELAYS__?: boolean }).__ALIAS_DEMO_NO_DELAYS__ = false;
+  test('empty queue shows the empty state', async ({ page }) => {
+    await signInViaApi(page, 'tanvir');
+    await page.route('**/api/v1/creative-queue?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [],
+          pagination: { page: 1, limit: 20, total: 0, totalPages: 0 },
+        }),
+      });
     });
+
     await page.goto('/admin/studio');
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
-    await page.getByRole('button', { name: 'Generate creatives' }).click();
-    await expect(page.getByRole('button', { name: 'Generating the creatives…' })).toBeVisible();
-    await expect(creatives(page).getByRole('listitem')).toHaveCount(4, { timeout: 10_000 });
+    await expect(page.getByText('No campaigns waiting for creatives')).toBeVisible();
   });
 
-  test('no approved plan yet: the 6 stages stay visible and advancing is blocked', async ({
+  test('two clients with the same campaign name are told apart, and pagination works across pages', async ({
     page,
   }) => {
-    const base = buildCheckpoint('plan_in_client_review');
-    await seedDemo(
-      page,
-      {
-        ...base,
-        runs: base.runs.map((r) =>
-          r.organisationId === ORGANISATIONS.gazipurNursery ? { ...r, stage: 'live' as const } : r,
-        ),
-      },
-      'tanvir',
-    );
-    await page.goto('/admin/studio');
-    await expect(pageHeading(page, 'Creative studio')).toBeVisible();
-    await expect(
-      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
-    ).toHaveCount(6);
-    await expect(
-      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button').first(),
-    ).toBeDisabled();
-    await expect(page.getByText('No plans waiting for creatives')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Skip to Final Ad' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
-  });
+    await signInViaApi(page, 'tanvir');
+    const now = new Date().toISOString();
 
-  test('cancelling edit copy & style leaves the creative unchanged', async ({ page }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
-    await page.goto('/admin/studio');
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
-    await page.getByRole('button', { name: 'Generate creatives' }).click();
-    await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
-    const editDialog = page.getByRole('dialog');
-    await editDialog.getByLabel('Headline').fill('Unsaved headline');
-    await editDialog.getByRole('button', { name: 'Cancel' }).click();
-    await expect(creatives(page).getByText('Unsaved headline')).toHaveCount(0);
-  });
+    await page.route('**/api/v1/creative-queue?*', async (route) => {
+      const url = new URL(route.request().url());
+      const reqPage = Number(url.searchParams.get('page') ?? '1');
+      if (reqPage === 1) {
+        await route.fulfill({
+          status: 200,
+          contentType: 'application/json',
+          body: JSON.stringify({
+            items: [
+              {
+                organisation: { id: '11111111-1111-4111-8111-111111111111', name: 'Alpha Bakery' },
+                campaign: {
+                  id: '21111111-1111-4111-8111-111111111111',
+                  number: 1,
+                  name: 'Eid Launch',
+                  stage: 'creatives',
+                  startedAt: now,
+                },
+                creativeSet: {
+                  id: '31111111-1111-4111-8111-111111111111',
+                  version: 1,
+                  status: 'staff_review',
+                  creativeCount: 4,
+                  updatedAt: now,
+                },
+              },
+              {
+                organisation: { id: '12222222-2222-4222-8222-222222222222', name: 'Beta Crafts' },
+                campaign: {
+                  id: '22222222-2222-4222-8222-222222222222',
+                  number: 1,
+                  name: 'Eid Launch',
+                  stage: 'creatives',
+                  startedAt: now,
+                },
+                creativeSet: null,
+              },
+            ],
+            pagination: { page: 1, limit: 20, total: 21, totalPages: 2 },
+          }),
+        });
+        return;
+      }
 
-  test('staff can step through Background, Product, Composite, and Final Ad in order', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
-    await page.goto('/admin/studio');
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await page.getByRole('button', { name: 'Continue to 4. Product' }).click();
-    await page.getByRole('button', { name: 'Continue to 5. Composite' }).click();
-    await page.getByRole('button', { name: 'Continue to 6. Final Ad' }).click();
-    await expect(page.getByRole('button', { name: 'Generate creatives' })).toBeVisible();
-  });
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              organisation: { id: '13333333-3333-4333-8333-333333333333', name: 'Gamma Foods' },
+              campaign: {
+                id: '23333333-3333-4333-8333-333333333333',
+                number: 1,
+                name: 'Page Two Launch',
+                stage: 'creatives',
+                startedAt: now,
+              },
+              creativeSet: null,
+            },
+          ],
+          pagination: { page: 2, limit: 20, total: 21, totalPages: 2 },
+        }),
+      });
+    });
 
-  test('once the client approved the creatives, the run leaves the queue', async ({ page }) => {
-    const base = buildCheckpoint('creatives_approved');
-    await seedDemo(
-      page,
-      {
-        ...base,
-        runs: base.runs.map((r) =>
-          r.organisationId === ORGANISATIONS.gazipurNursery ? { ...r, stage: 'live' as const } : r,
-        ),
-      },
-      'nusrat',
-    );
     await page.goto('/admin/studio');
-    await expect(page.getByText('No plans waiting for creatives')).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
-  });
+    await expect(page.getByRole('link', { name: /Alpha Bakery.*Eid Launch/ })).toBeVisible();
+    await expect(page.getByRole('link', { name: /Beta Crafts.*Eid Launch/ })).toBeVisible();
+    await expect(page.getByText('Page 1 of 2')).toBeVisible();
 
-  test('at start, Gazipur Green Nursery sorts first in Studio with its 4 SVG previews in staff review', async ({
-    page,
-  }) => {
-    await seedCheckpoint(page, 'start', { persona: 'tanvir' });
-    await page.goto('/admin/studio');
-    await expect(queue(page).getByRole('link').first()).toContainText('Gazipur Green Nursery');
-    await expect(
-      page.getByRole('heading', { level: 2, name: 'Gazipur Green Nursery' }),
-    ).toBeVisible();
-    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
-    await expect(creatives(page).locator('[data-placement="feed"]')).toHaveCount(2);
-    await expect(creatives(page).locator('[data-placement="story"]')).toHaveCount(2);
-    await expect(page.getByText('Staff review')).toBeVisible();
+    await page.getByRole('button', { name: 'Next' }).click();
+    await expect(page.getByRole('link', { name: /Gamma Foods.*Page Two Launch/ })).toBeVisible();
+    await expect(page.getByText('Page 2 of 2')).toBeVisible();
   });
 
   for (const theme of ['light', 'dark'] as const) {
     test(`axe finds no WCAG 2.2 AA violations in the ${theme} theme`, async ({ page }) => {
       await page.emulateMedia({ colorScheme: theme });
-      await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
+      await signInViaApi(page, 'tanvir');
       await page.goto('/admin/studio');
-      await queue(page)
-        .getByRole('link', { name: /Kanchan Bake House/ })
-        .click();
-      await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
+      await expect(pageHeading(page, 'Creative studio')).toBeVisible();
       await expectNoAxeViolations(page);
     });
   }
-
-  test('at 375px mobile populated studio and Edit copy & style dialog have no horizontal overflow', async ({
-    page,
-  }) => {
-    await page.setViewportSize({ width: 375, height: 812 });
-    await seedCheckpoint(page, 'plan_approved', { persona: 'tanvir' });
-    await page.goto('/admin/studio');
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await expect(
-      page.getByRole('group', { name: 'Creative studio stages' }).getByRole('button'),
-    ).toHaveCount(6);
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-
-    await page.getByRole('button', { name: 'Skip to Final Ad' }).click();
-    await page.getByRole('button', { name: 'Generate creatives' }).click();
-    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-
-    await page.getByRole('button', { name: 'Edit copy & style' }).first().click();
-    await expect(page.getByRole('dialog')).toBeVisible();
-    expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-  });
 });
 
 test.describe('error cases', () => {
-  test('a client opening the studio is refused', async ({ page }) => {
-    await seedCheckpoint(page, 'plan_approved', { persona: 'farzana' });
-    await page.goto('/admin/studio');
-    await expect(page.getByText("You don't have access to this area")).toBeVisible();
-    await expect(page.getByRole('button', { name: 'Generate creatives' })).toHaveCount(0);
+  test('a client gets 403 from GET /api/v1/creative-queue', async ({ page }) => {
+    await signInViaApi(page, 'farzana');
+    const res = await page.request.get('/api/v1/creative-queue?page=1&limit=20');
+    expect(res.status()).toBe(403);
   });
 
-  test('edit controls are hidden when creatives are already in client_review', async ({ page }) => {
-    await seedCheckpoint(page, 'creatives_in_client_review', { persona: 'tanvir' });
+  test('API failure shows error state with working retry', async ({ page }) => {
+    await signInViaApi(page, 'tanvir');
+    let fail = true;
+    await page.route('**/api/v1/creative-queue?*', async (route) => {
+      if (fail) {
+        fail = false;
+        await route.fulfill({
+          status: 500,
+          contentType: 'application/json',
+          body: JSON.stringify({ error: { code: 'INTERNAL', message: 'Boom' } }),
+        });
+        return;
+      }
+      await route.continue();
+    });
+
     await page.goto('/admin/studio');
-    await queue(page)
-      .getByRole('link', { name: /Kanchan Bake House/ })
-      .click();
-    await expect(creatives(page).getByRole('listitem')).toHaveCount(4);
-    await expect(page.getByRole('button', { name: 'Edit copy & style' })).toHaveCount(0);
-    await expect(page.getByRole('button', { name: 'Regenerate' })).toHaveCount(0);
+    await expect(page.getByRole('main').getByRole('alert')).toBeVisible();
+    await page.getByRole('button', { name: 'Try again' }).click();
+    await expect(page.getByRole('main').getByRole('alert')).toHaveCount(0);
   });
 });
