@@ -249,7 +249,7 @@ test.describe('edge cases', () => {
       await expect(dialog(page)).toBeVisible();
       // Wait for Radix dialog/overlay opening animations so axe does not measure mid-fade contrast.
       await dialog(page).evaluate(async (el) => {
-        const animations = el.ownerDocument.getAnimations({ subtree: true });
+        const animations = el.ownerDocument.getAnimations();
         await Promise.all(animations.map((animation) => animation.finished.catch(() => undefined)));
       });
       await expect(dialog(page)).toHaveCSS('opacity', '1');
