@@ -243,10 +243,17 @@ describe('creatives PostgreSQL HTTP integration', () => {
       );
       expect(genRes.status).toBe(201);
       const { creativeSet: v1 } = (await genRes.json()) as {
-        creativeSet: { id: string; status: string; creatives: { id: string }[] };
+        creativeSet: {
+          id: string;
+          status: string;
+          creatives: { id: string; imageSrc: string; headline: string; primaryText: string }[];
+        };
       };
       expect(v1.status).toBe('staff_review');
       expect(v1.creatives).toHaveLength(4);
+      for (const creative of v1.creatives) {
+        expect(creative.imageSrc).toBe('/demo/creative-placeholder.svg');
+      }
 
       const firstCreativeId = v1.creatives[0]?.id ?? '';
       const editRes = await api.app.request(
@@ -260,10 +267,31 @@ describe('creatives PostgreSQL HTTP integration', () => {
             callToAction: 'order_now',
             textAlign: 'center',
             scrim: true,
+            imageSrc: 'https://cdn.example.com/custom-ad.png',
           }),
         },
       );
       expect(editRes.status).toBe(200);
+
+      // Regenerating preserves staff-chosen image and never leaks feedback text into ad copy.
+      const regenRes = await api.app.request(
+        `/api/v1/organisations/${orgId}/campaigns/${campaignId}/creative-sets/${v1.id}/creatives/${firstCreativeId}/regenerate`,
+        {
+          method: 'POST',
+          headers: authHeaders(staff.cookie),
+          body: JSON.stringify({ feedback: 'INTERNAL_FEEDBACK_ONLY emphasize speed' }),
+        },
+      );
+      expect(regenRes.status).toBe(200);
+      const { creativeSet: afterRegen } = (await regenRes.json()) as {
+        creativeSet: {
+          creatives: { id: string; imageSrc: string; headline: string; primaryText: string }[];
+        };
+      };
+      const regeneratedFirst = afterRegen.creatives.find((c) => c.id === firstCreativeId);
+      expect(regeneratedFirst?.imageSrc).toBe('https://cdn.example.com/custom-ad.png');
+      expect(regeneratedFirst?.primaryText).not.toContain('INTERNAL_FEEDBACK_ONLY');
+      expect(regeneratedFirst?.headline).not.toContain('INTERNAL_FEEDBACK_ONLY');
 
       const sendRes = await api.app.request(
         `/api/v1/organisations/${orgId}/campaigns/${campaignId}/creative-sets/${v1.id}/approve`,
@@ -677,6 +705,68 @@ describe('creatives PostgreSQL HTTP integration', () => {
 
       const okRes = await generate();
       expect(okRes.status).toBe(201);
+    });
+
+    it('generates distinct copy naming each business and offer for two campaigns with different briefs', async () => {
+      const staff = await signUpUser('Staff Diff', 'platform_admin');
+      const clientA = await signUpUser('Owner Alpha');
+      const clientB = await signUpUser('Owner Beta');
+      const orgA = await createOrgAndCampaign(clientA.cookie, 'Shapla Bookshop', 'Book Campaign');
+      const orgB = await createOrgAndCampaign(clientB.cookie, 'Rupsha Solar', 'Solar Campaign');
+
+      await seedApprovedPlan(clientA.cookie, staff.cookie, orgA.orgId, orgA.campaignId);
+      await seedApprovedPlan(clientB.cookie, staff.cookie, orgB.orgId, orgB.campaignId);
+
+      await database.db
+        .update(briefs)
+        .set({
+          businessName: 'Shapla Bookshop',
+          offer: '20% off Bangla fiction bundles',
+          keyMessage: 'Curated books — Revised per feedback: INTERNAL_BRIEF_NOTE',
+        })
+        .where(eq(briefs.campaignId, orgA.campaignId));
+      await database.db
+        .update(briefs)
+        .set({
+          businessName: 'Rupsha Solar',
+          offer: 'Free rooftop site assessment',
+          keyMessage: '5-year warranty for home solar',
+        })
+        .where(eq(briefs.campaignId, orgB.campaignId));
+
+      const resA = await api.app.request(
+        `/api/v1/organisations/${orgA.orgId}/campaigns/${orgA.campaignId}/creative-sets/generate`,
+        { method: 'POST', headers: authHeaders(staff.cookie, false) },
+      );
+      const resB = await api.app.request(
+        `/api/v1/organisations/${orgB.orgId}/campaigns/${orgB.campaignId}/creative-sets/generate`,
+        { method: 'POST', headers: authHeaders(staff.cookie, false) },
+      );
+      expect(resA.status).toBe(201);
+      expect(resB.status).toBe(201);
+
+      const payloadA = (await resA.json()) as {
+        creativeSet: { creatives: { headline: string; primaryText: string; imageSrc: string }[] };
+      };
+      const payloadB = (await resB.json()) as {
+        creativeSet: { creatives: { headline: string; primaryText: string; imageSrc: string }[] };
+      };
+
+      expect(payloadA.creativeSet.creatives[0]?.headline).toContain('Shapla Bookshop');
+      expect(payloadA.creativeSet.creatives[0]?.primaryText).toContain(
+        '20% off Bangla fiction bundles',
+      );
+      expect(payloadA.creativeSet.creatives[0]?.primaryText).not.toContain('INTERNAL_BRIEF_NOTE');
+      expect(payloadA.creativeSet.creatives[0]?.primaryText).not.toContain('Revised per feedback');
+      expect(payloadA.creativeSet.creatives[0]?.imageSrc).toBe('/demo/creative-placeholder.svg');
+
+      expect(payloadB.creativeSet.creatives[0]?.headline).toContain('Rupsha Solar');
+      expect(payloadB.creativeSet.creatives[0]?.primaryText).toContain(
+        'Free rooftop site assessment',
+      );
+      expect(payloadB.creativeSet.creatives[0]?.headline).not.toBe(
+        payloadA.creativeSet.creatives[0]?.headline,
+      );
     });
   });
 });

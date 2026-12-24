@@ -15,6 +15,10 @@ import type {
   OrganisationScope,
 } from '../../authz/index.js';
 import type { CampaignRepositoryPort } from '../../campaigns/index.js';
+import {
+  CREATIVE_PLACEHOLDER_IMAGE_SRC,
+  type DeterministicCreativeBriefInput,
+} from '../domain/creative-generator.js';
 import type { CreativeBoardRepositoryPort, CreativesRepositoryPort } from '../domain/ports.js';
 import type {
   BoardAssetRecord,
@@ -49,7 +53,22 @@ const clientActor: AuthenticatedIdentity = {
   mfaEnabled: false,
 };
 
-function makeHarness(options: { hasApprovedBudgetPlan?: boolean; initialStage?: RunStage } = {}) {
+const DEFAULT_APPROVED_BRIEF: DeterministicCreativeBriefInput = {
+  businessName: 'Shapla Bookshop',
+  offer: '20% off Bangla fiction bundles',
+  goal: 'More orders via Messenger',
+  keyMessage: 'Curated local authors delivered in 48 hours',
+  tone: 'Warm and friendly',
+  audienceAreas: ['Mirpur', 'Uttara'],
+};
+
+function makeHarness(
+  options: {
+    hasApprovedBudgetPlan?: boolean;
+    approvedBrief?: DeterministicCreativeBriefInput | null;
+    initialStage?: RunStage;
+  } = {},
+) {
   let idSeq = 0;
   const nextId = (prefix: string) => `${prefix}-${++idSeq}`;
 
@@ -404,6 +423,8 @@ function makeHarness(options: { hasApprovedBudgetPlan?: boolean; initialStage?: 
     creativeBoardRepository,
     campaignRepository,
     hasApprovedBudgetPlan: async () => options.hasApprovedBudgetPlan ?? true,
+    findApprovedBrief: async () =>
+      options.approvedBrief === undefined ? DEFAULT_APPROVED_BRIEF : options.approvedBrief,
     auditLog,
   });
 
@@ -424,6 +445,8 @@ describe('creatives use cases', () => {
       expect(generated.creativeSet.version).toBe(1);
       expect(generated.creativeSet.status).toBe('staff_review');
       expect(generated.creativeSet.creatives).toHaveLength(4);
+      expect(generated.creativeSet.creatives[0]?.imageSrc).toBe(CREATIVE_PLACEHOLDER_IMAGE_SRC);
+      expect(generated.creativeSet.creatives[0]?.headline).toContain('Shapla Bookshop');
 
       // Client cannot see staff_review drafts yet.
       const beforeSend = await useCases.listCreativeSets({
@@ -506,6 +529,43 @@ describe('creatives use cases', () => {
         requestId: 'req-8',
       });
       expect(approved.creativeSet.status).toBe('approved');
+    });
+
+    it('preserves a staff-chosen image and hides feedback text when regenerating', async () => {
+      const { useCases } = makeHarness();
+      const generated = await useCases.generateCreativeSet({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        requestId: null,
+      });
+      const firstId = generated.creativeSet.creatives[0]?.id ?? '';
+      await useCases.updateCreativeItem({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        creativeId: firstId,
+        primaryText: 'Custom copy',
+        headline: 'Custom headline',
+        callToAction: 'order_now',
+        imageSrc: 'https://cdn.example.com/custom-book.png',
+        requestId: null,
+      });
+
+      const regenerated = await useCases.regenerateCreativeItem({
+        actor: staffActor,
+        organisationId: ORG_ID,
+        campaignId: CAMP_ID,
+        setId: generated.creativeSet.id,
+        creativeId: firstId,
+        feedback: 'DO_NOT_LEAK_REGEN_NOTE',
+        requestId: null,
+      });
+      const updated = regenerated.creativeSet.creatives[0];
+      expect(updated?.imageSrc).toBe('https://cdn.example.com/custom-book.png');
+      expect(updated?.primaryText).not.toContain('DO_NOT_LEAK_REGEN_NOTE');
+      expect(updated?.headline).not.toContain('DO_NOT_LEAK_REGEN_NOTE');
     });
 
     it('manages creative board assets, ideas, final selection, reorder, and folders', async () => {
@@ -683,6 +743,22 @@ describe('creatives use cases', () => {
       ).rejects.toMatchObject({
         name: 'ConflictError',
         message: 'A creative set can only be generated after the budget plan is approved.',
+      });
+    });
+
+    it('rejects generating creatives with ConflictError when no approved brief exists', async () => {
+      const { useCases } = makeHarness({ approvedBrief: null });
+
+      await expect(
+        useCases.generateCreativeSet({
+          actor: staffActor,
+          organisationId: ORG_ID,
+          campaignId: CAMP_ID,
+          requestId: null,
+        }),
+      ).rejects.toMatchObject({
+        name: 'ConflictError',
+        message: 'A creative set can only be generated after the brief is approved.',
       });
     });
 
