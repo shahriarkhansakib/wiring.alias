@@ -52,8 +52,70 @@ describe('creative generator', () => {
       }
 
       expect(first[0]?.headline).toContain('Shapla Bookshop');
-      expect(first[0]?.primaryText).toContain('20% off Bangla fiction bundles');
+      expect(first[0]?.primaryText).toContain('20% off Bangla fiction bundles.');
+      expect(first[0]?.primaryText).toContain('Curated local authors delivered in 48 hours.');
       expect(first[0]?.primaryText).toContain('Mirpur, Uttara, Banani');
+      for (const creative of first) {
+        expect(creative.primaryText).not.toContain('Drive more orders via Facebook Messenger');
+        expect(creative.primaryText).not.toContain('..');
+      }
+    });
+
+    it('punctuates sentences cleanly and uses goal only to choose CTA without quoting it', () => {
+      const generated = generateDeterministicCreatives({
+        ...briefAlpha,
+        offer: '20% off Bangla fiction bundles.',
+        goal: 'Drive more website traffic and awareness',
+        keyMessage: 'Curated books',
+        audienceAreas: ['Dhaka'],
+      });
+      expect(generated[0]?.primaryText).toContain('Curated books. Available in Dhaka.');
+      expect(generated[0]?.primaryText).not.toContain('..');
+      for (const creative of generated) {
+        expect(creative.primaryText).not.toContain('Drive more website traffic and awareness');
+      }
+      expect(generated[1]?.callToAction).toBe('learn_more');
+
+      // Whole-word matching: "Facebook" must never match "book".
+      const facebookMessages = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more messages on Facebook',
+      });
+      expect(facebookMessages[1]?.callToAction).toBe('send_message');
+      expect(facebookMessages[1]?.primaryText).toContain('Message us directly to get started.');
+      expect(facebookMessages[1]?.primaryText).not.toContain('Place your order today.');
+
+      const facebookAwareness = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Facebook page awareness',
+      });
+      expect(facebookAwareness[1]?.callToAction).toBe('learn_more');
+      expect(facebookAwareness[1]?.primaryText).toContain('Get the details today.');
+      expect(facebookAwareness[1]?.primaryText).not.toContain('Place your order today.');
+
+      const bookingsGoal = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more bookings',
+      });
+      expect(bookingsGoal[1]?.callToAction).toBe('order_now');
+
+      const visitorsGoal = generateDeterministicCreatives({
+        ...briefAlpha,
+        goal: 'Get more website visitors',
+      });
+      expect(visitorsGoal[1]?.callToAction).toBe('learn_more');
+    });
+
+    it('replaces legacy /demo/kanchan-* images when regenerating', () => {
+      const result = regenerateDeterministicCreative({
+        brief: briefAlpha,
+        placement: 'feed',
+        currentVariantIndex: 0,
+        currentImageSrc: '/demo/kanchan-custom-cake-feed.svg',
+        currentImageAlt: 'Pink birthday cake',
+      });
+      expect(result.creative.imageSrc).toBe(CREATIVE_PLACEHOLDER_IMAGE_SRC);
+      expect(result.creative.imageAlt).toBe(CREATIVE_PLACEHOLDER_IMAGE_ALT);
     });
 
     it('produces distinct ad copy for different briefs', () => {
