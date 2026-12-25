@@ -105,13 +105,10 @@ export function ClientShell({ children }: { children: ReactNode }) {
 
   const campaignHeading = selectedOrganisation?.name ?? t('nav.campaign');
 
-  // Full-page Inbox hides main client navigation; DemoToolbar (in root layout) and "Return to
-  // home" inside Inbox remain visible, using full-bleed viewport sizing like Admin Inbox.
+  // The full-page Inbox hides the client navigation; "Return to home" inside it leads back.
   if (pathname === '/app/chat') {
     return (
-      <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
-        {children}
-      </main>
+      <main className="flex min-h-dvh w-full flex-col lg:h-dvh lg:overflow-hidden">{children}</main>
     );
   }
 

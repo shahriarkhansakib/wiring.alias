@@ -63,13 +63,10 @@ export function AdminShell({ children }: { children: ReactNode }) {
     }),
   );
 
-  // Full-page Inbox hides main admin navigation; DemoToolbar (in root layout) and "Return to
-  // dashboard" inside Inbox remain visible, using full-bleed viewport sizing like AppShell.
+  // The full-page Inbox hides the admin navigation; "Return to dashboard" inside it leads back.
   if (pathname === '/admin/inbox') {
     return (
-      <main className="flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] w-full flex-col lg:h-[calc(100dvh-var(--demo-toolbar-h,0px))] lg:overflow-hidden">
-        {children}
-      </main>
+      <main className="flex min-h-dvh w-full flex-col lg:h-dvh lg:overflow-hidden">{children}</main>
     );
   }
 

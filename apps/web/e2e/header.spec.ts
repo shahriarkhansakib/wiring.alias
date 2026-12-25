@@ -1,8 +1,8 @@
 import { expect, type Page, test } from '@playwright/test';
-import { pageHeading, prepareDemo } from './support';
+import { pageHeading, startAs } from './support';
 
-// The slim site header of the public pages and /design: the wordmark home and a Sign in link.
-// (The Design system link and the theme toggle moved to the demo toolbar: demo-toolbar.spec.ts.)
+// The slim site header of the public pages and /design: the wordmark home, the theme toggle
+// (theme.spec.ts) and a Sign in link.
 
 const header = (page: Page) => page.getByRole('banner');
 const wordmark = (page: Page) => header(page).getByRole('link', { name: 'Alias' });
@@ -10,7 +10,7 @@ const signInLink = (page: Page) => header(page).getByRole('link', { name: 'Sign 
 
 test.describe('happy paths', () => {
   test('Sign in on / opens /sign-in, and the wordmark there returns to /', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto('/');
     await signInLink(page).click();
     await expect(page).toHaveURL('/sign-in');

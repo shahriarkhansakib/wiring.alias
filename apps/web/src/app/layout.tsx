@@ -2,7 +2,6 @@ import type { Metadata } from 'next';
 import { NextIntlClientProvider } from 'next-intl';
 import { getLocale, getTranslations } from 'next-intl/server';
 import type { ReactNode } from 'react';
-import { DemoToolbar } from '@/components/demo-toolbar/demo-toolbar';
 import { SessionProvider } from '@/components/session-provider';
 import { ThemeProvider } from '@/components/theme-provider';
 import { Toaster } from '@/components/ui/sonner';
@@ -34,11 +33,7 @@ export default async function RootLayout({ children }: Readonly<{ children: Reac
         <NextIntlClientProvider>
           <ThemeProvider>
             <SessionProvider>
-              <TooltipProvider>
-                {/* On every page (D10); each layout below adds its own header. */}
-                <DemoToolbar />
-                {children}
-              </TooltipProvider>
+              <TooltipProvider>{children}</TooltipProvider>
             </SessionProvider>
             {/* One toast region for the whole app; it follows the theme from ThemeProvider. */}
             <Toaster />

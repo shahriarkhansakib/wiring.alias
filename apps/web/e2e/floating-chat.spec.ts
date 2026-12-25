@@ -6,7 +6,7 @@ import {
   E2E_PASSWORD,
   horizontalOverflow,
   pageHeading,
-  prepareDemo,
+  startAs,
   WCAG_22_AA,
 } from './support';
 
@@ -120,7 +120,7 @@ test.describe('happy paths', () => {
 
 test.describe('edge cases', () => {
   test('button is hidden on /app/chat and absent on /admin and /', async ({ page, context }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app/chat');
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
     await expect(openTrigger(page)).toHaveCount(0);
@@ -129,7 +129,7 @@ test.describe('edge cases', () => {
     await expect(openTrigger(page)).toHaveCount(0);
 
     const staffPage = await context.newPage();
-    await prepareDemo(staffPage, 'tanvir');
+    await startAs(staffPage, 'tanvir');
     await staffPage.goto('/admin');
     await expect(pageHeading(staffPage, 'Dashboard')).toBeVisible();
     await expect(openTrigger(staffPage)).toHaveCount(0);
@@ -142,7 +142,7 @@ test.describe('edge cases', () => {
   test('dragging moves the button, does not open the panel, and persists after reload', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app');
 
     const trigger = openTrigger(page);
@@ -241,7 +241,7 @@ test.describe('error cases', () => {
   test('blocked localStorage still renders the button at the default position and allows dragging', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.addInitScript(() => {
       Object.defineProperty(window, 'localStorage', {
         get() {

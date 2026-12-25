@@ -1,6 +1,5 @@
-import type { Creative } from '@alias/contracts';
 import { getFormatter, getTranslations } from 'next-intl/server';
-import { CreativePreview } from '@/components/creative-preview';
+import { CreativePreview, type CreativePreviewData } from '@/components/creative-preview';
 import { MetricTile } from '@/components/metric-tile';
 import { Money } from '@/components/money';
 import { DesignSection } from './design-section';
@@ -16,7 +15,7 @@ const PERCENT = { style: 'percent', minimumFractionDigits: 2, maximumFractionDig
 export async function CampaignPartsSection() {
   const t = await getTranslations('design.campaignParts');
   const format = await getFormatter();
-  const samples: Creative[] = [
+  const samples: (CreativePreviewData & { id: string })[] = [
     {
       id: 'design-feed',
       placement: 'feed',

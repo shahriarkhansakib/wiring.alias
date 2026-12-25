@@ -5,7 +5,7 @@ import {
   expectNoAxeViolations,
   horizontalOverflow,
   pageHeading,
-  prepareDemo,
+  startAs,
 } from './support';
 
 const ORIGIN_HEADER = { origin: 'http://localhost:3100' };
@@ -254,7 +254,7 @@ test.describe('happy paths', () => {
       await clientPage.close();
     }
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin/campaign');
     await expect(pageHeading(page, 'Campaign')).toBeVisible();
 
@@ -302,7 +302,7 @@ test.describe('happy paths', () => {
       },
     );
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await mockAdminCampaignEndpoints(page, [orgA, orgB], {
       [ORG_A_ID]: [campA],
       [ORG_B_ID]: [campB],
@@ -362,7 +362,7 @@ test.describe('happy paths', () => {
       campaignId = ((await campRes.json()) as { campaign: CampaignDto }).campaign.id;
 
       // Staff approves brief + plan via API, creates a board asset, generates creatives v1, edits copy, and sends to client.
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await approveBriefAndPlanViaApi(page, clientPage, orgId, campaignId);
       await page.goto(
         `/admin/campaign?organisation=${orgId}&campaign=${campaignId}&step=creatives`,
@@ -550,7 +550,7 @@ test.describe('edge cases', () => {
     const campA = makeCampaign(CAMP_1_ID, ORG_A_ID, 'Alpha Brief Run', 'brief', 'brief');
     const campB = makeCampaign(CAMP_2_ID, ORG_B_ID, 'Beta Live Run', 'live', 'live');
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await mockAdminCampaignEndpoints(page, [orgA, orgB], {
       [ORG_A_ID]: [campA],
       [ORG_B_ID]: [campB],
@@ -590,7 +590,7 @@ test.describe('edge cases', () => {
       number: 1,
     });
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.route('**/api/v1/organisations?page=1&limit=100', async (route) => {
       await route.fulfill({
         status: 200,
@@ -679,7 +679,7 @@ test.describe('edge cases', () => {
         'brief',
       );
 
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockAdminCampaignEndpoints(page, [org], { [ORG_A_ID]: [campaign] });
 
       await page.goto('/admin/campaign');
@@ -701,7 +701,7 @@ test.describe('edge cases', () => {
     const campaign = makeCampaign(CAMP_1_ID, ORG_A_ID, 'Mobile Launch Campaign', 'plan', 'budget');
 
     await page.setViewportSize({ width: 375, height: 812 });
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await mockAdminCampaignEndpoints(page, [org], { [ORG_A_ID]: [campaign] });
 
     await page.goto('/admin/campaign');
@@ -713,6 +713,28 @@ test.describe('edge cases', () => {
     await page.goto(`/admin/campaign?organisation=${ORG_A_ID}&campaign=${CAMP_1_ID}`);
     await expect(pageHeading(page, 'Mobile Launch Campaign')).toBeVisible();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
+  });
+
+  test('Campaign in the client list opens the campaign list for that client only', async ({
+    page,
+  }) => {
+    const orgA = makeOrg(ORG_A_ID, 'Link Bakery');
+    const orgB = makeOrg(ORG_B_ID, 'Other Studio');
+    await startAs(page, 'tanvir');
+    await mockAdminCampaignEndpoints(page, [orgA, orgB], {
+      [ORG_A_ID]: [makeCampaign(CAMP_1_ID, ORG_A_ID, 'Bakery Launch', 'brief', 'brief')],
+      [ORG_B_ID]: [makeCampaign(CAMP_2_ID, ORG_B_ID, 'Studio Launch', 'brief', 'brief')],
+    });
+
+    await page.goto('/admin/clients');
+    await page.getByRole('link', { name: 'Open campaign for Link Bakery' }).click();
+    await expect(page).toHaveURL(`/admin/campaign?organisation=${ORG_A_ID}`);
+    await expect(page.getByRole('link', { name: 'Bakery Launch', exact: true })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Studio Launch', exact: true })).toHaveCount(0);
+
+    // An unknown client shows every campaign instead of an empty list.
+    await page.goto('/admin/campaign?organisation=no-such-client');
+    await expect(page.getByRole('link', { name: 'Studio Launch', exact: true })).toBeVisible();
   });
 
   test('fresh campaign without approved budget plan disables Generate creatives with reason and keeps client Creatives locked', async ({
@@ -754,7 +776,7 @@ test.describe('edge cases', () => {
       expect(campRes.status()).toBe(201);
       const campaignId = ((await campRes.json()) as { campaign: CampaignDto }).campaign.id;
 
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await page.goto(
         `/admin/campaign?organisation=${orgId}&campaign=${campaignId}&step=creatives`,
       );
@@ -785,7 +807,7 @@ test.describe('edge cases', () => {
 
 test.describe('error cases', () => {
   test('unknown or invalid campaign id shows Page not found', async ({ page }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin/campaign?campaign=not-a-uuid');
     await expect(pageHeading(page, 'Page not found')).toBeVisible();
 
@@ -816,7 +838,7 @@ test.describe('error cases', () => {
     const org = makeOrg(ORG_A_ID, 'Retry Studio');
     const campaign = makeCampaign(CAMP_1_ID, ORG_A_ID, 'Retry Campaign', 'brief', 'brief');
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     let failList = true;
     await page.route('**/api/v1/organisations?*', async (route) => {
       if (failList) {
@@ -897,7 +919,7 @@ test.describe('error cases', () => {
       'creatives',
     );
 
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await mockAdminCampaignEndpoints(page, [org], { [ORG_A_ID]: [campaign] });
     await page.route(
       `**/api/v1/organisations/${ORG_A_ID}/campaigns/${CAMP_1_ID}/creative-sets/generate`,

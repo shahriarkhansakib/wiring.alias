@@ -1,4 +1,4 @@
-import type { Brief, BriefDto } from '@alias/contracts';
+import type { BriefDto } from '@alias/contracts';
 import { useFormatter, useTranslations } from 'next-intl';
 import { DetailField } from '@/app/_components/detail-field';
 import { ApprovalStatusBadge } from '@/components/approval-status-badge';
@@ -43,13 +43,9 @@ export function BriefFields({ brief }: { brief: BriefFieldValues }) {
  * An earlier version, read-only: its status, the comment the client sent when they asked for
  * changes on it (D6), and its fields.
  */
-export function EarlierBriefVersion({ brief }: { brief: Brief | BriefDto }) {
+export function EarlierBriefVersion({ brief }: { brief: BriefDto }) {
   const t = useTranslations('clientBrief');
-  const changeRequestComment =
-    'clientComment' in brief
-      ? brief.clientComment
-      : (brief.approvals.findLast((record) => record.decision === 'changes_requested')?.comment ??
-        null);
+  const changeRequestComment = brief.clientComment;
   const headingId = `brief-version-${brief.version}`;
 
   return (

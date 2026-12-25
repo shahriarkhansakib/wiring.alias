@@ -15,7 +15,7 @@ generated agent files in sync (`pnpm agents:check`) and hard-coded colours
 
 - Does the change do what the issue's acceptance criteria say, and nothing unrelated?
 - Error paths, empty inputs, `null`/`undefined`, off-by-one, time zones, repeated actions.
-- Contract changes update every fixture, data function, screen and test that uses them.
+- Contract changes update every use case, API client, screen and test that uses them.
 - Money stays an integer in poisha until it is displayed.
 
 ## Scope (`README.md` → MVP)
@@ -27,16 +27,16 @@ generated agent files in sync (`pnpm agents:check`) and hard-coded colours
 ## Security and data
 
 - No secrets, tokens, `.env` content or real personal or client data in code, fixtures, tests or
-  docs. Mock data is fictional.
+  docs. Test and seed data is fictional.
 - No network calls: no `fetch` to an external host, no real API, LLM or Meta endpoint.
-- Output is rendered by React (no `dangerouslySetInnerHTML` with fixture or user text).
+- Output is rendered by React (no `dangerouslySetInnerHTML` with user text).
 
 ## Architecture (root `AGENTS.md`)
 
-- Data functions are `async` and return `@alias/contracts` types; every entity has a schema.
-  (The `src/mocks/` and `packages/contracts` import rules are `pnpm lint:arch`'s job.)
+- API clients return `@alias/contracts` types and check answers against their schema. No demo data in
+  the app. (The import rules are `pnpm lint:arch`'s job.)
 - Server Components by default; `'use client'` only where interaction needs it.
-- Simulated AI uses the shared delay helper and is deterministic.
+- Simulated AI runs on the server and is deterministic.
 
 ## UI (once the design system exists)
 
@@ -51,7 +51,6 @@ generated agent files in sync (`pnpm agents:check`) and hard-coded colours
 
 - New or changed behaviour has tests; new or changed suites use **happy paths**, **edge cases**,
   **error cases** sections, in that order.
-- Fixtures are validated against their schemas; tests run with simulated delays off.
 
 ## Docs and workflow
 

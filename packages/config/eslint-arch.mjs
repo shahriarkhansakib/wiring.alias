@@ -2,18 +2,18 @@ import tseslint from 'typescript-eslint';
 
 /**
  * Architecture boundary rules, run by `pnpm lint:arch` (ESLint). This config holds ONLY
- * `no-restricted-imports` rules, plus `no-restricted-syntax` for dynamic `import()` and
- * `require()` of mock data; all general linting and formatting is Biome's job.
+ * `no-restricted-imports` rules, plus `no-restricted-syntax` for mock data; all general linting and formatting is Biome's job.
  *
  * 1. packages/contracts/src imports only `zod` and its own files (its tests may import vitest).
  * 2. Server-only libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, etc.) may only be imported
  *    inside `apps/api`; `apps/web` and other packages cannot import them.
  * 3. `apps/web/src` also never imports Node built-ins that read files, start processes or open
- *    network connections (the prototype has no backend).
- * 4. Only apps/web/src/lib/data (the data-access layer) may import the mock data in
- *    apps/web/src/mocks. Fixture files in src/mocks may import each other.
+ *    network connections: it runs in the browser too, and reads data through the API.
+ * 4. No demo data in the app: nothing in `apps/web/src` may import from a `mocks` or `fixtures`
+ *    folder or from the deleted demo store (`src/lib/data`), and no file may live in one. Test data
+ *    comes from the test itself or from `pnpm db:seed:demo`.
  *
- * Rules match the import string, not the resolved file, so rule 3 catches the `@/mocks/…` alias
+ * Rules match the import string, not the resolved file, so rule 4 catches the `@/mocks/…` alias
  * and relative paths (`../mocks/…`, `../../mocks/…`) alike, in static imports, `export … from`,
  * `import('…')` and `require('…')`. An import path built from a variable or a template string
  * (`import(\`@/mocks/${name}\`)`) cannot be checked statically; reviewers catch those.
@@ -36,31 +36,30 @@ const apiPackagePattern = {
 const nodeServerBuiltinPattern = {
   regex: '^(?:node:)?(?:fs|fs/promises|child_process|net|http|https|http2|dgram|dns|tls)$',
   message:
-    'apps/web/src runs in the browser too: no file system, processes or network. Read data through src/lib/data.',
+    'apps/web/src runs in the browser too: no file system, processes or network. Read data through the API.',
 };
 
-const MOCKS_MESSAGE =
-  'Only the data-access layer (src/lib/data) may import mock data. Call a function from @/lib/data instead.';
+const DEMO_DATA_MESSAGE =
+  'No demo data in the app: read real data through the API. Test data belongs in the test itself or in `pnpm db:seed:demo`.';
 
-/** Any import path with a `mocks` segment: `@/mocks/briefs`, `../mocks/x`, `./mocks`. */
-const mocksPattern = {
-  regex: '(?:^|/)mocks(?:/|$)',
-  message: MOCKS_MESSAGE,
-};
+/** A `mocks` or `fixtures` folder, or the deleted demo store in `lib/data`. */
+const DEMO_DATA_PATH = String.raw`(^|\/)(__)?(mocks|fixtures)(__)?(\/|$)|(^|\/)lib\/data(\/|$)`;
+
+/** Any import path with such a folder: `@/mocks/briefs`, `../fixtures/x`, `@/lib/data/store`. */
+const demoDataPattern = { regex: DEMO_DATA_PATH, message: DEMO_DATA_MESSAGE };
 
 /**
  * The same check for what `no-restricted-imports` does not see: `import('…')` and `require('…')`
  * with a string literal. Paths built from variables or template strings cannot be checked.
  */
-const MOCKS_SELECTOR_REGEX = String.raw`/(^|\/)mocks(\/|$)/`;
-const mocksDynamicImportSelectors = [
+const demoDataDynamicImportSelectors = [
   {
-    selector: `ImportExpression[source.value=${MOCKS_SELECTOR_REGEX}]`,
-    message: MOCKS_MESSAGE,
+    selector: `ImportExpression[source.value=/${DEMO_DATA_PATH}/]`,
+    message: DEMO_DATA_MESSAGE,
   },
   {
-    selector: `CallExpression[callee.name='require'][arguments.0.value=${MOCKS_SELECTOR_REGEX}]`,
-    message: MOCKS_MESSAGE,
+    selector: `CallExpression[callee.name='require'][arguments.0.value=/${DEMO_DATA_PATH}/]`,
+    message: DEMO_DATA_MESSAGE,
   },
 ];
 
@@ -122,7 +121,7 @@ export default [
   },
   {
     files: ['apps/web/src/**/*.{ts,tsx,js,jsx,mjs,cjs}'],
-    ignores: ['apps/web/src/lib/data/**', 'apps/web/src/mocks/**', 'apps/web/src/app/api/**'],
+    ignores: ['apps/web/src/app/api/**'],
     rules: {
       'no-restricted-imports': [
         'error',
@@ -131,11 +130,11 @@ export default [
             apiPackagePattern,
             serverLibraryPattern,
             nodeServerBuiltinPattern,
-            mocksPattern,
+            demoDataPattern,
           ],
         },
       ],
-      'no-restricted-syntax': ['error', ...mocksDynamicImportSelectors],
+      'no-restricted-syntax': ['error', ...demoDataDynamicImportSelectors],
     },
   },
   {
@@ -143,21 +142,19 @@ export default [
     rules: {
       'no-restricted-imports': [
         'error',
-        { patterns: [serverLibraryPattern, nodeServerBuiltinPattern, mocksPattern] },
+        { patterns: [serverLibraryPattern, nodeServerBuiltinPattern, demoDataPattern] },
       ],
-      'no-restricted-syntax': ['error', ...mocksDynamicImportSelectors],
+      'no-restricted-syntax': ['error', ...demoDataDynamicImportSelectors],
     },
   },
   {
+    // Last, so it wins: the whole file is the violation, whatever it contains.
     files: [
-      'apps/web/src/lib/data/**/*.{ts,tsx,js,jsx,mjs,cjs}',
-      'apps/web/src/mocks/**/*.{ts,tsx,js,jsx,mjs,cjs}',
+      'apps/web/src/**/{mocks,fixtures,__mocks__,__fixtures__}/**',
+      'apps/web/src/lib/data/**',
     ],
     rules: {
-      'no-restricted-imports': [
-        'error',
-        { patterns: [apiPackagePattern, serverLibraryPattern, nodeServerBuiltinPattern] },
-      ],
+      'no-restricted-syntax': ['error', { selector: 'Program', message: DEMO_DATA_MESSAGE }],
     },
   },
 ];

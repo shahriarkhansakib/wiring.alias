@@ -1,6 +1,5 @@
 import { z } from 'zod';
-import { ApprovalSideSchema } from './approval-record.js';
-import { ApprovalStatusSchema } from './approval-status.js';
+import { ApprovalSideSchema, ApprovalStatusSchema } from './approval-status.js';
 import {
   CallToActionSchema,
   CreativePlacementSchema,

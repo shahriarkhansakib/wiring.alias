@@ -1,7 +1,7 @@
 import { createHmac } from 'node:crypto';
 import AxeBuilder from '@axe-core/playwright';
 import { expect, type Page, test } from '@playwright/test';
-import { adminNav, E2E_ACCOUNTS, pageHeading, prepareDemo, WCAG_22_AA } from './support';
+import { adminNav, E2E_ACCOUNTS, pageHeading, startAs, WCAG_22_AA } from './support';
 
 function uniqueEmail(prefix: string): string {
   return `${prefix}-${Date.now()}-${Math.random().toString(36).slice(2, 8)}@e2e.alias.local`;
@@ -42,7 +42,7 @@ function generateTotpCode(secret: string): string {
 }
 
 async function createInviteAsNusrat(page: Page): Promise<string> {
-  await prepareDemo(page, 'nusrat');
+  await startAs(page, 'nusrat');
   await page.goto('/admin/staff');
   await expect(page.getByRole('heading', { name: 'Staff invites' })).toBeVisible();
   await page.getByRole('button', { name: 'Create invite link' }).click();
@@ -60,7 +60,7 @@ test.describe('happy paths', () => {
     const invitePath = await createInviteAsNusrat(page);
 
     // Signed-out visitor opens the invite link -> sent to /sign-in?next=...
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto(invitePath);
     await expect(page).toHaveURL(new RegExp(`/sign-in\\?next=${encodeURIComponent(invitePath)}`));
 
@@ -92,7 +92,7 @@ test.describe('happy paths', () => {
     // Another signed-in user opens the invite link (sees Accept button)
     const staffContext = await browser.newContext();
     const staffPage = await staffContext.newPage();
-    await prepareDemo(staffPage);
+    await startAs(staffPage);
     await staffPage.goto('/sign-up');
     await staffPage.getByRole('textbox', { name: 'Full name' }).fill('Revoke Watcher');
     await staffPage.getByRole('textbox', { name: 'Email' }).fill(uniqueEmail('revoke-watcher'));
@@ -135,7 +135,7 @@ test.describe('happy paths', () => {
       const staffResults = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
       expect(staffResults.violations).toEqual([]);
 
-      await prepareDemo(page, 'farzana');
+      await startAs(page, 'farzana');
       await page.goto(invitePath);
       await expect(page.getByRole('button', { name: 'Accept invitation' })).toBeVisible();
       const inviteResults = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -150,7 +150,7 @@ test.describe('edge cases', () => {
 
     const firstContext = await browser.newContext();
     const firstPage = await firstContext.newPage();
-    await prepareDemo(firstPage);
+    await startAs(firstPage);
     await firstPage.goto('/sign-up');
     await firstPage.getByRole('textbox', { name: 'Full name' }).fill('First User');
     await firstPage.getByRole('textbox', { name: 'Email' }).fill(uniqueEmail('first-accept'));
@@ -163,7 +163,7 @@ test.describe('edge cases', () => {
     await firstContext.close();
 
     // Second user opens the already-used link -> refused
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto(invitePath);
     await expect(page.getByText('Invitation unavailable')).toBeVisible();
     await expect(
@@ -177,7 +177,7 @@ test.describe('edge cases', () => {
     const invitePath = await createInviteAsNusrat(page);
 
     // Sign up a fresh user and accept the invite
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto('/sign-up');
     const password = 'StrongPass123!';
     await page.getByRole('textbox', { name: 'Full name' }).fill('MFA Staff');
@@ -228,7 +228,7 @@ test.describe('error cases', () => {
   test('a non-super-admin (operator) cannot see /admin/staff or create invites', async ({
     page,
   }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin/staff');
     await expect(page.getByText('This page is for admins')).toBeVisible();
     await expect(page.getByRole('button', { name: 'Create invite link' })).toHaveCount(0);
@@ -237,7 +237,7 @@ test.describe('error cases', () => {
   test('a guessed or altered invite token shows a generic invalid link message', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/invite/completely-guessed-token-12345');
     await expect(page.getByText('Invitation unavailable')).toBeVisible();
     await expect(

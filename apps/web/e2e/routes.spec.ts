@@ -5,13 +5,11 @@ import {
   E2E_PASSWORD,
   type PersonaKey,
   pageHeading,
-  prepareDemo,
-  seedCheckpoint,
   signInViaApi,
-  storyCampaignId,
+  startAs,
 } from './support';
 
-// The smoke walk of skeleton A2: every route in the screen map once, as the persona who should
+// The smoke walk: every route in the screen map once, as the persona who should
 // see it, then the guards. Kept cheap on purpose (one visit per route, redirects checked once
 // per case) so CI stays fast; axe runs in shells.spec.ts and sign-in.spec.ts only.
 
@@ -38,13 +36,6 @@ const ROUTES: RouteCase[] = [
   { path: '/admin/planner', title: 'Budget planner', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/studio', title: 'Creative studio', persona: 'tanvir', shell: 'admin' },
   { path: '/admin/publishing', title: 'Publishing queue', persona: 'tanvir', shell: 'admin' },
-  {
-    path: '/admin/campaigns/campaign-shapla-1',
-    // Its heading is the campaign's name (skeleton D), as on the client's campaign page.
-    title: 'Shapla Weaves: handloom sarees and scarves',
-    persona: 'nusrat',
-    shell: 'admin',
-  },
   { path: '/admin/staff', title: 'Staff', persona: 'nusrat', shell: 'admin' },
 ];
 
@@ -56,7 +47,7 @@ const GUARDED_PATHS = ROUTES.filter((route) => route.shell)
 test.describe('happy paths', () => {
   for (const { path, title, persona, shell } of ROUTES) {
     test(`${path} shows "${title}"${persona ? ` to ${persona}` : ''}`, async ({ page }) => {
-      await prepareDemo(page, persona);
+      await startAs(page, persona);
       await page.goto(path);
       await expect(pageHeading(page, title)).toBeVisible();
       if (shell === 'client') await expect(clientNav(page)).toBeVisible();
@@ -77,18 +68,6 @@ test.describe('happy paths', () => {
       }
     });
   }
-
-  // The client's campaign exists only from `results_in`, so this one starts there.
-  // Its heading is the campaign's name (skeleton B2).
-  test('/app/campaigns/[id] shows the client’s own campaign by name', async ({ page }) => {
-    const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
-    const campaignId = storyCampaignId(state);
-    await page.goto(`/app/campaigns/${campaignId}`);
-    await expect(
-      pageHeading(page, 'Kanchan Bake House: custom cakes and Eid cookie boxes'),
-    ).toBeVisible();
-    await expect(clientNav(page)).toBeVisible();
-  });
 
   test('/admin/briefs/[id] shows "Brief review" to nusrat for a real brief', async ({
     page,
@@ -150,7 +129,7 @@ test.describe('edge cases', () => {
   test('an operator has no Staff item and sees "This page is for admins" on /admin/staff', async ({
     page,
   }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin/staff');
     await expect(page.getByText('This page is for admins')).toBeVisible();
     await expect(pageHeading(page, 'Staff')).toHaveCount(0);
@@ -158,24 +137,51 @@ test.describe('edge cases', () => {
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toHaveCount(0);
   });
 
-  test('an operator gets "no access" on Shapla Weaves’ campaign too', async ({ page }) => {
-    await prepareDemo(page, 'tanvir');
-    await page.goto('/admin/campaigns/campaign-shapla-1');
-    await expect(page.getByText("You don't have access to this client")).toBeVisible();
-  });
-
-  test('a client opening another business’s campaign sees "no access", worded for a client', async ({
+  test('old demo links show "Page not found" or the real screen, never demo data', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app/campaigns/campaign-shapla-1');
-    await expect(page.getByText("You don't have access to this page")).toBeVisible();
-    await expect(page.getByText('Ask an Alias admin')).toHaveCount(0);
-    await expect(pageHeading(page, 'Campaign')).toHaveCount(0);
+    await expect(pageHeading(page, 'Page not found')).toBeVisible();
+
+    await startAs(page, 'nusrat');
+    const removed = await page.goto('/admin/campaigns/campaign-shapla-1');
+    expect(removed?.status()).toBe(404);
+    await page.goto('/admin/campaign?client=org-kanchan-bake-house&step=brief');
+    await expect(pageHeading(page, 'Campaign')).toBeVisible();
+    await expect(page.getByText('Kanchan Bake House')).toHaveCount(0);
+  });
+
+  test('a browser with an old demo in its storage shows nothing from it and cleans it up', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      if (window.sessionStorage.getItem('seeded')) return;
+      window.sessionStorage.setItem('seeded', 'yes');
+      window.localStorage.setItem(
+        'alias-demo:v1',
+        JSON.stringify({ organisations: [{ id: 'org-1', name: 'Kanchan Bake House' }] }),
+      );
+      window.sessionStorage.setItem('alias-demo:v1:session', '{"personaId":"persona-nusrat"}');
+      window.sessionStorage.setItem('alias-demo:e2e-seeded', 'yes');
+    });
+    await startAs(page, 'farzana');
+    await page.goto('/app/history');
+    await expect(pageHeading(page, 'Knowledge and history')).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'Account menu for Farzana Akter' }),
+    ).toBeVisible();
+    await expect(page.getByText('Kanchan Bake House')).toHaveCount(0);
+    const demoKeys = await page.evaluate(() =>
+      [...Object.keys(window.localStorage), ...Object.keys(window.sessionStorage)].filter((key) =>
+        key.startsWith('alias-demo:'),
+      ),
+    );
+    expect(demoKeys).toEqual([]);
   });
 
   test('the admin sees the Staff item on /admin/clients', async ({ page }) => {
-    await prepareDemo(page, 'nusrat');
+    await startAs(page, 'nusrat');
     await page.goto('/admin/clients');
     await expect(pageHeading(page, 'Clients')).toBeVisible();
     await expect(adminNav(page).getByRole('link', { name: 'Staff' })).toBeVisible();
@@ -184,7 +190,7 @@ test.describe('edge cases', () => {
 
 test.describe('error cases', () => {
   test('signed out, every /app and /admin route goes to /sign-in', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     for (const path of GUARDED_PATHS) {
       await page.goto(path);
       await expect(page, `${path} should redirect`).toHaveURL('/sign-in');
@@ -193,7 +199,7 @@ test.describe('error cases', () => {
   });
 
   test('a client opening the admin panel is refused', async ({ page }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/admin/inbox');
     await expect(page).toHaveURL('/admin/inbox');
     await expect(page.getByText("You don't have access to this area")).toBeVisible();
@@ -201,7 +207,7 @@ test.describe('error cases', () => {
   });
 
   test('an operator opening the client area is refused', async ({ page }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/app/campaigns');
     await expect(page).toHaveURL('/app/campaigns');
     await expect(page.getByText("You don't have access to this area")).toBeVisible();
@@ -211,7 +217,7 @@ test.describe('error cases', () => {
   test('an unknown id inside a shell shows "Page not found" with Go home to the shell’s home', async ({
     page,
   }) => {
-    await prepareDemo(page, 'nusrat');
+    await startAs(page, 'nusrat');
     await page.goto('/admin/clients/no-such-client');
     await expect(pageHeading(page, 'Page not found')).toBeVisible();
     await expect(page.getByRole('link', { name: 'Go home' })).toHaveAttribute('href', '/admin');
@@ -225,7 +231,7 @@ test.describe('error cases', () => {
     test(`an unknown route returns 404, and Go home leads to ${home}${persona ? ` for ${persona}` : ''}`, async ({
       page,
     }) => {
-      await prepareDemo(page, persona);
+      await startAs(page, persona);
       const response = await page.goto('/this-route-does-not-exist');
       expect(response?.status()).toBe(404);
       await expect(pageHeading(page, 'Page not found')).toBeVisible();

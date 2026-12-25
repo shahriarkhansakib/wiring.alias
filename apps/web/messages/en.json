@@ -1,7 +1,7 @@
 {
   "metadata": {
-    "title": "Alias prototype",
-    "description": "Clickable, frontend-only prototype of Alias, running on mock data"
+    "title": "Alias",
+    "description": "Alias plans, designs and runs Facebook and Instagram ads for businesses in Bangladesh."
   },
   "siteHeader": {
     "wordmark": "Alias",
@@ -14,7 +14,7 @@
     "system": "System"
   },
   "design": {
-    "metaTitle": "Design system · Alias prototype",
+    "metaTitle": "Design system · Alias",
     "title": "Design system",
     "intro": "The tokens and components every screen is built from, shown in the current theme. Switch the theme in the header to see both. This page is for developers and reviewers.",
     "colours": {
@@ -288,22 +288,8 @@
   "toaster": {
     "label": "Notifications"
   },
-  "designDemoData": {
-    "metaTitle": "Demo data check · Alias prototype",
-    "title": "Demo data check",
-    "intro": "Demo data lives only in your browser. The server sends loading states; the data appears once the page has loaded, and a change in one card updates the other. This page is for developers and reviewers.",
-    "sessionTitle": "Signed in",
-    "loadingSession": "Loading who is signed in…",
-    "signedInAs": "Signed in as {name}",
-    "signedOut": "Nobody is signed in",
-    "personasTitle": "Demo personas",
-    "loadingPersonas": "Loading the demo personas…",
-    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
-    "signInAs": "Sign in as {name}",
-    "loadError": "The demo data could not be loaded."
-  },
   "screens": {
-    "metaTitle": "{title} · Alias prototype",
+    "metaTitle": "{title} · Alias",
     "titles": {
       "chat": "Chat with Alias",
       "appHome": "Home",
@@ -330,13 +316,7 @@
   },
   "access": {
     "checking": "Checking who is signed in…",
-    "loadingRecord": "Loading…",
     "loadError": "We could not check who is signed in.",
-    "recordLoadError": "This page could not be loaded.",
-    "noAccessTitle": "You don't have access to this client",
-    "noAccessDescription": "Ask an Alias admin to assign this client to you.",
-    "noAccessClientTitle": "You don't have access to this page",
-    "noAccessClientDescription": "It belongs to a business that is not one of your workspaces.",
     "adminsOnlyTitle": "This page is for admins",
     "adminsOnlyDescription": "Only Alias admins can see the staff list.",
     "wrongAreaTitle": "You don't have access to this area",
@@ -364,7 +344,7 @@
     "signOut": "Sign out"
   },
   "notFound": {
-    "metaTitle": "Page not found · Alias prototype",
+    "metaTitle": "Page not found · Alias",
     "title": "Page not found",
     "emptyTitle": "This page doesn't exist",
     "description": "Check the address, or go back to your home page.",
@@ -378,7 +358,6 @@
     "wordmark": "Alias",
     "navLabel": "Client area",
     "campaignNavLabel": "Campaign sections",
-    "runContext": "Run {number} · {name}",
     "menuTitle": "Navigation",
     "menuDescription": "The pages of your workspace",
     "openMenu": "Open navigation",
@@ -432,20 +411,15 @@
   },
   "adminCampaignWorkspace": {
     "loadError": "We couldn't load the campaign workspace.",
-    "emptyTitle": "No clients assigned",
-    "emptyDescription": "Once a client is assigned to you, their campaign progress appears here.",
     "backToAllCampaigns": "All campaigns",
     "directory": {
       "loadError": "We couldn't load campaigns.",
       "emptyTitle": "No campaigns yet",
       "emptyDescription": "Campaigns created by clients will appear here.",
-      "searchLabel": "Search clients, campaigns, or cities",
-      "searchPlaceholder": "Search clients, campaigns, or cities…",
       "searchApiLabel": "Search campaigns or clients",
       "searchApiPlaceholder": "Search campaigns or clients…",
       "clientLabel": "Filter by client",
       "allClients": "All clients",
-      "statusLabel": "Filter by status",
       "stepLabel": "Filter by stage",
       "tableLabel": "All client campaigns",
       "columns": {
@@ -465,22 +439,7 @@
         "creatives": "Creatives",
         "live": "Live"
       },
-      "statuses": {
-        "all": "All statuses",
-        "live": "Live",
-        "in_progress": "In progress",
-        "ended": "Ended",
-        "no_run": "No run yet"
-      },
-      "summary": "{clients, plural, one {# Client} other {# Clients}} · {campaigns, plural, one {# Campaign} other {# Campaigns}}",
-      "staffLabel": "Staff: {names}",
-      "campaignCount": "{count, plural, =0 {No campaigns} one {# campaign} other {# campaigns}}",
-      "liveCount": "{count} live",
-      "openWorkspace": "Open campaign workspace for {name}",
-      "budgetDuration": "{days, plural, one {# day} other {# days}}",
-      "publishedDate": "Published {date}",
-      "startedDate": "Started {date}",
-      "noMatches": "No clients or campaigns match your filter."
+      "openWorkspace": "Open campaign workspace for {name}"
     },
     "workspace": {
       "loadError": "We couldn't load this campaign.",
@@ -489,20 +448,7 @@
       "previousVersions": "Previous versions",
       "emptySteps": {
         "brief": {
-          "title": "No brief yet",
           "description": "The campaign brief will appear here once drafted for review."
-        },
-        "budget": {
-          "title": "No budget plan yet",
-          "description": "Once the brief is approved, the budget plan and placement split will appear here."
-        },
-        "creatives": {
-          "title": "No creatives yet",
-          "description": "Once the budget plan is approved, ad creatives for review will appear here."
-        },
-        "live": {
-          "title": "Campaign not live yet",
-          "description": "Once creatives are approved and Meta is connected, publishing and results will appear here."
         }
       },
       "brief": {
@@ -578,9 +524,7 @@
         "generateConflict": "Creatives can only be generated once after the budget plan is approved."
       }
     },
-    "selectClient": "Select client",
     "runBadge": "Run {number}",
-    "openClient": "Open client",
     "progressTitle": "Campaign progress",
     "progressSummary": "{client} · {step}",
     "steps": {
@@ -593,35 +537,8 @@
     "briefHeading": "Brief v{version}",
     "openFullBrief": "Open full brief",
     "noBriefTitle": "No brief yet",
-    "noBriefDescription": "This client has not completed intake yet. Check the inbox to follow up.",
-    "goToInbox": "Open inbox",
-    "noBudgetTitle": "No budget plan yet",
-    "noBudgetDescription": "Approve the client's brief first, then generate the budget plan here.",
-    "budgetApproved": "Budget plan approved by the client.",
     "noCreativesTitle": "No creatives yet",
-    "noCreativesDescription": "Approve the client's budget plan first, then generate creatives here.",
     "creativesApproved": "Creatives approved by the client.",
-    "noLiveTitle": "Not ready to publish yet",
-    "noLiveDescription": "Once the client approves the creatives and connects Meta, you can publish here.",
-    "readyToPublishTitle": "Ready to publish to Meta",
-    "readyToPublishDescription": "Will publish on {account} ({page}).",
-    "metaBlockedDescription": "Creatives are approved, but the client has not connected their Meta ad account yet.",
-    "waitingForMeta": "Waiting for the client to connect Meta",
-    "publishToMeta": "Publish to Meta",
-    "publishedToast": "Campaign published to Meta.",
-    "publishError": "Could not publish the campaign. Please try again.",
-    "openCampaignDetail": "Open full campaign",
-    "publishedLine": "Published {date} · Budget {budget}",
-    "liveWaitingResults": "Campaign is live. Results will appear here once recorded.",
-    "insightsTitle": "Insights summary",
-    "metrics": {
-      "spend": "Spend",
-      "impressions": "Impressions",
-      "clicks": "Clicks",
-      "ctr": "CTR",
-      "cpc": "CPC",
-      "messages": "Messages"
-    },
     "board": {
       "boxesLabel": "Creative assets and final ad",
       "productTitle": "Product",
@@ -634,7 +551,6 @@
       "addAssetDescription": "Choose an image and source tag for this campaign.",
       "assetLabel": "Image name",
       "assetLabelPlaceholder": "e.g. Eid gift box front view",
-      "assetImageLabel": "Image",
       "assetImageRequired": "Upload an image before saving.",
       "assetTagLabel": "Source tag",
       "assetBlankError": "Enter an image name.",
@@ -644,7 +560,6 @@
         "created_by_agents": "Created by agents"
       },
       "projectsTitle": "Ad ideas",
-      "projectsEmpty": "Save ad combinations of product and background here.",
       "addProject": "Add idea",
       "addProjectTitle": "Add ad idea",
       "addProjectDescription": "Save a product and background combination as an ad idea.",
@@ -712,7 +627,6 @@
     "loading": "Loading your workspaces…",
     "loadError": "Workspaces could not load. Try again",
     "switched": "Switched to {name}",
-    "switchFailed": "The workspace could not be switched. Try again.",
     "createWorkspace": "Create workspace",
     "createTitle": "Create a workspace",
     "createDescription": "Each workspace represents one business or brand you advertise with Alias.",
@@ -724,61 +638,15 @@
     "cancel": "Cancel",
     "created": "Created workspace {name}",
     "createError": "We couldn't create the workspace. Try again.",
-    "limitReachedMessage": "You've reached the maximum of {max} workspaces.",
-    "stages": {
-      "notStarted": "Not started",
-      "chat": "Chat",
-      "brief": "Brief",
-      "plan": "Budget plan",
-      "creatives": "Creatives",
-      "connectMeta": "Connect Meta",
-      "live": "Live",
-      "results": "Results in"
-    }
+    "limitReachedMessage": "You've reached the maximum of {max} workspaces."
   },
   "personaMenu": {
     "trigger": "Account menu for {name}",
     "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
     "settings": "Settings",
     "signOut": "Sign out",
-    "signOutFailed": "Sign-out failed. Try again."
-  },
-  "demoToolbar": {
-    "label": "Demo",
-    "themeRegion": "Appearance",
-    "hide": "Hide demo tools",
-    "show": "Show demo tools",
-    "viewAs": "View as",
-    "role": "{role, select, client {Client} operator {Operator} admin {Admin} other {Unknown role}}",
-    "signedOut": "Signed out",
-    "viewAsFailed": "Could not switch persona. Try again.",
-    "checkpoint": "Checkpoint",
-    "reset": "Reset demo",
-    "confirmTitle": "Reset the demo?",
-    "confirmDescription": "The demo goes back to “{checkpoint}”. Every change made since is lost, in every open tab.",
-    "confirm": "Reset",
-    "cancel": "Cancel",
-    "resetDone": "Demo reset to “{checkpoint}”",
-    "resetFailed": "The demo could not be reset. Try again.",
-    "designSystem": "Design system",
-    "checkpoints": {
-      "start": "Start",
-      "intake_in_progress": "Intake in progress",
-      "brief_in_staff_review": "Brief in staff review",
-      "brief_in_client_review": "Brief in client review",
-      "brief_approved": "Brief approved",
-      "plan_in_client_review": "Plan in client review",
-      "plan_approved": "Plan approved",
-      "creatives_in_client_review": "Creatives in client review",
-      "creatives_approved": "Creatives approved",
-      "meta_connected": "Meta connected",
-      "results_in": "Results in"
-    },
-    "loading": "Loading…",
-    "skip": "Skip to results",
-    "skipHint": "Jumps 14 days: live campaigns report their results.",
-    "skipDone": "14 days later: the results are in.",
-    "skipFailed": "The results could not come in. Try again."
+    "signOutFailed": "Sign-out failed. Try again.",
+    "designSystem": "Design system"
   },
   "signIn": {
     "metaTitle": "Sign in · Alias",
@@ -842,7 +710,6 @@
     "invitedRoleLabel": "Invited role",
     "expiresLabel": "Expires",
     "accept": "Accept invitation",
-    "acceptedTitle": "You're now on the team",
     "acceptedToast": "Invitation accepted.",
     "goToAdmin": "Open admin panel",
     "invalidTitle": "Invitation unavailable",
@@ -941,123 +808,13 @@
     "continue": "Continue",
     "loadError": "We couldn't load the chat.",
     "sendError": "Your message wasn't sent. Please try again.",
-    "completeError": "We couldn't create your account. Please try again.",
     "redirecting": "Opening your chat…"
   },
   "clientHome": {
     "title": "Home",
-    "progressLabel": "Your campaign's progress",
-    "progressSummary": "Step {current} of {total} · {label}",
     "nextStep": "Next step",
-    "steps": {
-      "chat": "Chat",
-      "brief": "Brief",
-      "plan": "Budget plan",
-      "creatives": "Creatives",
-      "connectMeta": "Connect Meta",
-      "live": "Live",
-      "results": "Results"
-    },
-    "actions": {
-      "chat": {
-        "title": "Chat with Alias about your first campaign",
-        "description": "Tell Alias what you sell and what you want from your ads. Your brief comes next.",
-        "link": "Go to chat"
-      },
-      "noConversation": {
-        "title": "Let's plan your first campaign",
-        "description": "Tell Alias about your marketing goals and business.",
-        "link": "Start conversation"
-      },
-      "preparingBrief": {
-        "title": "The Alias team is preparing your brief",
-        "description": "We check every brief before you see it. We will tell you in your chat when it is ready."
-      },
-      "preparingPlan": {
-        "title": "The Alias team is preparing your budget plan",
-        "description": "We are working out where your budget goes. We will tell you in your chat when it is ready."
-      },
-      "preparingCreatives": {
-        "title": "The Alias team is preparing your creatives",
-        "description": "We are making your ads and checking them. We will tell you in your chat when they are ready."
-      },
-      "reviewBrief": {
-        "title": "Your brief is ready to review",
-        "description": "Approve it, or ask for changes with a comment.",
-        "link": "Review your brief"
-      },
-      "reviewPlan": {
-        "title": "Your budget plan is ready to review",
-        "description": "See where your budget goes and the results to expect.",
-        "link": "Review your budget plan"
-      },
-      "reviewCreatives": {
-        "title": "Your creatives are ready to review",
-        "description": "See your ads as they will appear on Facebook and Instagram.",
-        "link": "Review your creatives"
-      },
-      "connectMeta": {
-        "title": "Connect your Meta ad account",
-        "description": "Your creatives are approved. Connect your Meta ad account so Alias can publish your campaign on it.",
-        "link": "Connect Meta"
-      },
-      "publishing": {
-        "title": "The Alias team is publishing your campaign",
-        "description": "Your Meta ad account is connected. Your campaign goes live soon."
-      },
-      "live": {
-        "title": "Your campaign is live",
-        "description": "Your ads are running. Results come in as the campaign runs.",
-        "link": "See your campaign"
-      },
-      "results": {
-        "title": "Your results are in",
-        "description": "See how your campaign did and what Alias learned for next time.",
-        "link": "See your results"
-      }
-    },
-    "snapshot": {
-      "title": "Run {number} summary",
-      "budget": "Budget",
-      "duration": "Duration",
-      "durationValue": "{days, plural, one {# day} other {# days}}",
-      "notSet": "Not set yet",
-      "meta": "Meta account",
-      "metaConnected": "Connected",
-      "metaNotConnected": "Not connected"
-    },
     "overview": {
-      "stage": "Current stage",
-      "runLabel": "Run {number}",
-      "noRun": "Not started",
-      "budget": "Campaign budget",
-      "meta": "Meta account",
-      "manageMeta": "Manage",
-      "campaigns": "Campaigns",
-      "campaignsCount": "{count, plural, one {# business} other {# businesses}}",
       "viewAll": "View all"
-    },
-    "campaigns": {
-      "title": "Campaign overview",
-      "subtitle": "Active and upcoming campaigns across your businesses",
-      "deliverables": "Approved deliverables",
-      "notStarted": "Not started",
-      "platform": "Facebook & Instagram",
-      "budget": "Budget",
-      "duration": "Duration",
-      "progress": "{done} of {total} stages",
-      "viewDetails": "View details",
-      "emptyTitle": "No campaigns yet",
-      "emptyDescription": "Start a chat with Alias to plan your first Meta ad campaign.",
-      "statuses": {
-        "not_started": "Not started",
-        "in_progress": "In progress",
-        "in_review": "In review",
-        "awaiting_approval": "Awaiting approval",
-        "needs_attention": "Needs attention",
-        "active": "Active",
-        "completed": "Completed"
-      }
     },
     "header": {
       "greeting": "Welcome back, {name}",
@@ -1107,80 +864,6 @@
       "campaignsEmptyDescription": "Create your first campaign to start working with Alias.",
       "campaignRun": "Run {number}"
     },
-    "kpis": {
-      "totalBudget": "Total campaign budget",
-      "totalSpent": "Total spent",
-      "activeCampaigns": "Active campaigns",
-      "pendingApprovals": "Pending approvals",
-      "noBudgetYet": "Not set yet",
-      "setBudgetLink": "Set in inbox",
-      "noSpendYet": "No spend recorded yet",
-      "ofBusinesses": "Across {count, plural, one {# business} other {# businesses}}",
-      "allCaughtUp": "All caught up",
-      "actionRequired": "Waiting for your review"
-    },
-    "workflow": {
-      "title": "AI marketing workflow",
-      "subtitle": "Live status for {business}",
-      "stages": {
-        "intake": {
-          "code": "S1",
-          "name": "Client Intake",
-          "description": "Business goals, audience, and campaign brief"
-        },
-        "planning": {
-          "code": "AG-4",
-          "name": "Budget Planning",
-          "description": "Placement split, schedule, and expected results"
-        },
-        "creatives": {
-          "code": "S2",
-          "name": "Creative Development",
-          "description": "Feed and Story ad visuals and copy"
-        },
-        "publishing": {
-          "code": "S3",
-          "name": "Publishing & Insights",
-          "description": "Meta launch, delivery tracking, and insights"
-        }
-      },
-      "statuses": {
-        "not_started": "Not started",
-        "in_progress": "In progress",
-        "awaiting_human_review": "Awaiting human review",
-        "awaiting_client_approval": "Awaiting client approval",
-        "completed": "Completed",
-        "needs_attention": "Needs attention"
-      },
-      "actions": {
-        "review": "Review",
-        "connectMeta": "Connect Meta",
-        "viewResults": "View campaign",
-        "openChat": "Open inbox"
-      }
-    },
-    "activity": {
-      "title": "Recent activity",
-      "viewAll": "View history",
-      "emptyTitle": "No activity yet",
-      "empty": "Your campaign updates and approvals will appear here.",
-      "items": {
-        "brief_approved": "Business brief approved",
-        "plan_approved": "Budget plan approved",
-        "creatives_approved": "Creatives approved",
-        "meta_connected": "Meta ad account connected",
-        "campaign_published": "Campaign published on Meta",
-        "results_recorded": "Campaign results recorded"
-      },
-      "descriptions": {
-        "brief_approved": "Confirmed campaign goal, audience, and offer.",
-        "plan_approved": "Approved ad budget split and schedule.",
-        "creatives_approved": "Approved Feed and Story ad creatives.",
-        "meta_connected": "Linked ad account for campaign delivery.",
-        "campaign_published": "Ads launched on Facebook and Instagram.",
-        "results_recorded": "Performance metrics and insights updated."
-      }
-    },
     "loadError": "We couldn't load your progress."
   },
   "clientChat": {
@@ -1200,7 +883,6 @@
     "createWorkspace": "Create workspace",
     "handler": {
       "ai": "Alias AI is assisting this chat",
-      "staff": "{name} from Alias is replying",
       "staffUnnamed": "Staff answering",
       "waiting": "Waiting for the Alias team to reply"
     },
@@ -1244,11 +926,6 @@
     "sponsored": "Sponsored",
     "callToAction": "{action, select, send_message {Send message} order_now {Order now} learn_more {Learn more} other {Learn more}}"
   },
-  "campaignStatus": {
-    "live": "Live",
-    "paused": "Paused",
-    "ended": "Ended"
-  },
   "clientRun": {
     "waitingTitle": "The Alias team is preparing this",
     "noRunTitle": "Nothing here yet",
@@ -1258,7 +935,6 @@
   },
   "clientBrief": {
     "loadError": "We couldn't load your brief.",
-    "noRun": "Your brief appears here once you have told Alias about your business in the chat.",
     "waiting": "We check every brief before you see it. We will tell you in your chat when it is ready.",
     "updatedFromNote": "Updated based on your previous note",
     "versionLine": "Version {version}",
@@ -1302,7 +978,6 @@
   },
   "clientPlan": {
     "loadError": "We couldn't load your budget plan.",
-    "noRun": "Your budget plan appears here once your brief is ready and approved.",
     "waiting": "We are working out where your budget goes. We will tell you in your chat when it is ready.",
     "versionLine": "Version {version}",
     "total": "Total budget",
@@ -1358,18 +1033,9 @@
   },
   "clientCreatives": {
     "loadError": "We couldn't load your creatives.",
-    "noRun": "Your creatives appear here once your budget plan is approved.",
     "waiting": "We are making your ads and checking them. We will tell you in your chat when they are ready.",
     "countLine": "{count, plural, one {# creative} other {# creatives}} · Version {version}",
     "gridLabel": "Your creatives",
-    "filterLabel": "Filter creatives by placement",
-    "filters": {
-      "all": "All",
-      "feed": "Feed",
-      "story": "Story"
-    },
-    "enlarge": "Preview",
-    "requestOne": "Comment",
     "approve": "Approve all",
     "approveTitle": "Approve all your creatives?",
     "approveDescription": "{count, plural, one {This creative} other {All # creatives}} will be published on your Meta ad account once it is connected.",
@@ -1486,9 +1152,7 @@
   "clientCampaigns": {
     "loadError": "We couldn't load your campaigns.",
     "emptyTitle": "No campaigns yet",
-    "empty": "Your campaign appears here once Alias publishes it on your Meta ad account.",
     "emptyApiDescription": "Create your first campaign to start the brief, budget, creatives, and launch flow.",
-    "emptyAction": "See your next step",
     "workspaceLabel": "Workspace",
     "noWorkspaceTitle": "Create your first workspace",
     "noWorkspaceDescription": "A workspace holds your business's campaigns, briefs, and ad results.",
@@ -1513,15 +1177,11 @@
     "createCancel": "Cancel",
     "createError": "We couldn't create the campaign. Please try again.",
     "createdToast": "Campaign created.",
-    "published": "Published {date}",
     "budget": "Budget",
-    "spend": "Spend",
-    "messages": "Messages",
     "table": {
       "label": "Your campaigns",
       "searchLabel": "Search campaigns",
       "searchPlaceholder": "Search campaigns…",
-      "statusLabel": "Filter by status",
       "stepLabel": "Filter by step",
       "steps": {
         "all": "All steps",
@@ -1530,29 +1190,15 @@
         "creatives": "Creatives",
         "live": "Live"
       },
-      "statuses": {
-        "all": "All statuses",
-        "live": "Live",
-        "in_progress": "In progress",
-        "paused": "Paused",
-        "ended": "Ended"
-      },
       "count": "{count, plural, one {# Campaign} other {# Campaigns}}",
       "noMatches": "No campaigns match your filter.",
       "columns": {
         "campaign": "Campaign",
-        "status": "Status",
         "step": "Step",
-        "budget": "Budget",
-        "results": "Spend & results",
-        "date": "Date",
         "started": "Started",
         "action": "Open"
       },
       "runBadge": "Run {number}",
-      "runFallback": "Campaign run {number}",
-      "messagesCount": "{count, plural, one {# message} other {# messages}}",
-      "started": "Started {date}",
       "openCampaign": "Open {name}"
     }
   },
@@ -1561,8 +1207,6 @@
     "backToCampaigns": "Back to campaigns",
     "runBadge": "Run {number}",
     "started": "Started {date}",
-    "metaConnected": "Meta connected",
-    "metaNotConnected": "Meta not connected",
     "progressTitle": "Campaign progress",
     "progressSummary": "{workspace} · {step}",
     "steps": {
@@ -1576,72 +1220,16 @@
     },
     "emptySteps": {
       "brief": {
-        "title": "Waiting for Alias to prepare your brief",
-        "description": "Your campaign brief will appear here once Alias drafts and reviews it."
+        "title": "Waiting for Alias to prepare your brief"
       },
       "budget": {
-        "title": "No budget plan yet",
-        "description": "Once your brief is approved, Alias will prepare your budget plan and placement split here."
+        "title": "No budget plan yet"
       },
       "creatives": {
         "title": "No creatives yet",
         "description": "Once your budget plan is approved, Alias will create your Facebook and Instagram ad previews here."
-      },
-      "live": {
-        "title": "Campaign not live yet",
-        "description": "Once your creatives are approved and Meta is connected, Alias will publish your campaign and track results here."
       }
-    },
-    "metaSection": {
-      "title": "Meta ad account",
-      "description": "Alias publishes and manages ads directly on your own Meta ad account.",
-      "connectedReady": "Your Meta ad account is connected and ready for publishing.",
-      "notConnectedHint": "Connect your Meta ad account so Alias can publish your approved creatives.",
-      "adAccount": "Ad account",
-      "page": "Facebook Page",
-      "connectedAt": "Connected"
-    },
-    "livePending": {
-      "title": "Not live yet",
-      "description": "Once your brief, budget plan, creatives, and Meta account are ready, the Alias team will publish your campaign here.",
-      "publishingTitle": "Ready to go live",
-      "publishingDescription": "Your Meta ad account is connected. The Alias team is preparing to publish your campaign."
     }
-  },
-  "clientCampaign": {
-    "loadError": "We couldn't load this campaign.",
-    "backToCampaigns": "Back to campaigns",
-    "published": "Published",
-    "period": "Results period",
-    "periodValue": "{from} to {to}",
-    "running": "Still running",
-    "budget": "Budget",
-    "spendProgress": "Budget used",
-    "results": "Results",
-    "spend": "Spend",
-    "impressions": "Impressions",
-    "clicks": "Clicks",
-    "ctr": "Click-through rate (CTR)",
-    "ctrHint": "Percentage of people who saw your ad and clicked on it.",
-    "cpc": "Cost per click (CPC)",
-    "cpcHint": "Average amount spent each time someone clicked your ad.",
-    "messages": "Messages",
-    "dailyTrend": "Daily messages trend (14 days)",
-    "dailyTrendLabel": "Daily messages across 14 days, {messages} total messages",
-    "dayTooltip": "Day {day}: {messages} messages",
-    "pauseCampaign": "Pause campaign",
-    "resumeCampaign": "Resume campaign",
-    "pausedToast": "Campaign paused.",
-    "resumedToast": "Campaign resumed.",
-    "pauseError": "Could not update campaign status. Please try again.",
-    "startNextRun": "Start next campaign",
-    "nextRunStarted": "Started a new campaign run. Tell Alias what you want to promote next.",
-    "nextRunError": "Could not start the next campaign. Please try again.",
-    "notYet": "Not yet",
-    "noResultsTitle": "No results yet",
-    "noResults": "Results come in as your campaign runs.",
-    "insight": "What Alias learned",
-    "chat": "Chat with Alias about these results"
   },
   "clientHistory": {
     "loadError": "We couldn't load your history.",
@@ -1678,24 +1266,10 @@
     "noCampaign": "Not published yet"
   },
   "adminLabels": {
-    "runStage": {
-      "none": "No run yet",
-      "intake": "Chat",
-      "brief": "Brief",
-      "plan": "Budget plan",
-      "creatives": "Creatives",
-      "publishing": "Publishing",
-      "live": "Live",
-      "results": "Results in"
-    },
     "conversationState": {
       "ai_handling": "AI answering",
       "staff_handling": "Staff answering",
       "waiting_for_staff": "Waiting for staff"
-    },
-    "metaStatus": {
-      "connected": "Meta connected",
-      "not_connected": "Meta not connected"
     },
     "placement": {
       "facebook_feed": "Facebook Feed",
@@ -1703,7 +1277,6 @@
       "stories": "Stories"
     },
     "role": {
-      "client": "Client",
       "operator": "Operator",
       "admin": "Admin"
     },
@@ -1715,8 +1288,7 @@
       "messenger": "Messenger",
       "instagram": "Instagram"
     },
-    "unassigned": "Nobody assigned",
-    "allClients": "All clients"
+    "unassigned": "Nobody assigned"
   },
   "adminDashboard": {
     "title": "Dashboard",
@@ -1782,14 +1354,6 @@
       "channelDescription": "Conversations on this channel will appear here."
     },
     "listLabel": "Conversations",
-    "filterLabel": "Filter conversations",
-    "filters": {
-      "all": "All",
-      "waiting_for_staff": "Waiting",
-      "ai_handling": "AI",
-      "staff_handling": "Staff"
-    },
-    "noMatches": "No conversations match your filter.",
     "emptyTitle": "No conversations yet",
     "emptyDescription": "Conversations with your clients and new visitors will appear here.",
     "logLabel": "Conversation with {name}",
@@ -1797,9 +1361,6 @@
     "you": "You",
     "staffFallback": "Alias team",
     "openDetails": "Conversation details",
-    "channelWebsite": "Website chat",
-    "takeOver": "Take over",
-    "returnToAi": "Return to AI",
     "switch": {
       "you": "You are answering",
       "other": "{name} is answering",
@@ -1823,14 +1384,8 @@
     "detailsChannel": "Channel",
     "detailsHandler": "Handler",
     "detailsStatus": "Status",
-    "briefTitle": "Current brief",
-    "briefVersion": "Brief v{version}",
-    "briefDuration": "{days, plural, one {# day} other {# days}}",
-    "noBrief": "No brief yet.",
-    "openBrief": "Open brief v{version}",
     "quickActionsTitle": "Quick actions",
     "openCampaignWorkspace": "Open campaign workspace",
-    "openLiveCampaign": "Open live campaign",
     "loadError": "We couldn't load the inbox.",
     "rightTabsLabel": "Conversation workspace",
     "rightTabs": {
@@ -1998,10 +1553,8 @@
     "changeRequestTitle": "The client asked for changes to version {version}",
     "changeRequestBy": "{client} wrote:",
     "openConversation": "Open the conversation",
-    "approve": "Approve → send to client",
     "approveTitle": "Send this brief to the client?",
     "approveDescription": "{client} will see version {version} and can approve it or request changes.",
-    "approveConfirm": "Approve and send",
     "approved": "Brief sent to the client.",
     "approveError": "The brief wasn't sent. Please try again.",
     "waitingClient": "Waiting for the client's decision.",
@@ -2027,42 +1580,8 @@
   },
   "adminPlanner": {
     "title": "Budget planner",
-    "intro": "Approved briefs waiting for a budget plan.",
-    "queueLabel": "Briefs waiting for a plan",
-    "emptyTitle": "No briefs waiting for a plan",
-    "emptyDescription": "A brief appears here once the client approves it.",
-    "item": {
-      "needsPlan": "Needs a plan",
-      "toReview": "Plan to review",
-      "withClient": "With the client"
-    },
     "briefSummary": "Brief v{version} · {days, plural, one {# day} other {# days}} · {budget}",
-    "openBrief": "Open the brief",
-    "generate": "Generate plan",
-    "generating": "Generating the plan…",
-    "generateDescription": "The AG-4 planner researches the market and splits the budget across placements.",
-    "generated": "Plan v{version} is ready for your review.",
-    "generateError": "The plan wasn't generated. Please try again.",
-    "planTitle": "Budget plan v{version}",
-    "splitLabel": "Budget split by placement",
-    "placement": "Placement",
-    "share": "Share",
-    "amount": "Amount",
-    "research": "Research summary",
-    "findings": "Findings",
-    "competitors": "Competitors",
-    "assumptions": "Assumptions",
-    "approve": "Approve → send to client",
-    "approveTitle": "Send this plan to the client?",
-    "approveDescription": "{client} will see plan v{version} and can approve it.",
-    "approveConfirm": "Approve and send",
-    "approved": "Plan sent to the client.",
-    "approveError": "The plan wasn't sent. Please try again.",
-    "waitingClient": "Waiting for the client to approve the plan.",
     "loadError": "We couldn't load the planner.",
-    "totalLine": "Total: {amount} · {days, plural, one {# day} other {# days}}",
-    "expectedLine": "Expected results: {low} to {high} message conversations",
-    "itemLine": "Run {number} · {state}",
     "realEmptyTitle": "No campaigns waiting",
     "realEmptyDescription": "Campaigns appear here once a client approves their brief and stay until their budget plan is approved.",
     "realIntro": "Campaigns waiting for budget planning or plan approval, oldest first.",
@@ -2095,18 +1614,10 @@
     "columns": {
       "name": "Name",
       "created": "Created",
-      "city": "City",
-      "stage": "Current run",
-      "meta": "Meta",
-      "staff": "Assigned staff",
       "actions": "Actions"
     },
-    "inspect": "Inspect",
-    "inspectClient": "Inspect {name}",
     "campaign": "Campaign",
     "openCampaign": "Open campaign for {name}",
-    "chat": "Chat",
-    "openChat": "Open chat for {name}",
     "loadError": "We couldn't load the clients."
   },
   "adminClient": {
@@ -2120,62 +1631,15 @@
     "campaignsEmptyTitle": "No campaigns yet",
     "campaignsEmptyDescription": "Campaigns created for this workspace will appear here.",
     "campaignRunMeta": "Run {number} · Created {date}",
-    "runBadge": "Run {number} · {stage}",
     "openCampaign": "Open campaign",
-    "openCampaignWorkspace": "Open campaign workspace",
     "openConversation": "Open conversation",
     "profileTitle": "Business profile",
-    "industryLabel": "Industry",
-    "cityLabel": "Location",
-    "assignedStaffLabel": "Assigned staff",
-    "offerLabel": "Primary offer",
-    "budgetTitle": "Active budget",
-    "budgetDuration": "{days, plural, one {# day} other {# days}}",
-    "budgetNotSet": "Not set yet",
     "knowledgeCount": "{count, plural, one {# fact saved} other {# facts saved}}",
-    "viewKnowledge": "View knowledge base",
-    "viewMeta": "View Meta connection",
     "tabsLabel": "Client details",
     "tabs": {
       "overview": "Overview",
       "facts": "Client facts",
-      "knowledge": "Knowledge base",
-      "meta": "Meta connection"
-    },
-    "currentRun": "Current run",
-    "runValue": "Run {number}: {stage}",
-    "noRun": "No run yet. It starts when the intake chat is finished.",
-    "lifecycleTitle": "Overview & Lifecycle",
-    "lifecycleEmptyTitle": "No run yet",
-    "lifecycleStatus": {
-      "done": "Done",
-      "current": "Current",
-      "pending": "Pending"
-    },
-    "lifecycleNotes": {
-      "intakeDone": "Intake completed ({state})",
-      "intakeCurrent": "In progress ({state})",
-      "intakeStarted": "Intake started",
-      "outputVersion": "v{version} · {status}",
-      "noBrief": "No brief yet",
-      "noPlan": "No plan yet",
-      "noCreatives": "No creatives yet",
-      "campaignPublished": "Campaign published ({meta})",
-      "campaignPending": "Pending ({meta})",
-      "campaignLive": "{name} ({status})",
-      "notLive": "Not live yet",
-      "resultsDone": "Metrics & insights recorded",
-      "resultsPending": "Pending"
-    },
-    "brief": "Brief",
-    "noBrief": "No brief yet.",
-    "openBrief": "Open brief v{version}",
-    "campaigns": "Campaigns",
-    "noCampaigns": "No campaigns yet.",
-    "campaignStatus": {
-      "live": "Live",
-      "paused": "Paused",
-      "ended": "Ended"
+      "knowledge": "Knowledge base"
     },
     "knowledgeEmptyTitle": "Nothing learned yet",
     "knowledgeEmptyDescription": "Facts Alias learns in chats, briefs and campaigns appear here.",
@@ -2203,14 +1667,7 @@
       "brief": "From the brief",
       "campaign": "From a campaign"
     },
-    "metaNotConnected": "The client hasn't connected their Meta ad account yet. They do it from their settings.",
-    "adAccount": "Ad account",
-    "page": "Facebook Page",
-    "connectedAt": "Connected",
     "loadError": "We couldn't load this client.",
-    "subtitle": "{city} · {industry}",
-    "assignedLine": "Assigned staff: {names}",
-    "adAccountValue": "{name} ({id})",
     "facts": {
       "loadError": "We couldn't load the client facts.",
       "summaryCount": "{provided} of {total} provided",
@@ -2292,8 +1749,7 @@
       "email": "Email",
       "role": "Role",
       "status": "Status",
-      "mfa": "MFA",
-      "clients": "Assigned clients"
+      "mfa": "MFA"
     },
     "roles": {
       "super_admin": "Super admin",
@@ -2305,7 +1761,6 @@
     },
     "mfaEnabled": "Enabled",
     "mfaNotSet": "Not set",
-    "noClients": "None",
     "emptyTitle": "No staff yet",
     "emptyDescription": "Alias staff appear here.",
     "loadError": "We couldn't load the staff.",
@@ -2365,7 +1820,6 @@
   },
   "adminStudio": {
     "title": "Creative studio",
-    "intro": "Approved budget plans waiting for creatives.",
     "realIntro": "Campaigns with approved budget plans waiting on creatives across all clients.",
     "realCount": "{count, plural, one {# campaign} other {# campaigns}}",
     "realQueueLabel": "Campaigns waiting for creatives",
@@ -2385,27 +1839,14 @@
     "previousPage": "Previous",
     "nextPage": "Next",
     "paginationStatus": "Page {page} of {totalPages}",
-    "queueLabel": "Plans waiting for creatives",
-    "emptyTitle": "No plans waiting for creatives",
-    "emptyDescription": "A plan appears here once the client approves it.",
-    "item": {
-      "needsCreatives": "Needs creatives",
-      "toReview": "Creatives to review",
-      "withClient": "With the client"
-    },
-    "itemLine": "Run {number} · {state}",
-    "planSummary": "Budget plan v{version} · {days, plural, one {# day} other {# days}} · {budget}",
     "generate": "Generate creatives",
     "generating": "Generating the creatives…",
-    "generateDescription": "The creative studio writes the copy and makes images for Feed and Stories.",
     "generated": "Creatives v{version} are ready for your review.",
     "generateError": "The creatives weren't generated. Please try again.",
     "setTitle": "Creatives v{version}",
     "creativesLabel": "Creatives v{version}",
-    "approve": "Approve → send to client",
     "approveTitle": "Send these creatives to the client?",
     "approveDescription": "{client} will see creatives v{version} and can approve them.",
-    "approveConfirm": "Approve and send",
     "approved": "Creatives sent to the client.",
     "approveError": "The creatives weren't sent. Please try again.",
     "waitingClient": "Waiting for the client to approve the creatives.",
@@ -2430,50 +1871,9 @@
     "cancel": "Cancel",
     "save": "Save changes",
     "regenerateButton": "Regenerate",
-    "regenerateTitle": "Regenerate this creative",
-    "regenerateDescription": "Generate a new {placement, select, feed {Feed} story {Story} other {Ad}} creative variant without changing the other creatives.",
-    "feedbackLabel": "Feedback (optional)",
-    "feedbackPlaceholder": "e.g. Make the headline shorter or highlight Eid delivery",
     "regenerating": "Regenerating…",
     "regenerated": "Creative regenerated.",
-    "regenerateError": "The creative wasn't regenerated. Please try again.",
-    "regenerateConfirm": "Regenerate creative",
-    "stages": {
-      "navLabel": "Creative studio stages",
-      "skipToFinalAd": "Skip to Final Ad",
-      "goToFinalAd": "Go to Final Ad",
-      "continueTo": "Continue to {stage}",
-      "status": {
-        "done": "Done",
-        "current": "Current",
-        "skipped": "Skipped",
-        "pending": "Pending"
-      },
-      "brief": {
-        "title": "1. Brief",
-        "summary": "Approved client brief is locked for this run and ready for creative direction."
-      },
-      "strategy": {
-        "title": "2. Strategy",
-        "summary": "Approved budget plan v{version} ({days} days, {budget}) guides Feed and Story formats."
-      },
-      "background": {
-        "title": "3. Background",
-        "summary": "Prepare clean Meta Feed (1:1) and Story (9:16) scene backgrounds with safe text margins."
-      },
-      "product": {
-        "title": "4. Product",
-        "summary": "Stage the client product cutout and verify framing for Feed and Story placements."
-      },
-      "composite": {
-        "title": "5. Composite",
-        "summary": "Place the product cutout onto the selected backgrounds with balanced shadow and contrast."
-      },
-      "final_ad": {
-        "title": "6. Final Ad",
-        "summary": "Generate, refine copy and style, and approve the final Meta creatives."
-      }
-    }
+    "regenerateError": "The creative wasn't regenerated. Please try again."
   },
   "campaignLive": {
     "loadError": "Could not load live campaign data.",
@@ -2551,13 +1951,11 @@
     },
     "insights": {
       "title": "Insights",
-      "summaryLabel": "Summary",
       "findingsLabel": "Staff findings",
       "recommendationsLabel": "Staff recommendations",
       "empty": "No insights recorded yet."
     },
     "postAnalytics": {
-      "title": "Post analytics",
       "emptyTitle": "No post analytics available yet",
       "emptyDescription": "Per-post analytics have no real data source yet."
     },
@@ -2577,7 +1975,6 @@
     "noOrgTitle": "No organisations yet",
     "noOrgDescription": "Create a client organisation to manage publishing and analytics.",
     "posts": {
-      "title": "Published & scheduled Meta posts",
       "description": "Manage simulated Facebook and Instagram posts for active campaigns.",
       "emptyTitle": "No Meta posts yet",
       "emptyDescription": "Publish or schedule your first Meta post using the form.",
@@ -2592,10 +1989,6 @@
       "publishSuccess": "Meta post saved",
       "publishError": "Could not publish post. Check your inputs.",
       "validationError": "Post copy and campaign ID are required."
-    },
-    "analyticsPlaceholder": {
-      "title": "Analytics Overview",
-      "description": "Campaign engagement, impressions, and post timelines will appear here."
     },
     "analytics": {
       "title": "Analytics Overview",
@@ -2641,52 +2034,6 @@
     "queueLabel": "Runs to publish",
     "emptyTitle": "Nothing to publish",
     "emptyDescription": "A run appears here once the client approves its creatives.",
-    "item": {
-      "blocked": "Waiting for Meta",
-      "ready": "Ready to publish",
-      "published": "Published"
-    },
-    "itemLine": "Run {number} · {state}",
-    "creativesLine": "Creatives v{version} · {count, plural, one {# creative} other {# creatives}}",
-    "adAccount": "Ad account",
-    "page": "Facebook Page",
-    "blockedTitle": "Waiting for the client to connect Meta",
-    "blockedDescription": "Alias publishes on the client's own ad account. The client connects it from their settings.",
-    "publishDescription": "The campaign goes live on the client's ad account with the approved creatives.",
-    "publish": "Publish to Meta",
-    "publishing": "Publishing to Meta…",
-    "published": "The campaign is live on Meta.",
-    "publishError": "The campaign wasn't published. Please try again.",
-    "liveSince": "Live since {date}",
-    "openCampaign": "Open the campaign",
     "loadError": "We couldn't load the publishing queue."
-  },
-  "adminCampaign": {
-    "backToCampaign": "Back to campaign",
-    "loadError": "We couldn't load this campaign.",
-    "client": "Client",
-    "published": "Published",
-    "period": "Results period",
-    "periodValue": "{from} to {to}",
-    "running": "Still running",
-    "budget": "Budget",
-    "results": "Results",
-    "spend": "Spend",
-    "impressions": "Impressions",
-    "clicks": "Clicks",
-    "ctr": "Click-through rate (CTR)",
-    "cpc": "Cost per click (CPC)",
-    "messages": "Messages",
-    "notYet": "Not yet",
-    "noResultsTitle": "No results yet",
-    "noResults": "Results come in as the campaign runs.",
-    "analysis": "Insights agent: analysis",
-    "summary": "Summary (the client sees this)",
-    "findings": "Findings",
-    "recommendations": "Next-run recommendations",
-    "staffOnly": "Staff only",
-    "useForNextRun": "Use for next run",
-    "comingLater": "Coming later",
-    "openClient": "Open client"
   }
 }

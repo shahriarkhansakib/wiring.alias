@@ -2,18 +2,15 @@
 
 import {
   type BriefDto,
-  type Campaign,
   KNOWLEDGE_FACT_STATEMENT_MAX_LENGTH,
   type KnowledgeSource,
   type RunStage,
 } from '@alias/contracts';
 import { ChevronDown, Lightbulb, Pencil, Plus, Repeat, Trash2 } from 'lucide-react';
 import Link from 'next/link';
-import { useSearchParams } from 'next/navigation';
 import { useFormatter, useTranslations } from 'next-intl';
 import { type FormEvent, Suspense, useCallback, useEffect, useRef, useState } from 'react';
 import { toast } from 'sonner';
-import { CampaignStatusBadge } from '@/app/_components/campaign-status-badge';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
@@ -33,23 +30,8 @@ import {
   updateKnowledgeFact,
 } from '@/lib/admin-facts-api';
 import { fetchLatestBrief } from '@/lib/briefs-api';
-import { fetchClientCampaigns, isApiUuid } from '@/lib/client-campaigns-api';
-import { getBrief } from '@/lib/data/briefs';
-import { getCampaignForRun } from '@/lib/data/campaigns';
-import { getCreativeSet } from '@/lib/data/creatives';
-import {
-  addClientKnowledgeFact,
-  deleteKnowledgeFact as deleteDemoKnowledgeFact,
-  listKnowledgeFacts,
-  updateKnowledgeFact as updateDemoKnowledgeFact,
-} from '@/lib/data/knowledge';
-import { getPlan } from '@/lib/data/plans';
-import { listRuns } from '@/lib/data/runs';
-import { getSession } from '@/lib/data/session';
-import { useDemoQuery } from '@/lib/data/use-demo-query';
+import { fetchClientCampaigns } from '@/lib/client-campaigns-api';
 import { fetchLatestPlan } from '@/lib/plans-api';
-
-const SEEDED_FLAG_KEY = 'alias-demo:e2e-seeded';
 
 type HistoryFactItem = {
   id: string;
@@ -66,7 +48,6 @@ type HistoryRunItem = {
     id: string;
     href: string;
     name: string;
-    status?: Campaign['status'];
   } | null;
   brief: { offer: string; budget: number } | null;
   planTotal: number | null;
@@ -352,9 +333,6 @@ function ClientHistoryContent({
                           >
                             {item.campaign.name}
                           </Link>
-                          {item.campaign.status ? (
-                            <CampaignStatusBadge status={item.campaign.status} />
-                          ) : null}
                         </div>
                       ) : (
                         <p className="text-sm text-muted-foreground">{t('noCampaign')}</p>
@@ -399,7 +377,7 @@ function ClientHistoryContent({
   );
 }
 
-type RealHistoryState =
+type HistoryState =
   | { status: 'loading' }
   | { status: 'error' }
   | { status: 'ready'; facts: HistoryFactItem[]; runs: HistoryRunItem[] };
@@ -409,11 +387,11 @@ function mapBriefToSummary(brief: BriefDto | null): { offer: string; budget: num
   return { offer: brief.offer, budget: brief.budget };
 }
 
-function RealClientHistory() {
+function ClientHistoryScreen() {
   const t = useTranslations('clientHistory');
   const workspaces = useWorkspaces();
 
-  const [state, setState] = useState<RealHistoryState>({ status: 'loading' });
+  const [state, setState] = useState<HistoryState>({ status: 'loading' });
   const reqRef = useRef(0);
 
   const selectedOrganisationId = workspaces.selectedOrganisationId;
@@ -542,101 +520,14 @@ function RealClientHistory() {
   );
 }
 
-/** Legacy demo-store read for seeded mock checkpoints (`e2e/client-results.spec.ts`) until issue 152. */
-async function readDemoHistory() {
-  const { selectedOrganisationId } = await getSession();
-  if (!selectedOrganisationId) return null;
-  const [facts, runs] = await Promise.all([
-    listKnowledgeFacts(selectedOrganisationId),
-    listRuns(selectedOrganisationId),
-  ]);
-  const withOutputs = await Promise.all(
-    runs.map(async (run) => {
-      const [campaign, brief, plan, creatives] = await Promise.all([
-        getCampaignForRun(run.id),
-        getBrief(run.id),
-        getPlan(run.id),
-        getCreativeSet(run.id),
-      ]);
-      return {
-        id: run.id,
-        number: run.number,
-        stage: run.stage,
-        campaign: campaign
-          ? {
-              id: campaign.id,
-              href: `/app/campaigns/${campaign.id}`,
-              name: campaign.name,
-              status: campaign.status,
-            }
-          : null,
-        brief: brief ? { offer: brief.offer, budget: brief.budget } : null,
-        planTotal: plan ? plan.total : null,
-        creativesCount: creatives ? creatives.creatives.length : null,
-      } satisfies HistoryRunItem;
-    }),
-  );
-  return { organisationId: selectedOrganisationId, facts, runs: withOutputs.reverse() };
-}
-
-function LegacyDemoClientHistory() {
-  const t = useTranslations('clientHistory');
-  const screen = useDemoQuery(readDemoHistory, []);
-
-  if (screen.status === 'error') {
-    return <ErrorState message={t('loadError')} onRetry={screen.retry} />;
-  }
-  if (screen.status === 'loading' || screen.data === null) return <LoadingState />;
-
-  const { organisationId, facts, runs } = screen.data;
-
-  return (
-    <ClientHistoryContent
-      facts={facts}
-      runs={runs}
-      onAddFact={async (statement) => {
-        await addClientKnowledgeFact({ organisationId, statement });
-      }}
-      onUpdateFact={async (factId, statement) => {
-        await updateDemoKnowledgeFact({ factId, statement });
-      }}
-      onDeleteFact={async (factId) => {
-        await deleteDemoKnowledgeFact({ factId });
-      }}
-    />
-  );
-}
-
-function ClientHistoryInner() {
-  const searchParams = useSearchParams();
-  const requestedOrg = searchParams.get('org');
-  const [mode, setMode] = useState<'pending' | 'real' | 'demo'>('pending');
-
-  useEffect(() => {
-    if (requestedOrg !== null && !isApiUuid(requestedOrg)) {
-      setMode('demo');
-      return;
-    }
-    const isSeededDemo =
-      requestedOrg === null &&
-      typeof window !== 'undefined' &&
-      window.sessionStorage.getItem(SEEDED_FLAG_KEY) === 'yes';
-    setMode(isSeededDemo ? 'demo' : 'real');
-  }, [requestedOrg]);
-
-  if (mode === 'pending') return <LoadingState />;
-  if (mode === 'demo') return <LegacyDemoClientHistory />;
-  return <RealClientHistory />;
-}
-
 /**
- * Knowledge and history (`/app/history`): uses real Knowledge Facts, Campaigns, and Briefs APIs
- * for signed-in clients, while preserving seeded legacy demo checkpoints until issue 152.
+ * Knowledge and history (`/app/history`): the organisation's knowledge facts, which the client can
+ * add, edit and delete, and its campaigns with their brief and budget.
  */
 export function ClientHistory() {
   return (
     <Suspense fallback={<LoadingState />}>
-      <ClientHistoryInner />
+      <ClientHistoryScreen />
     </Suspense>
   );
 }

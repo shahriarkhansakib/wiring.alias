@@ -1,33 +1,16 @@
-import { afterEach, describe, expect, it } from 'vitest';
+import { describe, expect, it } from 'vitest';
 import { CAMPAIGN_PREFIXES } from '@/components/shell/client-shell';
 import { isCurrentPath } from '@/components/shell/nav-link';
 import { initialsOf } from './initials';
 import { homeFor } from './persona-home';
-import {
-  endSessionNavigation,
-  isSessionNavigationPending,
-  startSessionNavigation,
-} from './session-navigation';
 
-// The small pure helpers behind the shells, the guards and View as.
-
-afterEach(() => {
-  endSessionNavigation();
-});
+// The small pure helpers behind the shells, and the guards.
 
 describe('happy paths', () => {
   it('homeFor sends clients to /app and staff to /admin', () => {
     expect(homeFor('client')).toBe('/app');
     expect(homeFor('operator')).toBe('/admin');
     expect(homeFor('admin')).toBe('/admin');
-  });
-
-  it('a View as move is pending on the page being left, and not at its destination', () => {
-    startSessionNavigation('/admin', '/app/brief');
-    expect(isSessionNavigationPending('/app/brief')).toBe(true);
-    expect(isSessionNavigationPending('/admin')).toBe(false);
-    endSessionNavigation();
-    expect(isSessionNavigationPending('/app/brief')).toBe(false);
   });
 
   it('isCurrentPath marks a section on its own page and on the pages below it', () => {
@@ -50,12 +33,6 @@ describe('happy paths', () => {
 describe('edge cases', () => {
   it('homeFor sends someone signed out to the landing page', () => {
     expect(homeFor(null)).toBe('/');
-  });
-
-  it('a move to the page already open is never pending (nothing would end it)', () => {
-    startSessionNavigation('/admin', '/admin');
-    expect(isSessionNavigationPending('/admin')).toBe(false);
-    expect(isSessionNavigationPending('/admin/inbox')).toBe(false);
   });
 
   it('an exact item (a home) is current only on itself', () => {
@@ -81,9 +58,5 @@ describe('error cases', () => {
   it('initialsOf of an empty name is empty', () => {
     expect(initialsOf('')).toBe('');
     expect(initialsOf('   ')).toBe('');
-  });
-
-  it('nothing is pending before any move', () => {
-    expect(isSessionNavigationPending('/app')).toBe(false);
   });
 });

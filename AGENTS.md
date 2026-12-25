@@ -1,4 +1,4 @@
-# AGENTS.md: Alias prototype (`wiring.alias`)
+# AGENTS.md: Alias (`wiring.alias`)
 
 Instructions for every AI coding agent working in this repository (Claude Code, Antigravity,
 Cursor, Codex, Copilot, Gemini CLI and others). Humans: this is also the fastest onboarding read.
@@ -10,21 +10,18 @@ each tool finds these files.
 
 ## What this repository is
 
-The main repository of Alias, a B2B marketing agency and its AI multi-agent platform. By
-[ADR 0002](docs/adr/0002-real-backend.md) it is moving from typed mock data to a real backend
-(Hono API, Postgres, Better Auth) in milestones B1 to B5.
-
-**Real today (B1 complete):** the Hono + OpenAPI backend (`apps/api`, mounted in Next.js at
+The main repository of Alias, a B2B marketing agency and its AI multi-agent platform. It began as a
+clickable prototype on mock data; since [ADR 0002](docs/adr/0002-real-backend.md) every screen reads
+and writes the real backend: Hono + OpenAPI (`apps/api`, mounted in Next.js at
 `apps/web/src/app/api/[...path]/route.ts`), PostgreSQL via Drizzle (Docker locally, Neon in the
-cloud), Better Auth (sign-up, sign-in, sessions, TOTP 2FA, optional Google OAuth), platform
-authorization (`super_admin`, `platform_admin`), audit logs, `bootstrap:admin`, and staff invites.
+cloud) and Better Auth (sign-up, sign-in, sessions, TOTP 2FA, optional Google OAuth).
 
-**Still on typed mock data until B2–B5:** client organisations and workspace switching,
-runs/campaigns, intake and operator inbox conversations/messages, briefs, budget plans, creative
-sets and creative board, Meta connections, published campaigns/metrics/insights, client facts, and
-knowledge base. The AI replies, "generating…", Meta connection, publishing, and metrics stay
-simulated (moving to the server in B2–B5). Read `README.md` for the product, the journey and the
-MVP scope.
+**Still simulated, on the server:** AI replies, generated briefs, plans and ad copy, the Meta
+connection and publishing. Staff type campaign results in by hand. Read `README.md` for the product,
+the journey and the MVP scope.
+
+**No demo data in the app.** A new user and a new organisation see only empty states. Test data comes
+from the test itself or from the local seed script `pnpm db:seed:demo`.
 
 It has three goals, and every decision should serve them:
 
@@ -68,15 +65,14 @@ this repository by issue (ADR 0002); do not import from it and do not try to kee
 | Path | What it is |
 | --- | --- |
 | `apps/api` | Hono + OpenAPI backend (`@alias/api`), Drizzle on Postgres, Better Auth, authz, platform-admin, audit logs, migrations and mandatory seeds. Serves `/api/auth/*`, `/api/v1/*`, and `/api/health`, mounted in `apps/web/src/app/api/[...path]/route.ts`. |
-| `apps/web` | Next.js 16 (App Router) app. Every screen of the map, the client and admin shells, `SessionProvider`, `/sign-in`, `/sign-up`, `/invite/[token]`, `/api/[...path]` API mount, the demo toolbar (`Reset demo`, `Skip to results`, `/design`, theme toggle), and the internal style guide at `/design`. |
+| `apps/web` | Next.js 16 (App Router) app. Every screen of the map, the client and admin shells, `SessionProvider`, `/sign-in`, `/sign-up`, `/invite/[token]`, the `/api/[...path]` API mount and the internal style guide at `/design`. |
 | `apps/web/src/app` | Routes, in route groups: `(marketing)` (`/`, `/chat`, `/sign-in`), `(client)` (`/app/*`) and `(admin)` (`/admin/*`), plus `/design`, `not-found` and `error`. |
-| `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and access guards (`shell/`) and the demo toolbar (`demo-toolbar/`). |
+| `apps/web/src/components` | Design-system components (shadcn/ui, in `ui/`), shared UI (theme toggle, header), the shells and the access guard (`shell/`). |
 | `apps/web/src/styles/tokens.css` | Design tokens: the **only** place colours, type, radius, shadows and motion are defined. |
-| `apps/web/src/lib/data` | The data-access layer: the **only** code that touches mock data. One browser-only store, the actions, the access rules, the demo checkpoints and `useDemoQuery`. |
-| `apps/web/src/mocks` | Typed fixtures and the story script the checkpoints replay. Fictional businesses only. |
+| `apps/web/src/lib` | The API clients (`<area>-api.ts`): the only code that calls `/api/v1/*`. They check every answer against its contract. Plus small pure helpers. |
 | `apps/web/messages/en.json` | Every user-facing string (next-intl, typed keys). |
 | `apps/web/e2e` | Playwright smoke tests. |
-| `packages/contracts` | Zod v4 schemas and inferred types: real API contracts (`auth`, `access`, `errors`, `pagination`, `health`, `platform`) plus the prototype entity schemas (`DemoState`, `CheckpointId`, money in poisha) still used by B2–B5 areas. |
+| `packages/contracts` | Zod v4 schemas and inferred types of the API (`<area>-api.ts`, `auth`, `access`, `errors`, `pagination`, `health`, `platform`) and the enums and money helpers they share. |
 | `packages/config` | Shared TypeScript presets and the architecture lint rules (`eslint-arch.mjs`). |
 | `scripts` | Repo scripts: agent config sync, the agent guard hook, `dev:doctor`, with their tests. |
 | `docker-compose.yml` | Local Postgres 18 and Mailpit services for `apps/api` (`pnpm dev:services`). |
@@ -154,35 +150,27 @@ take screenshots unless the issue or a reviewer asks; the `pre-pr-check` skill h
 
 ### Data
 
-- **Real backend (B1):** Auth (`/api/auth/*`), session and access context
-  (`GET /api/v1/access-context`), platform admin and staff invites (`/api/v1/platform/*`), and
-  `/api/health` go through the mounted Hono API (`apps/api`) backed by PostgreSQL. Never call
-  external LLM or Meta endpoints.
-- **Still mocked until B2–B5:** Client organisations and workspace switching, runs/campaigns,
-  intake and operator inbox conversations/messages, briefs, budget plans, creative sets and
-  creative board, Meta connections, published campaigns/metrics/insights, client facts, and
-  knowledge base still go through the data-access layer (`apps/web/src/lib/data/<entity>.ts`), for
-  example `getBriefs()`, `getBrief(id)`, `approveBrief(id, by)`. Functions are `async` and return
-  contract types, so swapping one for a real API call later is a small, local change.
+- **Everything is real:** screens call the same-origin Hono API (`/api/*`) through the API clients in
+  `apps/web/src/lib/<area>-api.ts`. Never call external LLM or Meta endpoints.
+- **No demo data in the app:** no fixtures, no mock layer, no browser-only store. Test data comes
+  from the test itself or from `pnpm db:seed:demo`, which refuses any database not marked dev or
+  staging. `pnpm lint:arch` rejects any import from, and any file in, a `mocks` or `fixtures` folder
+  or `lib/data` in `apps/web/src`.
 - **Schemas first.** Every entity has a Zod schema in `packages/contracts`; types are inferred
   from it (`z.infer`). `packages/contracts` imports only `zod`.
-- **Components and pages never import `src/mocks/` directly.** Only `src/lib/data/` does.
-  `pnpm lint:arch` enforces this, that `packages/contracts` imports only `zod`, and that server
+- `pnpm lint:arch` also enforces that `packages/contracts` imports only `zod`, and that server
   libraries (`hono`, `drizzle-orm`, `pg`, `better-auth`, etc.) stay in `apps/api` (with `@alias/api`
   imported only by `apps/web/src/app/api/**`).
-- Fixtures are validated against their schemas in tests.
-- Demo state lives in memory and is saved to `localStorage` by the data layer. Wrap storage access
-  in `try/catch` and fall back to the fixtures. A **Reset demo** action restores the fixtures.
+- Browser storage holds only small conveniences (a theme, a sidebar width, a visitor's unfinished
+  chat). Wrap it in `try/catch`.
 - **Money** is stored as an integer in the smallest unit (poisha, 1 BDT = 100 poisha) and
   formatted only for display.
-- Mock data is **fictional**: invented Bangladeshi businesses, people and numbers. This repo is
-  public, so never use real clients, real people's photos, real brands' ads or logos.
+- Test and seed data is **fictional**: invented Bangladeshi businesses, people and numbers. This repo
+  is public, so never use real clients, real people's photos, real brands' ads or logos.
 
 ### Simulated AI
 
-- Simulations are **deterministic and scripted**: the intake chat uses quick replies plus canned
-  answers to free text; "generating…", publishing and metrics are faked with one shared delay
-  helper, so tests can turn the delays off.
+- Simulations are **deterministic**, and run on the server.
 - Show realistic states anyway: loading, empty, error and retry. The UI should be ready for the
   real thing.
 
@@ -214,13 +202,13 @@ Every **new or changed** test suite has three clearly separated sections, in thi
 
 What to test:
 
-- **Data-access functions and schemas** (Vitest): the intended use; edge cases such as empty
+- **API use cases, API clients and schemas** (Vitest): the intended use; edge cases such as empty
   lists, limits, long and Unicode text, duplicates and repeated actions; error cases such as
   missing records, invalid transitions (approving something already approved) and invalid input.
 - **The journey** (Playwright): smoke tests that the main path through the app still works. Keep
   them few and stable.
 - **Repo scripts** (Vitest, `pnpm test:scripts`): `scripts/*.test.mjs`.
-- Assert on behaviour, not implementation details. Tests run with simulated delays turned off.
+- Assert on behaviour, not implementation details.
   The `test-suite` skill has the details.
 
 ## Git

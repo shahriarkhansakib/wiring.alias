@@ -3,7 +3,7 @@ export type Size = { width: number; height: number };
 
 export const DRAG_THRESHOLD_PX = 6;
 export const EDGE_MARGIN_PX = 16;
-export const FLOATING_CHAT_STORAGE_KEY = 'alias-demo:floating-chat-position';
+export const FLOATING_CHAT_STORAGE_KEY = 'alias:floating-chat-position';
 
 /** Keeps a floating button's top-left corner inside the viewport, `margin` from every edge. */
 export function clampPosition(
