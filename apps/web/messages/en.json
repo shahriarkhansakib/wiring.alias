@@ -516,12 +516,13 @@
         "missingFactsTitle": "Missing required client facts",
         "missingFactsDescription": "Ask the client or enter these required facts before generating the brief:",
         "editFactsLink": "Edit client facts in Inbox",
+        "noConversation": "This client has no conversation yet. Ask them to start a chat with Alias, then add these facts in the Inbox.",
         "missingFactLabels": {
           "offer": "Offer (product, service, or primary offer)",
           "goal": "Campaign goal (primary objective or desired result)",
           "areas": "Target audience areas (location)",
           "budget": "Total campaign budget",
-          "duration": "Target campaign duration"
+          "duration": "Target campaign duration in days or weeks, for example 14 days"
         }
       },
       "budget": {

@@ -1,4 +1,5 @@
 import type { ClientFacts } from '@alias/contracts';
+import { isInternalCopy } from '../../../shared/public-copy.js';
 
 export const BRIEF_TEXT_MAX_LENGTH = 2000;
 
@@ -24,7 +25,6 @@ export class MissingRequiredBriefFactsError extends Error {
 export interface DeterministicBriefInput {
   organisationName: string | null;
   clientFacts: ClientFacts | null;
-  knowledgeFacts: readonly { statement: string }[];
 }
 
 export interface DeterministicBriefOutput {
@@ -164,8 +164,20 @@ function resolveInterests(facts: ClientFacts | null): string[] | null {
 }
 
 const NEUTRAL_AGE_RANGE = { min: 18, max: 45 } as const;
-const NEUTRAL_KEY_MESSAGE = 'Clear value proposition tailored to the client campaign.';
 const NEUTRAL_TONE = 'Clear and professional';
+
+/**
+ * The key message is printed in the client's ads, so it comes only from facts that describe the
+ * offer to customers. Knowledge facts are never used: they also hold budgets, chat answers, staff
+ * notes and our own records.
+ */
+function resolveKeyMessage(facts: ClientFacts | null): string | null {
+  return (
+    nonBlank(facts?.uniqueSellingProposition) ??
+    nonBlank(facts?.brandPositioning) ??
+    nonBlank(facts?.description)
+  );
+}
 
 export function findMissingRequiredBriefFacts(facts: ClientFacts | null): MissingRequiredFact[] {
   const missing: MissingRequiredFact[] = [];
@@ -234,14 +246,7 @@ export function generateDeterministicBriefV1(
   const audienceInterests = resolveInterests(facts) ?? [];
   const budget = Math.trunc(facts.totalBudget);
 
-  const knowledgeHint = nonBlank(input.knowledgeFacts[0]?.statement);
-  const keyMessage = truncateText(
-    nonBlank(facts.uniqueSellingProposition) ??
-      nonBlank(facts.brandPositioning) ??
-      nonBlank(facts.description) ??
-      knowledgeHint ??
-      NEUTRAL_KEY_MESSAGE,
-  );
+  const keyMessage = truncateText(resolveKeyMessage(facts) ?? offer);
   const tone = truncateText(
     nonBlank(facts.brandVoice) ?? nonBlank(facts.brandPersonality) ?? NEUTRAL_TONE,
   );
@@ -286,14 +291,12 @@ export function generateDeterministicBriefV2(
       : previous.budget;
   const durationDays = parseDurationDays(facts?.targetDuration) ?? previous.durationDays;
 
-  const knowledgeHint = nonBlank(input.knowledgeFacts[0]?.statement);
-  const keyMessage = truncateText(
-    nonBlank(facts?.uniqueSellingProposition) ??
-      nonBlank(facts?.brandPositioning) ??
-      nonBlank(facts?.description) ??
-      knowledgeHint ??
-      previous.keyMessage,
-  );
+  // The previous key message is only a stand-in for the old offer when it says the same.
+  const previousKeyMessage =
+    isInternalCopy(previous.keyMessage) || previous.keyMessage === previous.offer
+      ? null
+      : nonBlank(previous.keyMessage);
+  const keyMessage = truncateText(resolveKeyMessage(facts) ?? previousKeyMessage ?? offer);
 
   const tone = truncateText(
     nonBlank(facts?.brandVoice) ?? nonBlank(facts?.brandPersonality) ?? previous.tone,
