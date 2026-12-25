@@ -53,7 +53,7 @@ transition enforces optimistic `expectedState` checks inside a transaction:
 
 | Route | Guard | Purpose |
 | --- | --- | --- |
-| `GET /api/v1/conversations` | `requireAuth`, `platform_staff` | Paginated inbox list across accessible organisations (`200`). |
+| `GET /api/v1/conversations` | `requireAuth`, `platform_staff` | Paginated inbox list across accessible organisations (`200`). `waitingForStaff=true`: only chats staff have taken over and where the client wrote last, ignoring `system` notices. |
 | `POST /api/v1/organisations/{id}/conversations` | `requireAuth`, `authorizeOrganisation` | Start one conversation per `(organisation, channel)` with greeting (`201`, `409` if duplicate). |
 | `GET /api/v1/organisations/{id}/conversations` | `requireAuth`, `authorizeOrganisation` | List conversations for an organisation (`200`). |
 | `GET /api/v1/organisations/{id}/conversations/{conversationId}` | `requireAuth`, `authorizeOrganisation` | Get conversation and message thread (`200`). |

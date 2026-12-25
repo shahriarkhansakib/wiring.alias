@@ -146,6 +146,9 @@ function makeHarness(
   } as CampaignRepositoryPort;
 
   const creativesRepository: CreativesRepositoryPort = {
+    async listCreativeQueue() {
+      return { items: [], total: 0 };
+    },
     async listSetsByCampaign(scope, campaignId, options) {
       return sets.filter(
         (s) =>

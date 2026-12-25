@@ -7,6 +7,7 @@ import {
   ListPlansResponseSchema,
   PlanCampaignParamsSchema,
   PlanIdParamsSchema,
+  type PlannerQueueQuery,
   PlannerQueueQuerySchema,
   type PlannerQueueResponse,
   PlannerQueueResponseSchema,
@@ -221,7 +222,7 @@ export async function approvePlan(
 
 /** Fetches paginated campaigns awaiting budget planning or plan review (staff only, oldest first). */
 export async function fetchPlannerQueue(
-  options: { page?: number; limit?: number } = {},
+  options: Partial<PlannerQueueQuery> = {},
   fetchImpl: FetchFn = fetch,
 ): Promise<PlannerQueueResponse> {
   const query = PlannerQueueQuerySchema.parse(options);
@@ -229,6 +230,7 @@ export async function fetchPlannerQueue(
     page: String(query.page),
     limit: String(query.limit),
   });
+  if (query.waitingForStaff) params.set('waitingForStaff', 'true');
   const response = await fetchJson(
     `/api/v1/planner-queue?${params.toString()}`,
     undefined,

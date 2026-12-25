@@ -885,6 +885,7 @@ export function createConversationsUseCases(deps: {
         {
           channel: input.channel,
           state: input.state,
+          waitingForStaff: input.waitingForStaff,
         },
       );
 

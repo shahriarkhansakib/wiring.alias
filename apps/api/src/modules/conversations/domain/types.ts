@@ -34,6 +34,8 @@ export interface UpdateConversationHandlerStateInput {
 export interface ListInboxConversationsOptions {
   channel?: ConversationChannel;
   state?: PersistedConversationState;
+  /** Only chats that staff have taken over and where the client wrote last. */
+  waitingForStaff?: boolean;
   page?: number;
   limit?: number;
 }
@@ -141,6 +143,7 @@ export interface ListInboxConversationsInput {
   channel?: ConversationChannel;
   state?: PersistedConversationState;
   unreadOnly?: boolean;
+  waitingForStaff?: boolean;
   page: number;
   limit: number;
 }

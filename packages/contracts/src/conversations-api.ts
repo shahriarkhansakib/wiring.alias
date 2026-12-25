@@ -2,7 +2,11 @@ import { z } from 'zod';
 import { ConversationChannelSchema } from './conversation.js';
 import { IsoDateTimeSchema, NonBlankTextSchema } from './ids-and-times.js';
 import { MessageAuthorSchema } from './message-author.js';
-import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import {
+  BooleanQueryParamSchema,
+  createPaginatedResponseSchema,
+  PaginationQuerySchema,
+} from './pagination.js';
 
 export const MESSAGE_TEXT_MAX_LENGTH = 4000;
 
@@ -101,15 +105,12 @@ export const SendMessageRequestSchema = z
   });
 export type SendMessageRequest = z.infer<typeof SendMessageRequestSchema>;
 
-const BooleanQueryParamSchema = z.union([
-  z.boolean(),
-  z.enum(['true', 'false']).transform((value) => value === 'true'),
-]);
-
 export const ListInboxConversationsQuerySchema = PaginationQuerySchema.extend({
   channel: ConversationChannelSchema.optional(),
   state: PersistedConversationStateSchema.optional(),
   unreadOnly: BooleanQueryParamSchema.optional(),
+  /** Only chats that staff have taken over and where the client wrote last. */
+  waitingForStaff: BooleanQueryParamSchema.optional(),
 });
 export type ListInboxConversationsQuery = z.infer<typeof ListInboxConversationsQuerySchema>;
 

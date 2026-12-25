@@ -149,12 +149,6 @@ export function createBriefsUseCases(deps: {
       const accessibleIds = await deps.authorizationEngine.findAccessibleOrganisationIds(
         input.actor,
       );
-      if (!deps.briefRepository.listBriefQueue) {
-        return {
-          items: [],
-          pagination: { page: input.page, limit: input.limit, total: 0, totalPages: 0 },
-        };
-      }
       const { items, total } = await deps.briefRepository.listBriefQueue(accessibleIds, {
         page: input.page,
         limit: input.limit,
@@ -166,10 +160,9 @@ export function createBriefsUseCases(deps: {
             ...item.campaign,
             startedAt: item.campaign.startedAt.toISOString(),
           },
-          brief: {
-            ...item.brief,
-            updatedAt: item.brief.updatedAt.toISOString(),
-          },
+          brief: item.brief
+            ? { ...item.brief, updatedAt: item.brief.updatedAt.toISOString() }
+            : null,
         })),
         pagination: {
           page: input.page,

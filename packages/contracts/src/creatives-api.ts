@@ -8,7 +8,7 @@ import {
 } from './creative.js';
 import { BoardAssetKindSchema, BoardAssetTagSchema } from './creative-board.js';
 import { IsoDateTimeSchema } from './ids-and-times.js';
-import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { createPaginatedResponseSchema, StaffQueueQuerySchema } from './pagination.js';
 import { RunStageSchema } from './run.js';
 
 export const CREATIVE_TEXT_MAX_LENGTH = 2000;
@@ -391,7 +391,7 @@ export const CreativeQueueItemSchema = z.object({
 });
 export type CreativeQueueItem = z.infer<typeof CreativeQueueItemSchema>;
 
-export const CreativeQueueQuerySchema = PaginationQuerySchema;
+export const CreativeQueueQuerySchema = StaffQueueQuerySchema;
 export type CreativeQueueQuery = z.infer<typeof CreativeQueueQuerySchema>;
 
 export const CreativeQueueResponseSchema = createPaginatedResponseSchema(CreativeQueueItemSchema);

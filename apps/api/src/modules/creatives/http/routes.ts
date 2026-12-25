@@ -513,8 +513,11 @@ export function createCreativesRouter(deps: {
   router.openapi(listCreativeQueueRoute, async (c) => {
     const auth = c.get('auth');
     if (!auth) throw new UnauthorizedError();
-    const { page, limit } = c.req.valid('query');
-    return c.json(await deps.creatives.listCreativeQueue({ actor: auth, page, limit }), 200);
+    const { page, limit, waitingForStaff } = c.req.valid('query');
+    return c.json(
+      await deps.creatives.listCreativeQueue({ actor: auth, page, limit, waitingForStaff }),
+      200,
+    );
   });
 
   router.openapi(listCreativeSetsRoute, async (c) => {

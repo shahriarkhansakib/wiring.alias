@@ -116,6 +116,7 @@ export async function fetchCreativeQueue(
     page: String(parsed.page),
     limit: String(parsed.limit),
   });
+  if (parsed.waitingForStaff) params.set('waitingForStaff', 'true');
   const response = await fetchJson(
     `/api/v1/creative-queue?${params.toString()}`,
     undefined,

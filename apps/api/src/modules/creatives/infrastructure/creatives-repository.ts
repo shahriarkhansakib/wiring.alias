@@ -385,16 +385,19 @@ export function createDrizzleCreativesRepository(
       return hydrated[0] ?? null;
     },
 
-    async listCreativeQueue(organisationIds, pagination, tx) {
+    async listCreativeQueue(organisationIds, query, tx) {
       if (organisationIds.length === 0) return { items: [], total: 0 };
       const executor = resolveExecutor(db, tx);
       const orgIds = [...organisationIds];
-      const offset = (pagination.page - 1) * pagination.limit;
+      const offset = (query.page - 1) * query.limit;
 
       const whereCondition = and(
         inArray(campaigns.organisationId, orgIds),
         eq(campaigns.stage, 'creatives'),
         sql`EXISTS (SELECT 1 FROM ${budgetPlans} WHERE ${budgetPlans.campaignId} = ${campaigns.id} AND ${budgetPlans.status} = 'approved')`,
+        query.waitingForStaff
+          ? sql`NOT EXISTS (SELECT 1 FROM ${creativeSets} WHERE ${creativeSets.campaignId} = ${campaigns.id} AND ${creativeSets.status} = 'client_review')`
+          : undefined,
       );
 
       const [totalRows, campaignRows] = await Promise.all([
@@ -413,7 +416,7 @@ export function createDrizzleCreativesRepository(
           .innerJoin(organisations, eq(organisations.id, campaigns.organisationId))
           .where(whereCondition)
           .orderBy(asc(campaigns.startedAt), asc(campaigns.createdAt), asc(campaigns.id))
-          .limit(pagination.limit)
+          .limit(query.limit)
           .offset(offset),
       ]);
 

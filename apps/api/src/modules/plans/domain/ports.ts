@@ -57,7 +57,7 @@ export interface PlanRepositoryPort {
 
   listPlannerQueue(
     organisationIds: readonly string[],
-    pagination: { page: number; limit: number },
+    query: { page: number; limit: number; waitingForStaff?: boolean },
     tx?: TransactionContext,
   ): Promise<{ items: PlannerQueueRowRecord[]; total: number }>;
 

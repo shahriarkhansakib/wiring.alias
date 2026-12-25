@@ -112,6 +112,7 @@ function createHarness(accessRole: 'owner' | 'member' | 'platform_staff' = 'plat
   } as unknown as AuthorizationEnginePort;
 
   const briefRepository: BriefRepositoryPort = {
+    listBriefQueue: vi.fn().mockResolvedValue({ items: [], total: 0 }),
     createNextVersion: vi.fn().mockResolvedValue(makeBrief()),
     listByCampaign: vi.fn().mockResolvedValue([makeBrief()]),
     findLatestByCampaign: vi.fn().mockResolvedValue(null),

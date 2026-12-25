@@ -1,5 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { adminNav, expectNoAxeViolations, pageHeading, prepareDemo, signInViaApi } from './support';
+import {
+  adminNav,
+  E2E_PASSWORD,
+  expectNoAxeViolations,
+  pageHeading,
+  prepareDemo,
+  signInViaApi,
+} from './support';
 
 // Admin Dashboard (`/admin`), Clients (`/admin/clients`), and Staff (`/admin/staff`) on the real
 // backend APIs (Issue #186).
@@ -38,7 +45,7 @@ test.describe('happy paths', () => {
     await expect(pageHeading(page, 'Dashboard')).toBeVisible();
     for (const sectionTitle of [
       'Chats waiting for staff',
-      'Briefs to review',
+      'Briefs to generate or review',
       'Plans to generate or review',
       'Creatives to generate or review',
       'Campaigns ready to publish',
@@ -50,6 +57,88 @@ test.describe('happy paths', () => {
 
     await page.getByRole('main').getByRole('link', { name: 'Open inbox' }).click();
     await expect(pageHeading(page, 'Inbox')).toBeVisible();
+  });
+
+  test('dashboard shows the total of each staff filter on the real API', async ({
+    page,
+    browser,
+  }) => {
+    // A new campaign without a brief, so at least one card has work.
+    const suffix = `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
+    const headers = { origin: 'http://localhost:3100' };
+    const clientContext = await browser.newContext();
+    try {
+      const signUp = await clientContext.request.post('/api/auth/sign-up/email', {
+        headers,
+        data: {
+          name: `Owner ${suffix}`,
+          email: `dashboard-owner-${suffix}@e2e.alias.local`,
+          password: E2E_PASSWORD,
+        },
+      });
+      expect(signUp.ok()).toBe(true);
+      const orgRes = await clientContext.request.post('/api/v1/organisations', {
+        headers,
+        data: { name: `Dashboard Client ${suffix}` },
+      });
+      expect(orgRes.status()).toBe(201);
+      const { organisation } = (await orgRes.json()) as { organisation: { id: string } };
+      const campaignRes = await clientContext.request.post(
+        `/api/v1/organisations/${organisation.id}/campaigns`,
+        { headers, data: { name: 'Winter launch' } },
+      );
+      expect(campaignRes.status()).toBe(201);
+    } finally {
+      await clientContext.close();
+    }
+
+    await signInViaApi(page, 'tanvir');
+    const cards = [
+      {
+        title: 'Chats waiting for staff',
+        path: '/api/v1/conversations',
+        filter: 'waitingForStaff',
+      },
+      { title: 'Briefs to generate or review', path: '/api/v1/brief-queue', filter: null },
+      {
+        title: 'Plans to generate or review',
+        path: '/api/v1/planner-queue',
+        filter: 'waitingForStaff',
+      },
+      {
+        title: 'Creatives to generate or review',
+        path: '/api/v1/creative-queue',
+        filter: 'waitingForStaff',
+      },
+      {
+        title: 'Campaigns ready to publish',
+        path: '/api/v1/publishing-queue',
+        filter: 'readyToPublish',
+      },
+    ];
+    const responses = Promise.all(
+      cards.map(({ path, filter }) =>
+        page.waitForResponse((response) => {
+          const url = new URL(response.url());
+          return url.pathname === path && (!filter || url.searchParams.get(filter) === 'true');
+        }),
+      ),
+    );
+    await page.goto('/admin');
+    const totals = await Promise.all(
+      (await responses).map(async (response) => {
+        const body = (await response.json()) as { pagination: { total: number } };
+        return body.pagination.total;
+      }),
+    );
+
+    expect(totals[1]).toBeGreaterThan(0);
+    for (const [index, { title }] of cards.entries()) {
+      const total = totals[index] ?? 0;
+      await expect(page.getByRole('region', { name: title })).toContainText(
+        total > 0 ? `${total} waiting` : 'Nothing waiting',
+      );
+    }
   });
 
   test('staff (admins only): lists real platform admins from GET /api/v1/platform/admins and Open inbox', async ({
@@ -126,13 +215,54 @@ test.describe('edge cases', () => {
     });
 
     await page.goto('/admin');
-    const briefsSection = page.getByRole('region', { name: 'Briefs to review' });
+    const briefsSection = page.getByRole('region', { name: 'Briefs to generate or review' });
     await expect(
       briefsSection.getByRole('link', { name: /Alpha Bakery.*Eid Launch/ }),
     ).toBeVisible();
     await expect(
       briefsSection.getByRole('link', { name: /Beta Crafts.*Eid Launch/ }),
     ).toBeVisible();
+  });
+
+  test('a campaign without a brief says so and opens its Brief step, and the number is the full total', async ({
+    page,
+  }) => {
+    await signInViaApi(page, 'tanvir');
+    await mockAllDashboardQueuesEmpty(page);
+    const organisationId = '11111111-1111-4111-8111-111111111111';
+    const campaignId = '21111111-1111-4111-8111-111111111111';
+    await page.route('**/api/v1/brief-queue?*', async (route) => {
+      await route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({
+          items: [
+            {
+              organisation: { id: organisationId, name: 'Alpha Bakery' },
+              campaign: {
+                id: campaignId,
+                number: 1,
+                name: 'Eid Launch',
+                stage: 'brief',
+                startedAt: new Date().toISOString(),
+              },
+              brief: null,
+            },
+          ],
+          pagination: { page: 1, limit: 5, total: 12, totalPages: 3 },
+        }),
+      });
+    });
+
+    await page.goto('/admin');
+    const briefsSection = page.getByRole('region', { name: 'Briefs to generate or review' });
+    await expect(briefsSection).toContainText('12 waiting');
+    const row = briefsSection.getByRole('link', { name: /Alpha Bakery.*Eid Launch/ });
+    await expect(row).toContainText('Needs a brief');
+    await expect(row).toHaveAttribute(
+      'href',
+      `/admin/campaign?organisation=${organisationId}&campaign=${campaignId}&step=brief`,
+    );
   });
 
   test('dashboard has no horizontal scroll at 375px', async ({ page }) => {
@@ -196,7 +326,7 @@ test.describe('error cases', () => {
     await expect(creativesSection.getByRole('alert')).toBeVisible();
 
     // Other sections still render normally.
-    await expect(page.getByRole('region', { name: 'Briefs to review' })).toContainText(
+    await expect(page.getByRole('region', { name: 'Briefs to generate or review' })).toContainText(
       'Nothing waiting',
     );
     await expect(page.getByRole('region', { name: 'Plans to generate or review' })).toContainText(
