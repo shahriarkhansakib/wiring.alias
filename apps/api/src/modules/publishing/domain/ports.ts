@@ -1,6 +1,5 @@
 import type { TransactionContext } from '../../../shared/unit-of-work.js';
 import type {
-  CampaignInsightRecord,
   CampaignMetricsSnapshotRecord,
   MetaConnectionRecord,
   MetaPlatform,
@@ -61,6 +60,8 @@ export interface CreateMetricsSnapshotInput {
   messages: number;
 }
 
+export type UpdateMetricsSnapshotInput = CreateMetricsSnapshotInput;
+
 export interface UpsertPostAnalyticsInput {
   id: string;
   organisationId: string;
@@ -72,15 +73,6 @@ export interface UpsertPostAnalyticsInput {
   shares: number;
   clicks: number;
   timeline: TimelinePoint[];
-}
-
-export interface CreateCampaignInsightInput {
-  id: string;
-  organisationId: string;
-  campaignId: string;
-  summary: string;
-  findings: string[];
-  recommendations: string[];
 }
 
 export interface PublishingRepositoryPort {
@@ -140,6 +132,18 @@ export interface PublishingRepositoryPort {
     campaignId: string,
     tx?: TransactionContext,
   ): Promise<CampaignMetricsSnapshotRecord[]>;
+  /** Replaces the period and numbers. Returns `null` when the campaign has no such result. */
+  updateMetricsSnapshot(
+    input: UpdateMetricsSnapshotInput,
+    tx?: TransactionContext,
+  ): Promise<CampaignMetricsSnapshotRecord | null>;
+  /** Returns `false` when the campaign has no such result. */
+  deleteMetricsSnapshot(
+    organisationId: string,
+    campaignId: string,
+    id: string,
+    tx?: TransactionContext,
+  ): Promise<boolean>;
 
   upsertPostAnalytics(
     input: UpsertPostAnalyticsInput,
@@ -155,20 +159,4 @@ export interface PublishingRepositoryPort {
     postId: string,
     tx?: TransactionContext,
   ): Promise<PostAnalyticsRecord | null>;
-
-  createCampaignInsight(
-    input: CreateCampaignInsightInput,
-    tx?: TransactionContext,
-  ): Promise<CampaignInsightRecord>;
-  listInsightsByCampaign(
-    organisationId: string,
-    campaignId: string,
-    tx?: TransactionContext,
-  ): Promise<CampaignInsightRecord[]>;
-  findInsightById(
-    organisationId: string,
-    campaignId: string,
-    insightId: string,
-    tx?: TransactionContext,
-  ): Promise<CampaignInsightRecord | null>;
 }

@@ -236,6 +236,70 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
     return creativeSet;
   }
 
+  const RESULTS = {
+    periodFrom: '2026-04-01T00:00:00.000Z',
+    periodTo: '2026-04-14T00:00:00.000Z',
+    spendPoisha: 5_000_000,
+    impressions: 10_000,
+    clicks: 250,
+    messages: 40,
+  };
+  type ResultsRow = typeof RESULTS & { id: string; updatedAt: string };
+
+  /** A published campaign, ready for results. */
+  async function publishedCampaign(clientCookie: string, staffCookie: string, orgName?: string) {
+    const { orgId, campaignId } = await createOrgAndCampaign(clientCookie, orgName);
+    await approveBrief(clientCookie, staffCookie, orgId, campaignId);
+    await approvePlan(clientCookie, staffCookie, orgId, campaignId);
+    const creativeSet = await approveCreatives(clientCookie, staffCookie, orgId, campaignId);
+    const connect = await api.app.request(
+      `/api/v1/organisations/${orgId}/meta-connection/connect`,
+      {
+        method: 'POST',
+        headers: headers(clientCookie),
+        body: JSON.stringify({
+          adAccountName: 'Results Ads',
+          adAccountId: 'act_results1',
+          pageName: 'Results Page',
+        }),
+      },
+    );
+    expect(connect.status).toBe(200);
+    const path = `/api/v1/organisations/${orgId}/campaigns/${campaignId}`;
+    const publish = await api.app.request(`${path}/publish`, {
+      method: 'POST',
+      headers: headers(staffCookie),
+      body: JSON.stringify({ creativeSetId: creativeSet.id, name: 'Results Launch' }),
+    });
+    expect(publish.status).toBe(201);
+    return { orgId, campaignId, path };
+  }
+
+  async function send(
+    cookie: string,
+    method: 'POST' | 'PUT' | 'DELETE',
+    path: string,
+    body?: unknown,
+  ) {
+    return api.app.request(path, {
+      method,
+      headers: headers(cookie, body !== undefined),
+      ...(body === undefined ? {} : { body: JSON.stringify(body) }),
+    });
+  }
+
+  async function recordResults(cookie: string, path: string, overrides = {}): Promise<ResultsRow> {
+    const res = await send(cookie, 'POST', `${path}/results`, { ...RESULTS, ...overrides });
+    expect(res.status).toBe(201);
+    return (await res.json()) as ResultsRow;
+  }
+
+  async function readItems<T>(cookie: string, path: string): Promise<T[]> {
+    const res = await api.app.request(path, { headers: headers(cookie, false) });
+    expect(res.status).toBe(200);
+    return ((await res.json()) as { items: T[] }).items;
+  }
+
   beforeAll(async () => {
     await resetLocalDatabase(env.databaseUrl);
     container = createContainer(env, { mailer: noopMailer });
@@ -369,9 +433,151 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
       expect(actions).toContain('publishing.results_recorded');
       expect(actions).toContain('publishing.meta_disconnected');
     });
+
+    it('shows the corrected numbers and summary to staff and client, and logs the old and new ones', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      // One zero too many in the impressions, and a wrong spend.
+      const saved = await recordResults(staff.cookie, path, { impressions: 100_000 });
+
+      const corrected = { ...RESULTS, spendPoisha: 500_000 };
+      const res = await send(staff.cookie, 'PUT', `${path}/results/${saved.id}`, {
+        ...corrected,
+        expectedUpdatedAt: saved.updatedAt,
+      });
+      expect(res.status).toBe(200);
+
+      for (const { cookie } of [staff, owner]) {
+        const metrics = await readItems<ResultsRow>(cookie, `${path}/metrics`);
+        expect(metrics).toHaveLength(1);
+        expect(metrics[0]).toMatchObject({ id: saved.id, ...corrected, ctr: 2.5 });
+        const insights = await readItems<{ summary: string }>(cookie, `${path}/insights`);
+        expect(insights.map((item) => item.summary)).toEqual([
+          'Campaign reached 10000 impressions with 250 clicks (2.5% CTR) and 40 message conversations.',
+        ]);
+      }
+      const [staffInsight] = await readItems<object>(staff.cookie, `${path}/insights`);
+      expect(staffInsight).toMatchObject({ findings: [], recommendations: [] });
+      const [clientInsight] = await readItems<object>(owner.cookie, `${path}/insights`);
+      expect(clientInsight).not.toHaveProperty('findings');
+      expect(clientInsight).not.toHaveProperty('recommendations');
+
+      const [log] = await database.db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, 'publishing.results_updated'));
+      expect(log).toMatchObject({ actorUserId: staff.id, targetId: saved.id });
+      expect(log?.metadata).toMatchObject({
+        before: { spendPoisha: 5_000_000, impressions: 100_000 },
+        after: { spendPoisha: 500_000, impressions: 10_000 },
+      });
+    });
+
+    it('deletes the last period and leaves the campaign published with no results', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      const saved = await recordResults(staff.cookie, path);
+
+      const res = await send(staff.cookie, 'DELETE', `${path}/results/${saved.id}`);
+      expect(res.status).toBe(200);
+      expect(await res.json()).toEqual({ deleted: true });
+
+      expect(await readItems(owner.cookie, `${path}/metrics`)).toEqual([]);
+      expect(await readItems(owner.cookie, `${path}/insights`)).toEqual([]);
+      const published = await api.app.request(`${path}/published`, {
+        headers: headers(owner.cookie, false),
+      });
+      expect(((await published.json()) as { status: string }).status).toBe('live');
+      const [log] = await database.db
+        .select()
+        .from(auditLogs)
+        .where(eq(auditLogs.action, 'publishing.results_deleted'));
+      expect(log?.metadata).toMatchObject({ before: { spendPoisha: 5_000_000, clicks: 250 } });
+
+      // The same period can be recorded again.
+      await recordResults(staff.cookie, path);
+    });
   });
 
   describe('edge cases', () => {
+    it('corrects results of a paused and of an ended campaign', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      let current = await recordResults(staff.cookie, path);
+      for (const [action, messages] of [
+        ['pause', 41],
+        ['end', 42],
+      ] as const) {
+        expect((await send(staff.cookie, 'POST', `${path}/${action}`)).status).toBe(200);
+        const res = await send(staff.cookie, 'PUT', `${path}/results/${current.id}`, {
+          ...RESULTS,
+          messages,
+          expectedUpdatedAt: current.updatedAt,
+        });
+        expect(res.status, action).toBe(200);
+        current = (await res.json()) as ResultsRow;
+        expect(current.messages).toBe(messages);
+      }
+    });
+
+    it('accepts periods that touch, and never shows the texts of old insight rows', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { orgId, campaignId, path } = await publishedCampaign(owner.cookie, staff.cookie);
+      await database.db.insert(campaignInsights).values({
+        id: generateId(),
+        organisationId: orgId,
+        campaignId,
+        summary: 'Old text with a wrong number: 999999',
+        findings: ['Old finding'],
+        recommendations: ['Test a fresh headline variant in the next campaign run.'],
+      });
+      await recordResults(staff.cookie, path);
+      await recordResults(staff.cookie, path, {
+        periodFrom: '2026-04-15T00:00:00.000Z',
+        periodTo: '2026-04-28T00:00:00.000Z',
+      });
+      const insights = await readItems<object>(staff.cookie, `${path}/insights`);
+      expect(insights).toHaveLength(2);
+      expect(JSON.stringify(insights)).not.toMatch(/999999|Old finding|headline variant/);
+    });
+
+    it('lets only one of two staff members win when they edit the same period at once', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const colleague = await signUpUser('Colleague', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      const saved = await recordResults(staff.cookie, path);
+
+      const edit = (cookie: string, messages: number) =>
+        send(cookie, 'PUT', `${path}/results/${saved.id}`, {
+          ...RESULTS,
+          messages,
+          expectedUpdatedAt: saved.updatedAt,
+        });
+      const answers = await Promise.all([edit(staff.cookie, 50), edit(colleague.cookie, 60)]);
+      expect(answers.map((res) => res.status).sort()).toEqual([200, 409]);
+      const refused = answers.find((res) => res.status === 409);
+      const body = (await refused?.json()) as { error: { details: { code: string }[] } };
+      expect(body.error.details[0]?.code).toBe('RESULTS_CHANGED_BY_OTHERS');
+    });
+
+    it('records only one of two overlapping periods that are saved at once', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      const answers = await Promise.all(
+        ['2026-04-14T00:00:00.000Z', '2026-04-20T00:00:00.000Z'].map((periodTo) =>
+          send(staff.cookie, 'POST', `${path}/results`, { ...RESULTS, periodTo }),
+        ),
+      );
+      expect(answers.map((res) => res.status).sort()).toEqual([201, 409]);
+      expect(await readItems(staff.cookie, `${path}/metrics`)).toHaveLength(1);
+    });
+
     it('recovers legacy creatives-stage campaign with approved creative set without migration and handles concurrent publish cleanly', async () => {
       const staff = await signUpUser('Staff Recovery', 'platform_admin');
       const owner = await signUpUser('Owner Recovery');
@@ -421,6 +627,77 @@ describe('publishing stage transitions, rules, and audit logs PostgreSQL HTTP in
   });
 
   describe('error cases', () => {
+    it('refuses clients with 403, other organisations and unknown periods with 404', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const member = await signUpUser('Member');
+      const otherOwner = await signUpUser('Other Owner');
+      const { orgId, path } = await publishedCampaign(owner.cookie, staff.cookie);
+      const other = await publishedCampaign(otherOwner.cookie, staff.cookie, 'Other Org');
+      await database.db.insert(organisationMembers).values({
+        id: generateId(),
+        organisationId: orgId,
+        userId: member.id,
+        role: 'member',
+      });
+      const saved = await recordResults(staff.cookie, path);
+      const update = { ...RESULTS, messages: 1, expectedUpdatedAt: saved.updatedAt };
+
+      for (const [cookie, target, status] of [
+        [owner.cookie, `${path}/results/${saved.id}`, 403],
+        [member.cookie, `${path}/results/${saved.id}`, 403],
+        [otherOwner.cookie, `${path}/results/${saved.id}`, 404],
+        // Staff may open both organisations, but the period belongs to the first one.
+        [staff.cookie, `${other.path}/results/${saved.id}`, 404],
+        [staff.cookie, `${path}/results/${generateId()}`, 404],
+      ] as const) {
+        expect((await send(cookie, 'PUT', target, update)).status).toBe(status);
+        expect((await send(cookie, 'DELETE', target)).status).toBe(status);
+      }
+      expect(await readItems(owner.cookie, `${path}/metrics`)).toMatchObject([RESULTS]);
+    });
+
+    it('refuses dates that overlap another period, and numbers that cannot be right', async () => {
+      const staff = await signUpUser('Staff', 'platform_admin');
+      const owner = await signUpUser('Owner');
+      const { path } = await publishedCampaign(owner.cookie, staff.cookie);
+      await recordResults(staff.cookie, path);
+      const second = await recordResults(staff.cookie, path, {
+        periodFrom: '2026-04-15T00:00:00.000Z',
+        periodTo: '2026-04-28T00:00:00.000Z',
+      });
+
+      const target = `${path}/results/${second.id}`;
+      const res = await send(staff.cookie, 'PUT', target, {
+        ...RESULTS,
+        periodFrom: '2026-04-14T00:00:00.000Z',
+        periodTo: '2026-04-28T00:00:00.000Z',
+        expectedUpdatedAt: second.updatedAt,
+      });
+      expect(res.status).toBe(409);
+      const body = (await res.json()) as {
+        error: { message: string; details: { code: string }[] };
+      };
+      expect(body.error.message).toBe(
+        'These dates overlap the results already recorded for 2026-04-01 to 2026-04-14.',
+      );
+      expect(body.error.details[0]?.code).toBe('RESULTS_PERIOD_OVERLAPS');
+
+      for (const wrong of [
+        { clicks: 10_001 },
+        { spendPoisha: -1 },
+        { impressions: 2_147_483_648 },
+        { periodFrom: '2026-05-01T00:00:00.000Z' },
+      ]) {
+        const answer = await send(staff.cookie, 'PUT', target, {
+          ...RESULTS,
+          expectedUpdatedAt: second.updatedAt,
+          ...wrong,
+        });
+        expect(answer.status, JSON.stringify(wrong)).toBe(400);
+      }
+    });
+
     it('answers staff the same way on platform and organisation routes when a platform setting is not met', async () => {
       const staff = await signUpUser('Staff Settings', 'platform_admin');
       const owner = await signUpUser('Owner Settings');

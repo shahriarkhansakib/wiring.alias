@@ -205,7 +205,10 @@ export const postAnalytics = pgTable(
   ],
 );
 
-/** Campaign insights: clients receive summary only (D14); staff receive findings/recommendations. */
+/**
+ * Not read or written since issue #195: the summary is built from the saved numbers
+ * (`buildResultsSummary`). Kept only because dropping a table needs a migration.
+ */
 export const campaignInsights = pgTable(
   'campaign_insights',
   {

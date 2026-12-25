@@ -9,6 +9,7 @@ import {
   ApiPublishedPostResponseSchema,
   ConnectMetaRequestSchema,
   CreatePublishedPostRequestSchema,
+  DeleteCampaignResultsResponseSchema,
   ListCampaignInsightsResponseSchema,
   ListCampaignMetricsResponseSchema,
   ListPostAnalyticsResponseSchema,
@@ -20,7 +21,9 @@ import {
   PublishingPostParamsSchema,
   PublishingQueueQuerySchema,
   PublishingQueueResponseSchema,
+  PublishingResultParamsSchema,
   RecordCampaignResultsRequestSchema,
+  UpdateCampaignResultsRequestSchema,
 } from '@alias/contracts';
 import { createRoute } from '@hono/zod-openapi';
 import type { MiddlewareHandler } from 'hono';
@@ -265,6 +268,44 @@ const recordCampaignResultsRoute = createRoute({
   },
 });
 
+const updateCampaignResultsRoute = createRoute({
+  method: 'put',
+  path: '/api/v1/organisations/{id}/campaigns/{campaignId}/results/{resultId}',
+  tags: ['Publishing'],
+  summary: 'Correct a recorded period (staff only)',
+  request: {
+    params: PublishingResultParamsSchema,
+    body: {
+      required: true,
+      content: { 'application/json': { schema: UpdateCampaignResultsRequestSchema } },
+    },
+  },
+  responses: {
+    200: {
+      description: 'Campaign metrics corrected',
+      content: {
+        'application/json': { schema: ListCampaignMetricsResponseSchema.shape.items.element },
+      },
+    },
+    ...errorResponses,
+  },
+});
+
+const deleteCampaignResultsRoute = createRoute({
+  method: 'delete',
+  path: '/api/v1/organisations/{id}/campaigns/{campaignId}/results/{resultId}',
+  tags: ['Publishing'],
+  summary: 'Delete a recorded period (staff only)',
+  request: { params: PublishingResultParamsSchema },
+  responses: {
+    200: {
+      description: 'Campaign metrics deleted',
+      content: { 'application/json': { schema: DeleteCampaignResultsResponseSchema } },
+    },
+    ...errorResponses,
+  },
+});
+
 const listCampaignMetricsRoute = createRoute({
   method: 'get',
   path: '/api/v1/organisations/{id}/campaigns/{campaignId}/metrics',
@@ -380,6 +421,7 @@ export function createPublishingRouter(deps: {
   app.use('/api/v1/organisations/*/published-posts/*', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/posts', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/results', requireAuth);
+  app.use('/api/v1/organisations/*/campaigns/*/results/*', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/metrics', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/insights', requireAuth);
   app.use('/api/v1/organisations/*/campaigns/*/insights/*', requireAuth);
@@ -500,6 +542,35 @@ export function createPublishingRouter(deps: {
         c.get('requestId') ?? null,
       ),
       201,
+    );
+  });
+
+  app.openapi(updateCampaignResultsRoute, async (c) => {
+    const { id, campaignId, resultId } = c.req.valid('param');
+    return c.json(
+      await publishing.updateCampaignResults(
+        requireIdentity(c),
+        id,
+        campaignId,
+        resultId,
+        c.req.valid('json'),
+        c.get('requestId') ?? null,
+      ),
+      200,
+    );
+  });
+
+  app.openapi(deleteCampaignResultsRoute, async (c) => {
+    const { id, campaignId, resultId } = c.req.valid('param');
+    return c.json(
+      await publishing.deleteCampaignResults(
+        requireIdentity(c),
+        id,
+        campaignId,
+        resultId,
+        c.get('requestId') ?? null,
+      ),
+      200,
     );
   });
 

@@ -12,7 +12,6 @@ import type { AuthenticatedIdentity } from '../../authn/index.js';
 import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/index.js';
 import type { PublishingRepositoryPort } from '../domain/ports.js';
 import type {
-  CampaignInsightRecord,
   CampaignMetricsSnapshotRecord,
   MetaConnectionRecord,
   PostAnalyticsRecord,
@@ -20,7 +19,7 @@ import type {
   PublishedPostRecord,
   PublishingQueueItemRecord,
 } from '../domain/types.js';
-import { calculateEngagementRate } from '../domain/types.js';
+import { buildResultsSummary, calculateEngagementRate, periodsOverlap } from '../domain/types.js';
 import { createPublishingUseCases } from './use-cases.js';
 
 const ORG_ID = '01900000-0000-7000-8000-000000000001';
@@ -54,7 +53,6 @@ function createHarness(options?: {
   const posts: PublishedPostRecord[] = [];
   const metrics: CampaignMetricsSnapshotRecord[] = [];
   const analytics: PostAnalyticsRecord[] = [];
-  const insights: CampaignInsightRecord[] = [];
   const auditEntries: AuditLogEntry[] = [];
   const auditLog: AuditLogPort = {
     append: vi.fn(async (entry: AuditLogEntry) => {
@@ -207,21 +205,26 @@ function createHarness(options?: {
     async findPostAnalyticsByPostId(orgId, postId) {
       return analytics.find((a) => a.organisationId === orgId && a.postId === postId) ?? null;
     },
-    async createCampaignInsight(input) {
-      const now = new Date();
-      const row = { ...input, createdAt: now, updatedAt: now };
-      insights.push(row);
+    async updateMetricsSnapshot(input) {
+      const index = metrics.findIndex(
+        (m) =>
+          m.organisationId === input.organisationId &&
+          m.campaignId === input.campaignId &&
+          m.id === input.id,
+      );
+      const current = metrics[index];
+      if (!current) return null;
+      const row = { ...current, ...input, updatedAt: new Date(current.updatedAt.getTime() + 1) };
+      metrics[index] = row;
       return row;
     },
-    async listInsightsByCampaign(orgId, campaignId) {
-      return insights.filter((i) => i.organisationId === orgId && i.campaignId === campaignId);
-    },
-    async findInsightById(orgId, campaignId, insightId) {
-      return (
-        insights.find(
-          (i) => i.organisationId === orgId && i.campaignId === campaignId && i.id === insightId,
-        ) ?? null
+    async deleteMetricsSnapshot(orgId, campaignId, id) {
+      const index = metrics.findIndex(
+        (m) => m.organisationId === orgId && m.campaignId === campaignId && m.id === id,
       );
+      if (index < 0) return false;
+      metrics.splice(index, 1);
+      return true;
     },
   };
 
@@ -309,8 +312,9 @@ describe('publishing use cases', () => {
       ]);
 
       const staffInsights = await useCases.listCampaignInsights(staff, ORG_ID, CAMPAIGN_ID);
-      expect(staffInsights[0]).toHaveProperty('findings');
-      expect(staffInsights[0]).toHaveProperty('recommendations');
+      expect(staffInsights).toHaveLength(2);
+      // Nothing invented: the lists stay empty until a real analysis fills them.
+      expect(staffInsights[0]).toMatchObject({ findings: [], recommendations: [] });
 
       const clientInsights = await useCases.listCampaignInsights(owner, ORG_ID, CAMPAIGN_ID);
       expect(clientInsights[0]).not.toHaveProperty('findings');
@@ -324,6 +328,30 @@ describe('publishing use cases', () => {
   });
 
   describe('edge cases', () => {
+    it('treats periods as whole days, both ends included', () => {
+      const period = (from: string, to: string) => ({
+        periodFrom: new Date(from),
+        periodTo: new Date(to),
+      });
+      const firstHalf = period('2026-04-01T00:00:00.000Z', '2026-04-14T00:00:00.000Z');
+      const nextDay = period('2026-04-15T00:00:00.000Z', '2026-04-28T00:00:00.000Z');
+      const sameDay = period('2026-04-14T12:00:00.000Z', '2026-04-28T00:00:00.000Z');
+      const inside = period('2026-04-05T00:00:00.000Z', '2026-04-05T00:00:00.000Z');
+      const around = period('2026-03-01T00:00:00.000Z', '2026-05-01T00:00:00.000Z');
+      expect(periodsOverlap(firstHalf, nextDay)).toBe(false);
+      expect(periodsOverlap(nextDay, firstHalf)).toBe(false);
+      for (const other of [firstHalf, sameDay, inside, around]) {
+        expect(periodsOverlap(firstHalf, other)).toBe(true);
+        expect(periodsOverlap(other, firstHalf)).toBe(true);
+      }
+    });
+
+    it('builds a summary without dividing by zero', () => {
+      expect(buildResultsSummary({ impressions: 0, clicks: 0, messages: 0 })).toBe(
+        'Campaign reached 0 impressions with 0 clicks (0% CTR) and 0 message conversations.',
+      );
+    });
+
     it('falls back cleanly when reach or impressions are zero', () => {
       expect(
         calculateEngagementRate({

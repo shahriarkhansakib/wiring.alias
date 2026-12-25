@@ -1,6 +1,6 @@
 import type { CampaignDto, Organisation } from '@alias/contracts';
-import { expect, type Page, test } from '@playwright/test';
-import { horizontalOverflow, prepareDemo } from './support';
+import { expect, type Page, type Route, test } from '@playwright/test';
+import { expectNoAxeViolations, horizontalOverflow, prepareDemo } from './support';
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const MEMBER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -41,12 +41,35 @@ async function mockBaseApis(
     metaConnected?: boolean;
     planStatus?: 'approved' | 'client_review';
     published?: { status: 'live' | 'paused' | 'ended'; budgetPoisha: number } | null;
-    duplicateOnResults?: boolean;
+    overlapOnResults?: boolean;
+    changedByOthers?: boolean;
   },
 ) {
   let publishedState = options.published ?? null;
-  const metricsItems: Record<string, unknown>[] = [];
-  const insightItems: Record<string, unknown>[] = [];
+  let metricsItems: Record<string, unknown>[] = [];
+  // Like the API: one summary per recorded period, built from its current numbers.
+  const insightItems = () =>
+    metricsItems.map((row) => ({
+      id: row.id,
+      organisationId: ORG_ID,
+      campaignId: CAMP_ID,
+      summary: `Campaign reached ${row.impressions} impressions.`,
+      ...(options.role === 'staff' ? { findings: [], recommendations: [] } : {}),
+      createdAt: '2026-12-10T10:00:00.000Z',
+    }));
+  const refuseResults = (route: Route, code: string) =>
+    route.fulfill({
+      status: 409,
+      contentType: 'application/json',
+      body: JSON.stringify({
+        error: {
+          code: 'CONFLICT',
+          message: 'Refused by the API',
+          details: [{ path: 'periodFrom', message: 'Refused', code }],
+          requestId: 'e2e',
+        },
+      }),
+    });
 
   await page.route('**/api/auth/get-session', (route) =>
     route.fulfill({
@@ -355,13 +378,7 @@ async function mockBaseApis(
     });
   });
   await page.route(`**/api/v1/organisations/${ORG_ID}/campaigns/${CAMP_ID}/results`, (route) => {
-    if (options.duplicateOnResults) {
-      return route.fulfill({
-        status: 409,
-        contentType: 'application/json',
-        body: JSON.stringify({ error: { code: 'CONFLICT', message: 'Duplicate period' } }),
-      });
-    }
+    if (options.overlapOnResults) return refuseResults(route, 'RESULTS_PERIOD_OVERLAPS');
     const body = route.request().postDataJSON() as Record<string, number | string>;
     const row = {
       id: '88888888-8888-4888-8888-888888888888',
@@ -376,22 +393,33 @@ async function mockBaseApis(
       ctr: 5,
       cpcPoisha: 1000,
       createdAt: '2026-12-10T10:00:00.000Z',
+      updatedAt: '2026-12-10T10:00:00.000Z',
     };
     metricsItems.push(row);
-    insightItems.push({
-      id: '99999999-9999-4999-8999-999999999999',
-      organisationId: ORG_ID,
-      campaignId: CAMP_ID,
-      summary: 'Strong early engagement.',
-      ...(options.role === 'staff'
-        ? { findings: ['Good CTR'], recommendations: ['Scale budget'] }
-        : {}),
-      createdAt: '2026-12-10T10:00:00.000Z',
-    });
     return route.fulfill({
       status: 201,
       contentType: 'application/json',
       body: JSON.stringify(row),
+    });
+  });
+  await page.route(`**/api/v1/organisations/${ORG_ID}/campaigns/${CAMP_ID}/results/*`, (route) => {
+    const id = new URL(route.request().url()).pathname.split('/').at(-1);
+    if (route.request().method() === 'DELETE') {
+      metricsItems = metricsItems.filter((row) => row.id !== id);
+      return route.fulfill({
+        status: 200,
+        contentType: 'application/json',
+        body: JSON.stringify({ deleted: true }),
+      });
+    }
+    if (options.changedByOthers) return refuseResults(route, 'RESULTS_CHANGED_BY_OTHERS');
+    const { expectedUpdatedAt, ...numbers } = route.request().postDataJSON();
+    expect(expectedUpdatedAt).toBe('2026-12-10T10:00:00.000Z');
+    metricsItems = metricsItems.map((row) => (row.id === id ? { ...row, ...numbers } : row));
+    return route.fulfill({
+      status: 200,
+      contentType: 'application/json',
+      body: JSON.stringify(metricsItems.find((row) => row.id === id)),
     });
   });
   await page.route(`**/api/v1/organisations/${ORG_ID}/campaigns/${CAMP_ID}/metrics`, (route) =>
@@ -405,9 +433,20 @@ async function mockBaseApis(
     route.fulfill({
       status: 200,
       contentType: 'application/json',
-      body: JSON.stringify({ items: insightItems }),
+      body: JSON.stringify({ items: insightItems() }),
     }),
   );
+}
+
+async function recordResults(page: Page) {
+  await page.getByLabel('Period start').fill('2026-12-01');
+  await page.getByLabel('Period end').fill('2026-12-10');
+  await page.getByLabel('Spend (BDT)').fill('5000');
+  await page.getByLabel('Impressions').fill('1000');
+  await page.getByLabel('Clicks').fill('50');
+  await page.getByLabel('Messages').fill('10');
+  await page.getByRole('button', { name: 'Save results' }).click();
+  await expect(page.getByText('Results saved.')).toBeVisible();
 }
 
 test.describe('campaign Live step', () => {
@@ -430,7 +469,7 @@ test.describe('campaign Live step', () => {
       await page.getByLabel('Clicks').fill('50');
       await page.getByLabel('Messages').fill('10');
       await page.getByRole('button', { name: 'Save results' }).click();
-      await expect(page.getByText('Strong early engagement.')).toBeVisible();
+      await expect(page.getByText('Campaign reached 1000 impressions.')).toBeVisible();
 
       // Owner pauses and resumes
       await page.unrouteAll({ behavior: 'ignoreErrors' });
@@ -444,6 +483,40 @@ test.describe('campaign Live step', () => {
       await expect(page.getByRole('button', { name: 'Resume' })).toBeVisible();
       await page.getByRole('button', { name: 'Resume' }).click();
       await expect(page.getByRole('button', { name: 'Pause' })).toBeVisible();
+    });
+
+    test('staff correct a saved period, then delete it after confirming', async ({ page }) => {
+      await prepareDemo(page, 'tanvir');
+      await mockBaseApis(page, {
+        role: 'staff',
+        metaConnected: true,
+        published: { status: 'ended', budgetPoisha: 500000 },
+      });
+      await page.goto(`/admin/campaign?organisation=${ORG_ID}&campaign=${CAMP_ID}&step=live`);
+      await recordResults(page);
+
+      await page.getByRole('button', { name: /^Edit results for/ }).click();
+      const editDialog = page.getByRole('dialog', { name: 'Edit results' });
+      await expect(editDialog.getByLabel('Period start')).toHaveValue('2026-12-01');
+      await expect(editDialog.getByLabel('Spend (BDT)')).toHaveValue('5000');
+      await expectNoAxeViolations(page);
+      await editDialog.getByLabel('Spend (BDT)').fill('500');
+      await editDialog.getByLabel('Impressions').fill('2000');
+      await editDialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(page.getByText('Results corrected.')).toBeVisible();
+      await expect(editDialog).toHaveCount(0);
+      await expect(page.getByText(/500\.00/)).toBeVisible();
+      await expect(page.getByText('Campaign reached 2000 impressions.')).toBeVisible();
+
+      await page.getByRole('button', { name: /^Delete results for/ }).click();
+      const deleteDialog = page.getByRole('dialog', { name: 'Delete these results?' });
+      await deleteDialog.getByRole('button', { name: 'Cancel' }).click();
+      await expect(page.getByText('Campaign reached 2000 impressions.')).toBeVisible();
+      await page.getByRole('button', { name: /^Delete results for/ }).click();
+      await deleteDialog.getByRole('button', { name: 'Yes, delete results' }).click();
+      await expect(page.getByText('Results deleted.')).toBeVisible();
+      await expect(page.getByText('No results recorded yet')).toBeVisible();
+      await expect(page.getByText('Ended', { exact: true })).toBeVisible();
     });
   });
 
@@ -466,11 +539,32 @@ test.describe('campaign Live step', () => {
       await expect(page.getByRole('button', { name: 'Pause' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'Resume' })).toHaveCount(0);
       await expect(page.getByRole('button', { name: 'End campaign' })).toHaveCount(0);
+      await expect(page.getByRole('button', { name: /results for/ })).toHaveCount(0);
       expect(await horizontalOverflow(page)).toBe(0);
     });
   });
 
   test.describe('error cases', () => {
+    test('an edit that a colleague was faster with keeps the typed numbers and says why', async ({
+      page,
+    }) => {
+      await prepareDemo(page, 'tanvir');
+      await mockBaseApis(page, {
+        role: 'staff',
+        metaConnected: true,
+        published: { status: 'live', budgetPoisha: 500000 },
+        changedByOthers: true,
+      });
+      await page.goto(`/admin/campaign?organisation=${ORG_ID}&campaign=${CAMP_ID}&step=live`);
+      await recordResults(page);
+      await page.getByRole('button', { name: /^Edit results for/ }).click();
+      const editDialog = page.getByRole('dialog', { name: 'Edit results' });
+      await editDialog.getByLabel('Messages').fill('12');
+      await editDialog.getByRole('button', { name: 'Save changes' }).click();
+      await expect(editDialog.getByRole('alert')).toContainText('Someone else changed');
+      await expect(editDialog.getByLabel('Messages')).toHaveValue('12');
+    });
+
     test('disables Publish when Meta is not connected and hides unapproved budget', async ({
       page,
     }) => {
@@ -488,7 +582,7 @@ test.describe('campaign Live step', () => {
       await expect(page.getByText('—')).toBeVisible();
     });
 
-    test('refuses blank numbers, clicks above impressions, and duplicate period', async ({
+    test('refuses blank numbers, clicks above impressions, and overlapping dates', async ({
       page,
     }) => {
       await prepareDemo(page, 'tanvir');
@@ -496,7 +590,7 @@ test.describe('campaign Live step', () => {
         role: 'staff',
         metaConnected: true,
         published: { status: 'live', budgetPoisha: 500000 },
-        duplicateOnResults: true,
+        overlapOnResults: true,
       });
       await page.goto(`/admin/campaign?organisation=${ORG_ID}&campaign=${CAMP_ID}&step=live`);
 
@@ -516,7 +610,7 @@ test.describe('campaign Live step', () => {
 
       await page.getByLabel('Clicks').fill('10');
       await page.getByRole('button', { name: 'Save results' }).click();
-      await expect(page.locator('form').getByRole('alert')).toContainText('already exist');
+      await expect(page.locator('form').getByRole('alert')).toContainText('overlap results');
     });
   });
 });

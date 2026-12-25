@@ -6,10 +6,11 @@ import type {
   ApiPublishedCampaignResponse,
   CampaignDto,
   Organisation,
+  RecordCampaignResultsRequest,
 } from '@alias/contracts';
-import { BarChart3, CheckCircle2, Circle, Pause, Play, Square } from 'lucide-react';
+import { BarChart3, CheckCircle2, Circle, Pause, Pencil, Play, Square, Trash2 } from 'lucide-react';
 import { useFormatter, useTranslations } from 'next-intl';
-import { type FormEvent, useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
@@ -25,12 +26,11 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/components/ui/dialog';
-import { Input } from '@/components/ui/input';
-import { Label } from '@/components/ui/label';
 import { fetchLatestBrief } from '@/lib/briefs-api';
 import { fetchCreativeSets, latestCreativeSet } from '@/lib/creatives-api';
 import { fetchLatestPlan } from '@/lib/plans-api';
 import {
+  deleteCampaignResultsApi,
   endCampaign,
   getMetaConnectionApi,
   getPublishedCampaignApi,
@@ -41,7 +41,9 @@ import {
   publishCampaignApi,
   recordCampaignResultsApi,
   resumeCampaign,
+  updateCampaignResultsApi,
 } from '@/lib/publishing-api';
+import { CampaignResultsForm } from './campaign-results-form';
 
 export function AdminCampaignLiveStep({
   organisation,
@@ -70,13 +72,8 @@ export function AdminCampaignLiveStep({
   const [busyAction, setBusyAction] = useState<string | null>(null);
   const [endDialogOpen, setEndDialogOpen] = useState(false);
 
-  const [periodFrom, setPeriodFrom] = useState('');
-  const [periodTo, setPeriodTo] = useState('');
-  const [spendBdt, setSpendBdt] = useState('');
-  const [impressions, setImpressions] = useState('');
-  const [clicks, setClicks] = useState('');
-  const [messages, setMessages] = useState('');
-  const [formError, setFormError] = useState<string | null>(null);
+  const [editingResult, setEditingResult] = useState<ApiCampaignMetricsResponse | null>(null);
+  const [deletingResult, setDeletingResult] = useState<ApiCampaignMetricsResponse | null>(null);
 
   const loadData = useCallback(async () => {
     setStatus('loading');
@@ -171,72 +168,38 @@ export function AdminCampaignLiveStep({
     }
   }
 
-  async function handleSaveResults(e: FormEvent) {
-    e.preventDefault();
-    setFormError(null);
+  /** Both throw when the API refuses the numbers; the form shows why. */
+  async function handleRecordResults(input: RecordCampaignResultsRequest) {
+    await recordCampaignResultsApi(organisation.id, campaign.id, input);
+    toast.success(t('results.saveSuccess'));
+    await loadData();
+    await onChanged();
+  }
 
-    const fromMs = Date.parse(periodFrom);
-    const toMs = Date.parse(periodTo);
-    const spendTrimmed = spendBdt.trim();
-    const impTrimmed = impressions.trim();
-    const clicksTrimmed = clicks.trim();
-    const msgsTrimmed = messages.trim();
-    const spendNum = Number(spendTrimmed);
-    const impNum = Number(impTrimmed);
-    const clicksNum = Number(clicksTrimmed);
-    const msgsNum = Number(msgsTrimmed);
+  async function handleUpdateResults(
+    result: ApiCampaignMetricsResponse,
+    input: RecordCampaignResultsRequest,
+  ) {
+    await updateCampaignResultsApi(organisation.id, campaign.id, result.id, {
+      ...input,
+      expectedUpdatedAt: result.updatedAt,
+    });
+    setEditingResult(null);
+    toast.success(t('results.updateSuccess'));
+    await loadData();
+    await onChanged();
+  }
 
-    if (!periodFrom || !periodTo || Number.isNaN(fromMs) || Number.isNaN(toMs) || toMs < fromMs) {
-      setFormError(t('results.invalidPeriod'));
-      return;
-    }
-    if (
-      spendTrimmed === '' ||
-      impTrimmed === '' ||
-      clicksTrimmed === '' ||
-      msgsTrimmed === '' ||
-      !Number.isFinite(spendNum) ||
-      spendNum < 0 ||
-      !Number.isInteger(impNum) ||
-      impNum < 0 ||
-      !Number.isInteger(clicksNum) ||
-      clicksNum < 0 ||
-      !Number.isInteger(msgsNum) ||
-      msgsNum < 0
-    ) {
-      setFormError(t('results.invalidNumbers'));
-      return;
-    }
-    if (clicksNum > impNum) {
-      setFormError(t('results.clicksGtImpressions'));
-      return;
-    }
-
-    setBusyAction('results');
+  async function handleDeleteResults(result: ApiCampaignMetricsResponse) {
+    setBusyAction('delete-results');
     try {
-      await recordCampaignResultsApi(organisation.id, campaign.id, {
-        periodFrom: new Date(fromMs).toISOString(),
-        periodTo: new Date(toMs).toISOString(),
-        spendPoisha: Math.round(spendNum * 100),
-        impressions: impNum,
-        clicks: clicksNum,
-        messages: msgsNum,
-      });
-      setPeriodFrom('');
-      setPeriodTo('');
-      setSpendBdt('');
-      setImpressions('');
-      setClicks('');
-      setMessages('');
-      toast.success(t('results.saveSuccess'));
+      await deleteCampaignResultsApi(organisation.id, campaign.id, result.id);
+      setDeletingResult(null);
+      toast.success(t('results.deleteSuccess'));
       await loadData();
       await onChanged();
-    } catch (error) {
-      if (error instanceof PublishingApiError && error.status === 409) {
-        setFormError(t('results.duplicateError'));
-      } else {
-        setFormError(error instanceof PublishingApiError ? error.message : t('results.saveError'));
-      }
+    } catch {
+      toast.error(t('results.deleteError'));
     } finally {
       setBusyAction(null);
     }
@@ -247,6 +210,8 @@ export function AdminCampaignLiveStep({
 
   const formatBdt = (poisha: number) =>
     format.number(poisha / 100, { style: 'currency', currency: 'BDT' });
+  const formatPeriod = (row: ApiCampaignMetricsResponse) =>
+    `${format.dateTime(new Date(row.periodFrom), { dateStyle: 'medium' })} – ${format.dateTime(new Date(row.periodTo), { dateStyle: 'medium' })}`;
 
   if (!published) {
     const checks = [
@@ -374,84 +339,11 @@ export function AdminCampaignLiveStep({
           <CardDescription>{t('results.formDescription')}</CardDescription>
         </CardHeader>
         <CardContent>
-          <form onSubmit={handleSaveResults} className="flex flex-col gap-4">
-            <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-period-from">{t('results.periodFrom')}</Label>
-                <Input
-                  id="live-period-from"
-                  type="date"
-                  value={periodFrom}
-                  onChange={(e) => setPeriodFrom(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-period-to">{t('results.periodTo')}</Label>
-                <Input
-                  id="live-period-to"
-                  type="date"
-                  value={periodTo}
-                  onChange={(e) => setPeriodTo(e.target.value)}
-                />
-              </div>
-            </div>
-            <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-spend-bdt">{t('results.spendBdt')}</Label>
-                <Input
-                  id="live-spend-bdt"
-                  type="number"
-                  min="0"
-                  step="0.01"
-                  value={spendBdt}
-                  onChange={(e) => setSpendBdt(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-impressions">{t('results.impressions')}</Label>
-                <Input
-                  id="live-impressions"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={impressions}
-                  onChange={(e) => setImpressions(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-clicks">{t('results.clicks')}</Label>
-                <Input
-                  id="live-clicks"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={clicks}
-                  onChange={(e) => setClicks(e.target.value)}
-                />
-              </div>
-              <div className="flex flex-col gap-1.5">
-                <Label htmlFor="live-messages">{t('results.messages')}</Label>
-                <Input
-                  id="live-messages"
-                  type="number"
-                  min="0"
-                  step="1"
-                  value={messages}
-                  onChange={(e) => setMessages(e.target.value)}
-                />
-              </div>
-            </div>
-            {formError && (
-              <p role="alert" className="text-sm text-destructive">
-                {formError}
-              </p>
-            )}
-            <div>
-              <Button type="submit" disabled={busyAction !== null}>
-                {busyAction === 'results' ? t('results.submitting') : t('results.submit')}
-              </Button>
-            </div>
-          </form>
+          <CampaignResultsForm
+            disabled={busyAction !== null}
+            submitLabel={t('results.submit')}
+            onSave={handleRecordResults}
+          />
         </CardContent>
       </Card>
 
@@ -466,11 +358,32 @@ export function AdminCampaignLiveStep({
         ) : (
           metrics.map((row) => (
             <Card key={row.id}>
-              <CardHeader className="pb-2">
-                <CardDescription>
-                  {format.dateTime(new Date(row.periodFrom), { dateStyle: 'medium' })} –{' '}
-                  {format.dateTime(new Date(row.periodTo), { dateStyle: 'medium' })}
-                </CardDescription>
+              <CardHeader className="flex flex-row flex-wrap items-center justify-between gap-2 pb-2">
+                <CardDescription>{formatPeriod(row)}</CardDescription>
+                <div className="flex gap-2">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyAction !== null}
+                    aria-label={t('results.editPeriod', { period: formatPeriod(row) })}
+                    onClick={() => setEditingResult(row)}
+                  >
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                    {t('results.edit')}
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    disabled={busyAction !== null}
+                    aria-label={t('results.deletePeriod', { period: formatPeriod(row) })}
+                    onClick={() => setDeletingResult(row)}
+                  >
+                    <Trash2 aria-hidden="true" className="size-3.5" />
+                    {t('results.delete')}
+                  </Button>
+                </div>
               </CardHeader>
               <CardContent className="grid grid-cols-2 gap-3 text-sm sm:grid-cols-6">
                 <div>
@@ -545,6 +458,63 @@ export function AdminCampaignLiveStep({
         title={t('postAnalytics.emptyTitle')}
         description={t('postAnalytics.emptyDescription')}
       />
+
+      <Dialog
+        open={editingResult !== null}
+        onOpenChange={(open) => {
+          if (!open) setEditingResult(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('results.editTitle')}</DialogTitle>
+            <DialogDescription>{t('results.editDescription')}</DialogDescription>
+          </DialogHeader>
+          {editingResult ? (
+            <CampaignResultsForm
+              key={editingResult.id}
+              result={editingResult}
+              disabled={busyAction !== null}
+              submitLabel={t('results.saveChanges')}
+              onSave={(input) => handleUpdateResults(editingResult, input)}
+              onCancel={() => setEditingResult(null)}
+            />
+          ) : null}
+        </DialogContent>
+      </Dialog>
+
+      <Dialog
+        open={deletingResult !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeletingResult(null);
+        }}
+      >
+        <DialogContent>
+          <DialogHeader>
+            <DialogTitle>{t('results.confirmDeleteTitle')}</DialogTitle>
+            <DialogDescription>
+              {deletingResult
+                ? t('results.confirmDeleteDescription', { period: formatPeriod(deletingResult) })
+                : null}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={() => setDeletingResult(null)}>
+              {t('controls.cancel')}
+            </Button>
+            <Button
+              type="button"
+              variant="destructive"
+              disabled={busyAction !== null}
+              onClick={() => {
+                if (deletingResult) void handleDeleteResults(deletingResult);
+              }}
+            >
+              {t('results.confirmDeleteAction')}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
 
       <Dialog open={endDialogOpen} onOpenChange={setEndDialogOpen}>
         <DialogContent>

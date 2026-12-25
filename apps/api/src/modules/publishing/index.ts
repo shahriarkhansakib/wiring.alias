@@ -4,17 +4,15 @@ export {
   type PublishingUseCasesDeps,
 } from './application/use-cases.js';
 export type {
-  CreateCampaignInsightInput,
   CreateMetricsSnapshotInput,
   CreatePublishedCampaignInput,
   CreatePublishedPostInput,
   PublishingRepositoryPort,
+  UpdateMetricsSnapshotInput,
   UpsertMetaConnectionInput,
   UpsertPostAnalyticsInput,
 } from './domain/ports.js';
 export {
-  type CampaignInsightRecord,
-  type CampaignInsightSummary,
   type CampaignMetricsSnapshotRecord,
   calculateEngagementRate,
   isAllowedPostImageUrl,
