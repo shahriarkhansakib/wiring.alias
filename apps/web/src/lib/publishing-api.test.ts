@@ -1,19 +1,35 @@
+import { RESULTS_CHANGED_BY_OTHERS, RESULTS_PERIOD_OVERLAPS } from '@alias/contracts';
 import { describe, expect, it, vi } from 'vitest';
 import {
   connectMetaApi,
+  deleteCampaignResultsApi,
   endCampaign,
   getAnalyticsOverviewApi,
   getMetaConnectionApi,
   getPublishedCampaignApi,
   getPublishingQueue,
   listPublishedPostsApi,
-  type PublishingApiError,
+  PublishingApiError,
   pauseCampaign,
   publishCampaignApi,
   resumeCampaign,
+  updateCampaignResultsApi,
 } from './publishing-api';
 
 const ORG_ID = '01900000-0000-7000-8000-000000000001';
+
+const CAMPAIGN_ID = '01900000-0000-7000-8000-000000000002';
+const RESULT_ID = '01900000-0000-7000-8000-000000000003';
+const resultsInput = {
+  periodFrom: '2026-12-01T00:00:00.000Z',
+  periodTo: '2026-12-14T00:00:00.000Z',
+  spendPoisha: 100,
+  impressions: 10,
+  clicks: 1,
+  messages: 1,
+  expectedUpdatedAt: '2026-12-20T00:00:00.000Z',
+};
+const resultUrl = `/api/v1/organisations/${ORG_ID}/campaigns/${CAMPAIGN_ID}/results/${RESULT_ID}`;
 
 describe('publishing API client', () => {
   describe('happy paths', () => {
@@ -170,6 +186,15 @@ describe('publishing API client', () => {
         expect.objectContaining({ credentials: 'same-origin' }),
       );
     });
+
+    it('deletes with DELETE on the result', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(new Response(JSON.stringify({ deleted: true })));
+      await deleteCampaignResultsApi(ORG_ID, CAMPAIGN_ID, RESULT_ID, fetchMock);
+      expect(fetchMock).toHaveBeenCalledWith(
+        resultUrl,
+        expect.objectContaining({ method: 'DELETE' }),
+      );
+    });
   });
 
   describe('edge cases', () => {
@@ -183,6 +208,34 @@ describe('publishing API client', () => {
   });
 
   describe('error cases', () => {
+    it('keeps the reason of a refused change, so the form can explain it', async () => {
+      const fetchMock = vi.fn().mockResolvedValue(
+        new Response(
+          JSON.stringify({
+            error: {
+              code: 'CONFLICT',
+              message: 'Overlap',
+              details: [{ path: 'periodFrom', message: 'Overlap', code: RESULTS_PERIOD_OVERLAPS }],
+              requestId: 'test',
+            },
+          }),
+          { status: 409 },
+        ),
+      );
+      const error = await updateCampaignResultsApi(
+        ORG_ID,
+        CAMPAIGN_ID,
+        RESULT_ID,
+        resultsInput,
+        fetchMock,
+      ).catch((caught: PublishingApiError) => caught);
+      expect(fetchMock).toHaveBeenCalledWith(resultUrl, expect.objectContaining({ method: 'PUT' }));
+      expect(error).toBeInstanceOf(PublishingApiError);
+      const refused = error as PublishingApiError;
+      expect(refused.hasDetail(RESULTS_PERIOD_OVERLAPS)).toBe(true);
+      expect(refused.hasDetail(RESULTS_CHANGED_BY_OTHERS)).toBe(false);
+    });
+
     it('throws PublishingApiError with status and code on HTTP errors', async () => {
       const fetchMock = vi.fn().mockResolvedValueOnce(
         new Response(

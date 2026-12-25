@@ -2,6 +2,8 @@ import {
   type ApiAnalyticsOverviewResponse,
   ApiAnalyticsOverviewResponseSchema,
   type ApiCampaignMetricsResponse,
+  type ApiErrorDetail,
+  ApiErrorDetailSchema,
   type ApiMetaConnectionResponse,
   ApiMetaConnectionResponseSchema,
   type ApiPostAnalyticsResponse,
@@ -14,6 +16,7 @@ import {
   ConnectMetaRequestSchema,
   type CreatePublishedPostRequest,
   CreatePublishedPostRequestSchema,
+  DeleteCampaignResultsResponseSchema,
   ListCampaignInsightsResponseSchema,
   ListCampaignMetricsResponseSchema,
   ListPostAnalyticsResponseSchema,
@@ -27,17 +30,31 @@ import {
   PublishingQueueResponseSchema,
   type RecordCampaignResultsRequest,
   RecordCampaignResultsRequestSchema,
+  type UpdateCampaignResultsRequest,
+  UpdateCampaignResultsRequestSchema,
 } from '@alias/contracts';
 
 export class PublishingApiError extends Error {
   readonly status: number;
   readonly code: string | null;
+  readonly details: ApiErrorDetail[];
 
-  constructor(status: number, code: string | null = null, message?: string) {
+  constructor(
+    status: number,
+    code: string | null = null,
+    message?: string,
+    details: ApiErrorDetail[] = [],
+  ) {
     super(message ?? `API request failed with status ${status}`);
     this.name = 'PublishingApiError';
     this.status = status;
     this.code = code;
+    this.details = details;
+  }
+
+  /** True when the API gave this machine-readable reason. */
+  hasDetail(code: string): boolean {
+    return this.details.some((detail) => detail.code === code);
   }
 }
 
@@ -45,7 +62,7 @@ type FetchFn = typeof fetch;
 
 async function readApiError(
   response: Response,
-): Promise<{ code: string | null; message: string | undefined }> {
+): Promise<{ code: string | null; message: string | undefined; details: ApiErrorDetail[] }> {
   try {
     const payload: unknown = await response.json();
     if (
@@ -55,16 +72,18 @@ async function readApiError(
       payload.error &&
       typeof payload.error === 'object'
     ) {
-      const err = payload.error as { code?: unknown; message?: unknown };
+      const err = payload.error as { code?: unknown; message?: unknown; details?: unknown };
+      const details = ApiErrorDetailSchema.array().safeParse(err.details);
       return {
         code: typeof err.code === 'string' ? err.code : null,
         message: typeof err.message === 'string' ? err.message : undefined,
+        details: details.success ? details.data : [],
       };
     }
   } catch {
     // Non-JSON error body
   }
-  return { code: null, message: undefined };
+  return { code: null, message: undefined, details: [] };
 }
 
 async function requestJson<T>(
@@ -84,7 +103,7 @@ async function requestJson<T>(
   });
   if (!response.ok) {
     const err = await readApiError(response);
-    throw new PublishingApiError(response.status, err.code, err.message);
+    throw new PublishingApiError(response.status, err.code, err.message, err.details);
   }
   return parse(await response.json());
 }
@@ -265,6 +284,42 @@ export function recordCampaignResultsApi(
     `/api/v1/organisations/${encodeURIComponent(organisationId)}/campaigns/${encodeURIComponent(campaignId)}/results`,
     { method: 'POST', body: JSON.stringify(body) },
     (data) => ListCampaignMetricsResponseSchema.shape.items.element.parse(data),
+    fetchImpl,
+  );
+}
+
+function campaignResultUrl(organisationId: string, campaignId: string, resultId: string): string {
+  return `/api/v1/organisations/${encodeURIComponent(organisationId)}/campaigns/${encodeURIComponent(campaignId)}/results/${encodeURIComponent(resultId)}`;
+}
+
+/** Corrects a recorded period. A 409 says why through `PublishingApiError.hasDetail`. */
+export function updateCampaignResultsApi(
+  organisationId: string,
+  campaignId: string,
+  resultId: string,
+  input: UpdateCampaignResultsRequest,
+  fetchImpl: FetchFn = fetch,
+): Promise<ApiCampaignMetricsResponse> {
+  const body = UpdateCampaignResultsRequestSchema.parse(input);
+  return requestJson(
+    campaignResultUrl(organisationId, campaignId, resultId),
+    { method: 'PUT', body: JSON.stringify(body) },
+    (data) => ListCampaignMetricsResponseSchema.shape.items.element.parse(data),
+    fetchImpl,
+  );
+}
+
+/** Deletes a recorded period. The campaign stays published. */
+export async function deleteCampaignResultsApi(
+  organisationId: string,
+  campaignId: string,
+  resultId: string,
+  fetchImpl: FetchFn = fetch,
+): Promise<void> {
+  await requestJson(
+    campaignResultUrl(organisationId, campaignId, resultId),
+    { method: 'DELETE' },
+    (data) => DeleteCampaignResultsResponseSchema.parse(data),
     fetchImpl,
   );
 }

@@ -15,7 +15,9 @@ import type {
   PublishingQueueStatus,
   RecordCampaignResultsRequest,
   RunStage,
+  UpdateCampaignResultsRequest,
 } from '@alias/contracts';
+import { RESULTS_CHANGED_BY_OTHERS, RESULTS_PERIOD_OVERLAPS } from '@alias/contracts';
 import {
   type AuditLogPort,
   AuditRejectedError,
@@ -34,7 +36,9 @@ import type { AuthorizationEnginePort, OrganisationScope } from '../../authz/ind
 import { POST_APPROVAL_CAMPAIGN_STAGE } from '../../campaigns/index.js';
 import type { PublishingRepositoryPort } from '../domain/ports.js';
 import {
-  type CampaignInsightRecord,
+  buildResultsSummary,
+  type CampaignMetricsSnapshotRecord,
+  calculateCtr,
   calculateEngagementRate,
   isAllowedPostImageUrl,
   type MetaConnectionRecord,
@@ -44,6 +48,7 @@ import {
   type PublishedCampaignRecord,
   type PublishedPostRecord,
   type PublishingQueueItemRecord,
+  periodsOverlap,
 } from '../domain/types.js';
 
 export interface PublishingUseCasesDeps {
@@ -236,38 +241,39 @@ function toPostAnalyticsResponse(row: PostAnalyticsRecord): ApiPostAnalyticsResp
   };
 }
 
-function toInsightResponse(row: CampaignInsightRecord, isStaff: boolean) {
+/** One insight per recorded period, built from its numbers (D14: clients get the summary only). */
+function toInsightResponse(row: CampaignMetricsSnapshotRecord, isStaff: boolean) {
   const summary = {
     id: row.id,
     organisationId: row.organisationId,
     campaignId: row.campaignId,
-    summary: row.summary,
+    summary: buildResultsSummary(row),
     createdAt: row.createdAt.toISOString(),
   };
-  if (!isStaff) {
-    return summary;
-  }
-  return {
-    ...summary,
-    findings: row.findings,
-    recommendations: row.recommendations,
-  };
+  // Staff-only analysis. Empty until something real writes it: no invented findings.
+  return isStaff ? { ...summary, findings: [], recommendations: [] } : summary;
 }
 
-function toMetricsResponse(row: {
-  id: string;
-  organisationId: string;
-  campaignId: string;
+/** The numbers of one period, as written to the audit log. */
+function resultsForAudit(row: {
   periodFrom: Date;
   periodTo: Date;
   spendPoisha: number;
   impressions: number;
   clicks: number;
   messages: number;
-  createdAt: Date;
-}): ApiCampaignMetricsResponse {
-  const ctr =
-    row.impressions > 0 ? Math.round((row.clicks / row.impressions) * 100 * 100) / 100 : 0;
+}) {
+  return {
+    periodFrom: row.periodFrom.toISOString(),
+    periodTo: row.periodTo.toISOString(),
+    spendPoisha: row.spendPoisha,
+    impressions: row.impressions,
+    clicks: row.clicks,
+    messages: row.messages,
+  };
+}
+
+function toMetricsResponse(row: CampaignMetricsSnapshotRecord): ApiCampaignMetricsResponse {
   const cpcPoisha = row.clicks > 0 ? Math.round(row.spendPoisha / row.clicks) : 0;
   return {
     id: row.id,
@@ -279,9 +285,10 @@ function toMetricsResponse(row: {
     impressions: row.impressions,
     clicks: row.clicks,
     messages: row.messages,
-    ctr,
+    ctr: calculateCtr(row),
     cpcPoisha,
     createdAt: row.createdAt.toISOString(),
+    updatedAt: row.updatedAt.toISOString(),
   };
 }
 
@@ -302,6 +309,137 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
     findCreativeSetStatus,
     findApprovedBudgetPlan,
   } = deps;
+
+  /**
+   * Runs one change to a campaign's results: staff only, published campaigns only, and one change
+   * at a time per campaign, so two people saving at once can't get past the overlap check.
+   */
+  async function changeResults<T>(
+    identity: AuthenticatedIdentity,
+    organisationId: string,
+    campaignId: string,
+    requestId: string | null,
+    change: (
+      context: { scope: OrganisationScope; stage: RunStage },
+      tx: TransactionContext,
+    ) => Promise<T>,
+  ): Promise<T> {
+    return runWithRejectionAudit(auditLog, () =>
+      unitOfWork.runWithAdvisoryLock(campaignPublishLockKey(campaignId), async (tx) => {
+        const scope = await authorizationEngine.authorizeOrganisation(
+          identity,
+          organisationId,
+          'organisation:publishing:write',
+          tx,
+        );
+        const reject = (reason: string, error: Error) =>
+          rejectPublishingAction(
+            scope,
+            'publishing.results.rejected',
+            'campaign',
+            campaignId,
+            requestId,
+            { reason },
+            error,
+          );
+        if (scope.accessRole !== 'platform_staff') {
+          throw reject(
+            'STAFF_ONLY',
+            new ForbiddenError('Only Alias staff may perform this action.'),
+          );
+        }
+
+        const campaign = await findCampaignInOrganisation(scope, campaignId, tx);
+        if (!campaign) throw new NotFoundError('Campaign not found');
+
+        const published = await publishingRepository.findPublishedCampaignByCampaignId(
+          scope.organisationId,
+          campaignId,
+          tx,
+        );
+        if (!published) {
+          throw reject(
+            'NOT_PUBLISHED',
+            new ConflictError('Campaign must be published before recording results.'),
+          );
+        }
+        return change({ scope, stage: campaign.stage }, tx);
+      }),
+    );
+  }
+
+  async function requireResult(
+    scope: OrganisationScope,
+    campaignId: string,
+    resultId: string,
+    tx: TransactionContext,
+  ): Promise<CampaignMetricsSnapshotRecord> {
+    const rows = await publishingRepository.listMetricsByCampaign(
+      scope.organisationId,
+      campaignId,
+      tx,
+    );
+    const row = rows.find((item) => item.id === resultId);
+    if (!row) throw new NotFoundError('Results not found');
+    return row;
+  }
+
+  /** Two periods that share a day would count that day twice. */
+  async function refuseOverlap(
+    scope: OrganisationScope,
+    campaignId: string,
+    period: { periodFrom: Date; periodTo: Date },
+    ignoredResultId: string | null,
+    tx: TransactionContext,
+  ): Promise<void> {
+    const rows = await publishingRepository.listMetricsByCampaign(
+      scope.organisationId,
+      campaignId,
+      tx,
+    );
+    const other = rows.find((row) => row.id !== ignoredResultId && periodsOverlap(row, period));
+    if (!other) return;
+    const from = other.periodFrom.toISOString().slice(0, 10);
+    const to = other.periodTo.toISOString().slice(0, 10);
+    throw new ConflictError(
+      `These dates overlap the results already recorded for ${from} to ${to}.`,
+      'CONFLICT',
+      [
+        {
+          path: 'periodFrom',
+          code: RESULTS_PERIOD_OVERLAPS,
+          message: `Overlaps ${from} to ${to}.`,
+        },
+      ],
+    );
+  }
+
+  async function appendResultsAudit(
+    scope: OrganisationScope,
+    action: string,
+    result: CampaignMetricsSnapshotRecord,
+    requestId: string | null,
+    metadata: Record<string, unknown>,
+    tx: TransactionContext,
+  ): Promise<void> {
+    await auditLog.append(
+      {
+        actorUserId: scope.actorUserId,
+        actorType: 'admin',
+        action,
+        outcome: 'success',
+        targetType: 'campaign_metrics',
+        targetId: result.id,
+        requestId,
+        metadata: {
+          organisationId: scope.organisationId,
+          campaignId: result.campaignId,
+          ...metadata,
+        },
+      },
+      tx,
+    );
+  }
 
   return {
     async getMetaConnection(
@@ -992,53 +1130,24 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
       input: RecordCampaignResultsRequest,
       requestId: string | null = null,
     ): Promise<ApiCampaignMetricsResponse> {
-      return runWithRejectionAudit(auditLog, () =>
-        unitOfWork.runInTransaction(async (tx) => {
-          const scope = await authorizationEngine.authorizeOrganisation(
-            identity,
-            organisationId,
-            'organisation:publishing:write',
-            tx,
-          );
-          if (scope.accessRole !== 'platform_staff') {
-            throw rejectPublishingAction(
-              scope,
-              'publishing.results.rejected',
-              'campaign',
-              campaignId,
-              requestId,
-              { reason: 'STAFF_ONLY' },
-              new ForbiddenError('Only Alias staff may perform this action.'),
-            );
-          }
-
-          const campaign = await findCampaignInOrganisation(scope, campaignId, tx);
-          if (!campaign) throw new NotFoundError('Campaign not found');
-
-          const published = await publishingRepository.findPublishedCampaignByCampaignId(
-            scope.organisationId,
-            campaignId,
-            tx,
-          );
-          if (!published) {
-            throw rejectPublishingAction(
-              scope,
-              'publishing.results.rejected',
-              'campaign',
-              campaignId,
-              requestId,
-              { reason: 'NOT_PUBLISHED' },
-              new ConflictError('Campaign must be published before recording results.'),
-            );
-          }
+      return changeResults(
+        identity,
+        organisationId,
+        campaignId,
+        requestId,
+        async ({ scope, stage }, tx) => {
+          const period = {
+            periodFrom: new Date(input.periodFrom),
+            periodTo: new Date(input.periodTo),
+          };
+          await refuseOverlap(scope, campaignId, period, null, tx);
 
           const snapshot = await publishingRepository.createMetricsSnapshot(
             {
               id: generateId(),
               organisationId: scope.organisationId,
               campaignId,
-              periodFrom: new Date(input.periodFrom),
-              periodTo: new Date(input.periodTo),
+              ...period,
               spendPoisha: input.spendPoisha,
               impressions: input.impressions,
               clicks: input.clicks,
@@ -1047,26 +1156,8 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
             tx,
           );
 
-          const ctr =
-            input.impressions > 0
-              ? Math.round((input.clicks / input.impressions) * 100 * 100) / 100
-              : 0;
-          await publishingRepository.createCampaignInsight(
-            {
-              id: generateId(),
-              organisationId: scope.organisationId,
-              campaignId,
-              summary: `Campaign reached ${input.impressions} impressions with ${input.clicks} clicks (${ctr}% CTR) and ${input.messages} message conversations.`,
-              findings: [
-                `Recorded ${input.messages} conversations from ${input.impressions} impressions.`,
-              ],
-              recommendations: ['Test a fresh headline variant in the next campaign run.'],
-            },
-            tx,
-          );
-
-          let nextStage = campaign.stage;
-          if (campaign.stage === 'live') {
+          let nextStage = stage;
+          if (stage === 'live') {
             const advanced = await updateCampaignStage(
               scope,
               campaignId,
@@ -1080,28 +1171,113 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
             nextStage = advanced.stage;
           }
 
-          await auditLog.append(
+          await appendResultsAudit(
+            scope,
+            'publishing.results_recorded',
+            snapshot,
+            requestId,
+            { after: resultsForAudit(snapshot), nextStage },
+            tx,
+          );
+          return toMetricsResponse(snapshot);
+        },
+      );
+    },
+
+    /** Staff correct a recorded period. Works for live, paused and ended campaigns. */
+    async updateCampaignResults(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      campaignId: string,
+      resultId: string,
+      input: UpdateCampaignResultsRequest,
+      requestId: string | null = null,
+    ): Promise<ApiCampaignMetricsResponse> {
+      return changeResults(
+        identity,
+        organisationId,
+        campaignId,
+        requestId,
+        async ({ scope }, tx) => {
+          const before = await requireResult(scope, campaignId, resultId, tx);
+          if (before.updatedAt.toISOString() !== new Date(input.expectedUpdatedAt).toISOString()) {
+            throw new ConflictError(
+              'Someone else changed these results. Load them again before you edit.',
+              'CONFLICT',
+              [
+                {
+                  path: 'expectedUpdatedAt',
+                  code: RESULTS_CHANGED_BY_OTHERS,
+                  message: 'The results changed after they were loaded.',
+                },
+              ],
+            );
+          }
+          const period = {
+            periodFrom: new Date(input.periodFrom),
+            periodTo: new Date(input.periodTo),
+          };
+          await refuseOverlap(scope, campaignId, period, resultId, tx);
+
+          const after = await publishingRepository.updateMetricsSnapshot(
             {
-              actorUserId: identity.userId,
-              actorType: 'admin',
-              action: 'publishing.results_recorded',
-              outcome: 'success',
-              targetType: 'campaign_metrics',
-              targetId: snapshot.id,
-              requestId,
-              metadata: {
-                organisationId: scope.organisationId,
-                campaignId,
-                periodFrom: input.periodFrom,
-                periodTo: input.periodTo,
-                nextStage,
-              },
+              id: resultId,
+              organisationId: scope.organisationId,
+              campaignId,
+              ...period,
+              spendPoisha: input.spendPoisha,
+              impressions: input.impressions,
+              clicks: input.clicks,
+              messages: input.messages,
             },
             tx,
           );
+          if (!after) throw new NotFoundError('Results not found');
 
-          return toMetricsResponse(snapshot);
-        }),
+          await appendResultsAudit(
+            scope,
+            'publishing.results_updated',
+            after,
+            requestId,
+            { before: resultsForAudit(before), after: resultsForAudit(after) },
+            tx,
+          );
+          return toMetricsResponse(after);
+        },
+      );
+    },
+
+    /** Staff delete a period entered by mistake. The campaign stays published. */
+    async deleteCampaignResults(
+      identity: AuthenticatedIdentity,
+      organisationId: string,
+      campaignId: string,
+      resultId: string,
+      requestId: string | null = null,
+    ): Promise<{ deleted: true }> {
+      return changeResults(
+        identity,
+        organisationId,
+        campaignId,
+        requestId,
+        async ({ scope }, tx) => {
+          const before = await requireResult(scope, campaignId, resultId, tx);
+          await publishingRepository.deleteMetricsSnapshot(
+            scope.organisationId,
+            campaignId,
+            resultId,
+            tx,
+          );
+          await appendResultsAudit(
+            scope,
+            'publishing.results_deleted',
+            before,
+            requestId,
+            { before: resultsForAudit(before) },
+            tx,
+          );
+          return { deleted: true as const };
+        },
       );
     },
 
@@ -1132,7 +1308,7 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
         organisationId,
         'organisation:publishing:read',
       );
-      const rows = await publishingRepository.listInsightsByCampaign(
+      const rows = await publishingRepository.listMetricsByCampaign(
         scope.organisationId,
         campaignId,
       );
@@ -1151,11 +1327,11 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
         organisationId,
         'organisation:publishing:read',
       );
-      const row = await publishingRepository.findInsightById(
+      const rows = await publishingRepository.listMetricsByCampaign(
         scope.organisationId,
         campaignId,
-        insightId,
       );
+      const row = rows.find((item) => item.id === insightId);
       if (!row) throw new NotFoundError('Insight not found');
       return toInsightResponse(row, scope.accessRole === 'platform_staff');
     },

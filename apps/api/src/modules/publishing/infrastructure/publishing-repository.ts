@@ -8,16 +8,15 @@ import { creativeSets } from '../../creatives/infrastructure/schema.js';
 import { budgetPlans } from '../../plans/infrastructure/schema.js';
 import { organisations } from '../../tenancy/infrastructure/schema.js';
 import type {
-  CreateCampaignInsightInput,
   CreateMetricsSnapshotInput,
   CreatePublishedCampaignInput,
   CreatePublishedPostInput,
   PublishingRepositoryPort,
+  UpdateMetricsSnapshotInput,
   UpsertMetaConnectionInput,
   UpsertPostAnalyticsInput,
 } from '../domain/ports.js';
 import type {
-  CampaignInsightRecord,
   CampaignMetricsSnapshotRecord,
   MetaConnectionRecord,
   MetaConnectionStatus,
@@ -32,7 +31,6 @@ import type {
   PublishingQueueStatus,
 } from '../domain/types.js';
 import {
-  campaignInsights,
   campaignMetricsSnapshots,
   metaConnections,
   postAnalytics,
@@ -105,19 +103,6 @@ function mapMetricsSnapshot(
     impressions: row.impressions,
     clicks: row.clicks,
     messages: row.messages,
-    createdAt: row.createdAt,
-    updatedAt: row.updatedAt,
-  };
-}
-
-function mapInsight(row: typeof campaignInsights.$inferSelect): CampaignInsightRecord {
-  return {
-    id: row.id,
-    organisationId: row.organisationId,
-    campaignId: row.campaignId,
-    summary: row.summary,
-    findings: row.findings,
-    recommendations: row.recommendations,
     createdAt: row.createdAt,
     updatedAt: row.updatedAt,
   };
@@ -557,6 +542,51 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
       return rows.map(mapMetricsSnapshot);
     },
 
+    async updateMetricsSnapshot(
+      input: UpdateMetricsSnapshotInput,
+      tx?: TransactionContext,
+    ): Promise<CampaignMetricsSnapshotRecord | null> {
+      const [row] = await resolveExecutor(db, tx)
+        .update(campaignMetricsSnapshots)
+        .set({
+          periodFrom: input.periodFrom,
+          periodTo: input.periodTo,
+          spendPoisha: input.spendPoisha,
+          impressions: input.impressions,
+          clicks: input.clicks,
+          messages: input.messages,
+          updatedAt: new Date(),
+        })
+        .where(
+          and(
+            eq(campaignMetricsSnapshots.organisationId, input.organisationId),
+            eq(campaignMetricsSnapshots.campaignId, input.campaignId),
+            eq(campaignMetricsSnapshots.id, input.id),
+          ),
+        )
+        .returning();
+      return row ? mapMetricsSnapshot(row) : null;
+    },
+
+    async deleteMetricsSnapshot(
+      organisationId: string,
+      campaignId: string,
+      id: string,
+      tx?: TransactionContext,
+    ): Promise<boolean> {
+      const rows = await resolveExecutor(db, tx)
+        .delete(campaignMetricsSnapshots)
+        .where(
+          and(
+            eq(campaignMetricsSnapshots.organisationId, organisationId),
+            eq(campaignMetricsSnapshots.campaignId, campaignId),
+            eq(campaignMetricsSnapshots.id, id),
+          ),
+        )
+        .returning({ id: campaignMetricsSnapshots.id });
+      return rows.length > 0;
+    },
+
     async upsertPostAnalytics(
       input: UpsertPostAnalyticsInput,
       tx?: TransactionContext,
@@ -644,66 +674,6 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
         ...row.analytics,
         platform: row.platform as MetaPlatform,
       };
-    },
-
-    async createCampaignInsight(
-      input: CreateCampaignInsightInput,
-      tx?: TransactionContext,
-    ): Promise<CampaignInsightRecord> {
-      const executor = resolveExecutor(db, tx);
-      const [row] = await executor
-        .insert(campaignInsights)
-        .values({
-          id: input.id,
-          organisationId: input.organisationId,
-          campaignId: input.campaignId,
-          summary: input.summary,
-          findings: input.findings,
-          recommendations: input.recommendations,
-        })
-        .returning();
-      if (!row) throw new Error('Failed to create campaign_insights row.');
-      return mapInsight(row);
-    },
-
-    async listInsightsByCampaign(
-      organisationId: string,
-      campaignId: string,
-      tx?: TransactionContext,
-    ): Promise<CampaignInsightRecord[]> {
-      const executor = resolveExecutor(db, tx);
-      const rows = await executor
-        .select()
-        .from(campaignInsights)
-        .where(
-          and(
-            eq(campaignInsights.organisationId, organisationId),
-            eq(campaignInsights.campaignId, campaignId),
-          ),
-        )
-        .orderBy(desc(campaignInsights.createdAt));
-      return rows.map(mapInsight);
-    },
-
-    async findInsightById(
-      organisationId: string,
-      campaignId: string,
-      insightId: string,
-      tx?: TransactionContext,
-    ): Promise<CampaignInsightRecord | null> {
-      const executor = resolveExecutor(db, tx);
-      const [row] = await executor
-        .select()
-        .from(campaignInsights)
-        .where(
-          and(
-            eq(campaignInsights.organisationId, organisationId),
-            eq(campaignInsights.campaignId, campaignId),
-            eq(campaignInsights.id, insightId),
-          ),
-        )
-        .limit(1);
-      return row ? mapInsight(row) : null;
     },
   };
 }

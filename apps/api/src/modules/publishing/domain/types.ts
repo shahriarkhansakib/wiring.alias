@@ -136,24 +136,35 @@ export interface PostAnalyticsRecord {
   updatedAt: Date;
 }
 
-export interface CampaignInsightRecord {
-  id: string;
-  organisationId: string;
-  campaignId: string;
-  summary: string;
-  findings: string[];
-  recommendations: string[];
-  createdAt: Date;
-  updatedAt: Date;
+/** CTR in percent, rounded to 2 decimal places. */
+export function calculateCtr(metrics: { impressions: number; clicks: number }): number {
+  return metrics.impressions > 0
+    ? Math.round((metrics.clicks / metrics.impressions) * 100 * 100) / 100
+    : 0;
 }
 
-/** Client-visible insight summary (D14): omits staff-only findings and recommendations. */
-export interface CampaignInsightSummary {
-  id: string;
-  organisationId: string;
-  campaignId: string;
-  summary: string;
-  createdAt: Date;
+/**
+ * The summary the client reads for one period. It is built from the saved numbers every time, so
+ * it always matches them after a correction.
+ */
+export function buildResultsSummary(metrics: {
+  impressions: number;
+  clicks: number;
+  messages: number;
+}): string {
+  return `Campaign reached ${metrics.impressions} impressions with ${metrics.clicks} clicks (${calculateCtr(metrics)}% CTR) and ${metrics.messages} message conversations.`;
+}
+
+/**
+ * True when two periods share a day. Both ends of a period are included, so 1–14 and 15–28 don't
+ * overlap, and 1–14 and 14–28 do.
+ */
+export function periodsOverlap(
+  a: { periodFrom: Date; periodTo: Date },
+  b: { periodFrom: Date; periodTo: Date },
+): boolean {
+  const day = (date: Date) => date.toISOString().slice(0, 10);
+  return day(a.periodFrom) <= day(b.periodTo) && day(b.periodFrom) <= day(a.periodTo);
 }
 
 /** M.I.R.A. engagement rate formula, rounded to 2 decimal places. */
