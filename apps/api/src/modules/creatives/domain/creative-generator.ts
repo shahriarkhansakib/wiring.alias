@@ -5,6 +5,7 @@ import {
   CREATIVE_TEXT_MAX_LENGTH,
   type CreativePlacement,
 } from '@alias/contracts';
+import { isInternalCopy } from '../../../shared/public-copy.js';
 import type { CreativeTemplate } from './types.js';
 
 export const CREATIVE_PLACEHOLDER_IMAGE_SRC = '/demo/creative-placeholder.svg';
@@ -113,12 +114,24 @@ function isPlaceholderOrLegacyDemoImage(imageSrc: string): boolean {
   );
 }
 
+/**
+ * The brief's key message when it may be printed next to the offer. Returns null for internal text
+ * saved by older briefs, and when it only repeats the offer (the default for a client who gave no
+ * selling point), so the ad does not say the same thing twice.
+ */
+function printableKeyMessage(rawKeyMessage: string, offer: string): string | null {
+  const keyMessage = nonBlank(stripRevisedFeedbackSuffix(rawKeyMessage));
+  if (!keyMessage || isInternalCopy(keyMessage)) return null;
+  const comparable = (text: string) => text.replace(/\.+$/, '').toLowerCase();
+  return comparable(keyMessage) === comparable(offer) ? null : keyMessage;
+}
+
 function normalizeBriefFields(input: DeterministicCreativeBriefInput) {
   const business = nonBlank(input.businessName) ?? 'Your business';
   const offer = nonBlank(input.offer) ?? 'this campaign offer';
   const offerPhrase = offer.replace(/\.+$/, '');
   const goal = nonBlank(input.goal);
-  const keyMessage = nonBlank(stripRevisedFeedbackSuffix(input.keyMessage));
+  const keyMessage = printableKeyMessage(input.keyMessage, offer);
   const tone = nonBlank(input.tone);
   const areasList = uniqueAreas(input.audienceAreas);
   const areas = areasList.length > 0 ? areasList.join(', ') : null;

@@ -1,5 +1,9 @@
 import { z } from 'zod';
-import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import {
+  BooleanQueryParamSchema,
+  createPaginatedResponseSchema,
+  PaginationQuerySchema,
+} from './pagination.js';
 import { RunStageSchema } from './run.js';
 
 const UuidSchema = z.string().uuid();
@@ -102,7 +106,10 @@ export const PublishingQueueMissingReasonSchema = z.enum([
 ]);
 export type PublishingQueueMissingReason = z.infer<typeof PublishingQueueMissingReasonSchema>;
 
-export const PublishingQueueQuerySchema = PaginationQuerySchema;
+export const PublishingQueueQuerySchema = PaginationQuerySchema.extend({
+  /** Only campaigns that staff can publish now (`queueStatus: 'ready_to_publish'`). */
+  readyToPublish: BooleanQueryParamSchema.optional(),
+});
 export type PublishingQueueQuery = z.infer<typeof PublishingQueueQuerySchema>;
 
 export const PublishingQueueItemSchema = z.object({

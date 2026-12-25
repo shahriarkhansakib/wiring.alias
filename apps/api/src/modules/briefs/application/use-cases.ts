@@ -133,11 +133,6 @@ export function createBriefsUseCases(deps: {
     const clientFacts = factsRecord
       ? normalizeClientFactsData(scope.organisationId, factsRecord.data)
       : null;
-    const knowledge = await deps.knowledgeFactsRepository.listByOrganisation(
-      scope,
-      { page: 1, limit: 50 },
-      tx,
-    );
     const organisation = deps.findOrganisationByScope
       ? await deps.findOrganisationByScope(scope, tx)
       : null;
@@ -145,7 +140,6 @@ export function createBriefsUseCases(deps: {
     return {
       organisationName: organisation?.name ?? null,
       clientFacts,
-      knowledgeFacts: knowledge.items,
     };
   }
 
@@ -155,12 +149,6 @@ export function createBriefsUseCases(deps: {
       const accessibleIds = await deps.authorizationEngine.findAccessibleOrganisationIds(
         input.actor,
       );
-      if (!deps.briefRepository.listBriefQueue) {
-        return {
-          items: [],
-          pagination: { page: input.page, limit: input.limit, total: 0, totalPages: 0 },
-        };
-      }
       const { items, total } = await deps.briefRepository.listBriefQueue(accessibleIds, {
         page: input.page,
         limit: input.limit,
@@ -172,10 +160,9 @@ export function createBriefsUseCases(deps: {
             ...item.campaign,
             startedAt: item.campaign.startedAt.toISOString(),
           },
-          brief: {
-            ...item.brief,
-            updatedAt: item.brief.updatedAt.toISOString(),
-          },
+          brief: item.brief
+            ? { ...item.brief, updatedAt: item.brief.updatedAt.toISOString() }
+            : null,
         })),
         pagination: {
           page: input.page,

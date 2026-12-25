@@ -600,6 +600,7 @@ export function createPublishingUseCases(deps: PublishingUseCasesDeps) {
       const result = await publishingRepository.listPublishingQueue(organisationIds, {
         page: query.page,
         limit: query.limit,
+        readyToPublish: query.readyToPublish,
       });
       return {
         items: result.items.map(toPublishingQueueItem),

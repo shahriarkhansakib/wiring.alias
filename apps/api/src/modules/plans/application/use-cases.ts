@@ -169,6 +169,7 @@ export interface PlansUseCases {
     actor: AuthenticatedIdentity;
     page: number;
     limit: number;
+    waitingForStaff?: boolean;
   }): Promise<PlannerQueueResponse>;
 
   approvePlan(input: ApprovePlanInput): Promise<PlanResponse>;
@@ -365,6 +366,7 @@ export function createPlansUseCases(deps: PlansUseCasesDeps): PlansUseCases {
       const { items, total } = await deps.planRepository.listPlannerQueue(orgIds, {
         page: input.page,
         limit: input.limit,
+        waitingForStaff: input.waitingForStaff,
       });
       const totalPages = total === 0 ? 0 : Math.ceil(total / input.limit);
 

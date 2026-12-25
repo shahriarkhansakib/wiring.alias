@@ -334,7 +334,7 @@ test.describe('happy paths', () => {
     await expect(websiteRow.locator('[data-slot="badge"]')).toHaveText('Captured');
     await expect(websiteRow.locator('dd')).toHaveText('https://kanchan.example');
     await expect(websiteRow.locator('dd')).toBeFocused();
-    await expect(briefPanel.getByRole('button', { name: 'Edit Website' })).toHaveCount(0);
+    await expect(briefPanel.getByRole('button', { name: 'Edit Website' })).toBeVisible();
     await expect(briefPanel.getByText('1 of 20 provided')).toHaveText('1 of 20 provided');
     await expect(briefPanel.getByText('5%')).toHaveText('5%');
 
@@ -356,6 +356,24 @@ test.describe('happy paths', () => {
     });
     await expect(budgetRow.locator('dd')).toHaveText('৳25,000.00');
     await expect(briefPanel.getByText('3 of 20 provided')).toHaveText('3 of 20 provided');
+
+    // A saved fact opens with its value: Cancel keeps it, Save replaces it.
+    await briefPanel.getByRole('button', { name: 'Edit Colors' }).click();
+    const savedColors = briefPanel.getByRole('textbox', { name: 'Value for Colors' });
+    await expect(savedColors).toHaveValue('Crimson, Gold');
+    await savedColors.fill('Blue');
+    await briefPanel.getByRole('button', { name: 'Cancel' }).click();
+    await expect(briefPanel.getByRole('button', { name: 'Edit Colors' })).toBeFocused();
+    await expect(colorsRow.locator('dd li')).toHaveText(['Crimson', 'Gold']);
+
+    await briefPanel.getByRole('button', { name: 'Edit Budget Status' }).click();
+    const savedBudget = briefPanel.getByRole('textbox', { name: 'Value for Budget Status' });
+    await expect(savedBudget).toHaveValue('25000');
+    await savedBudget.fill('20000');
+    await briefPanel.getByRole('button', { name: 'Save' }).click();
+    await expect(budgetRow.locator('dd')).toHaveText('৳20,000.00');
+    await expect(budgetRow.locator('dd')).toBeFocused();
+
     await expect(briefPanel.getByText('15%')).toHaveText('15%');
     await expect(briefPanel.getByText('1/6')).toHaveText('1/6');
 

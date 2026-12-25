@@ -198,9 +198,14 @@ export function createPlansRouter(deps: {
   router.use('/api/v1/organisations/:id/campaigns/:campaignId/plan', deps.requireAuth);
 
   router.openapi(listPlannerQueueRoute, async (c) => {
-    const { page, limit } = c.req.valid('query');
+    const { page, limit, waitingForStaff } = c.req.valid('query');
     return c.json(
-      await deps.plans.listPlannerQueue({ actor: requireIdentity(c), page, limit }),
+      await deps.plans.listPlannerQueue({
+        actor: requireIdentity(c),
+        page,
+        limit,
+        waitingForStaff,
+      }),
       200,
     );
   });

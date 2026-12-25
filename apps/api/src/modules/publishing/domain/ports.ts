@@ -93,7 +93,7 @@ export interface PublishingRepositoryPort {
   listPublishedCampaigns(tx?: TransactionContext): Promise<PublishedCampaignRecord[]>;
   listPublishingQueue(
     organisationIds: readonly string[],
-    pagination: { page: number; limit: number },
+    query: { page: number; limit: number; readyToPublish?: boolean },
     tx?: TransactionContext,
   ): Promise<{ items: PublishingQueueItemRecord[]; total: number }>;
   createPublishedCampaign(

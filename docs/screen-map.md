@@ -295,10 +295,10 @@ Shell components: shared left-sidebar shell (`AppShell`, **new (A)**, D17).
 | ----------------- | -------------- |
 | Operators, admins | **Open inbox** |
 
-- **Main content:** five agency overview stat cards (Total Clients, Total Campaigns, Active
-  Conversations, Completed Research, Completed Briefs), plus counts of what needs action, each a
-  link card: chats waiting for staff, briefs to review, plans to generate or review, creatives to
-  generate or review, campaigns ready to publish.
+- **Main content:** counts of what waits for staff right now, each with a card that lists the first
+  five: chats waiting for staff (taken over, and the client wrote last), briefs to generate or
+  review, plans to generate or review, creatives to generate or review, campaigns ready to publish.
+  Work that is with the client is not counted.
 - **Components:** `Card`, `Badge`, `Button` (as a link).
 - **Reads:** `Conversation`, `Brief`, `BudgetPlan`, `CreativeSet`, `Run`, `MetaConnection`.
 - **Skeleton now (C):** the five counts (scoped to the persona's clients), each linking to where

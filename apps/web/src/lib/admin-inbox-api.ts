@@ -7,6 +7,7 @@ import {
   type GetConversationDetailResponse,
   GetConversationDetailResponseSchema,
   type InboxConversationSummaryDto,
+  type ListInboxConversationsResponse,
   ListInboxConversationsResponseSchema,
   type MarkConversationReadResponse,
   MarkConversationReadResponseSchema,
@@ -196,6 +197,25 @@ export async function fetchInboxConversations(
   }
 
   return sortInboxSummariesNewestFirst(items);
+}
+
+/**
+ * One page of the chats that staff have taken over and where the client wrote last, newest first.
+ * `pagination.total` counts all of them.
+ */
+export async function fetchChatsWaitingForStaff(
+  limit: number,
+  fetchImpl: FetchFn = fetch,
+): Promise<ListInboxConversationsResponse> {
+  const response = await fetchJson(
+    `/api/v1/conversations?page=1&limit=${limit}&waitingForStaff=true`,
+    undefined,
+    fetchImpl,
+  );
+  if (!response.ok) {
+    return throwApiError(response);
+  }
+  return ListInboxConversationsResponseSchema.parse(await response.json());
 }
 
 /** Fetches a conversation and its chronological messages for the staff Inbox. */

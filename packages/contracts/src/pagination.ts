@@ -7,6 +7,21 @@ export const PaginationQuerySchema = z.object({
 
 export type PaginationQuery = z.infer<typeof PaginationQuerySchema>;
 
+/** A `true` / `false` query parameter. */
+export const BooleanQueryParamSchema = z.union([
+  z.boolean(),
+  z.enum(['true', 'false']).transform((value) => value === 'true'),
+]);
+
+/**
+ * Query of a staff work queue. `waitingForStaff=true` leaves out campaigns whose latest version is
+ * with the client.
+ */
+export const StaffQueueQuerySchema = PaginationQuerySchema.extend({
+  waitingForStaff: BooleanQueryParamSchema.optional(),
+});
+export type StaffQueueQuery = z.infer<typeof StaffQueueQuerySchema>;
+
 export const PaginationMetaSchema = z.object({
   page: z.number().int().min(1),
   limit: z.number().int().min(1),
