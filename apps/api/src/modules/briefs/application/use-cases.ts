@@ -133,11 +133,6 @@ export function createBriefsUseCases(deps: {
     const clientFacts = factsRecord
       ? normalizeClientFactsData(scope.organisationId, factsRecord.data)
       : null;
-    const knowledge = await deps.knowledgeFactsRepository.listByOrganisation(
-      scope,
-      { page: 1, limit: 50 },
-      tx,
-    );
     const organisation = deps.findOrganisationByScope
       ? await deps.findOrganisationByScope(scope, tx)
       : null;
@@ -145,7 +140,6 @@ export function createBriefsUseCases(deps: {
     return {
       organisationName: organisation?.name ?? null,
       clientFacts,
-      knowledgeFacts: knowledge.items,
     };
   }
 

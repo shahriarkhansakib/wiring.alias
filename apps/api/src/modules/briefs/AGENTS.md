@@ -6,8 +6,7 @@ Immutable campaign brief versions and the two-sided D6 approval / change-request
 ## What it does
 
 Manages versioned campaign briefs (`briefs` table, sequential `version >= 1` per campaign):
-deterministic server-side v1 brief generation from `ClientFacts` and `KnowledgeFacts` (no external
-LLM calls), Q1 visibility filtering (hiding `staff_review` drafts from client users), staff
+deterministic server-side v1 brief generation from `ClientFacts` (no external LLM calls), Q1 visibility filtering (hiding `staff_review` drafts from client users), staff
 internal sign-off (`internalOnly: true`) and release to `client_review`, client final approval
 (advancing the campaign stage to `'plan'` and recording a brief `KnowledgeFact`), and client
 change requests (marking the current version `changes_requested` and creating an immutable next
@@ -39,8 +38,10 @@ concurrent status transitions:
   that all five required client facts (`offer`, `goal`, `areas`, `budget`, `duration`) are
   present (throwing `409 Conflict` with machine-readable `details` when any are missing, never
   inventing demo business defaults), uses `domain/brief-generator.ts` with `ClientFacts`,
-  `KnowledgeFacts`, `organisationName` fallback, and neutral optional defaults to create `v1` in
-  `staff_review`.
+  `organisationName` fallback, and neutral optional defaults to create `v1` in `staff_review`.
+  The key message is printed in the client's ads, so it is the selling point, brand positioning or
+  description, else the client's own offer. Knowledge facts are never used for it: they also hold
+  budgets, chat answers, staff notes and our own approval records.
 - `approveBrief` checks caller role and brief status:
   - `platform_staff` on `staff_review` with `{ internalOnly: true }` records `staffApprovedByUserId`
     and `staffApprovedAt` while keeping `staff_review`; without `internalOnly`, moves status to
@@ -51,7 +52,9 @@ concurrent status transitions:
 - `requestBriefChanges` (client `owner`/`member` on `client_review`, non-blank comment required)
   marks the current version `changes_requested` with `clientComment`, generates a deterministic next
   version (`version + 1`) in `staff_review` without copying `clientComment` into `keyMessage` or
-  any public brief field (staff still see `clientComment` alongside the brief).
+  any public brief field (staff still see `clientComment` alongside the brief). A previous key
+  message that `src/shared/public-copy.ts` recognises as internal text (saved before issue #209) is
+  replaced by the offer.
 
 **Audit.** `briefs.generated`, `briefs.staff_approved`, `briefs.client_approved`, and
 `briefs.changes_requested` (plus rejections via `runWithRejectionAudit`) are written to `audit_logs`

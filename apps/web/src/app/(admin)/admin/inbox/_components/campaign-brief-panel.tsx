@@ -30,10 +30,17 @@ type CampaignBriefPanelProps = {
   onUpdateFact: (input: ClientFactUpdateInput) => Promise<void>;
 };
 
+/** The saved value as the edit box expects it: a comma-separated list, or an amount in BDT. */
+function editableValueOf(value: ClientFacts[InboxBriefFieldKey]): string {
+  if (Array.isArray(value)) return value.join(', ');
+  if (typeof value === 'number') return String(value / 100);
+  return value ?? '';
+}
+
 /**
  * Campaign brief tab in the Inbox right panel: client-facts completion summary,
  * 6 core brief requirements, and all 20 structured fields across 9 sections with per-field
- * **Ask client** prefill actions and inline pencil editing for missing fields.
+ * **Ask client** prefill actions for missing fields and inline pencil editing for every field.
  */
 export function CampaignBriefPanel({
   clientFacts,
@@ -83,7 +90,7 @@ export function CampaignBriefPanel({
 
   function startEdit(field: InboxBriefFieldKey) {
     setEditingField(field);
-    setDraftValue('');
+    setDraftValue(editableValueOf(clientFacts?.[field] ?? null));
     setValidationError(null);
   }
 
@@ -237,6 +244,20 @@ export function CampaignBriefPanel({
             <dl className="divide-y divide-border">
               {section.fields.map((field) => {
                 const fieldLabel = t(`fields.${field.key}`);
+                const editButton = (
+                  <Button
+                    ref={(node) => {
+                      editButtonRefs.current[field.key] = node;
+                    }}
+                    type="button"
+                    variant="outline"
+                    size="sm"
+                    aria-label={t('edit.editField', { field: fieldLabel })}
+                    onClick={() => startEdit(field.key)}
+                  >
+                    <Pencil aria-hidden="true" className="size-3.5" />
+                  </Button>
+                );
                 return (
                   <div
                     key={field.key}
@@ -263,23 +284,7 @@ export function CampaignBriefPanel({
                       tabIndex={field.captured ? -1 : undefined}
                       className="rounded-sm text-xs"
                     >
-                      {field.captured ? (
-                        Array.isArray(field.value) ? (
-                          <ul className="flex flex-wrap gap-1">
-                            {field.value.map((item) => (
-                              <li key={item}>
-                                <Badge variant="neutral">{item}</Badge>
-                              </li>
-                            ))}
-                          </ul>
-                        ) : field.key === 'totalBudget' && typeof field.value === 'number' ? (
-                          <span className="font-medium text-foreground">
-                            {formatBdt(field.value)}
-                          </span>
-                        ) : (
-                          <span className="font-medium text-foreground">{field.value}</span>
-                        )
-                      ) : editingField === field.key ? (
+                      {editingField === field.key ? (
                         <form
                           onSubmit={(event) => void handleSave(event, field.key)}
                           className="flex flex-col gap-2"
@@ -334,6 +339,27 @@ export function CampaignBriefPanel({
                             </Button>
                           </div>
                         </form>
+                      ) : field.captured ? (
+                        <div className="flex items-start justify-between gap-2">
+                          {Array.isArray(field.value) ? (
+                            <ul className="flex flex-wrap gap-1">
+                              {field.value.map((item) => (
+                                <li key={item}>
+                                  <Badge variant="neutral">{item}</Badge>
+                                </li>
+                              ))}
+                            </ul>
+                          ) : field.key === 'totalBudget' && typeof field.value === 'number' ? (
+                            <span className="font-medium text-foreground">
+                              {formatBdt(field.value)}
+                            </span>
+                          ) : (
+                            <span className="min-w-0 font-medium break-words text-foreground">
+                              {field.value}
+                            </span>
+                          )}
+                          {editButton}
+                        </div>
                       ) : (
                         <div className="flex flex-col items-start gap-2">
                           <p className="italic text-muted-foreground">{t('missingHint')}</p>
@@ -351,18 +377,7 @@ export function CampaignBriefPanel({
                             >
                               {canAsk ? t('askClient') : (askDisabledLabel ?? t('takeOverToAsk'))}
                             </Button>
-                            <Button
-                              ref={(node) => {
-                                editButtonRefs.current[field.key] = node;
-                              }}
-                              type="button"
-                              variant="outline"
-                              size="sm"
-                              aria-label={t('edit.editField', { field: fieldLabel })}
-                              onClick={() => startEdit(field.key)}
-                            >
-                              <Pencil aria-hidden="true" className="size-3.5" />
-                            </Button>
+                            {editButton}
                           </div>
                         </div>
                       )}

@@ -9,7 +9,7 @@ Backend module for **creative sets** (versioned creatives + staff-first, then cl
   - `creative_sets`, `creatives`, `creative_set_approvals` (FK `decided_by_id` -> `"user"(id)` on delete restrict)
   - `creative_board_assets`, `creative_board_ideas` (partial unique index for at most one `is_selected_final = true` per organisation), `creative_board_folders`, `creative_board_folder_assets`, `creative_board_folder_text_files`
   - `creative_media` (uploaded JPEG/PNG/WebP metadata, unique random `storage_key`, `size_bytes` 1..4 MiB)
-- Generates deterministic ad copy from the approved brief (`domain/creative-generator.ts`, no external LLM calls) with one neutral placeholder image (`/demo/creative-placeholder.svg`), stripping any `" — Revised per feedback: ..."` suffix from revised briefs. Regenerating cycles brief-based angles without copying `feedback` into ad text and preserves any staff-chosen image (`imageSrc !== '/demo/creative-placeholder.svg'`).
+- Generates deterministic ad copy from the approved brief (`domain/creative-generator.ts`, no external LLM calls) with one neutral placeholder image (`/demo/creative-placeholder.svg`), stripping any `" — Revised per feedback: ..."` suffix from revised briefs. A key message that is internal text (`src/shared/public-copy.ts`, saved by briefs older than issue #209) or only repeats the offer is not printed. Regenerating cycles brief-based angles without copying `feedback` into ad text and preserves any staff-chosen image (`imageSrc !== '/demo/creative-placeholder.svg'`).
 
 ## How it works
 

@@ -186,6 +186,40 @@ describe('creative generator', () => {
       expect(generated[0]?.primaryText).toContain('Curated local authors');
     });
 
+    it.each([
+      'Clear value proposition tailored to the client campaign.',
+      'Approved campaign brief v1 for Shapla Bookshop: 20% off. Goal: Drive more orders.',
+      'Budget and duration: ৳30,000 for 14 days',
+    ])('never prints the internal key message "%s" that an older brief saved', (keyMessage) => {
+      const brief = { ...briefAlpha, keyMessage };
+      const texts = generateDeterministicCreatives(brief).map((item) => item.primaryText);
+      for (const currentVariantIndex of [0, 1, 2]) {
+        for (const placement of ['feed', 'story'] as const) {
+          texts.push(
+            regenerateDeterministicCreative({
+              brief,
+              placement,
+              currentVariantIndex,
+              currentImageSrc: CREATIVE_PLACEHOLDER_IMAGE_SRC,
+              currentImageAlt: CREATIVE_PLACEHOLDER_IMAGE_ALT,
+            }).creative.primaryText,
+          );
+        }
+      }
+      for (const text of texts) {
+        expect(text).not.toMatch(/value proposition|campaign brief|30,000/i);
+        expect(text.length).toBeGreaterThan(0);
+      }
+    });
+
+    it('does not say the offer twice when the key message only repeats it', () => {
+      const [feed] = generateDeterministicCreatives({
+        ...briefAlpha,
+        keyMessage: `${briefAlpha.offer}.`,
+      });
+      expect(feed?.primaryText.split(briefAlpha.offer)).toHaveLength(2);
+    });
+
     it('truncates long Unicode and emoji text cleanly within field limits without broken surrogates', () => {
       const longUnicode = 'নতুন অফার 🎉 '.repeat(400);
       const generated = generateDeterministicCreatives({

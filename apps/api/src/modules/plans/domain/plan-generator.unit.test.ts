@@ -152,11 +152,6 @@ describe('deterministic budget plan generator', () => {
       );
       expect(() => generateDeterministicPlan(makeBrief({ offer: '   ' }))).toThrow(ValidationError);
       expect(() => generateDeterministicPlan(makeBrief({ goal: '   ' }))).toThrow(ValidationError);
-      expect(() => generateDeterministicPlan(makeBrief({ audienceAreas: [] }))).toThrow(
-        ValidationError,
-      );
-      expect(() => generateDeterministicPlan(makeBrief({ offer: '   ' }))).toThrow(ValidationError);
-      expect(() => generateDeterministicPlan(makeBrief({ goal: '   ' }))).toThrow(ValidationError);
     });
   });
 });
