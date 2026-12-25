@@ -2542,6 +2542,7 @@
       "deleteError": "Could not delete the results. Please try again.",
       "saveError": "Could not save results.",
       "clicksGtImpressions": "Clicks cannot be greater than impressions.",
+      "numberTooLarge": "One of these numbers is too large. Check for extra zeros.",
       "invalidPeriod": "Period end must not be before period start.",
       "invalidNumbers": "Spend, impressions, clicks, and messages must be non-negative numbers.",
       "historyTitle": "Recorded results",

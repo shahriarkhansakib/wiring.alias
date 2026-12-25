@@ -2,6 +2,7 @@
 
 import {
   type ApiCampaignMetricsResponse,
+  CAMPAIGN_RESULT_NUMBER_MAX,
   RESULTS_CHANGED_BY_OTHERS,
   RESULTS_PERIOD_OVERLAPS,
   type RecordCampaignResultsRequest,
@@ -99,6 +100,15 @@ export function CampaignResultsForm({
       setError(t('results.invalidNumbers'));
       return;
     }
+    const spendPoisha = Math.round(spend * 100);
+    const numbers = [
+      spendPoisha,
+      ...[fields.impressions, fields.clicks, fields.messages].map(Number),
+    ];
+    if (numbers.some((value) => value > CAMPAIGN_RESULT_NUMBER_MAX)) {
+      setError(t('results.numberTooLarge'));
+      return;
+    }
     if (Number(fields.clicks) > Number(fields.impressions)) {
       setError(t('results.clicksGtImpressions'));
       return;
@@ -109,7 +119,7 @@ export function CampaignResultsForm({
       await onSave({
         periodFrom: new Date(from).toISOString(),
         periodTo: new Date(to).toISOString(),
-        spendPoisha: Math.round(spend * 100),
+        spendPoisha,
         impressions: Number(fields.impressions),
         clicks: Number(fields.clicks),
         messages: Number(fields.messages),

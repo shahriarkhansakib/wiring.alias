@@ -175,8 +175,8 @@ export const ListPublishedPostsResponseSchema = z.object({
 });
 
 /** The largest number the results columns can hold (PostgreSQL `integer`). */
-const RESULT_NUMBER_MAX = 2_147_483_647;
-const ResultNumberSchema = NonNegativeIntSchema.max(RESULT_NUMBER_MAX);
+export const CAMPAIGN_RESULT_NUMBER_MAX = 2_147_483_647;
+const ResultNumberSchema = NonNegativeIntSchema.max(CAMPAIGN_RESULT_NUMBER_MAX);
 
 const campaignResultsFields = {
   /** First and last day of the period. Both days are included. */

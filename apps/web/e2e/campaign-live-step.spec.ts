@@ -609,6 +609,11 @@ test.describe('campaign Live step', () => {
       );
 
       await page.getByLabel('Clicks').fill('10');
+      await page.getByLabel('Spend (BDT)').fill('100000000');
+      await page.getByRole('button', { name: 'Save results' }).click();
+      await expect(page.locator('form').getByRole('alert')).toContainText('too large');
+
+      await page.getByLabel('Spend (BDT)').fill('100');
       await page.getByRole('button', { name: 'Save results' }).click();
       await expect(page.locator('form').getByRole('alert')).toContainText('overlap results');
     });
