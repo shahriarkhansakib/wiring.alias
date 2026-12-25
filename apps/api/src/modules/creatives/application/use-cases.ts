@@ -221,6 +221,7 @@ export interface CreativesUseCases {
     actor: AuthenticatedIdentity;
     page: number;
     limit: number;
+    waitingForStaff?: boolean;
   }): Promise<CreativeQueueResponse>;
 
   listCreativeSets(input: {
@@ -478,15 +479,10 @@ export function createCreativesUseCases(deps: {
       const accessibleIds = await deps.authorizationEngine.findAccessibleOrganisationIds(
         input.actor,
       );
-      if (!deps.creativesRepository.listCreativeQueue) {
-        return {
-          items: [],
-          pagination: { page: input.page, limit: input.limit, total: 0, totalPages: 0 },
-        };
-      }
       const { items, total } = await deps.creativesRepository.listCreativeQueue(accessibleIds, {
         page: input.page,
         limit: input.limit,
+        waitingForStaff: input.waitingForStaff,
       });
       return {
         items: items.map((item) => ({

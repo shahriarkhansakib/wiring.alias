@@ -18,7 +18,7 @@ import { buttonVariants } from '@/components/ui/button-variants';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Skeleton } from '@/components/ui/skeleton';
 import { adminCampaignHref } from '@/lib/admin-campaigns-api';
-import { deriveAdminInboxDisplayState, fetchInboxConversations } from '@/lib/admin-inbox-api';
+import { fetchChatsWaitingForStaff } from '@/lib/admin-inbox-api';
 import { fetchBriefQueue } from '@/lib/briefs-api';
 import { fetchCreativeQueue } from '@/lib/creatives-api';
 import { fetchOrganisations } from '@/lib/organisations-api';
@@ -137,19 +137,16 @@ export function StaffDashboard() {
     waiting: (InboxConversationSummaryDto & { organisationName: string })[];
     totalWaiting: number;
   }> => {
-    const [all, organisations] = await Promise.all([
-      fetchInboxConversations(),
+    const [queue, organisations] = await Promise.all([
+      fetchChatsWaitingForStaff(DASHBOARD_LIST_LIMIT),
       fetchOrganisations(),
     ]);
     const orgNames = new Map(organisations.map((org) => [org.id, org.name]));
-    const waiting = all
-      .filter((item) => deriveAdminInboxDisplayState(item.conversation) === 'waiting_for_staff')
-      .map((item) => ({
-        ...item,
-        organisationName:
-          orgNames.get(item.conversation.organisationId) ?? item.conversation.channel,
-      }));
-    return { waiting: waiting.slice(0, DASHBOARD_LIST_LIMIT), totalWaiting: waiting.length };
+    const waiting = queue.items.map((item) => ({
+      ...item,
+      organisationName: orgNames.get(item.conversation.organisationId) ?? item.conversation.channel,
+    }));
+    return { waiting, totalWaiting: queue.pagination.total };
   }, []);
 
   const loadBriefs = useCallback(
@@ -159,19 +156,19 @@ export function StaffDashboard() {
 
   const loadPlans = useCallback(
     (): Promise<PlannerQueueResponse> =>
-      fetchPlannerQueue({ page: 1, limit: DASHBOARD_LIST_LIMIT }),
+      fetchPlannerQueue({ page: 1, limit: DASHBOARD_LIST_LIMIT, waitingForStaff: true }),
     [],
   );
 
   const loadCreatives = useCallback(
     (): Promise<CreativeQueueResponse> =>
-      fetchCreativeQueue({ page: 1, limit: DASHBOARD_LIST_LIMIT }),
+      fetchCreativeQueue({ page: 1, limit: DASHBOARD_LIST_LIMIT, waitingForStaff: true }),
     [],
   );
 
   const loadPublishing = useCallback(
     (): Promise<PublishingQueueResponse> =>
-      listPublishingQueueApi({ page: 1, limit: DASHBOARD_LIST_LIMIT }),
+      listPublishingQueueApi({ page: 1, limit: DASHBOARD_LIST_LIMIT, readyToPublish: true }),
     [],
   );
 
@@ -190,7 +187,7 @@ export function StaffDashboard() {
       error: chats.state.status === 'error',
     },
     {
-      key: 'briefsToReview',
+      key: 'briefsToWork',
       icon: FileText,
       count: briefs.state.status === 'ready' ? briefs.state.data.pagination.total : null,
       loading: briefs.state.status === 'loading',
@@ -292,10 +289,10 @@ export function StaffDashboard() {
         </DashboardSectionCard>
 
         <DashboardSectionCard
-          title={t('cards.briefsToReview.title')}
+          title={t('cards.briefsToWork.title')}
           count={briefs.state.status === 'ready' ? briefs.state.data.pagination.total : null}
           viewAllHref="/admin/clients"
-          viewAllLabel={t('cards.briefsToReview.linkNone')}
+          viewAllLabel={t('cards.briefsToWork.link')}
           icon={FileText}
           state={briefs.state}
           errorMessage={t('sectionError')}
@@ -325,7 +322,11 @@ export function StaffDashboard() {
                         })}
                       </p>
                     </div>
-                    <ApprovalStatusBadge status={item.brief.status} />
+                    {item.brief ? (
+                      <ApprovalStatusBadge status={item.brief.status} />
+                    ) : (
+                      <Badge variant="neutral">{t('needsBrief')}</Badge>
+                    )}
                   </Link>
                 </li>
               ))}
@@ -461,15 +462,7 @@ export function StaffDashboard() {
                         })}
                       </p>
                     </div>
-                    <Badge
-                      variant={
-                        item.queueStatus === 'live' || item.queueStatus === 'ready_to_publish'
-                          ? 'success'
-                          : 'neutral'
-                      }
-                    >
-                      {pubT(`queueStatuses.${item.queueStatus}`)}
-                    </Badge>
+                    <Badge variant="success">{pubT(`queueStatuses.${item.queueStatus}`)}</Badge>
                   </Link>
                 </li>
               ))}

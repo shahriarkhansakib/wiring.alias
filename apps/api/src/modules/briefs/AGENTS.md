@@ -67,7 +67,7 @@ within the same transaction.
 
 | Route | Guard | Purpose |
 | --- | --- | --- |
-| `GET /api/v1/brief-queue` | `requireAuth`, `requirePlatformAccess` (staff only) | Paginated queue of campaigns whose latest brief is in `staff_review` across all accessible organisations (`200`, `403` for clients). |
+| `GET /api/v1/brief-queue` | `requireAuth`, `requirePlatformAccess` (staff only) | Paginated queue of campaigns at the Brief step that wait for staff, across all accessible organisations: no brief yet (`brief: null`) or the latest one is in `staff_review` (`200`, `403` for clients). |
 | `GET /api/v1/organisations/{id}/briefs` | `requireAuth`, `authorizeOrganisation` | List brief versions for `campaignId` ordered by `version ASC`, filtered by Q1 visibility (`200`). |
 | `POST /api/v1/organisations/{id}/briefs` | `requireAuth`, `authorizeOrganisation` (`platform_staff`) | Deterministically generate v1 brief in `staff_review` (`201`, `409` if exists or wrong stage). |
 | `GET /api/v1/organisations/{id}/campaigns/{campaignId}/brief` | `requireAuth`, `authorizeOrganisation` | Get latest brief visible to the caller for a campaign (`200`, `brief: null` when none visible). |

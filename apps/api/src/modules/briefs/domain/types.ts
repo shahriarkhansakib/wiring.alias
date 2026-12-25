@@ -106,7 +106,7 @@ export interface BriefQueueItemRecord {
     budget: number;
     durationDays: number;
     updatedAt: Date;
-  };
+  } | null;
 }
 
 export interface ListBriefQueueInput {

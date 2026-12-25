@@ -1721,27 +1721,15 @@
     "title": "Dashboard",
     "intro": "What is waiting for you across your clients.",
     "openInbox": "Open inbox",
-    "filterLabel": "Filter dashboard clients",
-    "filterAll": "All clients",
-    "filterMine": "My clients",
     "statsLabel": "Agency overview",
-    "stats": {
-      "totalClients": "Total Clients",
-      "totalCampaigns": "Total Campaigns",
-      "activeConversations": "Active Conversations",
-      "completedResearch": "Completed Research",
-      "completedBriefs": "Completed Briefs"
-    },
-    "cardsLabel": "Work waiting",
     "cards": {
       "chatsWaiting": {
         "title": "Chats waiting for staff",
         "link": "Go to the inbox"
       },
-      "briefsToReview": {
-        "title": "Briefs to review",
-        "link": "Review the next brief",
-        "linkNone": "Go to clients"
+      "briefsToWork": {
+        "title": "Briefs to generate or review",
+        "link": "Go to clients"
       },
       "plansToWork": {
         "title": "Plans to generate or review",
@@ -1756,21 +1744,20 @@
         "link": "Go to publishing"
       }
     },
-    "count": "{count, plural, =0 {Nothing waiting} one {# waiting} other {# waiting}}",
     "waitingCount": "{count, plural, one {# waiting} other {# waiting}}",
     "nothingWaiting": "Nothing waiting",
     "campaignRow": "Run {number} · {name}",
+    "needsBrief": "Needs a brief",
     "needsPlan": "Needs plan",
     "needsCreatives": "Needs creatives",
     "sectionError": "We couldn't load this section.",
     "sectionEmpty": {
       "chats": "No chats are waiting for a staff reply.",
-      "briefs": "No briefs are waiting for staff review.",
-      "plans": "No budget plans are waiting in the planner.",
-      "creatives": "No campaigns are waiting in the creative studio.",
-      "publishing": "No campaigns are waiting to publish or live yet."
-    },
-    "loadError": "We couldn't load your work."
+      "briefs": "No briefs are waiting for staff.",
+      "plans": "No budget plans are waiting for staff.",
+      "creatives": "No creatives are waiting for staff.",
+      "publishing": "No campaigns are ready to publish."
+    }
   },
   "adminInbox": {
     "title": "Inbox",

@@ -4,7 +4,7 @@ Backend module for **creative sets** (versioned creatives + staff-first, then cl
 
 ## What it does
 
-- Exposes OpenAPI routes under `/api/v1/organisations/{id}/campaigns/{campaignId}/creative-sets*`, `/api/v1/organisations/{id}/creative-board*`, uploaded image routes `POST /api/v1/organisations/{id}/media` and `GET /api/v1/organisations/{id}/media/{mediaId}` (all behind `authorizeOrganisation`), and the staff-only paginated `GET /api/v1/creative-queue` (`requirePlatformAccess`, `403` for clients) listing campaigns in `creatives` stage with an approved budget plan across all accessible organisations.
+- Exposes OpenAPI routes under `/api/v1/organisations/{id}/campaigns/{campaignId}/creative-sets*`, `/api/v1/organisations/{id}/creative-board*`, uploaded image routes `POST /api/v1/organisations/{id}/media` and `GET /api/v1/organisations/{id}/media/{mediaId}` (all behind `authorizeOrganisation`), and the staff-only paginated `GET /api/v1/creative-queue` (`requirePlatformAccess`, `403` for clients) listing campaigns in `creatives` stage with an approved budget plan across all accessible organisations (`waitingForStaff=true` leaves out sets the client is reviewing).
 - Stores 9 PostgreSQL tables in `infrastructure/schema.ts`:
   - `creative_sets`, `creatives`, `creative_set_approvals` (FK `decided_by_id` -> `"user"(id)` on delete restrict)
   - `creative_board_assets`, `creative_board_ideas` (partial unique index for at most one `is_selected_final = true` per organisation), `creative_board_folders`, `creative_board_folder_assets`, `creative_board_folder_text_files`

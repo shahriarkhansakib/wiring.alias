@@ -212,13 +212,13 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
 
     async listPublishingQueue(
       organisationIds: readonly string[],
-      pagination: { page: number; limit: number },
+      query: { page: number; limit: number; readyToPublish?: boolean },
       tx?: TransactionContext,
     ): Promise<{ items: PublishingQueueItemRecord[]; total: number }> {
       if (organisationIds.length === 0) return { items: [], total: 0 };
       const executor = resolveExecutor(db, tx);
       const orgIds = [...organisationIds];
-      const offset = (pagination.page - 1) * pagination.limit;
+      const offset = (query.page - 1) * query.limit;
 
       const whereCondition = and(
         inArray(campaigns.organisationId, orgIds),
@@ -227,6 +227,15 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
           sql`EXISTS (SELECT 1 FROM ${creativeSets} WHERE ${creativeSets.campaignId} = ${campaigns.id} AND ${creativeSets.status} = 'approved')`,
           sql`EXISTS (SELECT 1 FROM ${publishedCampaigns} WHERE ${publishedCampaigns.campaignId} = ${campaigns.id})`,
         ),
+        // Same conditions as `queueStatus: 'ready_to_publish'` below.
+        query.readyToPublish
+          ? and(
+              sql`EXISTS (SELECT 1 FROM ${creativeSets} WHERE ${creativeSets.campaignId} = ${campaigns.id} AND ${creativeSets.status} = 'approved')`,
+              sql`EXISTS (SELECT 1 FROM ${budgetPlans} WHERE ${budgetPlans.campaignId} = ${campaigns.id} AND ${budgetPlans.status} = 'approved')`,
+              sql`EXISTS (SELECT 1 FROM ${metaConnections} WHERE ${metaConnections.organisationId} = ${campaigns.organisationId} AND ${metaConnections.status} = 'connected')`,
+              sql`NOT EXISTS (SELECT 1 FROM ${publishedCampaigns} WHERE ${publishedCampaigns.campaignId} = ${campaigns.id})`,
+            )
+          : undefined,
       );
 
       const [totalRows, campaignRows] = await Promise.all([
@@ -250,7 +259,7 @@ export function createDrizzlePublishingRepository(db: DbHandle): PublishingRepos
             asc(campaigns.createdAt),
             asc(campaigns.id),
           )
-          .limit(pagination.limit)
+          .limit(query.limit)
           .offset(offset),
       ]);
 

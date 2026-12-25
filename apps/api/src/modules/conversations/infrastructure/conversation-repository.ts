@@ -185,6 +185,18 @@ export function createDrizzleConversationRepository(
       if (options?.state) {
         conditions.push(eq(conversations.state, options.state));
       }
+      if (options?.waitingForStaff) {
+        // System notices ("… is answering") don't count as an answer to the client.
+        conditions.push(
+          eq(conversations.state, 'staff_handling'),
+          sql`(
+            SELECT m.author FROM ${messages} m
+            WHERE m.conversation_id = ${conversations.id} AND m.author <> 'system'
+            ORDER BY m.sent_at DESC, m.id DESC
+            LIMIT 1
+          ) = 'client'`,
+        );
+      }
       const whereClause = and(...conditions);
 
       const baseQuery = executor

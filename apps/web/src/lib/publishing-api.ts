@@ -136,6 +136,7 @@ export async function getPublishingQueue(
     page: String(parsed.page),
     limit: String(parsed.limit),
   });
+  if (parsed.readyToPublish) params.set('readyToPublish', 'true');
   return requestJson(
     `/api/v1/publishing-queue?${params.toString()}`,
     undefined,

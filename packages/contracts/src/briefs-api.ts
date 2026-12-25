@@ -133,7 +133,8 @@ export type BriefQueueBriefSummary = z.infer<typeof BriefQueueBriefSummarySchema
 export const BriefQueueItemSchema = z.object({
   organisation: BriefQueueOrganisationSchema,
   campaign: BriefQueueCampaignSchema,
-  brief: BriefQueueBriefSummarySchema,
+  /** `null` when staff still have to generate the campaign's first brief. */
+  brief: BriefQueueBriefSummarySchema.nullable(),
 });
 export type BriefQueueItem = z.infer<typeof BriefQueueItemSchema>;
 

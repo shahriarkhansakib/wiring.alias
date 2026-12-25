@@ -55,7 +55,7 @@ export interface BriefRepositoryPort {
     tx?: TransactionContext,
   ): Promise<BriefRecord | null>;
 
-  listBriefQueue?(
+  listBriefQueue(
     organisationIds: readonly string[],
     pagination: { page: number; limit: number },
     tx?: TransactionContext,

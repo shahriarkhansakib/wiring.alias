@@ -182,7 +182,8 @@ export function createBriefsRouter(deps: {
     method: 'get',
     path: '/api/v1/brief-queue',
     tags: ['Briefs'],
-    summary: 'List campaigns whose latest brief is waiting for staff review (staff only)',
+    summary:
+      'List campaigns that need a brief or whose latest brief waits for staff review (staff only)',
     request: { query: BriefQueueQuerySchema },
     responses: {
       200: {

@@ -267,6 +267,7 @@ export function createConversationsRouter(deps: {
       channel: query.channel,
       state: query.state,
       unreadOnly: query.unreadOnly,
+      waitingForStaff: query.waitingForStaff,
       page: query.page,
       limit: query.limit,
     });

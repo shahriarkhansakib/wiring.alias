@@ -3,7 +3,7 @@ import { ApprovalStatusSchema } from './approval-status.js';
 import { PlacementSchema } from './budget-plan.js';
 import { IsoDateTimeSchema } from './ids-and-times.js';
 import { BdtAmountSchema } from './money.js';
-import { createPaginatedResponseSchema, PaginationQuerySchema } from './pagination.js';
+import { createPaginatedResponseSchema, StaffQueueQuerySchema } from './pagination.js';
 import { RunStageSchema } from './run.js';
 
 export const PLAN_TEXT_MAX_LENGTH = 2000;
@@ -187,7 +187,7 @@ export const PlannerQueueItemSchema = z.object({
 });
 export type PlannerQueueItem = z.infer<typeof PlannerQueueItemSchema>;
 
-export const PlannerQueueQuerySchema = PaginationQuerySchema;
+export const PlannerQueueQuerySchema = StaffQueueQuerySchema;
 export type PlannerQueueQuery = z.infer<typeof PlannerQueueQuerySchema>;
 
 export const PlannerQueueResponseSchema = createPaginatedResponseSchema(PlannerQueueItemSchema);

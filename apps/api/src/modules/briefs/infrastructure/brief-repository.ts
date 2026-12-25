@@ -280,15 +280,17 @@ export function createDrizzleBriefRepository(
       const orgIds = [...organisationIds];
       const offset = (pagination.page - 1) * pagination.limit;
 
-      // Campaigns whose latest brief version is in staff_review.
+      // Campaigns at the Brief step that wait for staff: no brief yet, or the latest version is in
+      // staff_review.
       const whereCondition = and(
         inArray(campaigns.organisationId, orgIds),
-        sql`EXISTS (
-          SELECT 1 FROM ${briefs} b
+        eq(campaigns.stage, 'brief'),
+        sql`COALESCE((
+          SELECT b.status FROM ${briefs} b
           WHERE b.campaign_id = ${campaigns.id}
-            AND b.status = 'staff_review'
-            AND b.version = (SELECT MAX(b2.version) FROM ${briefs} b2 WHERE b2.campaign_id = ${campaigns.id})
-        )`,
+          ORDER BY b.version DESC
+          LIMIT 1
+        ), 'staff_review') = 'staff_review'`,
       );
 
       const [totalRows, campaignRows] = await Promise.all([
@@ -328,11 +330,9 @@ export function createDrizzleBriefRepository(
         }
       }
 
-      const items: BriefQueueItemRecord[] = [];
-      for (const row of campaignRows) {
+      const items: BriefQueueItemRecord[] = campaignRows.map((row) => {
         const latest = latestBriefByCampaign.get(row.campaignId);
-        if (!latest) continue;
-        items.push({
+        return {
           organisation: {
             id: row.organisationId,
             name: row.organisationName,
@@ -344,16 +344,18 @@ export function createDrizzleBriefRepository(
             stage: row.campaignStage as BriefQueueItemRecord['campaign']['stage'],
             startedAt: row.campaignStartedAt,
           },
-          brief: {
-            id: latest.id,
-            version: latest.version,
-            status: latest.status as ApprovalStatus,
-            budget: latest.budget,
-            durationDays: latest.durationDays,
-            updatedAt: latest.updatedAt,
-          },
-        });
-      }
+          brief: latest
+            ? {
+                id: latest.id,
+                version: latest.version,
+                status: latest.status as ApprovalStatus,
+                budget: latest.budget,
+                durationDays: latest.durationDays,
+                updatedAt: latest.updatedAt,
+              }
+            : null,
+        };
+      });
 
       return { items, total };
     },
