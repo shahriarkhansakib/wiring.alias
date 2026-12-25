@@ -11,7 +11,7 @@ const ORG_ID = '01955e6a-0000-7000-8000-000000000010';
 
 describe('deterministic brief generator', () => {
   describe('happy paths', () => {
-    it('populates all fields from ClientFacts and KnowledgeFacts and falls back to organisationName', () => {
+    it('populates all fields from ClientFacts and falls back to organisationName', () => {
       const facts = {
         ...buildEmptyClientFacts(ORG_ID),
         productName: 'Terracotta dinner sets',
@@ -23,12 +23,12 @@ describe('deterministic brief generator', () => {
         totalBudget: 4_500_000,
         targetDuration: '3 weeks',
         brandVoice: 'Earthy and artisanal',
+        uniqueSellingProposition: 'Ships nationwide within 48 hours.',
       };
 
       const output = generateDeterministicBriefV1({
         organisationName: 'Padma Pottery',
         clientFacts: facts,
-        knowledgeFacts: [{ statement: 'Ships nationwide within 48 hours.' }],
       });
 
       expect(output).toEqual({
@@ -61,7 +61,6 @@ describe('deterministic brief generator', () => {
       const output = generateDeterministicBriefV1({
         organisationName: 'Rajshahi Looms',
         clientFacts: facts,
-        knowledgeFacts: [],
       });
 
       expect(output).toEqual({
@@ -74,7 +73,7 @@ describe('deterministic brief generator', () => {
         audienceInterests: [],
         budget: 2_000_000,
         durationDays: 14,
-        keyMessage: 'Clear value proposition tailored to the client campaign.',
+        keyMessage: 'Handwoven jamdani sarees',
         tone: 'Clear and professional',
       });
       expect(JSON.stringify(output)).not.toMatch(/Kanchan|Bake House|Dhanmondi|cake/i);
@@ -93,7 +92,6 @@ describe('deterministic brief generator', () => {
       const output = generateDeterministicBriefV1({
         organisationName: 'Sundarban Apiary',
         clientFacts: facts,
-        knowledgeFacts: [],
       });
 
       expect(output.budget).toBe(0);
@@ -117,15 +115,74 @@ describe('deterministic brief generator', () => {
         'duration',
       ]);
     });
+
+    describe('a second version of an older brief', () => {
+      const facts = {
+        ...buildEmptyClientFacts(ORG_ID),
+        primaryOffer: 'Leather satchels',
+        primaryObjective: 'Increase WhatsApp orders',
+        location: 'Chattogram',
+        totalBudget: 1_500_000,
+        targetDuration: '14 days',
+      };
+      const olderBrief = generateDeterministicBriefV1({
+        organisationName: 'Karnafuli Leather',
+        clientFacts: facts,
+      });
+
+      it.each([
+        'Clear value proposition tailored to the client campaign.',
+        'Approved campaign brief v1 for Karnafuli Leather: Leather belts. Goal: More orders.',
+        'Budget and duration: ৳30,000 for 14 days',
+      ])('replaces the internal key message "%s" with the offer', (keyMessage) => {
+        const v2 = generateDeterministicBriefV2({
+          organisationName: 'Karnafuli Leather',
+          clientFacts: facts,
+          previousBrief: { ...olderBrief, keyMessage },
+          clientComment: 'Please check the wording.',
+        });
+        expect(v2.keyMessage).toBe('Leather satchels');
+      });
+
+      it('keeps a real key message, and follows the offer when it changes', () => {
+        const keepsMessage = generateDeterministicBriefV2({
+          organisationName: 'Karnafuli Leather',
+          clientFacts: facts,
+          previousBrief: { ...olderBrief, keyMessage: 'Stitched by hand in Chattogram' },
+          clientComment: 'Looks good, one more check.',
+        });
+        expect(keepsMessage.keyMessage).toBe('Stitched by hand in Chattogram');
+
+        const newOffer = generateDeterministicBriefV2({
+          organisationName: 'Karnafuli Leather',
+          clientFacts: { ...facts, primaryOffer: 'Leather laptop sleeves' },
+          previousBrief: olderBrief,
+          clientComment: 'We now sell sleeves.',
+        });
+        expect(newOffer.offer).toBe('Leather laptop sleeves');
+        expect(newOffer.keyMessage).toBe('Leather laptop sleeves');
+      });
+    });
   });
 
   describe('error cases', () => {
+    it('counts a duration without a number, such as "Until Eid", as missing', () => {
+      const facts = {
+        ...buildEmptyClientFacts(ORG_ID),
+        primaryOffer: 'Organic honey jars',
+        primaryObjective: 'Collect pre-orders',
+        location: 'Khulna',
+        totalBudget: 1_000_000,
+        targetDuration: 'Until Eid',
+      };
+      expect(findMissingRequiredBriefFacts(facts).map((m) => m.key)).toEqual(['duration']);
+    });
+
     it('throws MissingRequiredBriefFactsError listing all five required facts when clientFacts is null', () => {
       expect(() =>
         generateDeterministicBriefV1({
           organisationName: 'Some Org',
           clientFacts: null,
-          knowledgeFacts: [],
         }),
       ).toThrow(MissingRequiredBriefFactsError);
 
@@ -150,14 +207,12 @@ describe('deterministic brief generator', () => {
       const v1 = generateDeterministicBriefV1({
         organisationName: 'Karnafuli Leather',
         clientFacts: facts,
-        knowledgeFacts: [],
       });
 
       const secretNote = 'Highlight Eid gift packaging in internal staff review.';
       const v2 = generateDeterministicBriefV2({
         organisationName: 'Karnafuli Leather',
         clientFacts: facts,
-        knowledgeFacts: [],
         previousBrief: v1,
         clientComment: secretNote,
       });

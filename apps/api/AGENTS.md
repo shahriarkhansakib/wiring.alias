@@ -92,6 +92,7 @@ src/
     logger.ts            createLogger(level, { pretty }): pino with redaction of cookies,
                          tokens, passwords and secrets
     ports.ts             MailerPort, EmailMessage
+    public-copy.ts       isInternalCopy(): text that must never be printed in a client's ads
     unit-of-work.ts      UnitOfWork, TransactionContext (shared kernel)
     audit.ts             AuditLogEntry, AuditLogPort, AuditRejectedError, runWithRejectionAudit
                          (shared kernel; see "Transactions and audit")

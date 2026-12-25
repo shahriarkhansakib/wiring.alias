@@ -251,7 +251,8 @@ describe('briefs use cases', () => {
         businessName: 'Sreemangal Leaf',
         offer: 'Organic single-estate tea gift tins',
         budget: 2_500_000,
-        keyMessage: 'Harvested in Sylhet hills',
+        // The saved knowledge fact is not used: it may be a private note or a chat answer.
+        keyMessage: 'Organic single-estate tea gift tins',
       }),
       fakeTx,
     );

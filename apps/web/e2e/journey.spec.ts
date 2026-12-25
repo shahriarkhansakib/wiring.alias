@@ -147,6 +147,15 @@ test.describe('full journey on the real API', () => {
 
       await clientPage.reload();
       await expect(clientPage.getByText('Version 1', { exact: true })).toBeVisible();
+      // The client reads the facts they gave, not invented ones.
+      const briefDetails = clientPage.getByRole('definition');
+      for (const fact of [
+        'Custom Eid cakes and gift boxes',
+        'Increase Facebook and Instagram cake orders',
+        'Dhanmondi',
+      ]) {
+        await expect(briefDetails.filter({ hasText: fact }).first()).toBeVisible();
+      }
       await clientPage.getByRole('button', { name: 'Approve', exact: true }).click();
       await clientPage.getByRole('dialog').getByRole('button', { name: 'Approve brief' }).click();
       await expect(clientPage.getByText('Approved', { exact: true })).toBeVisible();
@@ -266,6 +275,15 @@ test.describe('full journey on the real API', () => {
       await secondClientPage.goto(`/app/campaigns/${campaign.id}`);
       await expect(pageHeading(secondClientPage, 'Page not found')).toBeVisible();
 
+      // Staff-only analysis never reaches the client.
+      const insightsPath = `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/insights`;
+      const clientInsights = await clientPage.request.get(insightsPath);
+      expect(clientInsights.status()).toBe(200);
+      const insightsText = await clientInsights.text();
+      expect(insightsText).not.toContain('findings');
+      expect(insightsText).not.toContain('recommendations');
+
+      // The owner can read every path first, so a 404 below means "hidden", not "no such route".
       for (const path of [
         `/api/v1/organisations/${org.id}`,
         `/api/v1/organisations/${org.id}/campaigns/${campaign.id}`,
@@ -273,8 +291,12 @@ test.describe('full journey on the real API', () => {
         `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/brief`,
         `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/plan`,
         `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/creative-sets`,
-        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/results`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/published`,
+        `/api/v1/organisations/${org.id}/campaigns/${campaign.id}/metrics`,
+        insightsPath,
       ]) {
+        const ownerRes = await clientPage.request.get(path);
+        expect(ownerRes.status(), `Expected the owner to read ${path}`).toBe(200);
         const res = await secondClientPage.request.get(path);
         expect(res.status(), `Expected 404 for ${path}`).toBe(404);
       }

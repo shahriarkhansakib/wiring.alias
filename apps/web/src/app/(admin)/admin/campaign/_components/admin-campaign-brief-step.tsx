@@ -51,7 +51,8 @@ export function AdminCampaignBriefStep({
   const [state, setState] = useState<BriefLoadState>({ status: 'loading' });
   const [generating, setGenerating] = useState(false);
   const [missingFacts, setMissingFacts] = useState<string[]>([]);
-  const [editFactsHref, setEditFactsHref] = useState('/admin/inbox');
+  // `null` when the client has no conversation yet: the inbox then has nowhere to edit facts.
+  const [editFactsHref, setEditFactsHref] = useState<string | null>('/admin/inbox');
   const generatingRef = useRef(false);
   const reqRef = useRef(0);
 
@@ -98,9 +99,7 @@ export function AdminCampaignBriefStep({
             const conversations = await fetchOrganisationConversations(organisation.id);
             const firstConversation = conversations[0];
             setEditFactsHref(
-              firstConversation
-                ? `/admin/inbox?conversation=${firstConversation.id}`
-                : '/admin/inbox',
+              firstConversation ? `/admin/inbox?conversation=${firstConversation.id}` : null,
             );
           } catch {
             setEditFactsHref('/admin/inbox');
@@ -172,14 +171,20 @@ export function AdminCampaignBriefStep({
                   <li key={fact}>{missingFactLabelMap[fact] ?? fact}</li>
                 ))}
               </ul>
-              <div>
-                <Link
-                  href={editFactsHref}
-                  className={buttonVariants({ variant: 'outline', size: 'sm' })}
-                >
-                  {t('workspace.brief.editFactsLink')}
-                </Link>
-              </div>
+              {editFactsHref ? (
+                <div>
+                  <Link
+                    href={editFactsHref}
+                    className={buttonVariants({ variant: 'outline', size: 'sm' })}
+                  >
+                    {t('workspace.brief.editFactsLink')}
+                  </Link>
+                </div>
+              ) : (
+                <p className="text-sm text-muted-foreground">
+                  {t('workspace.brief.noConversation')}
+                </p>
+              )}
             </CardContent>
           </Card>
         ) : null}

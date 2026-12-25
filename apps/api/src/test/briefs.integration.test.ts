@@ -230,7 +230,7 @@ describe('briefs PostgreSQL HTTP integration', () => {
       expect(JSON.stringify(body.brief)).not.toMatch(/Kanchan|Bake House|Dhanmondi/i);
     });
 
-    it('uses ClientFacts and KnowledgeFacts when generating v1', async () => {
+    it('uses ClientFacts, and never a knowledge fact, when generating v1', async () => {
       const owner = await signUpUser('Facts Owner');
       const staff = await signUpUser('Tanvir Ahmed', 'platform_admin');
       const { organisation: org } = await container.tenancy.organisationRepository.createWithOwner({
@@ -257,7 +257,7 @@ describe('briefs PostgreSQL HTTP integration', () => {
       await api.app.request(`/api/v1/organisations/${org.id}/knowledge-facts`, {
         method: 'POST',
         headers: authHeaders(owner.cookie),
-        body: JSON.stringify({ statement: 'Grown in certified organic Sylhet gardens.' }),
+        body: JSON.stringify({ statement: 'Budget and duration: ৳20,000 for 21 days' }),
       });
 
       const campRes = await api.app.request(`/api/v1/organisations/${org.id}/campaigns`, {
@@ -284,7 +284,7 @@ describe('briefs PostgreSQL HTTP integration', () => {
       });
       expect(brief.budget).toBe(2_000_000);
       expect(brief.durationDays).toBe(21);
-      expect(brief.keyMessage).toBe('Grown in certified organic Sylhet gardens.');
+      expect(brief.keyMessage).toBe('Organic tea gift tins from BDT 950');
       expect(brief.tone).toBe('Calm and heritage-proud');
     });
   });
