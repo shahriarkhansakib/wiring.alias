@@ -25,7 +25,7 @@ import {
   PlansApiError,
   requestPlanChanges,
 } from '@/lib/plans-api';
-import { PlanDetails, type PlanDetailsViewModel } from './client-plan';
+import { PlanDetails, type PlanDetailsViewModel } from './plan-details';
 import { RequestChangesDialog } from './request-changes-dialog';
 
 type ClientBudgetLoadState =

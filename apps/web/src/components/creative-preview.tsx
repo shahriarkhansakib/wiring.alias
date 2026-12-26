@@ -1,33 +1,49 @@
-import type { Creative } from '@alias/contracts';
+import type { CallToAction, CreativePlacement, CreativeTextAlign } from '@alias/contracts';
 import Image from 'next/image';
 import { useTranslations } from 'next-intl';
 import { Card, CardContent } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
+/** What one ad shows. */
+export type CreativePreviewData = {
+  placement: CreativePlacement;
+  imageSrc: string;
+  /** What the image shows, for screen readers. */
+  imageAlt: string;
+  /** The text above the image. */
+  primaryText: string;
+  headline: string;
+  callToAction: CallToAction;
+  /** Defaults to left. */
+  textAlign?: CreativeTextAlign;
+  /** Shows a bottom gradient over the image. */
+  scrim?: boolean;
+};
+
 /** The frame of each placement: a square Feed post or a tall 9:16 Story. */
 const FRAME = {
   feed: 'aspect-square',
   story: 'aspect-9/16',
-} as const satisfies Record<Creative['placement'], string>;
+} as const satisfies Record<CreativePlacement, string>;
 
 const TEXT_ALIGN = {
   left: 'text-left',
   center: 'text-center',
   right: 'text-right',
-} as const satisfies Record<NonNullable<Creative['textAlign']>, string>;
+} as const satisfies Record<CreativeTextAlign, string>;
 
 /**
  * One ad as it will appear on Meta: the primary text, the image in its Feed (1:1) or Story (9:16)
  * frame, the headline, and the call to action. The call to action is a plain label, not a button:
  * this is a preview, and nothing on it can be clicked. Labels come from `creativePreview` in
- * messages/en.json; the copy comes from the `Creative`.
+ * messages/en.json; the copy comes from `creative`.
  */
 export function CreativePreview({
   creative,
   pageName,
   className,
 }: {
-  creative: Creative;
+  creative: CreativePreviewData;
   /** Optional Facebook Page / business name for a realistic Sponsored ad header. */
   pageName?: string;
   className?: string;

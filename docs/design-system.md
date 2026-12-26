@@ -1,7 +1,7 @@
 # Design system
 
 The foundation every screen uses: tokens, themes, type and the first components. See them live
-at `/design` (internal and `noindex`; linked from the demo toolbar on every page). Why Tailwind CSS v4 + shadcn/ui:
+at `/design` (internal and `noindex`; linked from the staff account menu). Why Tailwind CSS v4 + shadcn/ui:
 [ADR 0001](adr/0001-styling-system.md).
 
 ## Principles

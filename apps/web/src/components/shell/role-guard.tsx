@@ -1,6 +1,5 @@
 'use client';
 
-import type { Persona } from '@alias/contracts';
 import { ShieldAlert } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
@@ -11,12 +10,12 @@ import { ErrorState } from '@/components/error-state';
 import { LoadingState } from '@/components/loading-state';
 import { useSession } from '@/components/session-provider';
 import { buttonVariants } from '@/components/ui/button-variants';
-import { homeForPrincipal, roleFromAccess, SIGN_IN_PATH } from '@/lib/persona-home';
+import { type AppRole, homeForPrincipal, roleFromAccess, SIGN_IN_PATH } from '@/lib/persona-home';
 import { MfaSetupGate } from './mfa-setup-gate';
 
 type RoleGuardProps = {
   /** The roles that may see `children`. */
-  allow: readonly Persona['role'][];
+  allow: readonly AppRole[];
   /**
    * What someone else gets: `sign-in` sends them to `/sign-in` (a shell: signed out, or the wrong
    * kind of user); `admins-only` shows "This page is for admins" (an operator on `/admin/staff`,
@@ -32,12 +31,9 @@ type RoleGuardProps = {
  * Client-side access guard: the session lives in the browser, so the server can't check it.
  *
  * The session query is `loading` on the server and during hydration, so the guard first renders
- * `LoadingState` and never flashes the wrong screen. It keeps showing it while it redirects, and
- * while "View as" is moving to another page (see `src/lib/session-navigation.ts`).
+ * `LoadingState` and never flashes the wrong screen. It keeps showing it while it redirects.
  *
- * This is a UI convenience, not security. The server checks access on every API request. The few
- * screens still on the browser-only mock layer hold no real data, and rely on this guard until
- * issue 152 removes that layer.
+ * This is a UI convenience, not security. The server checks access on every API request.
  */
 export function RoleGuard({ allow, whenDenied, standalone = false, children }: RoleGuardProps) {
   const t = useTranslations('access');

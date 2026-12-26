@@ -1,6 +1,6 @@
 ---
 name: test-suite
-description: Write or extend Vitest tests (schemas, data-access functions, scripts) and Playwright specs organised into happy paths, edge cases and error cases. Use whenever adding or changing a schema, a data function, a screen in the journey or a repo script.
+description: Write or extend Vitest tests (schemas, API use cases and clients, scripts) and Playwright specs organised into happy paths, edge cases and error cases. Use whenever adding or changing a schema, an endpoint, a screen in the journey or a repo script.
 ---
 
 # Test suite
@@ -9,13 +9,11 @@ description: Write or extend Vitest tests (schemas, data-access functions, scrip
 
 - **Schemas and pure functions** (`packages/contracts`): `src/<name>.test.ts` next to the file,
   run by `pnpm test:unit`. Example: `packages/contracts/src/money.test.ts`.
-- **Data-access functions** (`apps/web/src/lib/data/`): `<entity>.test.ts` next to the file.
-  Call the public `async` functions. Start each test from a checkpoint with
-  `startAt(checkpoint, email)` from `test-support.ts` (a fresh in-memory `localStorage`, signed in
-  as that persona). Delays are already off (`test/setup.ts`). Assert errors on their `code`:
-  `await expect(action()).rejects.toMatchObject({ code: 'forbidden' })`.
-- **Fixtures and checkpoints** (`apps/web/src/mocks/`): `src/lib/data/checkpoints.test.ts` parses
-  `start` and every checkpoint with `DemoStateSchema` and checks each against the screen map.
+- **API use cases** (`apps/api/src/modules/<module>/application/`): `use-cases.unit.test.ts` with fake
+  repositories. **Routes against PostgreSQL:** `apps/api/src/test/<area>.integration.test.ts`, run by
+  `pnpm test:integration`.
+- **API clients** (`apps/web/src/lib/`): `<area>-api.test.ts` next to the file, with a fake `fetch`.
+  Assert errors on their `status` and `code`.
 - **The journey** (Playwright): `apps/web/e2e/<area>.spec.ts`, run by `pnpm test:e2e` against a
   production build. Smoke tests only: a few stable checks that the main path still works.
 - **Repo scripts**: `scripts/<name>.test.mjs`, run by `pnpm test:scripts` (Vitest globals).
@@ -53,7 +51,7 @@ Edge cases to consider:
 Error cases to consider:
 
 - invalid input rejected by the schema (wrong type, negative money, fractions of a poisha)
-- a missing record (`getBrief('missing')`)
+- a missing record (an unknown id gives 404)
 - an invalid transition (approving something already approved, the client approving before staff)
 - an unknown route (404)
 

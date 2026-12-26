@@ -1,6 +1,6 @@
 'use client';
 
-import { ChevronsUpDown, LogOut, Settings } from 'lucide-react';
+import { ChevronsUpDown, LogOut, Palette, Settings } from 'lucide-react';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useTranslations } from 'next-intl';
@@ -26,7 +26,8 @@ type PersonaMenuProps = {
 
 /**
  * The signed-in persona's menu in both shells: their initials open it, it names them and their
- * role, and **Sign out** signs out. The shell's guard then sends the browser to `/sign-in`.
+ * role, and **Sign out** signs out. Clients also find their settings here, staff the internal
+ * style guide. The shell's guard then sends the browser to `/sign-in`.
  */
 export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
   const t = useTranslations('personaMenu');
@@ -90,7 +91,14 @@ export function PersonaMenu({ showLabel = false }: PersonaMenuProps) {
               {t('settings')}
             </Link>
           </DropdownMenuItem>
-        ) : null}
+        ) : (
+          <DropdownMenuItem asChild>
+            <Link href="/design">
+              <Palette aria-hidden="true" />
+              {t('designSystem')}
+            </Link>
+          </DropdownMenuItem>
+        )}
         <DropdownMenuItem
           onSelect={() => {
             session

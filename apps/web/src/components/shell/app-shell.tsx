@@ -11,6 +11,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
 import { type NavItem, NavLink } from './nav-link';
@@ -52,7 +53,7 @@ export type AppShellProps = {
 
 /**
  * Shared frame for the client and admin areas: a collapsible left sidebar on desktop (`md+`) with
- * the wordmark, optional workspace switcher, vertical navigation, and pinned persona menu, plus a
+ * the wordmark, optional workspace switcher, vertical navigation, the theme toggle and a pinned persona menu, plus a
  * compact mobile header with `NavSheet` below `md`.
  */
 export function AppShell({
@@ -163,7 +164,7 @@ export function AppShell({
   return (
     <div
       className={cn(
-        'flex min-h-[calc(100dvh-var(--demo-toolbar-h,0px))] flex-col md:h-[calc(100dvh-var(--demo-toolbar-h,0px))] md:flex-row md:overflow-hidden',
+        'flex min-h-dvh flex-col md:h-dvh md:flex-row md:overflow-hidden',
         resizing && 'select-none',
       )}
     >
@@ -266,10 +267,15 @@ export function AppShell({
 
         <div
           className={cn(
-            'flex items-center border-t border-border',
-            collapsed ? 'justify-center p-3' : 'p-2',
+            'flex flex-col gap-2 border-t border-border',
+            collapsed ? 'items-center p-3' : 'p-2',
           )}
         >
+          {collapsed ? null : (
+            <div>
+              <ThemeToggle compact />
+            </div>
+          )}
           <PersonaMenu showLabel={!collapsed} />
         </div>
 

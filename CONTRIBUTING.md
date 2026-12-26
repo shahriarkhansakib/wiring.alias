@@ -1,4 +1,4 @@
-# Contributing to the Alias prototype
+# Contributing to Alias
 
 `main` is the only long-lived branch. Every change, by a person or an AI agent, flows:
 

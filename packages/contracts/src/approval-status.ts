@@ -14,3 +14,9 @@ export const ApprovalStatusSchema = z
   .enum(['draft', 'staff_review', 'client_review', 'changes_requested', 'approved'])
   .describe('Approval stage of an output: staff approve first, then the client');
 export type ApprovalStatus = z.infer<typeof ApprovalStatusSchema>;
+
+/** Which side decides: Alias staff (always first) or the client. */
+export const ApprovalSideSchema = z
+  .enum(['staff', 'client'])
+  .describe('staff approve first, then the client');
+export type ApprovalSide = z.infer<typeof ApprovalSideSchema>;

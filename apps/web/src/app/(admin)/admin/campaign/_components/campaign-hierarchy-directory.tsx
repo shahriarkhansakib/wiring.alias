@@ -55,7 +55,12 @@ function stepBadgeVariant(step: CampaignStep): 'success' | 'primary' | 'neutral'
  * - Supports client, stage, and search filters with a clear-filters recovery state.
  * - Links each campaign into the 4-step API workspace (`/admin/campaign?organisation=...&campaign=...`).
  */
-export function CampaignHierarchyDirectory() {
+export function CampaignHierarchyDirectory({
+  initialOrganisationId = null,
+}: {
+  /** Opens the list filtered to this client. An unknown id shows every client. */
+  initialOrganisationId?: string | null;
+}) {
   const t = useTranslations('adminCampaignWorkspace');
   const format = useFormatter();
 
@@ -65,7 +70,7 @@ export function CampaignHierarchyDirectory() {
 
   const [state, setState] = useState<DirectoryState>({ status: 'loading' });
   const [search, setSearch] = useState('');
-  const [clientFilter, setClientFilter] = useState<'all' | string>('all');
+  const [clientFilter, setClientFilter] = useState<'all' | string>(initialOrganisationId ?? 'all');
   const [stepFilter, setStepFilter] = useState<StepFilter>('all');
 
   const reqRef = useRef(0);
@@ -109,12 +114,15 @@ export function CampaignHierarchyDirectory() {
     );
   }
 
+  const activeClient = state.organisations.some((org) => org.id === clientFilter)
+    ? clientFilter
+    : 'all';
   const filtered = filterAdminCampaigns(state.items, {
-    organisationId: clientFilter,
+    organisationId: activeClient,
     step: stepFilter,
     search,
   });
-  const hasFilters = search.trim().length > 0 || clientFilter !== 'all' || stepFilter !== 'all';
+  const hasFilters = search.trim().length > 0 || activeClient !== 'all' || stepFilter !== 'all';
 
   function handleClearFilters() {
     setSearch('');
@@ -149,7 +157,7 @@ export function CampaignHierarchyDirectory() {
               {t('directory.clientLabel')}
             </Label>
             <Select
-              value={clientFilter}
+              value={activeClient}
               onValueChange={(value) => {
                 if (value) setClientFilter(value);
               }}

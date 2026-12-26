@@ -1,16 +1,15 @@
 import { expect, type Page, test } from '@playwright/test';
-import { expectNoAxeViolations, horizontalOverflow, pageHeading, prepareDemo } from './support';
+import { expectNoAxeViolations, horizontalOverflow, pageHeading, startAs } from './support';
 
 // The landing page (`/`, skeleton B1): the hero's one primary action, How it works and pricing
-// (D11). It reads no demo data, so these tests need no checkpoint; `prepareDemo` (delays off,
-// signed out) is called only where a test clicks through to a page that does.
+// (D11).
 
 const LANDING_TITLE = 'More customers from your Facebook and Instagram ads';
 const main = (page: Page) => page.getByRole('main');
 
 test.describe('happy paths', () => {
   test('Start a free chat opens the intake chat', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto('/');
     await expect(pageHeading(page, LANDING_TITLE)).toBeVisible();
     await main(page).getByRole('link', { name: 'Start a free chat' }).click();
@@ -19,7 +18,7 @@ test.describe('happy paths', () => {
   });
 
   test('the hero’s Sign in link opens /sign-in', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto('/');
     await main(page).getByRole('link', { name: 'Sign in' }).click();
     await expect(page).toHaveURL('/sign-in');

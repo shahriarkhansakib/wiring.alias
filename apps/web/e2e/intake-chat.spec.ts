@@ -4,7 +4,7 @@ import {
   expectNoAxeViolations,
   horizontalOverflow,
   pageHeading,
-  prepareDemo,
+  startAs,
 } from './support';
 
 const log = (page: Page) => page.getByRole('log', { name: 'Conversation with Alias' });
@@ -123,12 +123,12 @@ test.describe('edge cases', () => {
     page,
     context,
   }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/chat');
     await expect(page).toHaveURL('/admin');
 
     const clientPage = await context.newPage();
-    await prepareDemo(clientPage, 'farzana');
+    await startAs(clientPage, 'farzana');
     await clientPage.goto('/chat');
     await expect(clientPage).toHaveURL('/app/chat');
     await expect(pageHeading(clientPage, 'Inbox')).toBeVisible();

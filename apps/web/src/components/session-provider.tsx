@@ -11,7 +11,7 @@ import {
   useState,
 } from 'react';
 import { authClient } from '@/lib/auth-client';
-import { syncDemoSessionForPrincipal } from '@/lib/data/session';
+import { removeOldDemoStorage } from '@/lib/old-demo-storage';
 
 type SessionActions = {
   refresh: () => Promise<AccessContextResponse | null>;
@@ -30,8 +30,6 @@ const SessionContext = createContext<SessionContextValue | null>(null);
 /**
  * Asks Better Auth first (`/api/auth/get-session` answers 200 with `null` when signed out), so a
  * signed-out visitor never makes a 401 request that the browser would log as a console error.
- * The demo store is only synced for a signed-in user; a signed-out visitor keeps whatever demo
- * session the still-mocked screens (the intake, `/design/demo-data`) set. `signOut` clears it.
  */
 async function fetchAccessContext(): Promise<AccessContextResponse | null> {
   const { data: authSession } = await authClient.getSession();
@@ -45,9 +43,7 @@ async function fetchAccessContext(): Promise<AccessContextResponse | null> {
     throw new Error(`Failed to load session (${response.status})`);
   }
   const payload: unknown = await response.json();
-  const access = AccessContextResponseSchema.parse(payload);
-  await syncDemoSessionForPrincipal(access.principalType, access.platformRoleKey);
-  return access;
+  return AccessContextResponseSchema.parse(payload);
 }
 
 /**
@@ -81,13 +77,21 @@ export function SessionProvider({ children }: { children: ReactNode }) {
     if (error) {
       throw new Error(error.message ?? 'Sign out failed');
     }
-    await syncDemoSessionForPrincipal(null);
     setState({ status: 'unauthenticated', access: null });
   }, []);
 
   const retry = useCallback(() => {
     setState({ status: 'loading', access: null });
     setAttempt((count) => count + 1);
+  }, []);
+
+  useEffect(() => {
+    try {
+      removeOldDemoStorage(window.localStorage);
+      removeOldDemoStorage(window.sessionStorage);
+    } catch {
+      // Storage blocked: there is nothing to clean up then.
+    }
   }, []);
 
   // biome-ignore lint/correctness/useExhaustiveDependencies: `attempt` triggers manual retries.

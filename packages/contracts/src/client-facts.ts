@@ -4,7 +4,7 @@ import { BdtAmountSchema } from './money.js';
 
 /**
  * Structured intake facts captured from what the client told Alias in conversation.
- * One record per client organisation; independent of `Brief` and `ClientOrganisation`.
+ * One record per client organisation; independent of the briefs.
  */
 export const ClientFactsSchema = z.object({
   organisationId: EntityIdSchema,

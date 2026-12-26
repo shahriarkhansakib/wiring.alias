@@ -6,7 +6,7 @@ import {
   E2E_ACCOUNTS,
   E2E_PASSWORD,
   pageHeading,
-  prepareDemo,
+  startAs,
   WCAG_22_AA,
 } from './support';
 
@@ -37,7 +37,7 @@ test.describe('happy paths', () => {
   test('a new user signs up and lands in /app with no email step, then signs out and signs in again', async ({
     page,
   }) => {
-    await prepareDemo(page);
+    await startAs(page);
     const email = uniqueEmail('new-client');
     const name = 'Rashed Karim';
 
@@ -55,7 +55,7 @@ test.describe('happy paths', () => {
   });
 
   test('a platform staff member signs in and lands in /admin', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await signIn(page, E2E_ACCOUNTS.tanvir.email, E2E_PASSWORD);
     await expect(page).toHaveURL('/admin');
     await expect(adminNav(page)).toBeVisible();
@@ -66,7 +66,7 @@ test.describe('happy paths', () => {
       page,
     }) => {
       await page.emulateMedia({ colorScheme: theme });
-      await prepareDemo(page);
+      await startAs(page);
 
       await page.goto('/sign-in');
       await expect(pageHeading(page, 'Sign in')).toBeVisible();
@@ -83,7 +83,7 @@ test.describe('happy paths', () => {
 
 test.describe('edge cases', () => {
   test('sign-up with an existing email gives a safe, generic message', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await signUp(page, 'Duplicate User', E2E_ACCOUNTS.farzana.email, 'StrongPass123!');
     await expect(page).toHaveURL('/sign-up');
     await expect(page.locator('form [role="alert"]')).toHaveText(
@@ -92,7 +92,7 @@ test.describe('edge cases', () => {
   });
 
   test('very long and Unicode names and emails can sign up and land in /app', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     const longName = `ফারজানা আক্তার ${'ন'.repeat(80)}`;
     const longLocal = `unicode.${'a'.repeat(45)}.${Date.now()}`;
     const email = `${longLocal}@e2e.alias.local`;
@@ -105,7 +105,7 @@ test.describe('edge cases', () => {
   test('/sign-in has no password reset link and points locked-out users to a super admin', async ({
     page,
   }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await page.goto('/sign-in');
     await expect(page.getByRole('link', { name: /forgot|reset/i })).toHaveCount(0);
     await expect(
@@ -116,7 +116,7 @@ test.describe('edge cases', () => {
 
 test.describe('error cases', () => {
   test('signed-out visitor is sent to /sign-in from /app and /admin', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     for (const path of ['/app', '/admin']) {
       await page.goto(path);
       await expect(page).toHaveURL('/sign-in');
@@ -125,7 +125,7 @@ test.describe('error cases', () => {
   });
 
   test('a client user opening /admin is refused', async ({ page }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/admin');
     await expect(page).toHaveURL('/admin');
     await expect(page.getByText("You don't have access to this area")).toBeVisible();
@@ -137,7 +137,7 @@ test.describe('error cases', () => {
   });
 
   test('sign-up never grants platform access; only an invite does', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     const email = uniqueEmail('no-admin');
     await signUp(page, 'Normal Client', email, 'StrongPass123!');
     await expect(page).toHaveURL('/app');
@@ -148,7 +148,7 @@ test.describe('error cases', () => {
   });
 
   test('wrong password and unknown email give the exact same message', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
 
     await signIn(page, E2E_ACCOUNTS.farzana.email, 'WrongPassword999!');
     const wrongPasswordAlert = page.locator('form [role="alert"]');
@@ -165,7 +165,7 @@ test.describe('error cases', () => {
   });
 
   test('sign-in rate limit shows a clear message', async ({ page }) => {
-    await prepareDemo(page);
+    await startAs(page);
     await page.route('**/api/auth/sign-in/email', (route) =>
       route.fulfill({
         status: 429,

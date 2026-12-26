@@ -23,15 +23,15 @@ function useIsMounted(): boolean {
 /**
  * Light / Dark / System as a radio group. Native radios give keyboard use (Tab into the group,
  * arrow keys to choose) and announce the checked option without extra ARIA. Below the `sm`
- * breakpoint only the icons show; the labels stay available to screen readers.
+ * breakpoint, and always when `compact`, only the icons show; the labels stay available to screen readers.
  */
-export function ThemeToggle() {
+export function ThemeToggle({ compact = false }: { compact?: boolean }) {
   const t = useTranslations('themeToggle');
   const { theme, setTheme } = useTheme();
   // The saved theme is only known in the browser. Until then no option is checked, so the server
   // HTML and the first client render match (no hydration mismatch).
   const isMounted = useIsMounted();
-  // A unique group name, so a second toggle on the page (a mobile menu later) is its own group.
+  // A unique group name, so a second toggle on the page (the mobile menu) is its own group.
   const groupName = useId();
 
   return (
@@ -53,7 +53,7 @@ export function ThemeToggle() {
             className="sr-only"
           />
           <Icon aria-hidden="true" className="size-4" />
-          <span className="sr-only sm:not-sr-only">{t(value)}</span>
+          <span className={compact ? 'sr-only' : 'sr-only sm:not-sr-only'}>{t(value)}</span>
         </label>
       ))}
     </fieldset>

@@ -4,7 +4,7 @@ import { E2E_PASSWORD, pageHeading, signInViaApi } from './support';
 
 // Full end-to-end campaign journey against the real API and PostgreSQL (Issue #187).
 // Uses independent browser contexts for client, staff, and a second isolated client, with zero
-// browser demo-store seeding and zero `page.route` mocks.
+// `page.route` mocks.
 
 function uniqueSuffix(): string {
   return `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;

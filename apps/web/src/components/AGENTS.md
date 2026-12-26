@@ -11,22 +11,15 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   `tooltip`.
 - The **Alias components**, hand-written, one file each: `approval-status-badge`, `chat-bubble`,
   `chat-composer`, `typing-indicator`, `stepper`, `money`, `empty-state`, `loading-state`,
-  `error-state`, and (skeleton B2) `creative-preview` and `metric-tile`. They take
-  `@alias/contracts` types (`ApprovalStatus`, `MessageAuthor`, `BdtAmount`, `Creative`). The catalogue in
+  `error-state`, `creative-preview` and `metric-tile`. They take
+  `@alias/contracts` types (`ApprovalStatus`, `MessageAuthor`, `BdtAmount`). The catalogue in
   `docs/design-system.md` says when to use each.
 - `theme-provider.tsx`: next-themes setup (`.dark` on `<html>`, system default, no flash).
-- `theme-toggle.tsx`: the Light / Dark / System radio group (icons only below `sm`).
+- `theme-toggle.tsx`: the Light / Dark / System radio group (icons only below `sm`, or always
+  with `compact`). It is in `SiteHeader`, at the bottom of the desktop sidebar and in `NavSheet`.
 - `site-header.tsx`: the slim header (a server component) of the public pages, `/design` and the
-  404 page: the "Alias" wordmark linking to `/` and a **Sign in** link.
-- `design-system-link.tsx`: the demo toolbar's link to `/design` (a ghost `buttonVariants` on a
-  Next `<Link>`, icon only below `sm`). A client component only because `aria-current="page"`
-  needs `usePathname`.
-- `demo-toolbar/` (D10): `DemoToolbar`, rendered by the root layout above every page, with
-  `ResetDemoControl` (a checkpoint `Select` and a confirm `Dialog`), `SkipToResultsControl`,
-  `DesignSystemLink` and `ThemeToggle`. Everything except the theme toggle exists only under
-  `pnpm dev`.
-- `session-provider.tsx`: `SessionProvider` and `useSession()`, reading `/api/v1/access-context` and
-  bridging the demo store until B2–B5 replace mock data.
+  404 page: the "Alias" wordmark linking to `/`, the theme toggle and a **Sign in** link.
+- `session-provider.tsx`: `SessionProvider` and `useSession()`, reading `/api/v1/access-context`.
 - `CreativePreview` shows the local SVG through `next/image` with `unoptimized` (nothing to
   optimise in an SVG illustration, Q4) and `fill` inside the frame's `aspect-square` /
   `aspect-9/16` box. Its few fixed words (placement, call to action) come from `creativePreview`.
@@ -38,7 +31,8 @@ Shared UI for the web app. Read `apps/web/AGENTS.md` and `docs/design-system.md`
   tablets); `NavLink` (the current page, with `matchPrefixes` and `section` layout); `NavSheet`
   (supports nested `children` groups); `FloatingChatDrawer` (movable `z-40` trigger and non-modal
   dialog with pointer drag, viewport clamping, minimal title + Close header, and `Escape` / focus
-  return); the guards `RoleGuard` and `RecordAccess`; `screenMetadata` (a page's tab title);
+  return); the guard `RoleGuard`; `PersonaMenu` (settings for clients, the link to `/design`
+  for staff, sign out); `screenMetadata` (a page's tab title);
   `PageNotFound` and `HomeLink`.
 
 `ChatComposer` is a client component: it keeps the draft, sends on Enter (never during IME
@@ -48,9 +42,8 @@ to the field after sending. It clears only the text it sent, so a draft typed wh
 focus to the field (the intake does, after a quick reply). `test/chat-composer.test.tsx` drives it
 in happy-dom.
 
-`shell/` and `demo-toolbar/` are the app's chrome, used once each, not catalogue components, so
-they are not on `/design`; the e2e specs cover them instead. They read the data layer directly
-(`useDemoQuery`), unlike the catalogue components, which only take props.
+`shell/` is the app's chrome, used once each, not catalogue components, so it is not on `/design`; the
+e2e specs cover it instead.
 
 ## How it works
 
@@ -68,28 +61,6 @@ they are not on `/design`; the e2e specs cover them instead. They read the data 
   still render it without `onClick`. Its classes (`buttonVariants`) live in the server-safe
   `ui/button-variants.ts`; server components import them from there, client components from
   either file.
-
-### The demo toolbar
-
-- **Development only.** The controls act on fake data in the browser, so they render only when
-  `NODE_ENV` is `development` (fixed at build time). Production and preview builds show a plain
-  strip with the theme toggle. `/design` stays reachable by its address.
-- It sits in the normal flow at the top of `<body>` (never `fixed` or `sticky`), so it pushes
-  the page down and never covers it, at any width. It is muted (`bg-muted`, small text, a dashed
-  border) and its region is named by its visible "Demo" label.
-- **Collapsing** is remembered in `localStorage['alias-demo:toolbar-collapsed']` (in `try/catch`;
-  blocked storage just means it isn't remembered). The toolbar renders **expanded on the server**
-  and reads the saved state after mounting, because rendering it collapsed on the server would be
-  a hydration mismatch. So a collapsed toolbar shows expanded for a moment after a reload;
-  acceptable for a demo tool.
-- It stays mounted across navigations, so it clears any pending `session-navigation` state when
-  the path changes (`src/lib/session-navigation.ts`; the persona picker was removed in B1.5).
-- **Skip to results** (`skip-to-results-control.tsx`, skeleton D) calls the data layer's
-  `skipToResults()`: the 14 days of every live campaign still waiting pass, so its metrics,
-  insight and knowledge facts come in. No product screen can make two weeks pass, so this is a
-  demo tool (D10). It reads `countCampaignsAwaitingResults()` and is disabled at 0.
-- The checkpoint `Select` starts at `start` on every load; the reset demo itself is saved by the
-  data layer ("remember the last checkpoint" is Later in the map).
 
 ### Navigation
 

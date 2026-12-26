@@ -1,6 +1,6 @@
 import type { CampaignDto, Organisation } from '@alias/contracts';
 import { expect, type Page, type Route, test } from '@playwright/test';
-import { expectNoAxeViolations, horizontalOverflow, prepareDemo } from './support';
+import { expectNoAxeViolations, horizontalOverflow, startAs } from './support';
 
 const OWNER_ID = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
 const MEMBER_ID = 'bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb';
@@ -454,7 +454,7 @@ test.describe('campaign Live step', () => {
     test('staff publishes campaign and records results; owner pauses and resumes', async ({
       page,
     }) => {
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockBaseApis(page, { role: 'staff', metaConnected: true, published: null });
       await page.goto(`/admin/campaign?organisation=${ORG_ID}&campaign=${CAMP_ID}&step=live`);
 
@@ -486,7 +486,7 @@ test.describe('campaign Live step', () => {
     });
 
     test('staff correct a saved period, then delete it after confirming', async ({ page }) => {
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockBaseApis(page, {
         role: 'staff',
         metaConnected: true,
@@ -525,7 +525,7 @@ test.describe('campaign Live step', () => {
       page,
     }) => {
       await page.setViewportSize({ width: 375, height: 812 });
-      await prepareDemo(page, 'farzana');
+      await startAs(page, 'farzana');
       await mockBaseApis(page, {
         role: 'member',
         metaConnected: true,
@@ -548,7 +548,7 @@ test.describe('campaign Live step', () => {
     test('an edit that a colleague was faster with keeps the typed numbers and says why', async ({
       page,
     }) => {
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockBaseApis(page, {
         role: 'staff',
         metaConnected: true,
@@ -568,7 +568,7 @@ test.describe('campaign Live step', () => {
     test('disables Publish when Meta is not connected and hides unapproved budget', async ({
       page,
     }) => {
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockBaseApis(page, {
         role: 'staff',
         metaConnected: false,
@@ -585,7 +585,7 @@ test.describe('campaign Live step', () => {
     test('refuses blank numbers, clicks above impressions, and overlapping dates', async ({
       page,
     }) => {
-      await prepareDemo(page, 'tanvir');
+      await startAs(page, 'tanvir');
       await mockBaseApis(page, {
         role: 'staff',
         metaConnected: true,

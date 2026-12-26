@@ -16,28 +16,14 @@ async function violations(file, code) {
 }
 
 const COMPONENT = 'apps/web/src/components/brief-card.tsx';
-const DATA_FILE = 'apps/web/src/lib/data/briefs.ts';
+const API_CLIENT = 'apps/web/src/lib/briefs-api.ts';
+const NO_DEMO_DATA = 'No demo data in the app';
 
 describe('eslint-arch', () => {
   describe('happy paths', () => {
-    it.each([
-      "import { briefs } from '@/mocks/briefs';",
-      "import { briefs } from '../../mocks/briefs';",
-    ])('lets the data-access layer import mock data: %s', async (code) => {
-      expect(await violations(DATA_FILE, code)).toEqual([]);
-    });
-
-    it.each([
-      "export const load = () => import('@/mocks/briefs');",
-      "const { briefs } = require('../../mocks/briefs');",
-    ])('lets the data-access layer load mock data dynamically: %s', async (code) => {
-      expect(await violations(DATA_FILE, code)).toEqual([]);
-    });
-
-    it('lets a component import from the data-access layer', async () => {
-      expect(await violations(COMPONENT, "import { getBriefs } from '@/lib/data/briefs';")).toEqual(
-        [],
-      );
+    it('lets a component read data through an API client', async () => {
+      const code = "import { fetchLatestBrief } from '@/lib/briefs-api';";
+      expect(await violations(COMPONENT, code)).toEqual([]);
     });
 
     it.each([
@@ -71,13 +57,9 @@ describe('eslint-arch', () => {
   });
 
   describe('edge cases', () => {
-    it('lets fixture files in src/mocks import each other', async () => {
-      const code = "import { client } from './clients';\nimport { x } from '@/mocks/shared';";
-      expect(await violations('apps/web/src/mocks/briefs.ts', code)).toEqual([]);
-    });
-
     it('allows a module whose name only contains "mocks"', async () => {
       expect(await violations(COMPONENT, "import { x } from '@/lib/mockspace';")).toEqual([]);
+      expect(await violations(COMPONENT, "import { x } from '@/lib/data-format';")).toEqual([]);
     });
 
     it('lets a contracts test import vitest', async () => {
@@ -119,31 +101,35 @@ describe('eslint-arch', () => {
     it.each([
       "import { briefs } from '@/mocks/briefs';",
       "import { x } from '../mocks/x';",
-      "import { briefs } from '../../mocks/briefs';",
-      "export { briefs } from '@/mocks/briefs';",
-    ])('blocks a component that imports mock data: %s', async (code) => {
-      const messages = await violations(COMPONENT, code);
-      expect(messages).toHaveLength(1);
-      expect(messages[0]).toContain(
-        'Only the data-access layer (src/lib/data) may import mock data',
-      );
+      "export { briefs } from '../../mocks/briefs';",
+      "import { briefs } from './fixtures/briefs';",
+      "import { getBriefs } from '@/lib/data/briefs';",
+    ])('blocks an import of demo data: %s', async (code) => {
+      for (const file of [COMPONENT, API_CLIENT, 'apps/web/src/app/api/[...path]/route.ts']) {
+        const messages = await violations(file, code);
+        expect(messages, file).toHaveLength(1);
+        expect(messages[0]).toContain(NO_DEMO_DATA);
+      }
     });
 
     it.each([
       "export const load = () => import('@/mocks/x');",
       "const { x } = require('../mocks/x');",
-      "export const load = () => import('../../mocks/briefs');",
-    ])('blocks a component that loads mock data dynamically: %s', async (code) => {
+      "export const load = () => import('@/lib/data/briefs');",
+    ])('blocks demo data that is loaded dynamically: %s', async (code) => {
       const messages = await violations(COMPONENT, code);
       expect(messages).toHaveLength(1);
-      expect(messages[0]).toBe(
-        'no-restricted-syntax: Only the data-access layer (src/lib/data) may import mock data. Call a function from @/lib/data instead.',
-      );
+      expect(messages[0]).toContain(`no-restricted-syntax: ${NO_DEMO_DATA}`);
     });
 
-    it('blocks a page that imports mock data', async () => {
-      const code = "import { clients } from '../../mocks/clients';";
-      expect(await violations('apps/web/src/app/clients/page.tsx', code)).toHaveLength(1);
+    it.each([
+      'apps/web/src/mocks/briefs.ts',
+      'apps/web/src/components/fixtures/briefs.ts',
+      'apps/web/src/lib/data/briefs.ts',
+    ])('blocks a new demo data file: %s', async (file) => {
+      const messages = await violations(file, 'export const briefs = [];');
+      expect(messages).toHaveLength(1);
+      expect(messages[0]).toContain(NO_DEMO_DATA);
     });
 
     it.each([
@@ -156,14 +142,14 @@ describe('eslint-arch', () => {
     ])('blocks a server library anywhere in apps/web (including src/app/api): %s', async (code) => {
       expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
       expect(await violations(COMPONENT, code)).toHaveLength(1);
-      expect(await violations(DATA_FILE, code)).toHaveLength(1);
+      expect(await violations(API_CLIENT, code)).toHaveLength(1);
       expect(await violations('apps/web/src/app/api/[...path]/route.ts', code)).toHaveLength(1);
     });
 
     it('blocks @alias/api outside apps/api and apps/web/src/app/api', async () => {
       const code = "import { createApiApp } from '@alias/api';";
       expect(await violations(COMPONENT, code)).toHaveLength(1);
-      expect(await violations(DATA_FILE, code)).toHaveLength(1);
+      expect(await violations(API_CLIENT, code)).toHaveLength(1);
       expect(await violations('apps/web/next.config.ts', code)).toHaveLength(1);
       expect(await violations('scripts/check.mjs', code)).toHaveLength(1);
     });
@@ -182,7 +168,7 @@ describe('eslint-arch', () => {
       'blocks Node server built-ins in apps/web/src: %s',
       async (code) => {
         expect(await violations(COMPONENT, code)).toHaveLength(1);
-        expect(await violations(DATA_FILE, code)).toHaveLength(1);
+        expect(await violations(API_CLIENT, code)).toHaveLength(1);
       },
     );
 

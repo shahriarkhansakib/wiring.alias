@@ -1,5 +1,10 @@
 # Screen and flow map
 
+> **Status (December 2026):** this is the plan the screens were built from. The prototype's demo data,
+> personas, checkpoints and demo toolbar were removed in issue #152; every screen now uses the real
+> API. "Skeleton now" and the data-layer notes below are history. For what a screen does today, read
+> [`apps/web/AGENTS.md`](../apps/web/AGENTS.md).
+
 Every screen of the prototype: who sees it, what is on it, its one primary action, how users move
 between screens, and what the **walking skeleton** builds now versus what the **team** builds
 later. The skeleton issues (A–D) and the team's issues are written from this document. Agreed in
@@ -18,9 +23,8 @@ Read [`README.md`](../README.md) (MVP scope and the journey) and the root
 4. [Journey flow](#journey-flow)
 5. [Navigation](#navigation)
 6. [Contracts the skeleton needs](#contracts-the-skeleton-needs)
-7. [Demo personas and data story](#demo-personas-and-data-story)
-8. [Skeleton issues A–D](#skeleton-issues-ad)
-9. [Open questions](#open-questions)
+7. [Skeleton issues A–D](#skeleton-issues-ad)
+8. [Open questions](#open-questions)
 
 ## Legend
 
@@ -55,7 +59,7 @@ Skeleton issues cite them by number.
 | D7  | After the email step, the `/chat` conversation continues as `/app/chat`. A signed-in persona who opens `/chat` is sent to `/app/chat`.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       | `decided`                                                                                                                                                        |
 | D8  | `draft → staff_review` happens automatically when a draft is finished. Nobody presses "Submit".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `decided`                                                                                                                                                        |
 | D9  | The client is asked to **Connect Meta** on Home once the creatives are approved; it is always available in settings. Publishing is blocked until it is connected.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            | `decided`                                                                                                                                                        |
-| D10 | The demo toolbar is on every page, collapsible, labelled **Demo** in a muted style so it never looks like the product, and it pushes the page down (never covers content) at 375px.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          | `decided`                                                                                                                                                        |
+| D10 | Removed with issue #152: there is no demo toolbar. The theme toggle is in the public header, the sidebar and the mobile menu; `/design` is linked from the staff account menu.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                               | `decided`                                                                                                                                                        |
 | D11 | Pricing: three tiers, each labelled "Placeholder", under a "Free during early access" banner. No buy buttons; the only call to action is "Start a free chat".                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                | `decided`                                                                                                                                                        |
 | D12 | No admin settings screen in the skeleton; it is _Later_.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     | `decided`                                                                                                                                                        |
 | D13 | The client's `Stepper`: Chat → Brief → Budget plan → Creatives → Connect Meta → Live → Results.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              | `decided`                                                                                                                                                        |
@@ -107,7 +111,7 @@ Route group `(marketing)`. No sign-in needed. Mobile-first.
   organisation yet). At the email step, once the organisation is known: the account, then the
   `Run` and its `Brief` v1 (D8: straight to `staff_review`).
 - **Skeleton now (B):** the scripted happy path with quick replies only; the email step; any email
-  signs the visitor in as the demo client owner (see [personas](#demo-personas-and-data-story)),
+  signs the visitor in as the demo client owner (see personas),
   the conversation joins Kanchan Bake House, and the page goes to `/app/chat` (D7). This differs
   from `/sign-in` on purpose: here the visitor is creating an account, so every email is accepted.
 - **Later:** canned answers to free text; resuming a conversation after a reload; validation
@@ -393,20 +397,6 @@ Shell components: shared left-sidebar shell (`AppShell`, **new (A)**, D17).
 - **Skeleton now (D):** Publish to Meta (fake delay) → a live `Campaign`, then a link to it.
 - **Later:** schedule a start date; pause and resume a campaign.
 
-#### `/admin/campaigns/[id]`: Campaign and insights
-
-| Who sees it       | Primary action                               |
-| ----------------- | -------------------------------------------- |
-| Operators, admins | **Open client** → `/admin/clients/[id]` (D5) |
-
-- **Main content:** the fake metrics; the insights agent's analysis and its next-run
-  recommendations (staff-only, D14).
-- **Components:** metric tile (from A), `Card`, `Money`, `Badge`.
-- **Reads:** `Campaign`, `CampaignMetrics`, `Insight`.
-- **Skeleton now (D):** metrics, analysis and recommendations, read-only.
-- **Later:** "Use for next run" (starts run 2 from the recommendations); charts; an admin
-  campaigns list.
-
 #### `/admin/staff`: Staff
 
 | Who sees it        | Primary action                       |
@@ -423,12 +413,11 @@ Shell components: shared left-sidebar shell (`AppShell`, **new (A)**, D17).
 
 ### Everywhere
 
-| Screen or part                 | Primary action                        | Skeleton now                                                                                                                                                                                                                                                                                                                                 | Later                             |
-| ------------------------------ | ------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------- |
-| **Demo toolbar** (**new (A)**) | None: a tool, not part of the product | (A) On every page, collapsible, labelled "Demo", muted (D10). Reset demo to a [checkpoint](#demo-checkpoints) (`Select`, default `start`, confirm `Dialog`, Q3), Design system link, `ThemeToggle`. (D) **Skip to results**: the 14 days of every live campaign pass and its results come in, so the journey reaches `results_in` by clicks. | Remember the last checkpoint used |
-| `/design`                      | None: internal style guide            | Exists. Linked from the demo toolbar                                                                                                                                                                                                                                                                                                         | —                                 |
-| 404 (`not-found`)              | **Go home**                           | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona)                                                                                                                                                                                                                                                      | —                                 |
-| Error page (`error`)           | **Try again**                         | (A) `ErrorState` with retry                                                                                                                                                                                                                                                                                                                  | —                                 |
+| Screen or part       | Primary action             | Skeleton now                                                                            | Later |
+| -------------------- | -------------------------- | --------------------------------------------------------------------------------------- | ----- |
+| `/design`            | None: internal style guide | Exists. Linked from the staff account menu                                              | —     |
+| 404 (`not-found`)    | **Go home**                | (A) "Page not found" `EmptyState` and a link home (`/app`, `/admin` or `/`, by persona) | —     |
+| Error page (`error`) | **Try again**              | (A) `ErrorState` with retry                                                             | —     |
 
 ## Journey flow
 
@@ -570,7 +559,7 @@ flowchart LR
   planner["/admin/planner"]
   studio["/admin/studio"]
   publishing["/admin/publishing"]
-  campaign["/admin/campaigns/[id]"]
+  campaign["/admin/campaign"]
   staff["/admin/staff (admins)"]
 
   dash --- inbox
@@ -618,88 +607,6 @@ contracts: `BdtAmount`, `ApprovalStatus`, `MessageAuthor`.
 A versioned output (brief, plan, creative set) is one record **per version**: same `runId`,
 `version` 1, 2, …; the highest is the current one, older ones are read-only.
 
-## Demo personas and data story
-
-All names, businesses and numbers are invented (D1). Creative images are simple SVG illustrations
-made in the repo (Q4); no real brand's ads or logos.
-
-### Demo personas (mocked business data until B2–B5)
-
-Real sign-in uses Better Auth accounts (`/sign-in`, `/sign-up`). Until B2–B5 migrate business data
-to PostgreSQL, `SessionProvider` bridges the authenticated session to these demo personas in the
-mock store:
-
-| Persona       | Role     | Sees                                                                                                                                                                                                          |
-| ------------- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Farzana Akter | Client   | Owner of **Kanchan Bake House** and **Kanchan Catering** (workspace switcher, D2)                                                                                                                             |
-| Tanvir Hasan  | Operator | Assigned to Kanchan Bake House, Kanchan Catering, Sreemangal Leaf Co., and Gazipur Green Nursery; **not** to Shapla Weaves, Padma Pottery House, Karnafuli Leatherworks, Banani Botanicals, or Uttara Fitwear |
-| Nusrat Jahan  | Admin    | Every client (also assigned to Karnafuli Leatherworks and Banani Botanicals under **My clients**)                                                                                                             |
-
-Other people in the mocked fixtures: Rashed Karim (Shapla Weaves), Tariq Mahmud (Padma Pottery House), Kamrul Islam (Sreemangal Leaf Co.), Nadia Chowdhury (Karnafuli Leatherworks), Samira Rahman (Banani Botanicals), Fahim Ahmed (Uttara Fitwear), and Mahmudul Hasan (Gazipur Green Nursery).
-
-### Organisations
-
-| Organisation                                    | Role in the demo                                                                                                                                                              |
-| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| (a) **Kanchan Bake House**, Dhanmondi, Dhaka    | The story: a home bakery selling custom cakes and cookie boxes, taken from first chat to first results.                                                                       |
-| (b) **Kanchan Catering**, Dhaka                 | Farzana's second organisation. One conversation `waiting_for_staff`, no brief, Meta not connected. Shows the switcher and empty states.                                       |
-| (c) **Shapla Weaves**, Sylhet                   | Handloom sarees and scarves. Run 1 finished with a live campaign and insights; Meta connected; assigned to no operator, so only the admin sees it.                            |
-| (d) **Padma Pottery House**, Rajshahi (#1)      | Handcrafted terracotta dinnerware and planters. Website intake in `ai_handling`, no run yet, partial facts, Meta not connected; unassigned.                                   |
-| (e) **Sreemangal Leaf Co.**, Sreemangal (#2)    | Single-estate orthodox teas and herbal blends. Website `waiting_for_staff`, run 1 Brief v1 `staff_review`, Meta not connected; assigned to Tanvir.                            |
-| (f) **Karnafuli Leatherworks**, Chattogram (#3) | Full-grain stitched leather bags and wallets. Website `staff_handling` (read by Nusrat), Brief v1 `changes_requested` + v2 `staff_review`; assigned to Nusrat.                |
-| (g) **Banani Botanicals**, Banani, Dhaka (#4)   | Cold-pressed botanical skincare and hair oils. Instagram `ai_handling` (read by Nusrat), run 1 Brief v1 `client_review`, Meta not connected; assigned to Nusrat.              |
-| (h) **Uttara Fitwear**, Uttara, Dhaka (#5)      | Breathable cotton activewear and loungewear. Instagram `waiting_for_staff`, run 1 Brief v1 `approved` + BudgetPlan v1 `staff_review`, Meta not connected; unassigned.         |
-| (i) **Gazipur Green Nursery**, Gazipur (#6)     | Indoor foliage plants and ceramic planters. WhatsApp `staff_handling` (read by Tanvir), run 1 CreativeSet v1 `staff_review` (4 SVGs), Meta not connected; assigned to Tanvir. |
-
-### The story of run 1 at Kanchan Bake House
-
-1. Farzana opens the landing page and starts a free chat. Quick replies: what she sells (custom
-   cakes), her goal (more orders through Facebook and Instagram messages), where she delivers
-   (Dhanmondi, Mohammadpur, Lalmatia), her budget (৳30,000 for 14 days).
-2. Alias says the brief is ready and asks for her email; the conversation continues in
-   `/app/chat`. Brief v1 goes to `staff_review`.
-3. Tanvir supervises in the inbox, approves the brief; Farzana sees it in `client_review`. She
-   requests changes ("Add cookie boxes for Eid gifts"); brief v2 goes back through Tanvir; she
-   approves v2.
-4. Tanvir generates the plan: ৳30,000 total, Facebook Feed ৳15,000, Instagram Feed ৳9,000,
-   Stories ৳6,000, expected 150–250 message conversations, a research summary (evening ordering
-   peak, competitors' offers). Staff approve, Farzana approves.
-5. Tanvir generates four creatives (two Feed, two Story) and approves them; Farzana approves all.
-6. Home asks Farzana to connect Meta; she connects the fake "Kanchan Bake House Ads" account.
-7. Tanvir publishes. The campaign shows: spend ৳28,450, 182,400 impressions, 3,720 clicks (CTR
-   2.04%), CPC ৳7.65, 214 messages.
-8. The insights agent: Stories brought messages at the lowest cost, most orders came between
-   7 and 10 pm. Recommendation (staff-only): for the next run, Stories ৳12,000, Facebook Feed
-   ৳11,000, Instagram Feed ৳7,000, ads shown in the evening only. Knowledge facts are added along the way (delivery area, best sellers,
-   minimum order, peak hours).
-
-### Demo checkpoints
-
-Named states of the fixtures along the story. **Reset demo** in the demo toolbar restores
-`start` by default, or any checkpoint picked in its `Select` (Q3). Each skeleton issue builds and
-demos from its checkpoints, in the running app and in tests, so it does not wait for the issue
-before it.
-
-Checkpoints are **built by replaying the story through the data layer**, not written as separate
-fixture files: the `start` fixtures plus one ordered list of data-layer actions (`approveBrief`,
-`requestBriefChanges`, `generatePlan`, …), where each checkpoint is `start` followed by the first
-_k_ actions. The checkpoints then cannot drift from the real actions, and a test that loads every
-checkpoint exercises every action (Q3).
-
-| Checkpoint                   | Kanchan Bake House (a) is at                                 |
-| ---------------------------- | ------------------------------------------------------------ |
-| `start`                      | No conversation yet (b and c as described above)             |
-| `intake_in_progress`         | Conversation half-way, `ai_handling`                         |
-| `brief_in_staff_review`      | Brief v1 `staff_review`                                      |
-| `brief_in_client_review`     | Brief v1 `client_review`                                     |
-| `brief_approved`             | Brief approved, no plan yet                                  |
-| `plan_in_client_review`      | Plan v1 `client_review`                                      |
-| `plan_approved`              | Plan approved, no creatives yet                              |
-| `creatives_in_client_review` | Creative set v1 `client_review`                              |
-| `creatives_approved`         | Creatives approved, Meta **not** connected                   |
-| `meta_connected`             | Ready to publish                                             |
-| `results_in`                 | Campaign live, metrics and insight in, knowledge facts added |
-
 ## Skeleton issues A–D
 
 **The rule:** each skeleton issue builds only the _Skeleton now_ of its screens. Every _Later_
@@ -721,9 +628,9 @@ test for their part.
 Found while writing this map, not covered by D1–D14, and settled in the
 [review of PR #20](https://github.com/shahriarkhansakib/wiring.alias/pull/20).
 
-| #   | Question                                                                                                       | Decision                                                                                                                                                                                                                                                                                                                           | Status    |
-| --- | -------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
-| Q1  | What does the client see on the brief, plan or creatives before staff have approved (`draft`, `staff_review`)? | The [waiting state](#client-area): an `EmptyState` saying the Alias team is preparing it. The client never sees an output staff have not approved.                                                                                                                                                                                 | `decided` |
-| Q2  | Who sees `/admin/staff`?                                                                                       | Admins only; operators don't see it in the navigation.                                                                                                                                                                                                                                                                             | `decided` |
-| Q3  | How does a skeleton issue reach its starting state in the running app?                                         | The demo toolbar's Reset demo has a checkpoint `Select` (default `start`), built by A, so a reviewer can open C or D's screens before B exists; tests load a checkpoint directly. Checkpoints are replayed from the `start` fixtures through the data-layer actions, not hand-written (see [Demo checkpoints](#demo-checkpoints)). | `decided` |
-| Q4  | Where do the creative images come from?                                                                        | Simple illustrations made as SVG in the repo (flat shapes, the product name, the business's colours), not photos: no licensing question, tiny files, and nothing can look like a real brand. Realistic generated images may replace them later, based on the image-generation spike's findings.                                    | `decided` |
+| #   | Question                                                                                                       | Decision                                                                                                                                                                                                                                                                                                      | Status    |
+| --- | -------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------- |
+| Q1  | What does the client see on the brief, plan or creatives before staff have approved (`draft`, `staff_review`)? | The [waiting state](#client-area): an `EmptyState` saying the Alias team is preparing it. The client never sees an output staff have not approved.                                                                                                                                                            | `decided` |
+| Q2  | Who sees `/admin/staff`?                                                                                       | Admins only; operators don't see it in the navigation.                                                                                                                                                                                                                                                        | `decided` |
+| Q3  | How does a skeleton issue reach its starting state in the running app?                                         | The demo toolbar's Reset demo has a checkpoint `Select` (default `start`), built by A, so a reviewer can open C or D's screens before B exists; tests load a checkpoint directly. Checkpoints are replayed from the `start` fixtures through the data-layer actions, not hand-written (see Demo checkpoints). | `decided` |
+| Q4  | Where do the creative images come from?                                                                        | Simple illustrations made as SVG in the repo (flat shapes, the product name, the business's colours), not photos: no licensing question, tiny files, and nothing can look like a real brand. Realistic generated images may replace them later, based on the image-generation spike's findings.               | `decided` |

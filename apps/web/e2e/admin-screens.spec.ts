@@ -4,8 +4,8 @@ import {
   E2E_PASSWORD,
   expectNoAxeViolations,
   pageHeading,
-  prepareDemo,
   signInViaApi,
+  startAs,
 } from './support';
 
 // Admin Dashboard (`/admin`), Clients (`/admin/clients`), and Staff (`/admin/staff`) on the real
@@ -354,7 +354,7 @@ test.describe('error cases', () => {
   });
 
   test('unknown client id shows Page not found', async ({ page }) => {
-    await prepareDemo(page, 'nusrat');
+    await startAs(page, 'nusrat');
     await page.goto('/admin/clients/org-unknown');
     await expect(pageHeading(page, 'Page not found')).toHaveText('Page not found');
   });
@@ -362,7 +362,7 @@ test.describe('error cases', () => {
   test('an operator on /admin/staff sees "This page is for admins", not the table', async ({
     page,
   }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin/staff');
     await expect(page.getByText('This page is for admins')).toBeVisible();
     await expect(page.getByRole('region', { name: 'Alias staff' })).toHaveCount(0);

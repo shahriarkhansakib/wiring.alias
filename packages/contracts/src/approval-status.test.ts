@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { ApprovalStatusSchema } from './approval-status.js';
+import { ApprovalSideSchema, ApprovalStatusSchema } from './approval-status.js';
 
 const STATUSES = ['draft', 'staff_review', 'client_review', 'changes_requested', 'approved'];
 
@@ -13,6 +13,10 @@ describe('ApprovalStatusSchema', () => {
   describe('edge cases', () => {
     it('lists exactly the five statuses, in approval order', () => {
       expect(ApprovalStatusSchema.options).toEqual(STATUSES);
+    });
+
+    it('has two sides, staff first', () => {
+      expect(ApprovalSideSchema.options).toEqual(['staff', 'client']);
     });
 
     it.each(['Approved', 'APPROVED', ' draft', 'draft ', 'staff-review', 'staffReview'])(

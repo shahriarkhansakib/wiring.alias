@@ -2,6 +2,7 @@
 
 import { Menu } from 'lucide-react';
 import { useState } from 'react';
+import { ThemeToggle } from '@/components/theme-toggle';
 import { Button } from '@/components/ui/button';
 import {
   Sheet,
@@ -24,7 +25,8 @@ type NavSheetProps = {
   className?: string;
 };
 
-/** A shell's navigation on small screens: a menu button opening a `Sheet` from the left. */
+/** A shell's navigation on small screens: a menu button opening a `Sheet` from the left, with the theme
+ * toggle at the bottom. */
 export function NavSheet({
   items,
   title,
@@ -81,6 +83,9 @@ export function NavSheet({
             })}
           </ul>
         </nav>
+        <div className="mt-auto p-4">
+          <ThemeToggle />
+        </div>
       </SheetContent>
     </Sheet>
   );

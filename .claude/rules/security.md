@@ -8,7 +8,7 @@
   owner to provision it.
 - Never read, print, copy or commit any env file other than `.env.example` (`.env`, `.env.local`,
   `.env.development`, `.env.test`, `.env.staging`, `.env.production` and their `.local` forms).
-- Mock data is fictional: invented Bangladeshi businesses, people and numbers. No real people's
+- Test and seed data is fictional: invented Bangladeshi businesses, people and numbers. No real people's
   photos, real brands' ads or logos.
 - No external third-party API calls: never call a real LLM or Meta endpoint, in code or in tests.
   Same-origin calls to the app's own Hono API (`/api/*`) are real.

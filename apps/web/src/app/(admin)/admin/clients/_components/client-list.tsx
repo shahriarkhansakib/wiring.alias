@@ -147,7 +147,7 @@ export function ClientList() {
                     <Tooltip>
                       <TooltipTrigger asChild>
                         <Link
-                          href={`/admin/campaign?client=${organisation.id}`}
+                          href={`/admin/campaign?organisation=${organisation.id}`}
                           aria-label={t('openCampaign', { name: organisation.name })}
                           className={cn(
                             buttonVariants({ variant: 'ghost', size: 'icon' }),

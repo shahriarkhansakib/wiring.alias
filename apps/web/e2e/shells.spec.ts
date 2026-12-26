@@ -8,12 +8,9 @@ import {
   E2E_PASSWORD,
   horizontalOverflow,
   pageHeading,
-  prepareDemo,
-  seedCheckpoint,
   signInViaApi,
-  storyCampaignId,
+  startAs,
   WCAG_22_AA,
-  waitForDemoReady,
 } from './support';
 
 // The unified top-bar + horizontal tab shell (D15) for both client (`/app/*`, max-w-5xl) and
@@ -36,7 +33,7 @@ test.describe('happy paths', () => {
   test('the client top bar has four items and Campaign opens the Campaign sections sidebar', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app');
     await expect(
       page.getByRole('button', { name: 'Account menu for Farzana Akter' }),
@@ -74,7 +71,7 @@ test.describe('happy paths', () => {
   test('the campaigns screen loads cleanly for a signed-in client without an inner sidebar', async ({
     page,
   }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app/campaigns');
     await expect(pageHeading(page, 'Campaigns')).toBeVisible();
     await expect(campaignNav(page)).toHaveCount(0);
@@ -84,7 +81,7 @@ test.describe('happy paths', () => {
     page,
     browser,
   }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin');
     await expect(page.getByRole('button', { name: /^Workspace:/ })).toHaveCount(0);
     await expect(page.getByRole('button', { name: 'Account menu for Tanvir Hasan' })).toBeVisible();
@@ -102,41 +99,34 @@ test.describe('happy paths', () => {
 
     const adminContext = await browser.newContext();
     const admin = await adminContext.newPage();
-    await prepareDemo(admin, 'nusrat');
+    await startAs(admin, 'nusrat');
     await admin.goto('/admin');
     await expect(adminNav(admin).getByRole('link', { name: 'Staff' })).toBeVisible();
     await adminContext.close();
   });
 
-  test('queue screens show their own left list column on lg+ without a second global sidebar', async ({
+  test('the sidebar holds the theme toggle, and the staff menu links to the design system', async ({
     page,
   }) => {
-    await seedCheckpoint(page, 'brief_approved', { persona: 'tanvir' });
+    await page.emulateMedia({ colorScheme: 'light' });
+    await startAs(page, 'tanvir');
     await page.goto('/admin');
-    await expect(adminNav(page)).toBeVisible();
-    await expect(page.getByRole('complementary')).toHaveCount(1);
+    const sidebar = page.getByRole('complementary');
+    await expect(sidebar.getByRole('radio', { name: 'System' })).toBeChecked();
+    await sidebar
+      .locator('label')
+      .filter({ has: page.getByRole('radio', { name: 'Dark' }) })
+      .click();
+    await expect(page.locator('html')).toHaveClass(/\bdark\b/);
 
-    await page.goto('/admin/clients');
-    await expect(adminNav(page)).toBeVisible();
-    await expect(page.getByRole('complementary')).toHaveCount(1);
-
-    await page.goto('/admin/planner');
-    const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
-    await queue.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
-    await expect(queue).toBeVisible();
-    await expect(detail).toBeVisible();
-    const queueBox = await queue.boundingBox();
-    const detailBox = await detail.boundingBox();
-    expect(queueBox).not.toBeNull();
-    expect(detailBox).not.toBeNull();
-    if (queueBox && detailBox) {
-      expect(queueBox.x + queueBox.width).toBeLessThan(detailBox.x);
-    }
+    await page.getByRole('button', { name: 'Account menu for Tanvir Hasan' }).click();
+    await page.getByRole('menuitem', { name: 'Design system' }).click();
+    await expect(page).toHaveURL('/design');
+    await expect(pageHeading(page, 'Design system')).toBeVisible();
   });
 
   test('Sign out in the persona menu signs out and leads to /sign-in', async ({ page }) => {
-    await prepareDemo(page, 'tanvir');
+    await startAs(page, 'tanvir');
     await page.goto('/admin');
     await page.getByRole('button', { name: 'Account menu for Tanvir Hasan' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
@@ -146,22 +136,15 @@ test.describe('happy paths', () => {
 });
 
 test.describe('edge cases', () => {
-  test('on a campaign detail page, Campaign is current and the 4-step stepper replaces the inner sidebar', async ({
-    page,
-  }) => {
-    const state = await seedCheckpoint(page, 'results_in', { persona: 'farzana' });
-    await page.goto(`/app/campaigns/${storyCampaignId(state)}`);
-    await expect(page).toHaveURL(/\/app\/campaigns\/.+/);
-    await expect(clientNav(page).getByRole('link', { name: 'Campaign' })).toHaveAttribute(
-      'aria-current',
-      'page',
-    );
-    await expect(campaignNav(page)).toHaveCount(0);
-    await expect(page.getByRole('heading', { name: 'Campaign progress' })).toBeVisible();
+  test('a client’s menu has no design system link', async ({ page }) => {
+    await startAs(page, 'farzana');
+    await page.goto('/app');
+    await page.getByRole('button', { name: 'Account menu for Farzana Akter' }).click();
+    await expect(page.getByRole('menuitem')).toHaveText(['Settings', 'Sign out']);
   });
 
   test('Campaign sections nav does not appear on Home, Chat or Settings', async ({ page }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     for (const path of ['/app', '/app/chat', '/app/settings']) {
       await page.goto(path);
       await expect(campaignNav(page)).toHaveCount(0);
@@ -171,8 +154,8 @@ test.describe('edge cases', () => {
   test('a section stays current on its detail page, while /admin matches exact only', async ({
     page,
   }) => {
-    await prepareDemo(page, 'tanvir');
-    await page.goto('/admin/clients/org-kanchan-bake-house');
+    await startAs(page, 'tanvir');
+    await page.goto('/admin/clients/no-such-client');
     await expect(adminNav(page).getByRole('link', { name: 'Clients' })).toHaveAttribute(
       'aria-current',
       'page',
@@ -186,7 +169,7 @@ test.describe('edge cases', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     for (const path of CLIENT_PATHS) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -196,6 +179,7 @@ test.describe('edge cases', () => {
     await expect(clientNav(page)).toBeHidden();
     await page.getByRole('button', { name: 'Open navigation' }).click();
     const sheet = page.getByRole('dialog', { name: 'Navigation' });
+    await expect(sheet.getByRole('radio', { name: 'System' })).toBeChecked();
     await expect(sheet.getByRole('link')).toHaveText(['Home', 'Inbox', 'Campaign', 'Settings']);
     await sheet.getByRole('link', { name: 'Campaign' }).click();
     await expect(page).toHaveURL('/app/campaigns');
@@ -207,7 +191,7 @@ test.describe('edge cases', () => {
     page,
   }) => {
     await page.setViewportSize({ width: 375, height: 812 });
-    await seedCheckpoint(page, 'results_in', { persona: 'nusrat' });
+    await startAs(page, 'nusrat');
     for (const path of ADMIN_PATHS) {
       await page.goto(path);
       await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
@@ -223,33 +207,20 @@ test.describe('edge cases', () => {
     await expect(sheet).toBeHidden();
   });
 
-  test('at 768px (md) admin tabs show inline with no page overflow and queue sidebars stack above content', async ({
-    page,
-  }) => {
+  test('at 768px (md) the admin sidebar shows inline with no page overflow', async ({ page }) => {
     await page.setViewportSize({ width: 768, height: 800 });
-    await seedCheckpoint(page, 'brief_approved', { persona: 'nusrat' });
+    await startAs(page, 'nusrat');
     await page.goto('/admin/planner');
     await expect(adminNav(page)).toBeVisible();
     await expect(page.getByRole('button', { name: 'Open navigation' })).toBeHidden();
     expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0);
-
-    const queue = page.getByRole('navigation', { name: 'Briefs waiting for a plan' });
-    await queue.getByRole('link', { name: /Kanchan Bake House/ }).click();
-    const detail = page.getByRole('heading', { level: 2, name: 'Kanchan Bake House' });
-    const queueBox = await queue.boundingBox();
-    const detailBox = await detail.boundingBox();
-    expect(queueBox).not.toBeNull();
-    expect(detailBox).not.toBeNull();
-    if (queueBox && detailBox) {
-      expect(queueBox.y + queueBox.height).toBeLessThan(detailBox.y);
-    }
   });
 
   test('the client shell and /sign-in hydrate with no console errors or warnings', async ({
     page,
   }) => {
     const problems = collectConsoleProblems(page);
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app/campaigns');
     await expect(pageHeading(page, 'Campaigns')).toBeVisible();
     await page.getByRole('button', { name: 'Account menu for Farzana Akter' }).click();
@@ -310,7 +281,7 @@ test.describe('edge cases', () => {
     const briefId = ((await briefRes.json()) as { brief: { id: string } }).brief.id;
 
     const problems = collectConsoleProblems(page);
-    await prepareDemo(page, 'nusrat');
+    await startAs(page, 'nusrat');
     await page.goto('/admin');
     await expect(pageHeading(page, 'Dashboard')).toBeVisible();
     await page.goto(`/admin/briefs/${briefId}?organisation=${orgId}`);
@@ -318,16 +289,11 @@ test.describe('edge cases', () => {
     expect(problems).toEqual([]);
   });
 
-  test('Tab goes from the theme toggle into the admin sidebar and nav', async ({ page }) => {
-    await prepareDemo(page, 'nusrat');
+  test('Tab goes through the admin sidebar from the wordmark into the nav', async ({ page }) => {
+    await startAs(page, 'nusrat');
     await page.goto('/admin');
     await expect(adminNav(page)).toBeVisible();
-    await waitForDemoReady(page);
-    await page.getByRole('radio', { name: 'System' }).focus();
-    await page.keyboard.press('Tab');
-    await expect(
-      page.getByRole('complementary').getByRole('link', { name: 'Alias' }),
-    ).toBeFocused();
+    await page.getByRole('complementary').getByRole('link', { name: 'Alias' }).focus();
     await page.keyboard.press('Tab');
     await expect(
       page.getByRole('complementary').getByRole('button', { name: 'Admin' }),
@@ -346,7 +312,7 @@ test.describe('edge cases', () => {
         page,
       }) => {
         await page.emulateMedia({ colorScheme: theme });
-        await prepareDemo(page, persona);
+        await startAs(page, persona);
         await page.goto(path);
         await expect(pageHeading(page, title)).toBeVisible();
         const results = await new AxeBuilder({ page }).withTags(WCAG_22_AA).analyze();
@@ -358,7 +324,7 @@ test.describe('edge cases', () => {
 
 test.describe('error cases', () => {
   test('after signing out, opening the client area again goes to /sign-in', async ({ page }) => {
-    await prepareDemo(page, 'farzana');
+    await startAs(page, 'farzana');
     await page.goto('/app/settings');
     await page.getByRole('button', { name: 'Account menu for Farzana Akter' }).click();
     await page.getByRole('menuitem', { name: 'Sign out' }).click();
