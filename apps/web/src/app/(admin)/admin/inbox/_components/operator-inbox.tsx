@@ -24,6 +24,7 @@ import { useFormatter, useTranslations } from 'next-intl';
 import { useCallback, useEffect, useId, useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { ConversationLog } from '@/app/_components/conversation-log';
+import { useChatRefresh } from '@/app/_components/use-chat-refresh';
 import { ChatComposer } from '@/components/chat-composer';
 import { EmptyState } from '@/components/empty-state';
 import { ErrorState } from '@/components/error-state';
@@ -60,6 +61,12 @@ import {
   sortInboxSummariesNewestFirst,
   takeOverAdminConversation,
 } from '@/lib/admin-inbox-api';
+import {
+  isNewerConversation,
+  mergeInboxSummaries,
+  mergeMessages,
+  newestConversation,
+} from '@/lib/chat-refresh';
 import { type ClientFactUpdateInput, clientFactPatchFromInput } from '@/lib/client-facts-helpers';
 import { initialsOf } from '@/lib/initials';
 import { fetchOrganisationCampaigns, fetchOrganisations } from '@/lib/organisations-api';
@@ -133,25 +140,15 @@ type OpenConversationState =
   | {
       status: 'ready';
       conversation: ConversationDto;
+      /**
+       * `updatedAt` of the conversation when all its messages were last loaded. Replying only adds
+       * that one message, so it must not move this: a client message may still be missing.
+       */
+      loadedVersion: string;
       organisation: Organisation | null;
       messages: Message[];
       campaigns: CampaignDto[];
     };
-
-function mergeUniqueMessages(
-  existing: readonly Message[],
-  incoming: readonly Message[],
-): Message[] {
-  const seen = new Set(existing.map((message) => message.id));
-  const merged = [...existing];
-  for (const message of incoming) {
-    if (!seen.has(message.id)) {
-      seen.add(message.id);
-      merged.push(message);
-    }
-  }
-  return merged;
-}
 
 /**
  * Full-page Messenger-style Operator Inbox (`/admin/inbox`) backed by the real Conversations,
@@ -275,6 +272,7 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
         setOpenState({
           status: 'ready',
           conversation: detail.conversation,
+          loadedVersion: detail.conversation.updatedAt,
           organisation,
           messages: detail.messages.map(mapAdminMessageDtoToLogMessage),
           campaigns,
@@ -356,6 +354,45 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
     selectedSummaryUnread,
     selectedSummaryLastMessageAt,
   ]);
+
+  // Show new messages, handovers and conversations without a reload.
+  const refreshInbox = useCallback(async () => {
+    if (listState.status !== 'ready') return;
+    const incoming = await fetchInboxConversations();
+
+    // A conversation of a new client needs the client's name too.
+    let { organisationsById } = listState;
+    if (incoming.some((entry) => !organisationsById.has(entry.conversation.organisationId))) {
+      const organisations = await fetchOrganisations();
+      organisationsById = new Map(organisations.map((org) => [org.id, org]));
+    }
+    setListState((prev) =>
+      prev.status === 'ready'
+        ? {
+            status: 'ready',
+            entries: sortInboxSummariesNewestFirst(mergeInboxSummaries(prev.entries, incoming)),
+            organisationsById,
+          }
+        : prev,
+    );
+
+    if (openState.status !== 'ready') return;
+    const shown = openState.conversation;
+    const latest = incoming.find((entry) => entry.conversation.id === shown.id)?.conversation;
+    if (!latest || !isNewerConversation(latest, { updatedAt: openState.loadedVersion })) return;
+
+    const detail = await fetchAdminConversationDetail(shown.organisationId, shown.id);
+    setOpenState((prev) => {
+      if (prev.status !== 'ready' || prev.conversation.id !== detail.conversation.id) return prev;
+      return {
+        ...prev,
+        conversation: newestConversation(prev.conversation, detail.conversation),
+        loadedVersion: detail.conversation.updatedAt,
+        messages: mergeMessages(prev.messages, detail.messages.map(mapAdminMessageDtoToLogMessage)),
+      };
+    });
+  }, [listState, openState]);
+  useChatRefresh(refreshInbox, listState.status === 'ready');
 
   const entries = listState.status === 'ready' ? listState.entries : [];
   const unreadCount = entries.filter((entry) => entry.unread).length;
@@ -573,8 +610,8 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           }
           return {
             ...prev,
-            conversation: result.conversation,
-            messages: mergeUniqueMessages(prev.messages, [systemMsg]),
+            conversation: newestConversation(prev.conversation, result.conversation),
+            messages: mergeMessages(prev.messages, [systemMsg]),
           };
         });
         updateListEntryAfterMutation(result.conversation, result.systemMessage);
@@ -608,8 +645,8 @@ export function OperatorInbox({ selectedId }: { selectedId: string | null }) {
           }
           return {
             ...prev,
-            conversation: result.conversation,
-            messages: mergeUniqueMessages(prev.messages, [sentMsg]),
+            conversation: newestConversation(prev.conversation, result.conversation),
+            messages: mergeMessages(prev.messages, [sentMsg]),
           };
         });
         updateListEntryAfterMutation(result.conversation, result.message, true);

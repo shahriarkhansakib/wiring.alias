@@ -4,7 +4,9 @@ import type { ConversationDto, Message, Organisation } from '@alias/contracts';
 import { useTranslations } from 'next-intl';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { toast } from 'sonner';
+import { useChatRefresh } from '@/app/_components/use-chat-refresh';
 import { useWorkspaces } from '@/components/workspace-provider';
+import { isNewerConversation, mergeMessages, newestConversation } from '@/lib/chat-refresh';
 import {
   ClientChatApiError,
   type ClientConversationDisplayState,
@@ -24,6 +26,11 @@ export type ClientChatWorkspaceEntry = {
   messages: Message[];
   lastMessage: Message | null;
   displayState: ClientConversationDisplayState | 'not_started';
+  /**
+   * `updatedAt` of the conversation when all its messages were last loaded. Sending a message only
+   * adds that one message, so it must not move this: something else may still be missing.
+   */
+  loadedVersion: string | null;
 };
 
 export type ClientChatQueryState =
@@ -41,21 +48,26 @@ function buildEntry(
   organisation: Organisation,
   conversation: ConversationDto | null,
   messages: Message[],
+  loadedVersion: string | null = conversation?.updatedAt ?? null,
 ): ClientChatWorkspaceEntry {
   const lastMessage =
     messages.filter((message) => message.author !== 'system').at(-1) ?? messages.at(-1) ?? null;
   const displayState = conversation
     ? deriveClientConversationDisplayState(conversation)
     : 'not_started';
-  return { organisation, conversation, messages, lastMessage, displayState };
+  return { organisation, conversation, messages, lastMessage, displayState, loadedVersion };
+}
+
+/** The conversation the client chat shows: the website one, or else the most recent. */
+async function fetchPreferredConversation(organisationId: string): Promise<ConversationDto | null> {
+  const conversations = await fetchOrganisationConversations(organisationId);
+  return conversations.find((item) => item.channel === 'website') ?? conversations[0] ?? null;
 }
 
 async function loadOrganisationEntry(
   organisation: Organisation,
 ): Promise<ClientChatWorkspaceEntry> {
-  const conversations = await fetchOrganisationConversations(organisation.id);
-  const preferred =
-    conversations.find((item) => item.channel === 'website') ?? conversations[0] ?? null;
+  const preferred = await fetchPreferredConversation(organisation.id);
   if (!preferred) {
     return buildEntry(organisation, null, []);
   }
@@ -64,6 +76,41 @@ async function loadOrganisationEntry(
     organisation,
     detail.conversation,
     detail.messages.map(mapMessageDtoToLogMessage),
+  );
+}
+
+/** Loads the entry again only when its conversation changed on the server; otherwise null. */
+async function loadChangedEntry(
+  entry: ClientChatWorkspaceEntry,
+): Promise<ClientChatWorkspaceEntry | null> {
+  const latest = await fetchPreferredConversation(entry.organisation.id);
+  if (!latest) return null;
+  if (
+    entry.conversation?.id === latest.id &&
+    entry.loadedVersion &&
+    !isNewerConversation(latest, { updatedAt: entry.loadedVersion })
+  ) {
+    return null;
+  }
+  const detail = await fetchConversationDetail(entry.organisation.id, latest.id);
+  return buildEntry(
+    entry.organisation,
+    detail.conversation,
+    detail.messages.map(mapMessageDtoToLogMessage),
+  );
+}
+
+/** Adds a server answer to the entry on screen, which may have changed while it was loading. */
+function mergeEntry(
+  shown: ClientChatWorkspaceEntry,
+  incoming: ClientChatWorkspaceEntry,
+): ClientChatWorkspaceEntry {
+  if (!shown.conversation || shown.conversation.id !== incoming.conversation?.id) return incoming;
+  return buildEntry(
+    shown.organisation,
+    newestConversation(shown.conversation, incoming.conversation),
+    mergeMessages(shown.messages, incoming.messages),
+    incoming.loadedVersion,
   );
 }
 
@@ -145,7 +192,7 @@ export function useClientChat(options: { loadAllOrganisations?: boolean } = {}) 
             status: 'ready',
             entries: exists
               ? prev.entries.map((entry) =>
-                  entry.organisation.id === organisationId ? refreshed : entry,
+                  entry.organisation.id === organisationId ? mergeEntry(entry, refreshed) : entry,
                 )
               : [...prev.entries, refreshed],
           };
@@ -164,6 +211,31 @@ export function useClientChat(options: { loadAllOrganisations?: boolean } = {}) 
       }
     });
   }, [targetOrganisations, refreshOrganisation]);
+
+  // Show what staff or the AI wrote, and who is answering, without a reload.
+  const refreshEntries = useCallback(async () => {
+    if (entriesState.status !== 'ready') return;
+    // One workspace that fails to load must not hold back the others.
+    const results = await Promise.allSettled(entriesState.entries.map(loadChangedEntry));
+    const changedById = new Map<string, ClientChatWorkspaceEntry>();
+    for (const result of results) {
+      if (result.status === 'fulfilled' && result.value) {
+        changedById.set(result.value.organisation.id, result.value);
+      }
+    }
+    if (changedById.size === 0) return;
+    setEntriesState((prev) => {
+      if (prev.status !== 'ready') return prev;
+      return {
+        status: 'ready',
+        entries: prev.entries.map((entry) => {
+          const changed = changedById.get(entry.organisation.id);
+          return changed ? mergeEntry(entry, changed) : entry;
+        }),
+      };
+    });
+  }, [entriesState]);
+  useChatRefresh(refreshEntries, entriesState.status === 'ready');
 
   const chat = useMemo<ClientChatQueryState>(() => {
     if (workspaces.status === 'loading') return { status: 'loading' };
@@ -275,12 +347,10 @@ export function useClientChat(options: { loadAllOrganisations?: boolean } = {}) 
             status: 'ready',
             entries: prev.entries.map((entry) => {
               if (entry.organisation.id !== targetOrgId) return entry;
-              const existingIds = new Set(entry.messages.map((m) => m.id));
-              const mergedMessages = [
-                ...entry.messages,
-                ...appended.filter((msg) => !existingIds.has(msg.id)),
-              ];
-              return buildEntry(entry.organisation, result.conversation, mergedMessages);
+              return mergeEntry(
+                entry,
+                buildEntry(entry.organisation, result.conversation, appended, entry.loadedVersion),
+              );
             }),
           };
         });
